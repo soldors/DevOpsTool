@@ -6,7 +6,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"runtime"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -380,7 +379,10 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
 	}
 	// 右侧：内存占用 + 版本号。
-	mem := fmt.Sprintf("内存 %d MB", processMemoryMB())
+	mem := "内存 —"
+	if mb, ok := processMemoryMB(); ok {
+		mem = fmt.Sprintf("内存 %d MB", mb)
+	}
 	vw := textWidth(dc, p.status, appVersionLabel)
 	mw := textWidth(dc, p.status, mem)
 	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.status, c.Muted, appVersionLabel)
@@ -627,10 +629,3 @@ func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }
-
-// processMemoryMB 返回当前进程内存占用（MB，粗略取自 Go 堆）。
-func processMemoryMB() uint64 {
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	return ms.Sys / (1024 * 1024)
-}

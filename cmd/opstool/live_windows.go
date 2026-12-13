@@ -310,6 +310,8 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 	}
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.running = true
+	d.clearResultSelection(s)
+	d.memoryDropped(sqlDropSize(s.result), false)
 	s.result = nil
 	s.gridEdit = nil
 	s.executedSQL = sql
@@ -351,7 +353,7 @@ func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
 		raw: raw, runID: string(raw.RunID), source: raw.Target.AssetName, assetID: string(raw.Target.AssetID),
 		eivedRows: raw.ReadRows, elapsed: raw.Elapsed, truncated: raw.Truncated,
 		completedAt: raw.CompletedAt, status: statusDone, message: raw.Notice,
-		columns: make([]column, len(raw.Columns)), rows: make([]cellRow, len(raw.Rows)),
+		columns: make([]column, len(raw.Columns)),
 	}
 	for i, c := range raw.Columns {
 		out.columns[i] = column{key: strconv.Itoa(i), label: c.Name, typ: colText}
@@ -359,16 +361,6 @@ func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
 		case "int2", "int4", "int8", "float4", "float8", "numeric", "oid":
 			out.columns[i].typ = colNumber
 		}
-	}
-	for i, row := range raw.Rows {
-		visible := make(cellRow, len(row))
-		for j, cell := range row {
-			visible[out.columns[j].key] = cell.Text
-			if cell.Value == nil {
-				visible[out.columns[j].key] = "NULL"
-			}
-		}
-		out.rows[i] = visible
 	}
 	return out
 }
@@ -388,6 +380,9 @@ func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 	if res == nil || maxRows <= 0 {
 		return
 	}
+	if res.rowCount() > maxRows {
+		res.truncated = true
+	}
 	if trimmed, cut := trimProbeRows(res.rows, maxRows); cut {
 		res.rows = trimmed
 		if len(res.nulls) > maxRows {
@@ -405,6 +400,7 @@ func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 		}
 		if res.raw != nil {
 			if len(res.raw.Rows) > maxRows {
+				clear(res.raw.Rows[maxRows:])
 				res.raw.Rows = res.raw.Rows[:maxRows]
 			}
 			if res.raw.ReadRows > maxRows {
@@ -413,8 +409,8 @@ func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 			res.raw.Truncated = true
 		}
 	}
-	if len(res.rows) > 0 {
-		res.eivedRows = len(res.rows)
+	if res.rowCount() > 0 {
+		res.eivedRows = res.rowCount()
 	} else if maxRows >= 0 && res.truncated {
 		res.eivedRows = 0
 	}

@@ -209,7 +209,7 @@ func (d *nativeWindow) apiEnsureDefaultTab() bool {
 	a.viewID++
 	a.resetWorkingFields()
 	a.method = "GET"
-	apiClearResponseSession(a)
+	d.dropAPIResponse(a, true)
 	return true
 }
 

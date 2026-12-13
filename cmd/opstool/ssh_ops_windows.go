@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -198,6 +199,7 @@ func (d *nativeWindow) reconnectSSH() {
 }
 
 func (d *nativeWindow) resetSSHSessionOutput(sess *sshSession) {
+	d.memoryDropped(sshDropSize(sess, true), false)
 	sshTermGridInit(sess)
 	sess.curRow, sess.curCol, sess.scroll = 0, 0, 0
 	sess.terminalTail = nil
@@ -212,6 +214,7 @@ func (d *nativeWindow) clearSSHScreen(sess *sshSession) {
 	if sess == nil || sess.status != sshConnected {
 		return
 	}
+	d.memoryDropped(sshDropSize(sess, false), false)
 	sess.scrollback = nil
 	sess.scrollBack, sess.scroll = 0, 0
 	sess.curRow, sess.curCol = 0, 0
@@ -309,7 +312,8 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		d.sshLive.disconnect(sess.id)
 	}
 	sess.gen++ // 使迟到事件失效
-	s.sessions = append(s.sessions[:index], s.sessions[index+1:]...)
+	d.memoryDropped(sshDropSize(sess, true), false)
+	s.sessions = slices.Delete(s.sessions, index, index+1)
 	if len(s.sessions) == 0 {
 		s.active = -1
 	} else if index < s.active {

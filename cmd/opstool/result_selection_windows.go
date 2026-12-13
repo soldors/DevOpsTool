@@ -73,10 +73,10 @@ func (d *nativeWindow) currentResultRowHit(a action) (*session, bool) {
 }
 
 func (d *nativeWindow) resultCellText(res *resultSnapshot, row int, colKey string) string {
-	if res == nil || row < 0 || row >= len(res.rows) {
+	if res == nil || row < 0 || row >= res.rowCount() {
 		return ""
 	}
-	return res.rows[row][colKey]
+	return res.displayText(row, colKey)
 }
 
 // selectedBounds 返回当前选区（行区间与列区间，均为闭区间）。

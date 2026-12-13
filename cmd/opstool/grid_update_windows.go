@@ -517,6 +517,7 @@ func (d *nativeWindow) commitGridEditConfirmed(s *session, confirm func(string) 
 				d.setToast(edit.notice)
 			} else {
 				s.gridEdit = nil
+				d.memoryDropped(sqlDropSize(s.result), false)
 				s.result = nil
 				if current, ok := d.liveSQLTarget(s); ok && current == target && slices.Contains(d.app.sessions, s) {
 					d.beginSQLHistory(s, edit.selectSQL.Query)

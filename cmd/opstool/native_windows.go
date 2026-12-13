@@ -43,6 +43,7 @@ var (
 )
 
 type nativeWindow struct {
+	reclaim           memoryReclaimer
 	sqlCompletion     sqlCompletionState
 	explorerCollapsed bool
 	explorerMenu      explorerMenuState
@@ -444,6 +445,7 @@ func (d *nativeWindow) create() error {
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
+	d.reclaim.enabled = true
 	applyDWMDecoration(d.hwnd)
 	d.updateWindowShadow()
 	// 预先为初始会话创建 Scintilla 面板。
@@ -1333,6 +1335,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		releaseSDFScratch()
 		d.eventMu.Lock()
 		d.closed = true
+		d.reclaim.stop()
 		d.pending = nil
 		d.eventMu.Unlock()
 		d.closeUIARoot()

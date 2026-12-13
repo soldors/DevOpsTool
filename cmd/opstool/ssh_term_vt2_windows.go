@@ -28,7 +28,9 @@ func sshTermGridInit(sess *sshSession) {
 	sess.grid = termGridNew(rows, cols, sess.sgr)
 	sess.mainGrid = sess.grid
 	sess.altGrid = nil
+	clear(sess.scrollback)
 	sess.scrollback = sess.scrollback[:0]
+	sess.historyStart = 0
 	sess.scrollBack = 0
 	sess.cursorVisible = true
 }
@@ -139,11 +141,16 @@ func sshTermAppendHistory(sess *sshSession, text string) {
 	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
 		return
 	}
-	sess.scrollback = append(sess.scrollback, text)
-	if len(sess.scrollback) > sshTermScrollbackMax {
-		trim := len(sess.scrollback) - sshTermScrollbackMax
-		sess.scrollback = append([]string(nil), sess.scrollback[trim:]...)
+	if len(sess.scrollback) < sshTermScrollbackMax {
+		sess.scrollback = append(sess.scrollback, text)
+		sess.historyStart = 0
+		return
 	}
+	sess.scrollback[sess.historyStart] = text
+	sess.historyStart = (sess.historyStart + 1) % len(sess.scrollback)
+}
+func (sess *sshSession) historyLine(i int) string {
+	return sess.scrollback[(sess.historyStart+i)%len(sess.scrollback)]
 }
 
 // sshTermVTDispatch 处理 CSI 序列（含私有模式）。
@@ -378,8 +385,15 @@ func sshTermSyncLines(sess *sshSession) {
 	if sess == nil || sess.grid == nil {
 		return
 	}
-	out := make([]sshLine, 0, len(sess.scrollback)+sess.grid.rows)
-	for _, text := range sess.scrollback {
+	n := len(sess.scrollback) + sess.grid.rows
+	out := sess.lines[:0]
+	if cap(out) < n {
+		out = make([]sshLine, 0, min(sshTermScrollbackMax+sess.grid.rows, n+n/2))
+	} else if len(sess.lines) > n {
+		clear(sess.lines[n:])
+	}
+	for i := range sess.scrollback {
+		text := sess.historyLine(i)
 		out = append(out, sshLine{text, ""})
 	}
 	for r := 0; r < sess.grid.rows; r++ {
@@ -404,7 +418,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	for i := 0; i < visibleRows; i++ {
 		abs := start + i
 		if abs < len(sess.scrollback) {
-			rows = append(rows, termCellRow{text: sess.scrollback[abs], history: true})
+			rows = append(rows, termCellRow{text: sess.historyLine(abs), history: true})
 			continue
 		}
 		gr := abs - len(sess.scrollback)

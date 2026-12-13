@@ -153,6 +153,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-clear":
 		if sess := s.activeSession(); sess != nil {
+			d.memoryDropped(sess.ring.SQLBytes(), false)
 			sess.ring.Clear()
 			s.selected = 0
 			d.invalidate()

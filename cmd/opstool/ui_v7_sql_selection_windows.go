@@ -64,6 +64,9 @@ func buildExportSnapshot(res *resultSnapshot, v viewState) exportSnapshot {
 		return exportSnapshot{}
 	}
 	order := visibleRowOrder(res, v)
+	if res.raw != nil && res.rows == nil {
+		return exportSnapshot{Columns: res.columns, Order: order, RunID: res.runID, Total: int64(res.rowCount())}
+	}
 	rows := make([]cellRow, len(order))
 	for i, idx := range order {
 		rows[i] = res.rows[idx]

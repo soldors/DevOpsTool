@@ -535,11 +535,17 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 	split := box(area.Left, top.Bottom, area.Right-area.Left, splitH)
 	bottom := box(area.Left, split.Bottom, area.Right-area.Left, area.Bottom-split.Bottom)
 
-	d.paintTracerTable(dc, top)
+	sess := s.activeSession()
+	if sess == nil {
+		return
+	}
+	events := d.tracerEventsInto(sess.frameEvents[:0])
+	defer func() { clear(events); sess.frameEvents = events[:0] }()
+	d.paintTracerTable(dc, top, events)
 	p.fillRect(dc, split, pal.Surface)
 	d.paintSQLSplitterHandle(dc, split, pal, false, s.splitDrag)
 	d.hits.add(split, act("tracer-split", "", 0), "拖动调整上下分栏")
-	d.paintTracerDetails(dc, bottom)
+	d.paintTracerDetails(dc, bottom, events)
 }
 
 // tracerColumns 返回当前引擎的列定义（w=0 表示弹性列）。
@@ -580,11 +586,11 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 }
 
 // paintTracerTable 绘制高密度事件表（虚拟滚动 + 表头排序）。
-func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT) {
+func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
 	sess := s.activeSession()
-	events := d.tracerVisibleEvents()
+
 	cols := d.tracerColumns(sess.engine)
 	headerH := px(30)
 	p.fillRect(dc, r, pal.Surface)
@@ -770,7 +776,7 @@ func itoa64(v int64) string {
 func constrainInt(v int64) int64 { return v }
 
 // paintTracerDetails 绘制下半区详情（4 子页签 + 右侧动作按钮）。
-func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT) {
+func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
 	p.fillRect(dc, r, pal.Surface)
@@ -821,7 +827,7 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT) {
 	}
 
 	body := box(r.Left, head.Bottom, r.Right-r.Left, r.Bottom-head.Bottom)
-	events := d.tracerVisibleEvents()
+
 	switch s.detailTab {
 	case 0:
 		d.paintTracerSQLDetail(dc, body, events)

@@ -112,8 +112,8 @@ func TestLiveWorkbenchPostgreSQL(t *testing.T) {
 	}
 	query := wait(core.EventRun, string(runID), string(core.RunSucceeded)).Payload.(*coreexec.Result)
 	display := liveSnapshot(query.Snapshot)
-	if len(display.rows) != 3 || display.rows[0]["0"] != "1" || display.rows[0]["1"] != "NULL" {
-		t.Fatalf("unexpected displayed values: %+v", display.rows)
+	if display.rowCount() != 3 || display.displayText(0, "0") != "1" || display.displayText(0, "1") != "NULL" || display.rows != nil {
+		t.Fatalf("unexpected displayed values: %+v", display.raw)
 	}
 	order := visibleRowOrder(display, viewState{sortKey: "0", sortAsc: false})
 	path := filepath.Join(dir, "结果.csv")

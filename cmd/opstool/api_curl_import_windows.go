@@ -209,7 +209,7 @@ func (d *nativeWindow) importAPICurl(text string) bool {
 	a.bodyType = draft.BodyType
 	a.authStyle, a.credRef = "none", ""
 	a.viewID++
-	apiClearResponseSession(a)
+	d.dropAPIResponse(a, true)
 	msg := "已导入 cURL 草稿：" + draft.Method + " " + draft.URL
 	if len(draft.Warnings) > 0 {
 		msg += "（" + strings.Join(draft.Warnings, "；") + "）"

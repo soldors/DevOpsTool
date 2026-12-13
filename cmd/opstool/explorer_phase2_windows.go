@@ -211,10 +211,10 @@ func writeSimpleXLSX(path string, res *resultSnapshot, view viewState) error {
 }
 
 func resultCellTextStatic(res *resultSnapshot, idx int, key string) string {
-	if res == nil || idx < 0 || idx >= len(res.rows) {
+	if res == nil || idx < 0 || idx >= res.rowCount() {
 		return ""
 	}
-	return res.rows[idx][key]
+	return res.displayText(idx, key)
 }
 
 var _ = wapi.RECT{}

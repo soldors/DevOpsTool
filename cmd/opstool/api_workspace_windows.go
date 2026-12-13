@@ -3,6 +3,7 @@ package main
 // V41 API 工作台布局/标签/分栏辅助。保持与 SQL 工作台一致的派生与交互边界。
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -377,7 +378,7 @@ func (d *nativeWindow) activateAPITab(index int) {
 		a.viewID++
 		a.resetWorkingFields()
 		a.method = "GET"
-		apiClearResponseSession(a)
+		d.dropAPIResponse(a, true)
 		d.invalidate()
 		return
 	}
@@ -610,15 +611,11 @@ func apiJSONPretty(src string) (string, bool) {
 	if trimmed == "" {
 		return src, false
 	}
-	var v any
-	if err := json.Unmarshal([]byte(trimmed), &v); err != nil {
+	var out bytes.Buffer
+	if err := json.Indent(&out, []byte(trimmed), "", "  "); err != nil {
 		return src, false
 	}
-	out, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return src, false
-	}
-	return string(out), true
+	return out.String(), true
 }
 
 // apiJSONMinify 压缩合法 JSON；非法输入原样返回。
@@ -627,15 +624,11 @@ func apiJSONMinify(src string) (string, bool) {
 	if trimmed == "" {
 		return src, false
 	}
-	var v any
-	if err := json.Unmarshal([]byte(trimmed), &v); err != nil {
+	var out bytes.Buffer
+	if err := json.Compact(&out, []byte(trimmed)); err != nil {
 		return src, false
 	}
-	out, err := json.Marshal(v)
-	if err != nil {
-		return src, false
-	}
-	return string(out), true
+	return out.String(), true
 }
 
 // apiJSONLooksJSON 做轻量判断，避免对纯文本强行高亮。

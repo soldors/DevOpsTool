@@ -96,7 +96,14 @@ func visibleRows(res *resultSnapshot, v viewState) []cellRow {
 	order := visibleRowOrder(res, v)
 	rows := make([]cellRow, len(order))
 	for i, idx := range order {
-		rows[i] = res.rows[idx]
+		if res.rows != nil {
+			rows[i] = res.rows[idx]
+		} else {
+			rows[i] = make(cellRow, len(res.columns))
+			for _, col := range res.columns {
+				rows[i][col.key] = res.displayText(idx, col.key)
+			}
+		}
 	}
 	return rows
 }
@@ -106,12 +113,12 @@ func visibleRowOrder(res *resultSnapshot, v viewState) []int {
 		return nil
 	}
 	filter := strings.ToLower(strings.TrimSpace(v.filter))
-	order := make([]int, 0, len(res.rows))
-	for i, row := range res.rows {
+	order := make([]int, 0, res.rowCount())
+	for i := 0; i < res.rowCount(); i++ {
 		if filter != "" {
 			hit := false
 			for _, col := range res.columns {
-				if strings.Contains(strings.ToLower(row[col.key]), filter) {
+				if strings.Contains(strings.ToLower(res.displayText(i, col.key)), filter) {
 					hit = true
 					break
 				}
@@ -157,7 +164,7 @@ func displayNumericCell(res *resultSnapshot, index int, key string) core.Cell {
 func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, order []int, headerH int32) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	if len(order) == 0 {
-		if len(res.rows) == 0 {
+		if res.rowCount() == 0 {
 			drawEmptyState(dc, p, c, r, "查询返回 0 行", "可以修改查询条件后重新运行。")
 		} else {
 			drawEmptyState(dc, p, c, r, "没有匹配的记录", "更换筛选词后再试。")
@@ -165,7 +172,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		return
 	}
 	rowH := d.preferenceRowHeight(tableRowHeight)
-	indexW := int32(calcRowNumColWidth(len(res.rows), float64(d.dpi)/96))
+	indexW := int32(calcRowNumColWidth(res.rowCount(), float64(d.dpi)/96))
 	bar := px(10)
 	dataLeft := r.Left + indexW
 	dataRight := r.Right - bar
@@ -269,7 +276,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				if s.editTable != nil {
 					d.paintEditRowDecoration(dc, s, i, ci, lineR, cell)
 				}
-				val, isNull := res.rows[row][col.key], res.isNull(row, col.key)
+				val, isNull := cellOriginal(res, row, col.key)
 				if s.gridEdit != nil && s.gridEdit.result == res {
 					if draft, ok := s.gridEdit.changes[gridEditCell{row, ci}]; ok {
 						val, isNull = draft.text, draft.null
@@ -374,8 +381,8 @@ func (d *nativeWindow) resultColumnWidths(dc uintptr, res *resultSnapshot, avail
 	for i, col := range res.columns {
 		w := max(px(110), textWidth(dc, p.tableHead, col.label)+px(44))
 		font := p.resultValueFont(col)
-		for _, row := range res.rows[:min(len(res.rows), resultPageSize)] {
-			value, _, _ := strings.Cut(row[col.key], "\n")
+		for row := 0; row < min(res.rowCount(), resultPageSize); row++ {
+			value, _, _ := strings.Cut(res.displayText(row, col.key), "\n")
 			if col.typ == colNumber {
 				value = formatNumber(value)
 			}

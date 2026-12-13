@@ -204,7 +204,8 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 		inner.Right = detail.Left - px(12)
 	}
 	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page, d.preferenceRowHeight(tableRowHeight))
-	a.page, a.lastCap, a.paintedRows = page, capacity, visible
+	// 仅保存当前页，避免持有完整筛选数组。
+	a.page, a.lastCap, a.paintedRows = page, capacity, slices.Clone(visible)
 	d.paintHistoryTable(dc, table, visible)
 	d.drawHistoryPager(dc, inner, page, pages, "audit-page-prev", "audit-page-next")
 	if a.detailOpen {
@@ -215,6 +216,9 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 
 func (d *nativeWindow) auditRows() []historyEntry {
 	q := strings.ToLower(strings.TrimSpace(d.app.audit.search))
+	if q == "" && d.app.audit.moduleFilter == "全部" {
+		return d.app.history
+	}
 	var out []historyEntry
 	for _, h := range d.app.history {
 		if d.app.audit.moduleFilter != "全部" && d.app.audit.moduleFilter != h.module {
@@ -243,6 +247,9 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 func (d *nativeWindow) assetRowsFiltered() []asset {
 	inv := d.app.inventory
 	q := strings.ToLower(strings.TrimSpace(inv.search))
+	if q == "" && inv.kind == "all" && inv.env == "all" {
+		return d.app.assets
+	}
 	var out []asset
 	for _, a := range d.app.assets {
 		if inv.kind != "all" && kindKey(a.kind) != inv.kind {
@@ -251,8 +258,7 @@ func (d *nativeWindow) assetRowsFiltered() []asset {
 		if inv.env != "all" && envKey(a.env) != inv.env {
 			continue
 		}
-		blob := strings.ToLower(a.name + " " + a.host + " " + a.driver + " " + a.db)
-		if q != "" && !strings.Contains(blob, q) {
+		if q != "" && !strings.Contains(strings.ToLower(a.name+" "+a.host+" "+a.driver+" "+a.db), q) {
 			continue
 		}
 		out = append(out, a)

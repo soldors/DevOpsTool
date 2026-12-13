@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"slices"
 
 	"github.com/twgh/xcgui/wapi"
 	"strings"
@@ -66,25 +67,26 @@ type tracerTemplate struct {
 
 // tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
 type tracerSession struct {
-	id       int
-	assetID  string
-	connName string
-	engine   tracer.Engine
-	mode     tracer.Mode
-	status   tracerRunStatus
-	host     string
-	port     string
-	database string
-	filter   tracer.FilterSpec
-	ring     *tracer.Ring
-	impl     tracerSessionEngine
-	notice   string
-	lastErr  string
-	started  time.Time
-	rate     float64 // 事件/秒（滑动估计）
-	lastTick time.Time
-	lastLen  int64
-	replay   []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
+	id          int
+	assetID     string
+	connName    string
+	engine      tracer.Engine
+	mode        tracer.Mode
+	status      tracerRunStatus
+	host        string
+	port        string
+	database    string
+	filter      tracer.FilterSpec
+	frameEvents []tracer.TraceEvent // 仅 UI 线程借用，绘制结束清空
+	ring        *tracer.Ring
+	impl        tracerSessionEngine
+	notice      string
+	lastErr     string
+	started     time.Time
+	rate        float64 // 事件/秒（滑动估计）
+	lastTick    time.Time
+	lastLen     int64
+	replay      []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -509,7 +511,8 @@ func (d *nativeWindow) tracerCloseTab(index int) {
 		return
 	}
 	d.tracerStop(s.sessions[index])
-	s.sessions = append(s.sessions[:index], s.sessions[index+1:]...)
+	d.memoryDropped(traceDropSize(s.sessions[index]), false)
+	s.sessions = slices.Delete(s.sessions, index, index+1)
 	switch {
 	case len(s.sessions) == 0:
 		s.active = -1
@@ -563,21 +566,30 @@ func (d *nativeWindow) tracerStopAllOnExit() {
 // ---------- 事件视图（过滤 + 排序）----------
 
 // tracerVisibleEvents 返回当前标签经快筛/排序后的事件副本。
-func (d *nativeWindow) tracerVisibleEvents() []tracer.TraceEvent {
+func (d *nativeWindow) tracerVisibleEvents() []tracer.TraceEvent { return d.tracerEventsInto(nil) }
+func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceEvent {
 	sess := d.app.tracer.activeSession()
 	if sess == nil {
 		return nil
 	}
 	s := &d.app.tracer
-	events := sess.ring.Snapshot()
+	var events []tracer.TraceEvent
 	if sess.status == tracerReplay && len(sess.replay) > 0 {
-		events = sess.replay
+		events = append(dst, sess.replay...)
+	} else {
+		events = sess.ring.AppendSnapshot(dst)
 	}
 	f := s.filter
 	if f.SlowMS <= 0 {
 		f.SlowMS = 500
 	}
-	out := tracer.FilterEvents(events, f)
+	out := events[:0]
+	for _, ev := range events {
+		if f.Match(ev) {
+			out = append(out, ev)
+		}
+	}
+	clear(events[len(out):])
 	switch s.sortCol {
 	case 0: // 时间
 		if s.sortDir < 0 {

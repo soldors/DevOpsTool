@@ -5,7 +5,9 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -208,36 +210,80 @@ type apiCodeSeg struct {
 // apiCodeRows 按换行拆分文本，并在 wrap 时按可用宽度折行；
 // 每个显示行都记录其在原文中的起始字节偏移。
 func apiCodeRows(d *nativeWindow, dc uintptr, p nativePainter, r wapi.RECT, text string, wrap bool) []apiCodeRow {
-	px := d.px
-	width := int32(0)
-	if wrap && r.Right-r.Left > px(60) {
-		width = r.Right - r.Left - px(46)
+	var idx apiLineIndex
+	idx.prepare(d, dc, p, r, text, wrap)
+	return idx.window(0, len(idx.starts))
+}
+
+// 响应只缓存行起点，文本切片按可见范围创建。折行宽度、字体或正文改变即失效。
+type apiLineIndex struct {
+	text       string
+	starts     []int
+	width, dpi int32
+	font       uintptr
+}
+
+func (idx *apiLineIndex) prepare(d *nativeWindow, dc uintptr, p nativePainter, r wapi.RECT, text string, wrap bool) {
+	var width int32
+	if wrap && r.Right-r.Left > d.px(60) {
+		width = r.Right - r.Left - d.px(46)
 	}
-	var rows []apiCodeRow
-	emit := func(seg string, start int) {
-		if width <= 0 || textWidth(dc, p.code, seg) <= width {
-			rows = append(rows, apiCodeRow{text: seg, start: start})
-			return
+	if len(idx.starts) > 0 && idx.text == text && idx.width == width && idx.dpi == d.dpi && idx.font == p.code {
+		return
+	}
+	*idx = apiLineIndex{text: text, width: width, dpi: d.dpi, font: p.code, starts: make([]int, 1, strings.Count(text, "\n")+1)}
+	start := 0
+	for start < len(text) {
+		end := strings.IndexByte(text[start:], '\n')
+		if end < 0 {
+			end = len(text)
+		} else {
+			end += start
 		}
-		for len(seg) > 0 {
-			n := 1
-			for n < len(seg) && textWidth(dc, p.code, seg[:n+1]) <= width {
-				n++
+		if width > 0 {
+			for start < end {
+				n := start
+				for n < end {
+					_, size := utf8.DecodeRuneInString(text[n:end])
+					if n > start && textWidth(dc, p.code, text[start:n+size]) > width {
+						break
+					}
+					n += size
+				}
+				if n < end {
+					idx.starts = append(idx.starts, n)
+				}
+				start = n
 			}
-			rows = append(rows, apiCodeRow{text: seg[:n], start: start})
-			seg = seg[n:]
-			start += n
 		}
-	}
-	lineStart := 0
-	for i := 0; i < len(text); i++ {
-		if text[i] == '\n' {
-			emit(text[lineStart:i], lineStart)
-			lineStart = i + 1
+		if end == len(text) {
+			break
 		}
+		start = end + 1
+		idx.starts = append(idx.starts, start)
 	}
-	emit(text[lineStart:], lineStart)
+}
+func (idx *apiLineIndex) window(start, count int) []apiCodeRow {
+	end := min(len(idx.starts), start+count)
+	rows := make([]apiCodeRow, 0, end-start)
+	for i := start; i < end; i++ {
+		lo, hi := idx.starts[i], len(idx.text)
+		if i+1 < len(idx.starts) {
+			hi = idx.starts[i+1]
+			if hi > lo && idx.text[hi-1] == '\n' {
+				hi--
+			}
+		}
+		rows = append(rows, apiCodeRow{text: idx.text[lo:hi], start: lo})
+	}
 	return rows
+}
+func (idx *apiLineIndex) matchRow(a *apiState) int {
+	if a.respFindCurrent < 0 || a.respFindCurrent >= len(a.respFindMatches) {
+		return -1
+	}
+	pos := a.respFindMatches[a.respFindCurrent][0]
+	return sort.Search(len(idx.starts), func(i int) bool { return idx.starts[i] > pos }) - 1
 }
 
 // apiCodeSplitSpan 把一个语法 span 按行内高亮区间切成可绘制片段。
@@ -283,7 +329,7 @@ func apiFindHitColor(pal wsPalette, current bool) uint32 {
 
 // drawAPIJSONCodeRows 绘制已切分好的显示行；rowRanges 给出每行的高亮区间（可为 nil）。
 func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string,
-	rows []apiCodeRow, scroll int, lineNo bool, rowRanges func(start, end int) []apiCodeRange) {
+	rows []apiCodeRow, scroll, base int, lineNo bool, rowRanges func(start, end int) []apiCodeRange) {
 	if r.Right <= r.Left || r.Bottom <= r.Top {
 		return
 	}
@@ -304,7 +350,7 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 	for i := scroll; i < len(rows) && y+lineH <= r.Bottom; i++ {
 		row := rows[i]
 		if lineNo {
-			p.textRight(dc, box(r.Left, y, numW-px(8), lineH), p.status, c.Text3, itoa(i+1))
+			p.textRight(dc, box(r.Left, y, numW-px(8), lineH), p.status, c.Text3, itoa(base+i+1))
 		}
 		var ranges []apiCodeRange
 		if rowRanges != nil {
@@ -337,7 +383,7 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 
 // drawAPIJSONCodeBlock 绘制带行号/换行开关的代码块（无命中高亮）。
 func drawAPIJSONCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int, lineNo, wrap bool) {
-	drawAPIJSONCodeRows(d, dc, p, c, r, text, apiCodeRows(d, dc, p, r, text, wrap), scroll, lineNo, nil)
+	drawAPIJSONCodeRows(d, dc, p, c, r, text, apiCodeRows(d, dc, p, r, text, wrap), scroll, 0, lineNo, nil)
 }
 
 // formatAPIRequestBody 美化当前请求体；非法 JSON 保留原文并提示。

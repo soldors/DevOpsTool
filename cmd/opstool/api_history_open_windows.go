@@ -62,7 +62,7 @@ func (d *nativeWindow) openAPIHistoryDraft(index int) {
 	a.authStyle, a.credRef = "none", ""
 	a.resetWorkingFieldsKeepMethodURL(e.method, e.url)
 	a.viewID++
-	apiClearResponseSession(a)
+	d.dropAPIResponse(a, true)
 	if !envOK {
 		d.setToast("已打开历史草稿：原请求与环境均已删除，仅回填方法与地址")
 	} else {

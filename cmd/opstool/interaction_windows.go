@@ -2141,7 +2141,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.duplicateAPIRequest(a.a, a.b)
 	case "api-response-clear":
 		if d.app.module == moduleAPI && !d.app.api.pending && !d.app.api.authModal {
-			apiClearResponseSession(&d.app.api)
+			d.dropAPIResponse(&d.app.api, true)
 			d.focusAfterPaint = act("api-details", "", 0)
 			d.invalidate()
 		}
@@ -2620,6 +2620,7 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	d.cancelLiveBrowse(removing)
 	d.cancelExplorer(removing)
 	d.releasePane(removing.id)
+	d.memoryDropped(sqlDropSize(removing.result), len(d.app.sessions) == 1)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
 	// 关闭标签（含最后一个进入 0 标签空态）后状态栏立即重算。
 	d.refreshConnectionStatusBar()
@@ -2715,6 +2716,7 @@ func (d *nativeWindow) cycleConnection() {
 	next := sqlAssets[(cur+1)%len(sqlAssets)]
 	s.assetID = next.id
 	s.queryDatabase = ""
+	d.memoryDropped(sqlDropSize(s.result), false)
 	s.result = nil
 	s.status = statusIdle
 	s.view = defaultView()

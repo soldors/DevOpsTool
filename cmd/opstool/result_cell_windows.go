@@ -12,6 +12,7 @@ package main
 // 渲染走可视行，键盘用上下键移动选中行、Ctrl+C 复制选中行原值，无新 SQL 执行。
 
 import (
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -22,35 +23,50 @@ import (
 // nullMarker 是 NULL 在界面与复制文本中的显式标记。
 const nullMarker = "NULL"
 
-// isNull 判断某行某列是否为 NULL。
-func (r *resultSnapshot) isNull(rowIdx int, key string) bool {
-	if r == nil || rowIdx < 0 || rowIdx >= len(r.nulls) {
-		return false
+// 实时查询直接读取原始单元格。演示数据沿用有名称的列键。
+func (r *resultSnapshot) rowCount() int {
+	if r == nil {
+		return 0
 	}
-	return r.nulls[rowIdx][key]
+	if r.raw != nil && r.rows == nil {
+		return len(r.raw.Rows)
+	}
+	return len(r.rows)
 }
-
-// cellText 返回单元格用于显示/排序/导出的文本（NULL 返回空串，供排序/导出口径统一）。
-func cellText(r *resultSnapshot, rowIdx int, key string) string {
-	if r.isNull(rowIdx, key) {
-		return ""
-	}
-	if rowIdx < 0 || rowIdx >= len(r.rows) {
-		return ""
-	}
-	return r.rows[rowIdx][key]
-}
-
-// cellOriginal 返回单元格原值用于“原值查看/复制”：
-// display 为 NULL 时返回 "NULL" 标记，isNull 为 true；空串返回 ""，isNull 为 false。
-func cellOriginal(r *resultSnapshot, rowIdx int, key string) (display string, isNull bool) {
-	if r.isNull(rowIdx, key) {
-		return nullMarker, true
-	}
-	if rowIdx < 0 || rowIdx >= len(r.rows) {
+func cellOriginal(r *resultSnapshot, row int, key string) (string, bool) {
+	if row < 0 || row >= r.rowCount() {
 		return "", false
 	}
-	return r.rows[rowIdx][key], false
+	if r.raw != nil && r.rows == nil {
+		col, err := strconv.Atoi(key)
+		if err != nil || col < 0 || col >= len(r.raw.Rows[row]) {
+			return "", false
+		}
+		c := r.raw.Rows[row][col]
+		if c.Value == nil {
+			return nullMarker, true
+		}
+		return c.Text, false
+	}
+	if row < len(r.nulls) && r.nulls[row][key] {
+		return nullMarker, true
+	}
+	return r.rows[row][key], false
+}
+func (r *resultSnapshot) isNull(row int, key string) bool {
+	_, null := cellOriginal(r, row, key)
+	return null
+}
+func cellText(r *resultSnapshot, row int, key string) string {
+	text, null := cellOriginal(r, row, key)
+	if null {
+		return ""
+	}
+	return text
+}
+func (r *resultSnapshot) displayText(row int, key string) string {
+	text, _ := cellOriginal(r, row, key)
+	return text
 }
 
 // rowOriginal 返回整行原值文本（\t 连接），NULL 用 "NULL" 标记、空串保留为空，二者可区分。

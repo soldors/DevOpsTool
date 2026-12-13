@@ -306,7 +306,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if s.result != nil && e.message != "" {
 			s.result.message = e.message
 		}
-		s.view.selected = -1
+		d.clearResultSelection(s)
 		s.view.page = 1
 		s.view.gridScrollX, s.view.gridScrollY = 0, 0
 		if s.view.gridVBar != nil {
@@ -339,9 +339,9 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 				s.planText = formatPlanSnapshot(s.result.raw)
 				if strings.TrimSpace(s.planText) == "" {
 					var b strings.Builder
-					for _, row := range s.result.rows {
+					for row := 0; row < s.result.rowCount(); row++ {
 						for _, col := range s.result.columns {
-							if v, ok := row[col.key]; ok && strings.TrimSpace(v) != "" {
+							if v := s.result.displayText(row, col.key); strings.TrimSpace(v) != "" {
 								b.WriteString(v)
 								b.WriteByte(10)
 							}

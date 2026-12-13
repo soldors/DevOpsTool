@@ -120,14 +120,25 @@ func (a *apiState) visibleAPIComparison() string {
 	return a.compareLine
 }
 
+// releaseResponseBody 释放正文及其派生引用，保留查找词和比较摘要供重发使用。
+func (a *apiState) releaseResponseBody() {
+	a.response = nil
+	a.sent = false
+	a.respScroll, a.respScrollLimit = 0, 0
+	a.respPretty = false
+	a.respRawBody = ""
+	a.respFindMatches = nil
+	a.respFindDoc = ""
+	a.respFindCurrent = -1
+	a.respFindReveal = false
+}
+
 // apiClearResponseSession 清空当前响应会话（保留请求选择）。
 func apiClearResponseSession(a *apiState) {
 	if a == nil {
 		return
 	}
-	a.response = nil
-	a.sent = false
-	a.respScroll = 0
+	a.releaseResponseBody()
 	a.lastResponse = apiResponseSummary{}
 	a.compareLine = ""
 }

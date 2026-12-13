@@ -3,6 +3,7 @@ package main
 // D63–D74 · -live SSH/SFTP 的 UI 侧事件处理与动作接线。
 
 import (
+	"time"
 	"unicode/utf8"
 
 	"opstool/internal/adapters/ssh"
@@ -15,6 +16,7 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	if sess == nil || sess.gen != generation {
 		return
 	}
+	d.reclaim.lastOutput = time.Now()
 	buf := append(sess.terminalTail, data...)
 	end := 0
 	for end < len(buf) && utf8.FullRune(buf[end:]) {

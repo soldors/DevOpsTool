@@ -705,19 +705,20 @@ type apiVar struct {
 }
 
 type apiResponse struct {
-	status   string
-	code     int
-	body     string
-	size     int
-	elapsed  time.Duration
-	phases   []phase
-	reqID    int
-	truncate bool
-	err      string
-	errKind  string
-	headers  []apiHeader
-	total    int64
-	tls      string
+	lineIndex apiLineIndex
+	status    string
+	code      int
+	body      string
+	size      int
+	elapsed   time.Duration
+	phases    []phase
+	reqID     int
+	truncate  bool
+	err       string
+	errKind   string
+	headers   []apiHeader
+	total     int64
+	tls       string
 	// 断言评估结果（发送后回填）。
 	assertResults []apiAssertResult
 }
@@ -855,14 +856,15 @@ type sshSession struct {
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
 	altGrid        *termGrid // 备用屏网格（非 nil 表示处于备用屏）
 	sgr            termSGR   // 当前 SGR 状态
-	scrollback     []string  // 主屏滚动历史（文本）
-	scrollBack     int       // 历史回看偏移
-	cursorVisible  bool      // ?25h/l（远端 ESC[?25h/l）
-	cursorOn       bool      // 自绘光标闪烁相位（本地）
-	mouseClick     bool      // ?1000h/l
-	mouseDrag      bool      // ?1002h/l
-	mouseSGR       bool      // ?1006h/l
-	mouseReporting bool      // 正在向远端上报鼠标（拖动中）
+	historyStart   int
+	scrollback     []string // 主屏滚动历史（文本）
+	scrollBack     int      // 历史回看偏移
+	cursorVisible  bool     // ?25h/l（远端 ESC[?25h/l）
+	cursorOn       bool     // 自绘光标闪烁相位（本地）
+	mouseClick     bool     // ?1000h/l
+	mouseDrag      bool     // ?1002h/l
+	mouseSGR       bool     // ?1006h/l
+	mouseReporting bool     // 正在向远端上报鼠标（拖动中）
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc

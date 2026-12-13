@@ -1050,8 +1050,8 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		p.roundRect(dc, bodyR, px(radiusControl), pal.Surface)
 		p.roundFrame(dc, bodyR, px(radiusControl), pal.Border, 1)
 		codeR := inset(bodyR, px(10), px(8))
-		rows := apiCodeRows(d, dc, p, codeR, resp.body, api.respWrap)
-		lines := len(rows)
+		resp.lineIndex.prepare(d, dc, p, codeR, resp.body, api.respWrap)
+		lines := len(resp.lineIndex.starts)
 		visible := max(1, int((bodyR.Bottom-bodyR.Top-px(16))/px(18)))
 		// 文档变了（重新发送/格式化/压缩）就重算匹配，避免高亮落在旧偏移上。
 		if apiFindText(api) != api.respFindDoc {
@@ -1060,7 +1060,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		api.respScrollLimit = max(0, lines-visible)
 		if api.respFindReveal {
 			api.respFindReveal = false
-			api.respScroll = apiFindScrollFor(api.respScroll, apiFindRevealRow(api, rows), visible)
+			api.respScroll = apiFindScrollFor(api.respScroll, resp.lineIndex.matchRow(api), visible)
 		}
 		if api.respScroll > api.respScrollLimit {
 			api.respScroll = api.respScrollLimit
@@ -1068,7 +1068,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		if api.respScroll < 0 {
 			api.respScroll = 0
 		}
-		drawAPIJSONCodeRows(d, dc, p, c, codeR, resp.body, rows, api.respScroll, api.respLineNo,
+		drawAPIJSONCodeRows(d, dc, p, c, codeR, resp.body, resp.lineIndex.window(api.respScroll, visible+1), 0, api.respScroll, api.respLineNo,
 			func(start, end int) []apiCodeRange { return apiFindRowRanges(api, start, end) })
 		if api.respScrollLimit > 0 {
 			track := box(bodyR.Right-px(8), bodyR.Top+px(4), px(6), bodyR.Bottom-bodyR.Top-px(8))
@@ -1157,7 +1157,7 @@ func (d *nativeWindow) paintAPIResponseFooter(dc uintptr, r wapi.RECT, resp *api
 	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, pal.Border)
 	left := "就绪 · 暂无响应"
 	if resp != nil && resp.err == "" {
-		left = fmt.Sprintf("%s · %d 行 · %s", resp.status, len(splitLines(resp.body)), formatBytesI(resp.bodyBytes()))
+		left = fmt.Sprintf("%s · %d 行 · %s", resp.status, 1+strings.Count(resp.body, "\n"), formatBytesI(resp.bodyBytes()))
 		if resp.truncate {
 			left += " · 已截断"
 		}
@@ -1319,18 +1319,7 @@ func drawCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r
 
 // splitLines 按换行拆分文本。
 func splitLines(s string) []string {
-	out := []string{}
-	cur := ""
-	for _, ch := range s {
-		if ch == '\n' {
-			out = append(out, cur)
-			cur = ""
-			continue
-		}
-		cur += string(ch)
-	}
-	out = append(out, cur)
-	return out
+	return strings.Split(s, "\n")
 }
 
 // apiVarKeys 提取文本中引用的变量键（去重，保序）。

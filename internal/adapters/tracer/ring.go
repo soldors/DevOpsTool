@@ -8,6 +8,7 @@ const DefaultRingCapacity = 10000
 // Ring 是线程安全的固定容量事件环，超限淘汰最旧记录。
 type Ring struct {
 	mu    sync.RWMutex
+	start int // 最旧事件的下标，未填满时为 0
 	items []TraceEvent
 	cap   int
 	total int64 // 累计写入数（含已淘汰），用于状态栏「已捕获 N 条」
@@ -28,29 +29,48 @@ func (r *Ring) Append(events ...TraceEvent) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.items = append(r.items, events...)
 	r.total += int64(len(events))
-	if over := len(r.items) - r.cap; over > 0 {
-		// 复制到新底层数组，避免切片反复 append 造成的旧数组驻留。
-		kept := make([]TraceEvent, r.cap)
-		copy(kept, r.items[over:])
-		r.items = kept
+	if len(events) >= r.cap {
+		r.items = append(r.items[:0], events[len(events)-r.cap:]...)
+		r.start = 0
+		return
+	}
+	n := min(len(events), r.cap-len(r.items))
+	r.items = append(r.items, events[:n]...)
+	for _, ev := range events[n:] {
+		r.items[r.start] = ev
+		r.start = (r.start + 1) % r.cap
 	}
 }
 
-// Snapshot 返回当前事件的浅拷贝（调用方不得修改元素内部 map/slice）。
-func (r *Ring) Snapshot() []TraceEvent {
+// Snapshot 按时间顺序返回独立切片。
+func (r *Ring) Snapshot() []TraceEvent { return r.AppendSnapshot(nil) }
+
+// AppendSnapshot 允许绘制线程复用自己的切片，不暴露写入端的数组。
+func (r *Ring) AppendSnapshot(dst []TraceEvent) []TraceEvent {
 	if r == nil {
-		return nil
+		return dst
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	out := make([]TraceEvent, len(r.items))
-	copy(out, r.items)
-	return out
+	dst = append(dst, r.items[r.start:]...)
+	return append(dst, r.items[:r.start]...)
 }
 
-// Len 返回当前保留条数。
+// SQLBytes estimates retained SQL text without allocating an event snapshot.
+func (r *Ring) SQLBytes() uint64 {
+	if r == nil {
+		return 0
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var n uint64
+	for i := range r.items {
+		n += uint64(len(r.items[i].SQL))
+	}
+	return n
+}
+
 func (r *Ring) Len() int {
 	if r == nil {
 		return 0
@@ -77,7 +97,9 @@ func (r *Ring) Clear() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	clear(r.items)
 	r.items = r.items[:0]
+	r.start = 0
 	r.total = 0
 }
 

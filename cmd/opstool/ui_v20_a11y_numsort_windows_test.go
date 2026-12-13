@@ -47,6 +47,7 @@ func TestResultGridSortPreservesDecimalPrecision(t *testing.T) {
 		},
 	})
 	demo := *result
+	demo.rows = visibleRows(result, viewState{})
 	demo.raw = nil
 	demo.nulls = []map[string]bool{nil, nil, nil, {"0": true, "1": true}}
 	for _, tc := range []struct {

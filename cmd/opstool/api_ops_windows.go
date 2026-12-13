@@ -234,7 +234,7 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.loadWorkingDraft(reqID)
 				a.respTab = 0
 				a.viewID++
-				apiClearResponseSession(a)
+				d.dropAPIResponse(a, true)
 				a.purgeDrafts()
 				d.apiEnsureOpenTab(collID, reqID)
 				d.invalidate()
@@ -251,7 +251,7 @@ func (d *nativeWindow) selectEmptyAPICollection(index int) {
 	}
 	a.rememberAPIDraft()
 	a.viewID++
-	apiClearResponseSession(a)
+	d.dropAPIResponse(a, true)
 	a.activeColl, a.activeReq = index, -1
 	a.resetWorkingFields()
 	d.invalidate()
@@ -423,11 +423,7 @@ func (d *nativeWindow) sendAPI() {
 	a.sendViewID = a.viewID
 	a.sendAsserts = d.freezeAssertionsForSend()
 	a.pending = true
-	a.sent = false
-	a.response = nil
-	a.respScroll = 0
-	a.respPretty = false
-	a.respRawBody = ""
+	d.dropAPIResponse(a, false)
 	// -live：交 apicfg/httpsvc；Demo：mockService
 	if d.live != nil && a.liveMode {
 		d.sendLiveAPI(sendID, snap)
