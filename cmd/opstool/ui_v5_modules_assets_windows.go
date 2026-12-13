@@ -156,7 +156,7 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		edit := box(more.Left-px(6)-px(58), cardR.Bottom-px(34), px(58), px(26))
 		open := box(edit.Left-px(6)-px(84), cardR.Bottom-px(34), px(84), px(26))
 		d.toolbarAction(dc, edit, "编辑", true, d.hoverIn(edit))
-		d.hits.addFocus(edit, act2("asset-edit", e.id, ""), "编辑")
+		d.hits.addFocus(edit, act2("asset-detail", e.id, ""), "编辑")
 		openLabel := "打开查询"
 		if e.kind == invKindSSH {
 			openLabel = "打开终端"
@@ -164,15 +164,14 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 			openLabel = "打开集合"
 		}
 		d.toolbarAction(dc, open, openLabel, true, d.hoverIn(open))
-		d.hits.addFocus(open, act2("asset-open", e.kind+":"+e.id, ""), openLabel)
+		d.hits.addFocus(open, act2("asset-open", e.id, ""), openLabel)
 		if d.hoverIn(cardR) || sel {
 			p.roundRect(dc, more, px(radiusControl), c.Hover)
 			for k := int32(-1); k <= 1; k++ {
 				aaCircleFill(dc, more.Left+px(12)+k*px(4), (more.Top+more.Bottom)/2, px(1), c.Muted)
 			}
-			d.hits.add(more, act2("asset-more", e.kind+":"+e.id, ""), e.name+" 更多")
+			d.hits.add(more, act2("asset-more", e.id, ""), e.name+" 更多")
 		}
-		d.hits.add(cardR, act2("asset-select", e.kind+":"+e.id, ""), e.name)
 	}
 }
 func (d *nativeWindow) assetCardsRect(r wapi.RECT) wapi.RECT {
