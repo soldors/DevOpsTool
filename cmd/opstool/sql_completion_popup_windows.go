@@ -378,7 +378,8 @@ func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg u
 	case sqltext.CompletionColumn:
 		return blendColor(pal.Surface, themeCompletionColumn, 0.10), themeCompletionColumn
 	case sqltext.CompletionTable:
-		return blendColor(pal.Surface, themeSQLServerBadge, 0.10), themeSQLServerBadge
+		// 表标签跟随主题强调色（与连接徽标一致），不再使用写死的品牌色。
+		return blendColor(pal.Surface, pal.Accent, 0.10), pal.Accent
 	case sqltext.CompletionFunction, sqltext.CompletionProcedure:
 		return blendColor(pal.Surface, themeWarningMark, 0.10), themeWarningMark
 	case sqltext.CompletionKeyword:

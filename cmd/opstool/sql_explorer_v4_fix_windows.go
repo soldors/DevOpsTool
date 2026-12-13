@@ -324,10 +324,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		// （此前按第一行中线对齐，导致徽标贴顶、底部悬空）。
 		chev, _ := d.v4ConnRowGeometry(rowR)
 		v4Chevron(dc, chev, row.open, pal.Text3)
-		label, _, _ := v4DriverStyle(row.driver)
-		if row.driver == "DB" {
-			label = "DB"
-		}
+		label := v4DriverLabel(row.driver)
 		// 徽标底色跟随主题强调色（与 SSH 主机徽标一致）。
 		badgeColor := d.driverBadgeFill()
 		// 在线/健康状态点改到徽标右下角（外圈用当前行底色镂空），

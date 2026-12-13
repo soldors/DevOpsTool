@@ -103,13 +103,13 @@ func TestV4PaletteTokens(t *testing.T) {
 	}
 }
 
-// TestV4DriverBadges 驱动徽章标签与配色。
+// TestV4DriverBadges 驱动徽章标签（配色统一由 driverBadgeFill 跟随主题）。
 func TestV4DriverBadges(t *testing.T) {
 	cases := map[string]string{
-		"PostgreSQL": "PG", "MySQL": "MY", "SQL Server": "MS", "Oracle": "OR", "Redis": "RD",
+		"PostgreSQL": "PG", "MySQL": "MY", "SQL Server": "MS", "Oracle": "OR", "Redis": "RD", "DB": "DB",
 	}
 	for driver, want := range cases {
-		if got, _, _ := v4DriverStyle(driver); got != want {
+		if got := v4DriverLabel(driver); got != want {
 			t.Fatalf("%s => %s want %s", driver, got, want)
 		}
 	}
