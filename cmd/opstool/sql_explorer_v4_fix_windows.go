@@ -201,6 +201,20 @@ func v4ColumnIcon(dc uintptr, r wapi.RECT, color uint32) {
 }
 
 // v4PaintRowFixed 按统一中线绘制一行：通栏背景、左缘竖条、居中图标与文本、精确状态灯。
+// v4ConnRowGeometry 返回连接行内箭头与驱动徽标的矩形。
+//
+// 二者与右侧双行文本块共用「整行垂直中线」，且徽标尺寸与 SSH 主机徽标同源
+// （sidebarBadgeRect / BadgeSize / RadiusControl），避免贴顶或底部悬空。
+// 绘制与几何单测共用本函数，保证断言针对生产代码。
+func (d *nativeWindow) v4ConnRowGeometry(rowR wapi.RECT) (chev, badge wapi.RECT) {
+	px := d.px
+	midY := rowR.Top + (rowR.Bottom-rowR.Top)/2
+	chevSize := px(14)
+	chev = box(rowR.Left+px(8), midY-chevSize/2, chevSize, chevSize)
+	badge = d.sidebarBadgeRect(rowR, chev.Right+px(7))
+	return chev, badge
+}
+
 func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row, s *session, pal v4Palette, scrollX int32) {
 	p, px := d.painter, d.px
 	rowR := box(viewport.Left, row.y, viewport.Right-viewport.Left, row.h)
@@ -306,43 +320,39 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		}
 		aaFillRoundRect(dc, p, rowR, px(7), fill)
 		// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
-		// 双行连接节点：箭头与驱动徽章对齐第一行（名称）中线，而不是整行中线。
-		line1Center := rowR.Top + px(6) + px(9)
-		chev := box(rowR.Left+px(8), line1Center-px(14)/2, px(14), px(14))
+		// 双行连接节点：箭头、驱动徽标与双行文本块整体按「整行垂直中线」对齐
+		// （此前按第一行中线对齐，导致徽标贴顶、底部悬空）。
+		chev, _ := d.v4ConnRowGeometry(rowR)
 		v4Chevron(dc, chev, row.open, pal.Text3)
-		badgeSize := px(BadgeSize)
-		badge := box(chev.Right+px(7), line1Center-badgeSize/2, badgeSize, badgeSize)
-		v4DriverBadge(d, dc, badge, row.driver)
-		nameX := badge.Right + px(7) - scrollX
-		firstLine := box(nameX, rowR.Top+px(6), rowR.Right-nameX-px(60), px(18))
-		// 状态灯横坐标：以实际渲染宽度为基准，且不越过延迟胶囊。
-		nameW := textWidth(dc, p.table, row.label)
-		maxNameW := firstLine.Right - nameX
-		if maxNameW < 0 {
-			maxNameW = 0
+		label, badgeColor, _ := v4DriverStyle(row.driver)
+		if row.driver == "DB" {
+			label, badgeColor = "DB", d.activeTheme().Accent
 		}
-		shownW := min(nameW, maxNameW)
+		// 在线/健康状态点改到徽标右下角（外圈用当前行底色镂空），
+		// 连接名右侧不再绘制内联圆点。
+		dotColor := uint32(0)
+		dotOn := false
 		if row.health.ok || row.health.bad {
-			// 直径约 5px：半径取 (5+1)/2=3（96 DPI 下 6px，含抗锯齿边缘视觉约 5px）。
-			dotR := max(2, (px(5)+1)/2)
-			haloR := max(dotR+2, px(5))
-			dotCX := nameX + shownW + px(6)
-			dotColor := pal.Green
+			dotOn = true
+			dotColor = pal.Green
 			if row.health.bad {
 				dotColor = pal.Red
 			} else if row.health.ms > 500 {
 				dotColor = pal.Orange
 			}
-			dotCY := rowR.Top + px(6) + px(9)
-			aaCircleFill(dc, dotCX, dotCY, haloR, blendColor(fill, dotColor, 0.25))
-			aaCircleFill(dc, dotCX, dotCY, dotR, dotColor)
 		}
+		badge := d.paintSidebarBadge(dc, rowR, chev.Right+px(7), label, badgeColor, fill, dotColor, dotOn)
+		nameX := badge.Right + px(7) - scrollX
+		// 双行文本块（名称 18 + 地址 14）整体垂直居中。
+		blockH := px(18) + px(14)
+		blockTop := midY - blockH/2
+		firstLine := box(nameX, blockTop, rowR.Right-nameX-px(60), px(18))
 		d.v4TextLeft(dc, firstLine, p.table, pal.Text, row.label)
 		host := row.host
 		if row.port != "" {
 			host += ":" + row.port
 		}
-		p.textLeft(dc, box(nameX, rowR.Top+px(24), rowR.Right-nameX-px(60), px(14)), p.status, pal.Text3, host)
+		p.textLeft(dc, box(nameX, blockTop+px(18), rowR.Right-nameX-px(60), px(14)), p.status, pal.Text3, host)
 		latency := "—"
 		if row.health.ms > 0 {
 			latency = fmtIntMs(row.health.ms)

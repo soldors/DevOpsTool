@@ -160,28 +160,30 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		}
 		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), rowH)
 		selected := s.hostSel == i
-		if selected || d.hoverIn(row) {
-			fill := d.painter.col().Hover
-			if selected {
-				fill = pal.AccentSoft
-			}
-			aaFillRoundRect(dc, p, row, px(8), fill)
+		// 行的实际底色：常态透明、悬停浅底、选中强调浅底；也是状态点镂空描边取色来源。
+		rowFill := pal.Surface
+		if selected {
+			rowFill = pal.AccentSoft
+			aaFillRoundRect(dc, p, row, px(8), rowFill)
+		} else if d.hoverIn(row) {
+			rowFill = d.painter.col().Hover
+			aaFillRoundRect(dc, p, row, px(8), rowFill)
 		}
-		badge := box(row.Left+px(8), row.Top+(rowH-px(24))/2, px(24), px(24))
-		fill := pal.Accent
+		badgeFill := pal.Accent
 		if t.engine == tracer.EngineOracle {
-			fill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
+			badgeFill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
 		}
-		aaFillRoundRect(dc, p, badge, px(6), fill)
-		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, t.engine.Badge())
-		// 在线/暂停状态点（徽标右下角）。
+		// 徽标与在线/暂停状态点走公共入口（与 SSH / SQL 同源同尺寸）。
+		dotColor, dotOn := uint32(0), false
 		if running, paused := d.tracerTargetState(t.assetID); running || paused {
-			dotColor := d.painter.col().Success
+			dotOn = true
+			dotColor = d.painter.col().Success
 			if paused && !running {
 				dotColor = d.painter.col().Warning
 			}
-			p.dot(dc, badge.Right-px(1), badge.Bottom-px(1), px(3), dotColor)
 		}
+		badge := d.paintSidebarBadge(dc, row, row.Left+px(8), t.engine.Badge(), badgeFill,
+			rowFill, dotColor, dotOn)
 		textX := badge.Right + px(10)
 		textR := row.Right - px(34) - textX
 		p.textLeft(dc, box(textX, row.Top+px(9), textR, px(18)), p.bodyStrong, pal.Text, t.name)
