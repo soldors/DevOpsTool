@@ -1060,6 +1060,7 @@ type traceState struct {
 }
 
 type inventoryState struct {
+	selID       string // 当前选中的资产条目 id（kind:id 拆除后的 id）
 	search      string
 	kind        string
 	env         string

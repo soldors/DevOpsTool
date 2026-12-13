@@ -1877,29 +1877,34 @@ func (d *nativeWindow) dispatch(a action) {
 	case "audit-copy-summary":
 		d.auditCopySummary()
 	case "asset-new":
-		d.openConnectionDialog()
-	case "asset-detail":
-		if d.live != nil {
-			d.editLiveConnection(a.a)
-			return
-		}
-		d.app.assetSelection = a.a
-		d.app.inventory.detailsOpen = true
+		// 按当前左侧分类拉起对应的新建流程（不再是永远只弹数据库连接）。
+		d.inventoryNewForKind()
+	case "inv-refresh":
+		d.reloadLiveAssets()
+		d.setToast("资产已刷新")
 		d.invalidate()
+	case "asset-edit":
+		d.inventoryEdit(a.a)
+	case "asset-open":
+		if e, ok := d.inventoryEntryForID(a.a); ok {
+			d.inventoryOpen(e)
+		}
+	case "asset-more":
+		if e, ok := d.inventoryEntryForID(a.a); ok {
+			d.openInventoryMenu(e)
+		}
+	case "asset-delete":
+		if e, ok := d.inventoryEntryForID(a.a); ok {
+			d.inventoryDelete(e)
+		}
+	case "asset-detail":
+		d.inventoryEdit(a.a)
 	case "asset-detail-close":
 		d.app.inventory.detailsOpen = false
 		d.invalidate()
-	case "asset-open":
-		if ast := d.app.assetFor(a.a); ast != nil {
-			if ast.kind == moduleSQL {
-				d.switchModule(moduleSQL)
-				d.openSessionFor(ast.id)
-			} else {
-				d.switchModule(ast.kind)
-			}
-		}
 	case "asset-select":
-		d.app.assetSelection = a.a
+		d.app.inventory.selID = d.inventoryEntryID(a.a)
+		d.app.assetSelection = d.inventoryEntryID(a.a)
 		d.invalidate()
 	case "trace-threshold":
 		d.cycleTraceThreshold()
