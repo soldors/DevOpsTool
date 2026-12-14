@@ -20,7 +20,7 @@ func (e *workspaceInUseError) Error() string {
 // The first byte serializes the admission check. Every admitted instance keeps
 // a shared lock on the second byte until shutdown, including isolated instances.
 func claimWorkspaceGroup(dir string, allowMultiple bool) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(dir, ".opstool-instances"), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := openWorkspaceGroup(dir, os.O_CREATE)
 	if err != nil {
 		return nil, err
 	}
@@ -109,4 +109,44 @@ func (d *nativeWindow) workbenchWindowTitle() string {
 		return fmt.Sprintf("%s · 独立工作区 %d", windowTitle, d.workspaceInstance)
 	}
 	return windowTitle
+}
+
+func openWorkspaceGroup(dir string, flags int) (*os.File, error) {
+	return os.OpenFile(filepath.Join(dir, ".opstool-instances"), flags|os.O_RDWR, 0600)
+}
+
+// Check the actual path without acquiring an existing instance's lock or
+// touching its records. Exercise live startup and locking in a fresh child.
+func checkWorkspaceStartup(dir string) (err error) {
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, openErr := openWorkspaceGroup(dir, 0)
+	if openErr == nil {
+		if err = f.Close(); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(openErr) {
+		return openErr
+	}
+	probe, err := os.MkdirTemp(dir, ".startup-check-")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cleanupErr := os.RemoveAll(probe); err == nil {
+			err = cleanupErr
+		}
+	}()
+	d := &nativeWindow{}
+	lease, err := d.initStartupWorkspace(probe, false)
+	if err != nil {
+		return err
+	}
+	defer lease.Close()
+	defer d.live.close()
+	if d.sshLive != nil {
+		defer d.sshLive.close()
+	}
+	return nil
 }

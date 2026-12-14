@@ -32,7 +32,20 @@ func main() {
 	keyboardProbe := flag.Bool("keyboardprobe", false, "无障碍回归：遍历各模块检查焦点链与可读标签后退出")
 	uiaExperimental := flag.Bool("uia-experimental", false, "实验性 UIA 导航与 SQL 控件（默认关闭）")
 	uiaProbe := flag.Bool("uia-probe", false, "检查本机 UIAutomationCore 入口并退出")
+	workspaceCheck := flag.Bool("workspace-check", false, "验证默认工作区访问及隔离启动，不打开窗口")
 	flag.Parse()
+	if *workspaceCheck {
+		dir, err := defaultWorkspaceDir()
+		if err == nil {
+			err = checkWorkspaceStartup(dir)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println("PASS workspace access and isolated live startup")
+		return
+	}
 	if *showVersion {
 		fmt.Println(appVersionLabel)
 		return
@@ -90,15 +103,11 @@ func run(opts startOptions) error {
 		defer cleanup()
 	}
 	if !opts.verificationMode() && opts.dataDir == "" {
-		dir := os.Getenv("LOCALAPPDATA")
-		if dir == "" {
-			var err error
-			dir, err = os.UserConfigDir()
-			if err != nil {
-				return err
-			}
+		dir, err := defaultWorkspaceDir()
+		if err != nil {
+			return err
 		}
-		opts.dataDir = filepath.Join(dir, "OpsTool", "workbench")
+		opts.dataDir = dir
 	}
 	switch opts.render {
 	case "gdi", "auto":
@@ -113,4 +122,16 @@ func run(opts startOptions) error {
 	default:
 		return fmt.Errorf("未知渲染模式 %q，请使用 auto、d2d 或 gdi", opts.render)
 	}
+}
+
+func defaultWorkspaceDir() (string, error) {
+	dir := os.Getenv("LOCALAPPDATA")
+	if dir == "" {
+		var err error
+		dir, err = os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+	}
+	return filepath.Join(dir, "OpsTool", "workbench"), nil
 }

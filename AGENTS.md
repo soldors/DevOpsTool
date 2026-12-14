@@ -42,19 +42,26 @@ go test -v -count=1 -run TestUISpecGate ./cmd/opstool
 go vet ./...
 go test -count=1 ./internal/...
 go test -count=1 ./cmd/opstool
-.\scripts\build.ps1 -Arch all
+.\scripts\build.ps1 -Arch all -Release
 ```
 
-在两种架构下分别执行以下冒烟检查，核对退出码均为 0。
+### Windows 正式交付
 
-```powershell
-.\dist\OpsTool-Demo-x64.exe -smoke -render gdi
-.\dist\OpsTool-Demo-x64.exe -smoke -module ssh
-.\dist\OpsTool-Demo-x86.exe -smoke -render gdi
-.\dist\OpsTool-Demo-x86.exe -smoke -module ssh
-```
+1. 从已提交、干净的本地 main 运行上面的正式构建命令。每次新建独立目录
+   `%LOCALAPPDATA%\OpsTool\releases\<提交短码>-<时间戳>`。开发构建仍写入 `dist`。
+   正式交付禁止使用 `-SkipGate`。
+2. 编译前检查输出目录，编译后逐个检查 EXE 的 Windows 强制完整性标签。
+   低于中等完整性或无法读取安全信息时停止。不得降低数据目录权限、删除实例锁、
+   要求管理员启动或关闭安全软件。相同 SHA256 不代表完整性标签相同。
+3. 保持当前用户的 Windows 默认 `TEMP`、`TMP` 和 `LOCALAPPDATA`。双架构均运行
+   `-smoke -render gdi` 及 SSH、API、资产模块冒烟。禁止临时重定向目录使检查通过。
+4. 双架构均执行 `-workspace-check`，以无截断读写方式打开默认工作区已有实例文件，
+   在默认工作区内创建临时子目录，执行真实初始化、加锁、关闭和清理。不抢占已有实例，
+   不改写用户的业务记录。此项独立于使用模拟数据的 `-smoke`。
+5. 只有检查全部通过且生成 `REVISION.txt` 和 `SHA256SUMS.txt` 后才可交付。
+   失败时保留上一版可用产物，修正原因后重新构建。
 
-构建默认运行 UI 门禁。`-SkipGate` 仅用于紧急调试。使用以下命令启用推送前门禁。
+使用以下命令启用推送前门禁。
 
 ```sh
 git config core.hooksPath .githooks
