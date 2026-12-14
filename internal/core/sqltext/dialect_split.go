@@ -11,6 +11,8 @@ import (
 func SplitSQLStatements(script, dialect string) []Statement {
 	d := strings.ToLower(strings.TrimSpace(dialect))
 	switch d {
+	case "mssql", "sqlserver", "tsql":
+		return SplitAllDialect(script, DialectTSQL)
 	case "oracle", "ora":
 		return splitOracleStatements(script)
 	case "mysql", "mariadb":

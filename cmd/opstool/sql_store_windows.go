@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/sqlstore"
 )
@@ -237,8 +236,7 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	case statusFailed:
 		status = sqlstore.HistoryError
 		lower := strings.ToLower(errMsg)
-		if (e.diagnostic != nil && e.diagnostic.ErrorKind == core.ErrPermission) ||
-			strings.Contains(errMsg, "只读") || strings.Contains(lower, "read-only") || strings.Contains(lower, "readonly") {
+		if strings.Contains(errMsg, "只读") || strings.Contains(lower, "read-only") || strings.Contains(lower, "readonly") {
 			status = sqlstore.HistoryBlockedRO
 		}
 	case statusTimeout:
@@ -263,7 +261,7 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	if status != sqlstore.HistorySuccess && errMsg == "" {
 		switch status {
 		case sqlstore.HistoryBlockedRO:
-			errMsg = "数据库拒绝本次只读操作"
+			errMsg = "只读保护已拦截本次操作"
 		case sqlstore.HistoryCanceled:
 			errMsg = "查询已手动取消"
 		default:

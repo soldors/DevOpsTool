@@ -43,6 +43,9 @@ func (s *Service) diagnostic(active *activeRun, stage DiagnosticStage, rows int,
 	if err != nil {
 		diag.ErrorKind = err.Kind
 		diag.Message = diagnosticMessage(err.Kind)
+		if errors.Is(err, core.ErrReadOnlyProtection) {
+			diag.Message = "应用只读保护已拦截本次操作"
+		}
 		var serverError interface {
 			SQLErrorNumber() int32
 			SQLErrorLineNo() int32
@@ -63,7 +66,7 @@ func diagnosticMessage(kind core.ErrorKind) string {
 	case core.ErrAuth:
 		return "数据库认证失败"
 	case core.ErrPermission:
-		return "数据库拒绝本次只读操作"
+		return "数据库拒绝本次操作，请检查账号权限"
 	case core.ErrInvalid:
 		return "执行请求或 SQL 无效"
 	case core.ErrCanceled:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func TestHexPreviewTruncatesLongValues(t *testing.T) {
 
 func TestRunQueryReadOnlyAndProgress(t *testing.T) {
 	target := core.Target{Driver: core.DriverMSSQL, Host: "query-fixture.invalid", Port: 1433,
-		Database: "demo", ConnectUser: "reader"}
+		Database: "demo", ConnectUser: "reader", ReadOnly: true}
 	connector := &previewConnector{columns: []string{"id", "label"}, types: []string{"bigint", "nvarchar"},
 		values: [][]driver.Value{{int64(1), "alpha"}, {int64(2), "中文"}}}
 	db := sql.OpenDB(connector)
@@ -104,16 +105,29 @@ func TestRunQueryReadOnlyAndProgress(t *testing.T) {
 
 func TestRunQueryRejectsWritesBeforeConnecting(t *testing.T) {
 	adapter := New()
-	target := core.Target{Driver: core.DriverMSSQL, Host: "write-fixture.invalid", Port: 1433, Database: "demo"}
+	target := core.Target{Driver: core.DriverMSSQL, Host: "write-fixture.invalid", Port: 1433, Database: "demo", ReadOnly: true}
 	for _, query := range []string{
 		"INSERT INTO [dbo].[fixture] ([id]) VALUES (1)",
 		"UPDATE [dbo].[fixture] SET [id] = 2",
 		"DELETE FROM [dbo].[fixture]",
 		"CREATE TABLE [dbo].[forbidden] ([id] int)",
 	} {
-		if _, err := adapter.RunQuery(context.Background(), target, nil, query, 10); !core.IsKind(err, core.ErrPermission) {
+		if _, err := adapter.RunQuery(context.Background(), target, nil, query, 10); !core.IsKind(err, core.ErrPermission) || !errors.Is(err, core.ErrReadOnlyProtection) {
 			t.Fatalf("write query %q was not rejected: %v", query, err)
 		}
+	}
+}
+
+func TestWritableQueryDoesNotReplayAfterLostResponse(t *testing.T) {
+	connector := &previewConnector{queryErrors: []error{errors.New("tcp connection lost after submission")}}
+	installPoolOpener(t, func(string) (*sql.DB, error) { return sql.OpenDB(connector), nil })
+	target := poolTarget("no-replay")
+	const update = "UPDATE [dbo].[fixture] SET [id] = [id] + 1"
+	if _, err := New().RunQuery(context.Background(), target, nil, update, 10); !core.IsKind(err, core.ErrAddress) {
+		t.Fatalf("write must return the original connection error: %v", err)
+	}
+	if len(connector.queries) != 1 || connector.queries[0] != update {
+		t.Fatalf("writable query was not submitted exactly once: %q", connector.queries)
 	}
 }
 

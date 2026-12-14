@@ -283,22 +283,24 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 	return target, true
 }
 
-func (d *nativeWindow) submitLiveQuery(s *session, sql string) { d.submitLiveProcedure(s, sql, nil) }
+func (d *nativeWindow) submitLiveQuery(s *session, sql string) bool {
+	return d.submitLiveSQL(s, sql, nil, nil)
+}
 
 func (d *nativeWindow) submitLiveProcedure(s *session, sql string, procedure *browse.ProcedureAction) {
 	d.submitLiveSQL(s, sql, procedure, nil)
 }
 
-func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.ProcedureAction, action *browse.ObjectAction) {
+func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.ProcedureAction, action *browse.ObjectAction) bool {
 	if edit := s.gridEdit; edit != nil && (edit.committing || len(edit.changes) > 0) {
 		d.setToast("请先提交或放弃表格修改，再执行新的查询")
-		return
+		return false
 	}
 	target, ok := d.liveSQLTarget(s)
 	if !ok {
 		d.clearExecutionRange(s)
 		d.setToast("请先选择已保存的数据库连接")
-		return
+		return false
 	}
 	req := d.liveQueryRequest(s, target, sql)
 	req.Procedure, req.ObjectAction = procedure, action
@@ -306,9 +308,10 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 	if err != nil {
 		d.clearExecutionRange(s)
 		d.setToast(err.Error())
-		return
+		return false
 	}
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
+	s.planRunID = ""
 	s.running = true
 	d.clearResultSelection(s)
 	d.memoryDropped(sqlDropSize(s.result), false)
@@ -327,6 +330,7 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 		d.syncResultPaneLayout(s)
 	}
 	d.invalidate()
+	return true
 }
 
 func runStatus(state string) status {
@@ -428,13 +432,16 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 		if ev.Err != nil {
 			e.message = ev.Err.Error() // 含操作/分类/真实服务器文案，便于定位
 		}
+
 		if core.RunState(ev.State).Terminal() {
 			e.kind = evtResult
+			owner := d.sessionByID(sessionID)
+
 			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
 				e.result = liveSnapshot(data.Snapshot)
 				limit := d.app.settings.MaxRows
-				if s := d.sessionByID(sessionID); s != nil && s.editTable != nil {
-					limit = d.editTableRowLimit(s)
+				if owner != nil && owner.editTable != nil {
+					limit = d.editTableRowLimit(owner)
 				}
 				normalizeResultLimit(e.result, limit)
 				e.diagnostic = data.Diagnostic
@@ -443,9 +450,6 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			}
 		}
 		d.onRunEvent(e)
-		if e.kind == evtResult {
-			d.advanceScriptBatch(e.sessionID, e.status, e.message)
-		}
 	case core.EventConnectTest:
 		d.onLiveConnectionTest(ev)
 	case core.EventBrowse:

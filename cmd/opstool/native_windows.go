@@ -122,10 +122,18 @@ type nativeWindow struct {
 	hasPaintedFocusView   bool
 	focusMemory           map[focusView]action
 
-	hwnd               uintptr
-	dpi                int32
-	baseDPI            int32
-	settingsDlg        settingsModalState
+	hwnd        uintptr
+	dpi         int32
+	baseDPI     int32
+	settingsDlg settingsModalState
+	// 新建表设计器：当前页几何与正在编辑的单元格（供输入命中与原生 EDIT 覆盖使用）。
+	ctPage             ctPageLayout
+	ctActiveCell       string
+	ctEdit             ctEditOverlay
+	ctTypeMenu         ctTypeMenu
+	ctPicker           ctPicker
+	ctCopySourceTable  string
+	ctEditBody         bool
 	sshPreferenceFont  uintptr
 	thread             uint32
 	instance           uintptr
@@ -568,6 +576,10 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
+	// 离开设计页前提交正在编辑的单元格，避免输入丢失。
+	if d.ctEdit.hwnd != 0 && d.app.sessions[index] != d.app.currentSession() {
+		d.ctCommitEdit(true)
+	}
 	// 切换标签时请求下一次重绘把该标签完整滚入视口。
 	d.tabRevealPending = true
 	if index != d.app.active {
@@ -595,6 +607,18 @@ func (d *nativeWindow) activateSession(index int) {
 	// 标签切换/新建后，左下角状态栏立即跟随新标签的执行上下文。
 	d.refreshConnectionStatusBar()
 	if d.hwnd == 0 || d.app.module != moduleSQL {
+		return
+	}
+
+	if s.ct != nil {
+		// 设计页没有 Scintilla 面板：隐藏其它面板并重绘即可。
+		for _, other := range d.app.sessions {
+			if pane, ok := d.panes[other.id]; ok {
+				pane.Hide()
+			}
+		}
+		d.relayout()
+		d.invalidate()
 		return
 	}
 	recreated := d.panes[s.id] == nil
@@ -641,6 +665,15 @@ func (d *nativeWindow) relayout() {
 		return
 	}
 	l := d.layoutNow(rect)
+	if d.app.module == moduleSQL && d.ctActive() {
+		// 设计页占用编辑器区域：隐藏所有 Scintilla 面板，避免盖住自绘内容。
+		for _, pane := range d.panes {
+			pane.Hide()
+		}
+		d.syncFindBarWindow(l)
+		d.invalidate()
+		return
+	}
 	if d.app.module == moduleSQL {
 		pane, ok := d.panes[d.sessionID()]
 		if et := d.activeEditTable(); et != nil && et.binding.SQLCollapsed {

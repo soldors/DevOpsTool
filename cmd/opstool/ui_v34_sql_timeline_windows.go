@@ -95,7 +95,7 @@ func v34FrozenTarget(d *nativeWindow, s *session) string {
 	if s.runID != "" {
 		text += " · RunID " + shortRunID(s.runID)
 	}
-	if a.readOnly {
+	if d.executionTargetReadOnly(s, a.readOnly) {
 		text += " · 只读"
 	}
 	if a.env == envProd {
@@ -135,8 +135,10 @@ func v34ErrorSummary(s *session) (string, string) {
 		kind, hint = "连接失败", "检查网络与目标主机后重试"
 	case strings.Contains(lower, "authenticat"), strings.Contains(lower, "password"):
 		kind, hint = "认证失败", "核对凭据后重试"
-	case strings.Contains(lower, "permission"), strings.Contains(lower, "denied"):
-		kind, hint = "权限不足", "改用只读目标或申请授权"
+	case strings.Contains(msg, "应用只读保护已拦截"):
+		kind, hint = "只读保护拦截", "检查当前连接的只读策略"
+	case strings.Contains(lower, "permission"), strings.Contains(lower, "denied"), strings.Contains(msg, "账号权限"):
+		kind, hint = "权限不足", "核对账号在目标库的权限"
 	case strings.Contains(lower, "syntax"), strings.Contains(lower, "syntax error"):
 		kind, hint = "SQL 语法错误", "定位高亮处修改后重试"
 	case strings.Contains(lower, "timeout"), strings.Contains(lower, "timed out"):

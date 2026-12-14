@@ -39,6 +39,11 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
 	d.idePaneFill(dc, editorCard, pal, false)
 	d.paintSessionBar(dc, l)
+	if s := d.app.currentSession(); s != nil && s.ct != nil {
+		d.ctPaintPage(dc, s, wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Bottom, Right: l.sessionBar.Right, Bottom: l.statusBar.Top})
+		d.paintSQLExplorerSplitter(dc, l)
+		return
+	}
 	if s := d.app.currentSession(); s != nil && s.editTable != nil {
 		// 「编辑数据」标签：顶部用紧凑操作条替代常规 SQL 工具栏/目标条。
 		d.paintEditTableBar(dc, l, s)
@@ -1326,7 +1331,11 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.code, c.Success)
 			}
 			if s.result.truncated {
-				line(fmt.Sprintf("已达预览上限，已保留前 %d 行；请使用 TOP / LIMIT 或 WHERE 条件缩小范围", s.result.eivedRows), p.code, c.Warning)
+				notice := s.result.message
+				if notice == "" {
+					notice = fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows)
+				}
+				line(notice, p.code, c.Warning)
 			}
 		}
 	case statusFailed:

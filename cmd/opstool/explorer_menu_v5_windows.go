@@ -1027,7 +1027,8 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.promptCreateDatabase(s, n)
 		return
 	case "create-table":
-		d.promptCreateTable(s, n)
+		// 新建表设计器：数据库节点与「表」分类都进入同一个设计页。
+		d.ctOpenDesigner(n)
 		return
 	case "create-view":
 		d.createObjectTemplate(s, n, "view")

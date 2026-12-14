@@ -268,7 +268,9 @@ func (d *nativeWindow) explainCurrent() {
 	}
 	// 立刻切到「执行计划」页签并展示加载态，避免"点击无反应"的静默体验。
 	s.planText = "正在生成执行计划…"
-	s.planPending = true
+	s.planSequence++
+	planID := fmt.Sprintf("plan-%d", s.planSequence)
+	s.planRunID = planID
 	s.view.resultTab = resultTabPlan
 	d.revealResultPane(s)
 	d.invalidate()
@@ -281,10 +283,10 @@ func (d *nativeWindow) explainCurrent() {
 			snap, err := d.live.queries.ExplainWithTimeout(d.live.ctx, target, text, timeout)
 			d.postToUI(func() {
 				cur := d.sessionByID(sessionID)
-				if cur == nil {
+				if cur == nil || cur.planRunID != planID {
 					return
 				}
-				cur.planPending = false
+				cur.planRunID = ""
 				if err != nil {
 					cur.planText = "执行计划失败\n\n" + err.Error()
 					cur.view.resultTab = resultTabPlan
@@ -307,7 +309,7 @@ func (d *nativeWindow) explainCurrent() {
 		return
 	}
 	// 未绑定在线连接：明确告知，绝静默吞点击。
-	s.planPending = false
+	s.planRunID = ""
 	s.planText = "解释计划需要已连接的数据库。\n请先在工具栏选择在线连接后重试。"
 	s.view.resultTab = resultTabPlan
 	d.setToast("解释计划需要已连接的数据库，请先绑定在线连接")

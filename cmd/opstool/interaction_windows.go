@@ -340,6 +340,21 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	if d.ctActive() && !d.modal.open && d.popup == 0 {
+		x, y := msgX(lParam), msgY(lParam)
+		if d.ctTypeMenu.open {
+			idx := d.ctTypeMenuHitAt(x, y)
+			if idx >= 0 {
+				d.ctSetFieldType(d.ctSession(), d.ctTypeMenu.source, d.ctTypeMenu.items[idx])
+			}
+			d.ctTypeMenu = ctTypeMenu{}
+			d.invalidate()
+			return
+		}
+		if d.ctHandleMouseDown(x, y) {
+			return
+		}
+	}
 	d.finishGridCellInput(true)
 	d.endExplorerScrollDrag(true)
 	d.explorerScrollPressed = false
@@ -704,6 +719,12 @@ func (d *nativeWindow) endSplitDrag() {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	d.clearExplorerTooltip()
+	if d.ctActive() && !d.modal.open && d.popup == 0 {
+		delta := int32(int16(uint16(wParam >> 16)))
+		if d.ctHandleWheel(delta) {
+			return
+		}
+	}
 	if s := d.app.currentSession(); s != nil && s.editTable != nil {
 		d.finishGridCellInput(true)
 	}
@@ -814,6 +835,12 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	if d.ctActive() && !d.modal.open && d.popup == 0 {
+		if d.ctHandleKey(wParam) {
+			return true
+		}
+		return false
+	}
 	if d.explorerMenuKey(wParam) {
 		return true
 	}
@@ -2594,7 +2621,11 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 		}
 	}
 	if d.sessionDirty(s) {
-		d.beginDirtyClose(s)
+		if dirtyCloseHook != nil {
+			dirtyCloseHook(d, s)
+		} else {
+			d.beginDirtyClose(s)
+		}
 		return
 	}
 	d.removeQuerySession(index)

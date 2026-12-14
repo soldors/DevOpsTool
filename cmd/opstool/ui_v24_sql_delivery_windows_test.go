@@ -13,6 +13,7 @@ import (
 	"opstool/internal/core"
 	"opstool/internal/core/assets"
 	coreexec "opstool/internal/core/exec"
+	"opstool/internal/core/sqltext"
 	"opstool/internal/editor"
 	"opstool/internal/sqlstore"
 )
@@ -23,8 +24,13 @@ func (a d24RecordingQueryAdapter) Resolve(context.Context, core.CredentialRef) (
 	return nil, nil
 }
 
-func (a d24RecordingQueryAdapter) RunQuery(_ context.Context, _ core.Target, _ core.Secrets, sql string, _ int) (*core.ResultSnapshot, error) {
+func (a d24RecordingQueryAdapter) RunQuery(_ context.Context, target core.Target, _ core.Secrets, sql string, _ int) (*core.ResultSnapshot, error) {
 	a.sql <- sql
+	if target.ReadOnly {
+		if err := sqltext.ValidateReadOnly(sql); err != nil {
+			return nil, core.NewError(core.ErrPermission, "test.query", err.Error(), err)
+		}
+	}
 	return &core.ResultSnapshot{}, nil
 }
 
@@ -38,7 +44,7 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	}
 	asset := assets.Record{
 		ID: "editor-test", Name: "Editor test", Environment: core.EnvTesting,
-		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, CredentialRef: "fixture", ReadOnly: true,
+		Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433, CredentialRef: "fixture", ReadOnly: true,
 	}
 	if err := a.Save(asset); err != nil {
 		t.Fatal(err)
@@ -52,7 +58,7 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 		}
 	}))
 	queries := coreexec.NewService(events, adapter)
-	queries.RegisterRunner(core.DriverPostgres, adapter)
+	queries.RegisterRunner(core.DriverMSSQL, adapter)
 	t.Cleanup(queries.Close)
 	d.live = &liveWorkbench{ctx: context.Background(), assets: a, queries: queries}
 
@@ -60,8 +66,9 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	first.assetID, second.assetID = string(asset.ID), string(asset.ID)
 	const firstSQL = "SELECT '中文😀;订单' AS 结果"
 	const secondSQL = "SELECT '第二会话' AS 结果"
+	const unselected = "\n\nUPDATE example SET value = 1"
 	prefix := "SELECT 1;\n" + strings.Repeat("-- 长草稿及带分号的注释;\n", 85)
-	first.text, second.text = prefix+firstSQL+";", secondSQL+";"
+	first.text, second.text = prefix+firstSQL+unselected, secondSQL+";"
 
 	checkRun := func(s *session, want, previous string) string {
 		t.Helper()
@@ -94,11 +101,21 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	if got := pane.GetText(); len(got) < 2048 || got != wantDraft {
 		t.Fatalf("read-back has %d bytes, want %d", len(got), len(wantDraft))
 	}
-	pane.SetSelection(len(prefix), len(wantDraft)-1)
+	pane.SetSelection(len(prefix)+len(firstSQL), len(prefix))
 	wapi.SendMessageW(pane.Hwnd(), wmKeyDown, vkF5Key, 0)
 	firstID := checkRun(first, firstSQL, "")
 	if first.text != wantDraft {
 		t.Fatal("execution replaced the editor draft with the selected statement")
+	}
+	pane.SetSelection(len(prefix)+len(firstSQL), len(wantDraft))
+	d.runCurrent()
+	if first.runID != "" || !strings.Contains(d.app.toast, "已拦截写入") {
+		t.Fatal("a selected UPDATE was not blocked by read-only policy")
+	}
+	pane.SetSelection(len(prefix)+len(firstSQL), len(prefix)+len(firstSQL)+2)
+	d.runCurrent()
+	if first.runID != "" || !strings.Contains(d.app.toast, "SQL 为空") {
+		t.Fatal("selecting only whitespace ran SQL outside the selection")
 	}
 
 	d.activateSession(1)
@@ -125,5 +142,28 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	history := d.historyStore.Entries()
 	if len(history) != 1 || history[0].SQL != batchSQL || history[0].Status != sqlstore.HistorySuccess {
 		t.Fatalf("executed script batch missing from history: %+v", history)
+	}
+
+	const selected = "SELECT 51;\nSELECT 52"
+	const draft = selected + unselected
+	secondPane.SetText(draft)
+	secondPane.SetSelection(0, len(selected))
+	d.runCurrent()
+	for _, want := range []string{"SELECT 51", "SELECT 52"} {
+		if second.runID == "" {
+			t.Fatalf("selected batch did not submit %q", want)
+		}
+		select {
+		case event := <-terminal:
+			if sent := <-adapter.sql; sent != want || event.ID != second.runID || event.State != string(core.RunSucceeded) {
+				t.Fatalf("batch sent %q with state %q, want %q succeeded", sent, event.State, want)
+			}
+			d.onLiveEvent(event)
+		case <-time.After(3 * time.Second):
+			t.Fatalf("selected batch did not complete %q", want)
+		}
+	}
+	if second.runID != "" || second.batchRun != nil || second.text != draft || secondPane.GetText() != draft {
+		t.Fatal("selected batch did not finish cleanly or modified the document")
 	}
 }

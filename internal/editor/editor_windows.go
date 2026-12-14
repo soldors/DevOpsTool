@@ -56,22 +56,18 @@ const (
 	sciSetExtraAscent         = 2525
 	sciStyleSetItalic         = 2054
 	sciSetExtraDescent        = 2527
-	sciSetSelBack             = 2068
-	sciSetSelFore             = 2067
-	sciSetSelAlpha            = 2478
 
-	// Scintilla 5 元素索引与 Alpha 常量。
-	scElementSelectionText           = 0
-	scElementSelectionBack           = 1
-	scElementSelectionAdditionalText = 2
-	scElementSelectionAdditionalBack = 3
-	scElementSelectionInactiveText   = 6
-	scElementSelectionInactiveBack   = 7
-	scAlphaNoAlpha                   = 256
+	scElementSelectionBackground     = 11
+	scElementInactiveSelectionColour = 17
+	sciSetIndicatorCurrent           = 2500
 	sciIndicatorFillRange            = 2504
 	sciIndicatorClearRange           = 2505
+	findIndicator                    = 8
+	executionIndicator               = 9
+	indicStraightBox                 = 8
 	sciIndicSetStyle                 = 2080
 	sciIndicSetFore                  = 2082
+	sciIndicSetUnder                 = 2510
 	sciIndicSetAlpha                 = 2523
 	sciIndicSetOutlineAlpha          = 2558
 	sciSetCaretFore                  = 2069
@@ -235,7 +231,6 @@ type Pane struct {
 	braceCache                                    bool
 	dark                                          bool
 	execStart, execEnd                            int
-	accentCaret, accentSelBack                    uint32
 	findRanges                                    [][2]int
 	fontFace                                      string
 	fontSize                                      int32
@@ -350,7 +345,6 @@ func toColorRef(v uint32) uintptr {
 
 // SetAccent applies the active theme accent to caret and selection.
 func (p *Pane) SetAccent(caret, selBack uint32) {
-	p.accentCaret, p.accentSelBack = caret, selBack
 	p.send(sciSetCaretFore, toColorRef(caret), 0)
 	if selBack == 0 {
 		if p.dark {
@@ -358,20 +352,21 @@ func (p *Pane) SetAccent(caret, selBack uint32) {
 		} else {
 			selBack = 0xDBEAFE
 		}
-		p.accentSelBack = selBack
 	}
-	p.send(sciSetSelBack, 1, toColorRef(selBack))
-	// 保留语法高亮前景字色（不清空选区文字色）。
-	p.send(sciSetSelFore, 0, 0)
-	// SC_ALPHA_NOALPHA(256)：聚焦选区必须完全不透明且清晰可辨。
-	p.send(sciSetSelAlpha, scAlphaNoAlpha, 0)
-	// 元素色：1 = 选区底色（必须带非零高 8 位 Alpha），7 = 失焦选区底色。
-	p.send(sciSetElementColour, scElementSelectionBack, 0xFF000000|uintptr(toColorRef(selBack)))
-	inactive := uint32(0x9AA3B2)
-	if p.dark {
-		inactive = 0x3A465C
+	// Keep syntax colors. The unfocused selection stays visible when the
+	// toolbar or results take focus, with a smaller tint than the active one.
+	p.send(sciSetElementColour, scElementSelectionBackground, 0xFF000000|toColorRef(mixEditorColor(selBack, caret, 23)))
+	p.send(sciSetElementColour, scElementInactiveSelectionColour, 0xFF000000|toColorRef(mixEditorColor(selBack, caret, 7)))
+	p.send(sciIndicSetFore, executionIndicator, toColorRef(caret))
+}
+
+func mixEditorColor(base, tint, percent uint32) uint32 {
+	var color uint32
+	for _, shift := range []uint{16, 8, 0} {
+		a, b := base>>shift&0xff, tint>>shift&0xff
+		color |= ((a*(100-percent) + b*percent + 50) / 100) << shift
 	}
-	p.send(sciSetElementColour, scElementSelectionInactiveBack, 0xFF000000|uintptr(toColorRef(inactive)))
+	return color
 }
 
 // SetExecutionRange marks the statement currently being executed.
@@ -381,16 +376,18 @@ func (p *Pane) SetExecutionRange(start, end int) {
 		return
 	}
 	p.execStart, p.execEnd = start, end
-	p.send(sciIndicSetStyle, 9, 8)
-	p.send(sciIndicSetFore, 9, toColorRef(p.accentCaret))
-	p.send(sciIndicSetAlpha, 9, 32)
-	p.send(sciIndicSetOutlineAlpha, 9, 48)
+	p.send(sciIndicSetStyle, executionIndicator, indicStraightBox)
+	p.send(sciIndicSetUnder, executionIndicator, 1)
+	p.send(sciIndicSetAlpha, executionIndicator, 24)
+	p.send(sciIndicSetOutlineAlpha, executionIndicator, 96)
+	p.send(sciSetIndicatorCurrent, executionIndicator, 0)
 	p.send(sciIndicatorFillRange, uintptr(start), uintptr(end-start))
 }
 
 // ClearExecutionRange clears the execution indicator.
 func (p *Pane) ClearExecutionRange() {
 	if p.execEnd > p.execStart {
+		p.send(sciSetIndicatorCurrent, executionIndicator, 0)
 		p.send(sciIndicatorClearRange, uintptr(p.execStart), uintptr(p.execEnd-p.execStart))
 	}
 	p.execStart, p.execEnd = 0, 0
@@ -404,10 +401,11 @@ func (p *Pane) SetFindRanges(ranges [][]int) {
 			p.findRanges = append(p.findRanges, [2]int{r[0], r[1]})
 		}
 	}
-	p.send(sciIndicSetStyle, 8, 8)
-	p.send(sciIndicSetFore, 8, toColorRef(0xEAB308))
-	p.send(sciIndicSetAlpha, 8, 36)
-	p.send(sciIndicSetOutlineAlpha, 8, 72)
+	p.send(sciIndicSetStyle, findIndicator, indicStraightBox)
+	p.send(sciIndicSetFore, findIndicator, toColorRef(0xEAB308))
+	p.send(sciIndicSetAlpha, findIndicator, 36)
+	p.send(sciIndicSetOutlineAlpha, findIndicator, 72)
+	p.send(sciSetIndicatorCurrent, findIndicator, 0)
 	for _, r := range p.findRanges {
 		if r[1] > r[0] {
 			p.send(sciIndicatorFillRange, uintptr(r[0]), uintptr(r[1]-r[0]))
@@ -417,6 +415,9 @@ func (p *Pane) SetFindRanges(ranges [][]int) {
 
 // ClearFindRanges clears all find indicators.
 func (p *Pane) ClearFindRanges() {
+	if len(p.findRanges) != 0 {
+		p.send(sciSetIndicatorCurrent, findIndicator, 0)
+	}
 	for _, r := range p.findRanges {
 		if r[1] > r[0] {
 			p.send(sciIndicatorClearRange, uintptr(r[0]), uintptr(r[1]-r[0]))
@@ -435,13 +436,13 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetPhasesDraw, 1, 0) // SC_PHASES_TWO
 	// 正文与注释等前景/背景。
 	var (
-		fg, bg, caret, selBack, selFore, lineBack          uint32
+		fg, bg, caret, selBack, lineBack                   uint32
 		lineFg, lineBg, comment, number, keyword, strColor uint32
 		functionColor, operatorColor                       uint32
 	)
 	if dark {
 		fg, bg = 0xD5DBE5, 0x12171E
-		caret, selBack, selFore = 0x7C78F8, 0x222643, 0xE4E9F1
+		caret, selBack = 0x7C78F8, 0x222643
 		lineBack = 0x1C2330
 		lineFg, lineBg = 0x556070, 0x141920
 		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
@@ -449,7 +450,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		operatorColor = 0x89DDFF
 	} else {
 		fg, bg = 0x383A42, 0xFFFFFF
-		caret, selBack, selFore = 0x4F46E5, 0xEDEEFF, 0x383A42
+		caret, selBack = 0x4F46E5, 0xEDEEFF
 		lineBack = 0xF6F8FC
 		lineFg, lineBg = 0x9AA3B2, 0xF8F9FB
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
@@ -503,25 +504,11 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
-	p.send(sciSetCaretFore, uintptr(rgb(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
-	p.send(sciSetSelBack, 1, uintptr(rgb(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
-	p.send(sciSetSelFore, 1, uintptr(rgb(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
+	p.SetAccent(caret, selBack)
 	p.send(sciSetCaretLineBack, uintptr(rgb(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
 	p.send(sciSetCaretLineVisibleAlways, 1, 0)
 	p.send(sciSetCaretWidth, 2, 0)
-	// Scintilla 5 元素色（SCI_SETELEMENTCOLOUR）索引：0=选区文字 1=选区底色
-	// 2=附加选区文字 3=附加选区底色 7=失焦选区底色。
-	// 注意：绝不能用 0/1 去设"编辑器默认前景/背景"——那会把选区底色刷成
-	// 背景色，导致聚焦时选中文本完全看不到底色（失焦反而可见）。
-	// 默认前景/背景统一走 STYLE_DEFAULT + STYLECLEARALL（见上方 448-452 行）。
-	selBackOpaque := uintptr(rgb(byte(selBack>>16), byte(selBack>>8), byte(selBack))) | 0xFF000000
-	inactiveInk := uintptr(rgb(0x9A, 0xA3, 0xB2)) | 0xFF000000
-	if dark {
-		inactiveInk = uintptr(rgb(0x3A, 0x46, 0x5C)) | 0xFF000000
-	}
-	p.send(sciSetElementColour, scElementSelectionBack, selBackOpaque)
-	p.send(sciSetElementColour, scElementSelectionInactiveBack, inactiveInk)
 	for style, color := range map[uintptr]uint32{
 		1:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),

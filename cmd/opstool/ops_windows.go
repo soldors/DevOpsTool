@@ -21,6 +21,7 @@ import (
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/export"
+
 	"opstool/internal/core/sqltext"
 	"opstool/internal/editor"
 )
@@ -124,9 +125,19 @@ func (d *nativeWindow) runCurrent() {
 	}
 	hadFullSelection := pane != nil && start == 0 && end == len(sqlText)
 	dialect := d.executionDialect(s)
+	var statement sqltext.Statement
+	var ok bool
 	if start >= 0 && start < end && end <= len(sqlText) {
 		statements := sqltext.SplitSQLStatements(sqlText[start:end], dialect)
-		if len(statements) > 1 {
+		switch len(statements) {
+		case 0:
+		case 1:
+			// The selection is an independent script. Keep its byte offsets
+			// relative to the document for the execution highlight.
+			statement, ok = statements[0], true
+			statement.Start += start
+			statement.End += start
+		default:
 			if dialect == "mssql" || dialect == "oracle" {
 				formatDialect := sqltext.FormatSQLServer
 				if dialect == "oracle" {
@@ -142,11 +153,12 @@ func (d *nativeWindow) runCurrent() {
 			if pane != nil {
 				pane.SetSelection(start, end)
 			}
-			d.beginScriptBatchStrict(s, sqltext.StatementTexts(statements), sqlText[start:end], true, "多语句")
+			d.beginScriptBatchStrict(s, sqltext.StatementTexts(statements), sqlText, true, "多语句")
 			return
 		}
+	} else {
+		statement, ok = sqltext.LocateSQLStatement(sqlText, start, dialect)
 	}
-	statement, ok := sqltext.LocateSQLStatementRange(sqlText, start, end, dialect)
 	if !ok {
 		d.setToast("SQL 为空，无法运行。")
 		d.invalidate()
@@ -169,8 +181,7 @@ func (d *nativeWindow) runCurrent() {
 	}
 	d.beginSQLHistory(s, sqlText)
 	if d.live != nil {
-		d.submitLiveQuery(s, sqlText)
-		if s.runID == "" {
+		if !d.submitLiveQuery(s, sqlText) {
 			s.runSQL, s.runStartedAt = "", time.Time{}
 		}
 		return
@@ -285,6 +296,10 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if d.app.currentSession() == s {
 			d.closeContextMenu()
 		}
+		isPlan := s.planRunID != "" && s.planRunID == e.runID
+		if isPlan {
+			s.planRunID = ""
+		}
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic
@@ -317,7 +332,11 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		switch {
 		case e.status == statusDone && s.result != nil && s.result.truncated:
-			d.setToast(fmt.Sprintf("已达单次显示上限（%d 行），建议增加 TOP 或 WHERE 条件", s.result.eivedRows))
+			if s.result.message != "" {
+				d.setToast(s.result.message)
+			} else {
+				d.setToast(fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows))
+			}
 		case e.status == statusDone && s.result != nil:
 			d.setToast(fmt.Sprintf("查询完成 · %d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()))
 		case e.status == statusCanceled:
@@ -335,7 +354,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		// 记录耗时趋势；执行计划查询则把结果转入「执行计划」视图。
 		if s.result != nil && e.status == statusDone {
 			recordQueryDuration(s, s.result.elapsed.Milliseconds())
-			if s.planPending {
+			if isPlan {
 				s.planText = formatPlanSnapshot(s.result.raw)
 				if strings.TrimSpace(s.planText) == "" {
 					var b strings.Builder
@@ -349,7 +368,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 					}
 					s.planText = b.String()
 				}
-				s.planPending = false
+
 				s.view.resultTab = 2
 			}
 		}
@@ -360,6 +379,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			d.removeQuerySession(index)
 			return
 		}
+		d.advanceScriptBatch(e.sessionID, e.status, e.message)
 	}
 	if d.app.module == moduleSQL {
 		d.syncResultPaneLayout(s)

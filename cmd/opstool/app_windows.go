@@ -217,7 +217,8 @@ func defaultView() viewState { return viewState{page: 1, selected: -1} }
 type session struct {
 	durations     []int64
 	planText      string
-	planPending   bool
+	planRunID     string
+	planSequence  uint64
 	ctxSchema     string
 	savedHash     [32]byte
 	savedEmpty    bool
@@ -253,7 +254,9 @@ type session struct {
 	procedureSource    *procedureSourceState
 	objectSource       *objectSourceState
 	// editTable 非空表示本标签是「编辑数据」页（不可变绑定 + 只读降级状态）。
-	editTable     *editTableState
+	editTable *editTableState
+	// ct 非空表示本标签是「新建表设计器」页（独立草稿，关闭时按未保存处理）。
+	ct            *ctDraft
 	runRoutineKey string
 
 	// 本次执行待落盘的历史快照：只在终态事件写入，避免把“已提交”误记为成功。

@@ -42,7 +42,9 @@ func (d *nativeWindow) openSqlFile(n *explorerNode) {
 		ns.savedHash = sessionTextHash(script)
 		ns.dirty = false
 		d.startScriptBatch(ns, batches, script, stopOnError, filepath.Base(path))
-		d.setToast(fmt.Sprintf("已开始执行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
+		if ns.batchRun != nil {
+			d.setToast(fmt.Sprintf("已开始执行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
+		}
 	})
 	if d.modal.open {
 		d.modal.altLabel = "仅载入编辑器"

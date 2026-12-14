@@ -507,7 +507,7 @@ func TestRunCurrentPrefersLiveQueryService(t *testing.T) {
 		t.Skip(err)
 	}
 	src := string(raw)
-	liveIdx := strings.Index(src, "if d.live != nil {\n\t\td.submitLiveQuery(s, sqlText)")
+	liveIdx := strings.Index(src, "if d.live != nil {\n\t\tif !d.submitLiveQuery(s, sqlText) {")
 	mockIdx := strings.Index(src, "svc := d.runService()")
 	if liveIdx < 0 {
 		t.Fatal("runCurrent must dispatch to submitLiveQuery when live workbench is wired")

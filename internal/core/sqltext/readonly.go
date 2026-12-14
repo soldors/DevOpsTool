@@ -14,41 +14,36 @@ var readOnlyWriteKeywords = []string{
 	"INTO", // SELECT ... INTO 会建表
 }
 
-// StripSQLNoise 去除注释、字符串字面量与独立行 GO 分隔符，返回用于校验的代码文本。
+// StripSQLNoise 去除 T-SQL 的注释、引用内容和独立行 GO 分隔符。
 func StripSQLNoise(script string) string {
+	code, _ := stripSQLNoise(script)
+	return code
+}
+
+func stripSQLNoise(script string) (code string, closedBracket bool) {
+	closedBracket = true
 	var b strings.Builder
-	rs := []rune(script)
-	for i := 0; i < len(rs); i++ {
-		c := rs[i]
+	for i := 0; i < len(script); {
+		c := script[i]
 		switch {
-		case c == '-' && i+1 < len(rs) && rs[i+1] == '-':
-			for i < len(rs) && rs[i] != '\n' {
-				i++
-			}
+		case c == '-' && i+1 < len(script) && script[i+1] == '-':
+			i = skipLineComment(script, i)
 			b.WriteByte('\n')
-		case c == '/' && i+1 < len(rs) && rs[i+1] == '*':
-			i += 2
-			for i+1 < len(rs) && !(rs[i] == '*' && rs[i+1] == '/') {
-				i++
-			}
-			i++
+		case c == '/' && i+1 < len(script) && script[i+1] == '*':
+			i, _ = skipBlockComment(script, i)
 			b.WriteByte(' ')
-		case c == '\'' || c == '"':
-			quote := c
-			i++
-			for i < len(rs) {
-				if rs[i] == quote {
-					if i+1 < len(rs) && rs[i+1] == quote {
-						i += 2
-						continue
-					}
-					break
-				}
-				i++
-			}
+		case c == '\'':
+			i, _ = skipString(script, i, false)
+			b.WriteString("''")
+		case c == '"':
+			i, _ = skipQuotedIdent(script, i)
+			b.WriteString("''")
+		case c == '[':
+			i, closedBracket = skipBracketIdent(script, i)
 			b.WriteString("''")
 		default:
-			b.WriteRune(c)
+			b.WriteByte(c)
+			i++
 		}
 	}
 	// 移除独立行的 GO 批处理分隔符。
@@ -60,12 +55,15 @@ func StripSQLNoise(script string) string {
 		}
 		out = append(out, line)
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(out, "\n"), closedBracket
 }
 
-// ValidateReadOnly 校验 SQL 是否只读；返回中文错误信息。
+// ValidateReadOnly 校验 SQL Server 的文本查询是否只读，返回中文错误信息。
 func ValidateReadOnly(script string) error {
-	code := StripSQLNoise(script)
+	code, closedBracket := stripSQLNoise(script)
+	if !closedBracket {
+		return fmt.Errorf("只读保护：方括号标识符未闭合")
+	}
 	// 去掉末尾分号后按分号切分，要求恰好一条语句。
 	trimmed := strings.TrimSpace(code)
 	trimmed = strings.TrimRight(trimmed, ";")
@@ -73,6 +71,9 @@ func ValidateReadOnly(script string) error {
 		return fmt.Errorf("SQL 为空，无法执行")
 	}
 	parts := splitStatements(trimmed)
+	if len(parts) == 0 {
+		return fmt.Errorf("SQL 为空，无法执行")
+	}
 	if len(parts) > 1 {
 		return fmt.Errorf("只读保护：一次只能执行一条语句")
 	}

@@ -83,6 +83,7 @@ func TestPoolKeyTracksEffectiveCredentialIdentity(t *testing.T) {
 		"user":     func(target *core.Target, s *core.Secrets) { (*s)["username"] = "other" },
 		"database": func(target *core.Target, _ *core.Secrets) { target.Database = "other" },
 		"tls":      func(target *core.Target, _ *core.Secrets) { target.TLSMode = core.TLSDisable },
+		"intent":   func(target *core.Target, _ *core.Secrets) { target.ReadOnly = true },
 	} {
 		target, rotated := base, core.Secrets{"username": "reader", "password": "old-secret"}
 		mutate(&target, &rotated)
@@ -378,8 +379,10 @@ func TestRunQueryRetriesStaleConnectionOnlyBeforeFirstRow(t *testing.T) {
 	connector := &previewConnector{columns: []string{"id"}, types: []string{"bigint"},
 		values: [][]driver.Value{{int64(1)}}, queryErrors: []error{errors.New("tcp connection reset")}}
 	installPoolOpener(t, func(string) (*sql.DB, error) { return sql.OpenDB(connector), nil })
+	target := poolTarget("demo")
+	target.ReadOnly = true
 	reports := 0
-	snapshot, err := New().RunQueryWithProgress(context.Background(), poolTarget("demo"), core.Secrets{"password": "p"},
+	snapshot, err := New().RunQueryWithProgress(context.Background(), target, core.Secrets{"password": "p"},
 		"SELECT [id]", 10, func(int, bool) { reports++ })
 	if err != nil || snapshot.ReadRows != 1 || reports != 1 || len(connector.queries) != 2 {
 		t.Fatalf("stale retry: snapshot=%+v reports=%d queries=%q err=%v", snapshot, reports, connector.queries, err)
@@ -389,7 +392,7 @@ func TestRunQueryRetriesStaleConnectionOnlyBeforeFirstRow(t *testing.T) {
 	connector = &previewConnector{columns: []string{"id"}, types: []string{"bigint"},
 		values: [][]driver.Value{{int64(1)}}, rowsErr: errors.New("tcp connection reset")}
 	installPoolOpener(t, func(string) (*sql.DB, error) { return sql.OpenDB(connector), nil })
-	if _, err := New().RunQuery(context.Background(), poolTarget("demo"), core.Secrets{"password": "p"}, "SELECT [id]", 10); !core.IsKind(err, core.ErrAddress) {
+	if _, err := New().RunQuery(context.Background(), target, core.Secrets{"password": "p"}, "SELECT [id]", 10); !core.IsKind(err, core.ErrAddress) {
 		t.Fatalf("post-row stream error changed: %v", err)
 	}
 	if len(connector.queries) != 1 {

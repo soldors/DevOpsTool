@@ -1,4 +1,4 @@
-// Package sqltext 实现 PostgreSQL 方言的语句扫描与定位（G07）。
+// Package sqltext 实现 SQL 语句扫描与定位，默认使用 PostgreSQL 方言。
 //
 // 边界规则（与开发文档 F5/Ctrl+Enter 语义对应）：
 //   - 优先级：非空选区 > 光标所在语句 > 光标后的下一条 > 最后一条。
@@ -44,13 +44,18 @@ type Diagnostic struct {
 
 // Diagnose 返回未闭合词法构造；它不改变 SplitAll/Locate 的既有切片行为。
 func Diagnose(script string) []Diagnostic {
-	_, diagnostics := scanScript(script, true)
+	_, diagnostics := scanScript(script, DialectPostgres, true)
 	return diagnostics
 }
 
 // SplitAll 扫描全部语句。
 func SplitAll(script string) []Statement {
-	return scan(script)
+	return SplitAllDialect(script, DialectPostgres)
+}
+
+// SplitAllDialect 按指定方言扫描全部语句。
+func SplitAllDialect(script string, dialect Dialect) []Statement {
+	return scan(script, dialect)
 }
 
 // Locate 定位应执行的语句。
@@ -64,6 +69,11 @@ func SplitAll(script string) []Statement {
 //   - selEnd <= selStart 仍按光标处理，不交换反向选区。
 //   - 脚本无语句时返回 false。
 func Locate(script string, selStart, selEnd int) (Statement, bool) {
+	return LocateDialect(script, selStart, selEnd, DialectPostgres)
+}
+
+// LocateDialect 按指定方言使用与 Locate 相同的选区和光标规则。
+func LocateDialect(script string, selStart, selEnd int, dialect Dialect) (Statement, bool) {
 	if selStart < 0 {
 		selStart = 0
 	}
@@ -77,9 +87,9 @@ func Locate(script string, selStart, selEnd int) (Statement, bool) {
 			selEnd = len(script)
 		}
 		selEnd = utf8Ceil(script, selEnd)
-		return locateInSelection(script, selStart, selEnd)
+		return locateInSelection(script, selStart, selEnd, dialect)
 	}
-	stmts := scan(script)
+	stmts := scan(script, dialect)
 	if len(stmts) == 0 {
 		return Statement{}, false
 	}
@@ -100,12 +110,12 @@ func utf8Ceil(script string, offset int) int {
 	return offset
 }
 
-func locateInSelection(script string, selStart, selEnd int) (Statement, bool) {
+func locateInSelection(script string, selStart, selEnd int, dialect Dialect) (Statement, bool) {
 	if selEnd > len(script) {
 		selEnd = len(script)
 	}
 	// 选区是独立的待执行脚本：优先返回其中的第一条语句。
-	sub := scan(script[selStart:selEnd])
+	sub := scan(script[selStart:selEnd], dialect)
 	if len(sub) > 0 {
 		st := sub[0]
 		st.Start += selStart
@@ -114,7 +124,7 @@ func locateInSelection(script string, selStart, selEnd int) (Statement, bool) {
 		return st, true
 	}
 	// 选区只有空白/注释：退回光标语义。
-	stmts := scan(script)
+	stmts := scan(script, dialect)
 	if len(stmts) == 0 {
 		return Statement{}, false
 	}
@@ -139,12 +149,12 @@ func isTagContinue(c byte) bool {
 	return isIdentStart(c) || c >= '0' && c <= '9'
 }
 
-func scan(script string) []Statement {
-	stmts, _ := scanScript(script, false)
+func scan(script string, dialect Dialect) []Statement {
+	stmts, _ := scanScript(script, dialect, false)
 	return stmts
 }
 
-func scanScript(script string, collectDiagnostics bool) ([]Statement, []Diagnostic) {
+func scanScript(script string, dialect Dialect, collectDiagnostics bool) ([]Statement, []Diagnostic) {
 	var stmts []Statement
 	var diagnostics []Diagnostic
 	stmtStart := -1 // 当前语句起点；-1 表示尚未开始
@@ -212,8 +222,22 @@ func scanScript(script string, collectDiagnostics bool) ([]Statement, []Diagnost
 			if !closed {
 				report(UnclosedIdentifier, start, "引号标识符未闭合")
 			}
+		case '[':
+			if stmtStart < 0 {
+				stmtStart = i
+			}
+			if dialect == DialectTSQL {
+				start := i
+				var closed bool
+				i, closed = skipBracketIdent(script, i)
+				if !closed {
+					report(UnclosedIdentifier, start, "方括号标识符未闭合")
+				}
+				continue
+			}
+			i++
 		case '$':
-			if tagLen := dollarTagLen(script, i); tagLen >= 0 {
+			if tagLen := dollarTagLen(script, i); dialect == DialectPostgres && tagLen >= 0 {
 				if stmtStart < 0 {
 					stmtStart = i
 				}
@@ -256,7 +280,7 @@ func scanScript(script string, collectDiagnostics bool) ([]Statement, []Diagnost
 				i++
 				continue
 			}
-			if (c == 'e' || c == 'E') && i+1 < len(script) && script[i+1] == '\'' {
+			if dialect == DialectPostgres && (c == 'e' || c == 'E') && i+1 < len(script) && script[i+1] == '\'' {
 				start := i
 				var closed bool
 				i, closed = skipString(script, i+1, true)

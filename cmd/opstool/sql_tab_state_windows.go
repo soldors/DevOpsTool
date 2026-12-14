@@ -29,6 +29,9 @@ func (d *nativeWindow) currentTabText(s *session) string {
 	if s == nil {
 		return ""
 	}
+	if s.ct != nil {
+		return ctDraftText(s.ct)
+	}
 	if pane, ok := d.panes[s.id]; ok && pane != nil {
 		return pane.GetText()
 	}
