@@ -220,7 +220,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	case d.dragSplit:
 		cursorID = 32645 // IDC_SIZENS
 	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
-		resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
+		resizeHit.action.kind == "inv-sidebar-resize" || resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
 		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize":
 		cursorID = 32644 // IDC_SIZEWE
 	case resizeHit.action.kind == "splitter":
@@ -436,8 +436,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	}
 	// 资产页侧栏拖拽：与 API 同款（8px 热区，按下即捕获）。
 	if ok && r.action.kind == "inv-sidebar-resize" && d.app.module == moduleAssets {
-		_, side := d.assetsFrameForTest(d.layout.workArea)
-		d.explorerDragInset = side.Right - side.Left - x
+		d.explorerDragInset = d.assetsSidebarWidth(d.layout.workArea) - x
 		d.explorerResizeKind = "inv-sidebar"
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
@@ -1063,7 +1062,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				}
 			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
-				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
+				"inv-search", "inv-search-clear", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
@@ -1101,7 +1100,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
+			case "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -1849,7 +1848,11 @@ func (d *nativeWindow) dispatch(a action) {
 		d.copyInspectorValue(a)
 	case "inspector-scroll":
 		d.scrollInspector(int32(a.n) * d.px(160))
-	case "filter", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
+	case "inv-search":
+		d.focusSidebarFilter(sidebarFilterAssets)
+	case "inv-search-clear":
+		d.clearSidebarFilter(sidebarFilterAssets)
+	case "filter", "trace-search", "audit-search", "api-sidebar-search":
 		// 聚焦文本框
 		if a.kind == "api-sidebar-search" {
 			d.textTargetKind = a.kind
@@ -2166,8 +2169,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.selectAPIRequestOnly(a.a, a.b)
 	case "api-req-open":
 		d.selectAPIRequest(a.a, a.b)
-	case "api-req-more":
-		d.openAPIRequestMoreMenu(a.a, a.b)
+	case "api-coll-more", "api-req-more":
+		d.openAPITreeMoreMenu(a.a, a.b)
 	case "api-coll-new":
 		d.addAPICollection()
 	case "api-batch-start":

@@ -50,12 +50,15 @@ func (d *nativeWindow) renameAPICollection(collID, name string) bool {
 		return false
 	}
 	if d.live != nil && a.liveMode {
-		if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: collID, Name: name}); err != nil {
+		if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: collID, Name: name, ParentID: a.collections[ci].parentID}); err != nil {
 			d.setToast(err.Error())
 			return false
 		}
 	}
 	a.collections[ci].name = name
+	if d.app.module == moduleAssets {
+		d.refreshAssetsFromModules()
+	}
 	d.setToast("已重命名集合：" + name)
 	d.invalidate()
 	return true

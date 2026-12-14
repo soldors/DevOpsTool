@@ -102,6 +102,9 @@ func (d *nativeWindow) sshHostUpdateExisting() bool {
 		}
 	}
 	d.setToast("已更新主机：" + h.name)
+	if d.app.module == moduleAssets {
+		d.refreshAssetsFromModules()
+	}
 	d.invalidate()
 	return true
 }

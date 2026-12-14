@@ -41,3 +41,17 @@ func (d *nativeWindow) paintSidebarBadge(dc uintptr, row wapi.RECT, left int32, 
 func (d *nativeWindow) paintSidebarBadgeOnly(dc uintptr, row wapi.RECT, left int32, label string, color uint32) wapi.RECT {
 	return d.paintSidebarBadge(dc, row, left, label, color, 0, 0, false)
 }
+
+func (d *nativeWindow) paintSidebarMore(dc uintptr, row wapi.RECT, fill uint32, pal v4Palette) wapi.RECT {
+	p, px := d.painter, d.px
+	more := box(row.Right-px(31), (row.Top+row.Bottom-px(22))/2, px(23), px(22))
+	moreFill := blendColor(fill, pal.Text3, 0.08)
+	if d.hoverIn(more) {
+		moreFill = blendColor(fill, pal.Text3, 0.19)
+	}
+	aaFillRoundRect(dc, p, more, px(5), moreFill)
+	for offset := int32(-4); offset <= 4; offset += 4 {
+		aaCircleFill(dc, (more.Left+more.Right)/2+px(offset), (more.Top+more.Bottom)/2, px(1), pal.Text3)
+	}
+	return more
+}

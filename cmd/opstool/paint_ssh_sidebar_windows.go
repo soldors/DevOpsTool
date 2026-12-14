@@ -154,15 +154,7 @@ func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host ssh
 	}
 	// 徽标 + 右下角在线点走公共绘制入口（与 SQL 连接节点、追踪连接行同源）。
 	badge := d.paintSidebarBadge(dc, row, row.Left+px(9), label, badgeColor, fill, pal.Green, d.sshHostConnected(host.id))
-	more := box(row.Right-px(31), (row.Top+row.Bottom-px(22))/2, px(23), px(22))
-	moreFill := blendColor(fill, pal.Text3, 0.08)
-	if d.hoverIn(more) {
-		moreFill = blendColor(fill, pal.Text3, 0.19)
-	}
-	aaFillRoundRect(dc, p, more, px(5), moreFill)
-	for offset := int32(-4); offset <= 4; offset += 4 {
-		aaCircleFill(dc, (more.Left+more.Right)/2+px(offset), (more.Top+more.Bottom)/2, px(1), pal.Text3)
-	}
+	more := d.paintSidebarMore(dc, row, fill, pal)
 	x := badge.Right + px(9)
 	p.textLeft(dc, box(x, row.Top+px(5), more.Left-x-px(5), px(18)), p.bodyStrong, pal.Text, host.name)
 	p.textLeft(dc, box(x, row.Top+px(24), more.Left-x-px(5), px(15)), p.status, pal.Text3, sshDisplayAddress(host))

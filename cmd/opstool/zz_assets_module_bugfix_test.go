@@ -90,10 +90,10 @@ func TestAssetsModuleBugfixAggregatesThreeKinds(t *testing.T) {
 func TestAssetsModuleBugfixNewLabelPerKind(t *testing.T) {
 	d := assetsBugfixWindow(t)
 	cases := []struct{ kind, want string }{
-		{"sql", "+ 新建数据库"},
-		{"api", "+ 新建集合"},
-		{"ssh", "+ 新建主机"},
-		{"all", "+ 新建资产"},
+		{"sql", "新建数据库"},
+		{"api", "新建集合"},
+		{"ssh", "新建主机"},
+		{"all", "新建资产"},
 	}
 	for _, c := range cases {
 		d.app.inventory.kind = c.kind

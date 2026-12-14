@@ -1012,8 +1012,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case 0x0111: // WM_COMMAND
 		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
-			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd) {
-			if lParam == d.sidebarFilter.sshHwnd {
+			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd) {
+			if lParam == d.sidebarFilter.assetHwnd {
+				d.applySidebarFilter(sidebarFilterAssets, nativeEditText(lParam))
+			} else if lParam == d.sidebarFilter.sshHwnd {
 				d.applySidebarFilter(sidebarFilterSSH, nativeEditText(lParam))
 			}
 			invalidateRect.Call(lParam, 0, 1) // EN_CHANGE also arrives on IME and programmatic edits.

@@ -237,10 +237,10 @@ func (d *nativeWindow) auditRows() []historyEntry {
 func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	// G-v5：原型还原——左侧搜索/分类，右侧资产卡片总览；
 	// 页头与重复「类型/环境」标签删除，假在线数/占位分类/导出均不加。
-	sideW := d.assetsSidebarWidth(r)
-	side := box(r.Left, r.Top, sideW, r.Bottom-r.Top)
+	side, cards := d.assetsFrame(r)
 	d.paintAssetsSidebar(dc, side)
-	d.paintAssetCards(dc, d.assetCardsRect(r))
+	d.paintAssetCards(dc, cards)
+	d.syncSidebarFilterEdits()
 	// 1px 发丝线 + 8px 隐形热区 + 悬停/拖拽 3px 强调线（与 SQL/API/SSH 同款）。
 	sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
 	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true,
@@ -262,7 +262,7 @@ func (d *nativeWindow) assetRowsFiltered() []asset {
 		if inv.env != "all" && envKey(a.env) != inv.env {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(a.name+" "+a.host+" "+a.driver+" "+a.db), q) {
+		if q != "" && !strings.Contains(strings.ToLower(a.name+" "+a.host+":"+a.port+" "+a.driver+" "+a.db), q) {
 			continue
 		}
 		out = append(out, a)

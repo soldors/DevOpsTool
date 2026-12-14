@@ -41,7 +41,9 @@ func (d *nativeWindow) apiTreeMenuAt(x, y int32) apiTreeMenuTargets {
 				return apiTreeMenuTargets{collID: d.app.api.collections[ci].id}
 			}
 			return apiTreeMenuTargets{}
-		case "api-req":
+		case "api-coll-toggle", "api-coll-more":
+			return apiTreeMenuTargets{collID: hit.action.a}
+		case "api-req", "api-req-more":
 			return apiTreeMenuTargets{collID: hit.action.a, reqID: hit.action.b}
 		}
 	}
@@ -557,12 +559,22 @@ func (d *nativeWindow) apiHandleTreeKey(vk uintptr) bool {
 	return true
 }
 
-// openAPIRequestMoreMenu 由请求行的 ··· 按钮触发：选中该请求并弹出同一分组菜单。
-func (d *nativeWindow) openAPIRequestMoreMenu(collID, reqID string) {
+// openAPITreeMoreMenu 由集合或请求行的 ··· 按钮触发：选中对应节点并弹出同一分组菜单。
+func (d *nativeWindow) openAPITreeMoreMenu(collID, reqID string) {
 	if d.app.module != moduleAPI || d.app.api.authModal {
 		return
 	}
-	d.selectAPIRequestOnly(collID, reqID)
+	if reqID == "" {
+		ci := d.app.api.findCollectionIndex(collID)
+		if ci < 0 {
+			return
+		}
+		d.selectEmptyAPICollection(ci)
+		d.invalidate()
+	} else {
+		d.selectAPIRequestOnly(collID, reqID)
+	}
+
 	d.apiCtxColl, d.apiCtxReq, d.apiCtxBlank = collID, reqID, false
 	pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
 	if d.hwnd != 0 {

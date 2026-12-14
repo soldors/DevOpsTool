@@ -88,13 +88,13 @@ func (d *nativeWindow) assetsNewForKind() {
 func (d *nativeWindow) assetsNewLabel() string {
 	switch d.app.inventory.kind {
 	case "sql":
-		return "+ 新建数据库"
+		return "新建数据库"
 	case "ssh":
-		return "+ 新建主机"
+		return "新建主机"
 	case "api":
-		return "+ 新建集合"
+		return "新建集合"
 	}
-	return "+ 新建资产"
+	return "新建资产"
 }
 
 // assetsOpen 按资产类型打开对应模块（跨模块首帧完整渲染）。
@@ -183,11 +183,28 @@ func (d *nativeWindow) assetsEdit(id string) {
 	}
 	// 演示态（无 live）：统一打开详情面板，保证「编辑/详情」入口可用。
 	if d.live == nil {
-		d.app.assetSelection = a.id
-		d.app.inventory.detailsOpen = true
-		d.invalidate()
+		d.showAssetDetails(id)
 		return
 	}
+	switch a.kind {
+	case moduleSQL:
+		if d.live.assets != nil {
+			d.editLiveConnection(id)
+		}
+	case moduleSSH:
+		d.openSSHHostEditForm(strings.TrimPrefix(id, "ssh:"))
+	case moduleAPI:
+		d.apiRenameNode(strings.TrimPrefix(id, "api:"), "")
+	}
+}
+
+func (d *nativeWindow) showAssetDetails(id string) {
+	if d.app.assetFor(id) == nil {
+		return
+	}
+	d.app.assetSelection = id
+	d.app.inventory.detailsOpen = true
+	d.invalidate()
 }
 
 func (d *nativeWindow) assetsMenu(id string) {
@@ -198,6 +215,7 @@ func (d *nativeWindow) assetsMenu(id string) {
 	items := []explorerMenuEntry{
 		sshMenuSection("资产"),
 		{label: "打开", kind: "open", icon: menuIconPlay},
+		{label: "资产详情", kind: "details", icon: menuIconInfo},
 		{label: "编辑", kind: "edit", icon: menuIconEdit},
 		{label: "复制地址/信息", kind: "copy", icon: menuIconCopy},
 		{sep: true},
@@ -211,6 +229,8 @@ func (d *nativeWindow) assetsMenu(id string) {
 		switch choice {
 		case "open":
 			d.dispatch(act2("asset-open", id, ""))
+		case "details":
+			d.showAssetDetails(id)
 		case "edit":
 			d.assetsEdit(id)
 		case "copy":
@@ -345,24 +365,31 @@ const assetsSidebarMax = 420
 // 默认宽度与 SQL / API / SSH 共用同一真源（ideSidebarDefaultWidth），
 // 因此四模块切换时主分割线 0px 跳动；拖拽后按 [208, 420] 钳制。
 func (d *nativeWindow) assetsSidebarWidth(body wapi.RECT) int32 {
-	fallback := d.px(d.ideSidebarDefaultWidth(body))
+	full := body
+	if d.layout.inspectorOn && body == d.layout.workArea {
+		full.Right = d.layout.inspector.Right
+	}
 	w := d.app.inventory.width
 	if w <= 0 {
-		return fallback
+		w = int(d.ideSidebarDefaultWidth(full))
 	}
-	return min(max(d.px(int32(w)), d.px(sidebarCompact)), d.px(assetsSidebarMax))
+	// 打开详情抽屉后，尽量给网格保留一张完整卡片的空间。
+	limit := min(d.px(assetsSidebarMax), max(d.px(sidebarCompact), body.Right-body.Left-d.px(assetTileWidth+32)))
+	return min(max(d.px(int32(w)), d.px(sidebarCompact)), limit)
 }
 
 // assetsResizeSidebar 按光标位置更新侧栏宽度（拖拽分割线调用）。
 func (d *nativeWindow) assetsResizeSidebar(x int32) {
-	width := d.unpx(max(x, d.px(sidebarCompact)))
-	d.app.inventory.width = int(max(d.px(width), d.px(sidebarCompact)))
-	d.relayout()
+	width := int(min(int32(assetsSidebarMax), max(int32(sidebarCompact), d.unpx(x))))
+	if width == d.app.inventory.width {
+		return
+	}
+	d.app.inventory.width = width
 	d.invalidate()
 }
 
-// assetsFrameForTest 返回资产页侧栏与主区矩形（绘制与拖拽共用同一几何）。
-func (d *nativeWindow) assetsFrameForTest(r wapi.RECT) (side, main wapi.RECT) {
+// assetsFrame 返回资产页侧栏与主区矩形（绘制与拖拽共用同一几何）。
+func (d *nativeWindow) assetsFrame(r wapi.RECT) (side, main wapi.RECT) {
 	side = box(r.Left, r.Top, d.assetsSidebarWidth(r), r.Bottom-r.Top)
 	main = d.assetCardsRect(r)
 	return side, main

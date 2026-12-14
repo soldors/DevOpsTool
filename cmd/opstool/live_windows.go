@@ -264,6 +264,9 @@ func (d *nativeWindow) reloadLiveAssets() {
 	d.invalidateStaleConnectionHealth()
 	// 连接改名/改地址/删除后，状态栏按最新连接记录重算。
 	d.refreshConnectionStatusBar()
+	if d.app.module == moduleAssets {
+		d.refreshAssetsFromModules()
+	}
 }
 
 func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
