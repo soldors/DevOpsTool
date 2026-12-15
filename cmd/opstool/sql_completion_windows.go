@@ -542,6 +542,10 @@ func completionExplorerItems(s *session, ctx sqltext.CompletionContext) []sqltex
 	if s == nil {
 		return nil
 	}
+	// Oracle 表达式的列来自绑定的 FROM 源，不能混入其他 schema 的同名表和列。
+	if ctx.Dialect == sqltext.DialectOracle && (ctx.Mode == sqltext.CompleteExpression || ctx.Mode == sqltext.CompleteMember) && len(ctx.CompletionSources()) > 0 {
+		return nil
+	}
 	prefix := strings.ToLower(ctx.Prefix)
 	var out []sqltext.CompletionItem
 	qualifier := ""

@@ -225,7 +225,12 @@ func completionTokens(text string, caret int, dialect Dialect) ([]completionToke
 				}
 				i += width
 			}
-			t.word, t.name = true, foldPostgresName(text[start:i])
+			t.word = true
+			if dialect == DialectOracle {
+				t.name = strings.ToUpper(text[start:i])
+			} else {
+				t.name = foldPostgresName(text[start:i])
+			}
 		default:
 			i += size
 		}
@@ -244,7 +249,7 @@ func completionTokens(text string, caret int, dialect Dialect) ([]completionToke
 
 func (t completionToken) keyword() string {
 	if t.word && !t.quoted {
-		return t.name
+		return strings.ToLower(t.name)
 	}
 	return ""
 }

@@ -147,7 +147,7 @@ func (a *Adapter) Explore(ctx context.Context, t core.Target, s core.Secrets, re
 			typ = "VIEW"
 		}
 		rows, err := db.QueryContext(ctx, `SELECT OWNER, TABLE_NAME, COALESCE(COMMENTS,' ') FROM ALL_TAB_COMMENTS
-WHERE OWNER=:1 AND TABLE_TYPE=:2 AND TABLE_NAME LIKE :3 ORDER BY TABLE_NAME`, owner, typ, likePrefix(req.Search))
+WHERE OWNER=:1 AND TABLE_TYPE=:2 AND UPPER(TABLE_NAME) LIKE :3 ESCAPE '\' ORDER BY TABLE_NAME`, owner, typ, likePrefix(strings.ToUpper(req.Search)))
 		if err != nil {
 			return nil, core.Paging{}, classify(err, "oracle.explore", s)
 		}
@@ -173,7 +173,7 @@ WHERE OWNER=:1 AND TABLE_TYPE=:2 AND TABLE_NAME LIKE :3 ORDER BY TABLE_NAME`, ow
 			typ, kind = "FUNCTION", browse.ExplorerFunction
 		}
 		rows, err := db.QueryContext(ctx, `SELECT OWNER, OBJECT_NAME FROM ALL_OBJECTS
-WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND OBJECT_NAME LIKE :3 ORDER BY OBJECT_NAME`, owner, typ, likePrefix(req.Search))
+WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND UPPER(OBJECT_NAME) LIKE :3 ESCAPE '\' ORDER BY OBJECT_NAME`, owner, typ, likePrefix(strings.ToUpper(req.Search)))
 		if err != nil {
 			return nil, core.Paging{}, classify(err, "oracle.explore.routines", s)
 		}
@@ -194,8 +194,8 @@ WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND OBJECT_NAME LIKE :3 ORDER BY OBJECT_NAME`,
 			COALESCE(p.OBJECT_ID,0) FROM ALL_TRIGGERS g JOIN ALL_OBJECTS o ON
 			o.OWNER=g.OWNER AND o.OBJECT_NAME=g.TRIGGER_NAME AND o.OBJECT_TYPE='TRIGGER'
 			LEFT JOIN ALL_OBJECTS p ON p.OWNER=g.TABLE_OWNER AND p.OBJECT_NAME=g.TABLE_NAME AND p.OBJECT_TYPE=g.BASE_OBJECT_TYPE
-			WHERE g.OWNER=:1 AND g.TRIGGER_NAME LIKE :2 AND g.TABLE_NAME IS NOT NULL AND (:3 IS NULL OR g.TABLE_NAME=:4)
-			ORDER BY g.TRIGGER_NAME`, owner, likePrefix(req.Search), parent, parent)
+			WHERE g.OWNER=:1 AND UPPER(g.TRIGGER_NAME) LIKE :2 ESCAPE '\' AND g.TABLE_NAME IS NOT NULL AND (:3 IS NULL OR g.TABLE_NAME=:4)
+			ORDER BY g.TRIGGER_NAME`, owner, likePrefix(strings.ToUpper(req.Search)), parent, parent)
 		if err != nil {
 			return nil, core.Paging{}, classify(err, "oracle.explore.triggers", s)
 		}
@@ -214,7 +214,7 @@ WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND OBJECT_NAME LIKE :3 ORDER BY OBJECT_NAME`,
 	case browse.ExplorerDefinition:
 		return a.exploreDefinition(ctx, db, req, owner, t, s)
 	case browse.ExplorerSearch:
-		return a.search(ctx, db, req, owner, t, s)
+		return a.search(ctx, db, req, t, s)
 	}
 	return nil, core.Paging{}, nil
 }
@@ -408,10 +408,16 @@ ORDER BY i.INDEX_NAME, c.COLUMN_POSITION`, owner, e.Name, owner, e.Name)
 
 func escapeOracleLiteral(s string) string { return strings.ReplaceAll(s, "'", "''") }
 
-func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, owner string, t core.Target, s core.Secrets) ([]browse.ExplorerEntry, core.Paging, error) {
+func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, t core.Target, s core.Secrets) ([]browse.ExplorerEntry, core.Paging, error) {
+	query := strings.TrimSpace(req.Search)
+	if query == "" {
+		return nil, core.Paging{}, nil
+	}
+	owner := firstNonEmpty(req.Parent.Schema, t.Schema)
+	pattern := strings.ToUpper(likePrefix(query))
 	rows, err := db.QueryContext(ctx, `SELECT OWNER, OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS
-WHERE OWNER=:1 AND OBJECT_NAME LIKE :2 AND OBJECT_TYPE IN ('TABLE','VIEW','PROCEDURE','FUNCTION') ORDER BY OBJECT_NAME`,
-		owner, likePrefix(req.Search))
+WHERE OWNER=NVL(:1, USER) AND UPPER(OBJECT_NAME) LIKE :2 ESCAPE '\' AND OBJECT_TYPE IN ('TABLE','VIEW','PROCEDURE','FUNCTION') ORDER BY OBJECT_NAME`,
+		owner, pattern)
 	if err != nil {
 		return nil, core.Paging{}, classify(err, "oracle.search", s)
 	}
@@ -436,7 +442,7 @@ WHERE OWNER=:1 AND OBJECT_NAME LIKE :2 AND OBJECT_TYPE IN ('TABLE','VIEW','PROCE
 		}
 		out = append(out, e)
 	}
-	return out, core.Paging{Limit: len(out), Total: int64(len(out))}, nil
+	return out, core.Paging{Limit: len(out), Total: int64(len(out))}, classify(rows.Err(), "oracle.search", s)
 }
 
 func (a *Adapter) Complete(ctx context.Context, t core.Target, s core.Secrets, req browse.CompletionRequest) ([]sqltext.CompletionItem, error) {
@@ -444,12 +450,14 @@ func (a *Adapter) Complete(ctx context.Context, t core.Target, s core.Secrets, r
 	if err != nil {
 		return nil, err
 	}
-	owner := firstNonEmpty(req.Schema, t.Schema, t.ConnectUser, s["username"])
+	// Oracle 空字符串按 NULL 处理，未指定 schema 时使用实际会话用户。
+	owner := firstNonEmpty(req.Schema, t.Schema)
+	pattern := likePrefix(strings.ToUpper(req.Prefix))
 	switch req.List {
 	case browse.CompletionRelations:
 		rows, err := db.QueryContext(ctx, `SELECT OWNER, OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS
-WHERE OWNER=:1 AND OBJECT_TYPE IN ('TABLE','VIEW') AND OBJECT_NAME LIKE :2 ORDER BY OBJECT_NAME`,
-			owner, likePrefix(req.Prefix))
+WHERE OWNER=NVL(:1, USER) AND OBJECT_TYPE IN ('TABLE','VIEW') AND UPPER(OBJECT_NAME) LIKE :2 ESCAPE '\' ORDER BY OBJECT_NAME`,
+			owner, pattern)
 		if err != nil {
 			return nil, classify(err, "oracle.completion", s)
 		}
@@ -462,11 +470,11 @@ WHERE OWNER=:1 AND OBJECT_TYPE IN ('TABLE','VIEW') AND OBJECT_NAME LIKE :2 ORDER
 			}
 			out = append(out, sqltext.CompletionItem{Name: name, Kind: sqltext.CompletionTable, Detail: schema})
 		}
-		return out, nil
+		return out, classify(rows.Err(), "oracle.completion", s)
 	case browse.CompletionColumns:
 		rows, err := db.QueryContext(ctx, `SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS
-WHERE OWNER=:1 AND TABLE_NAME=:2 AND COLUMN_NAME LIKE :3 ORDER BY COLUMN_ID`,
-			owner, req.Table, likePrefix(req.Prefix))
+WHERE OWNER=NVL(:1, USER) AND TABLE_NAME=:2 AND UPPER(COLUMN_NAME) LIKE :3 ESCAPE '\' ORDER BY COLUMN_ID`,
+			owner, req.Table, pattern)
 		if err != nil {
 			return nil, classify(err, "oracle.completion.columns", s)
 		}
@@ -479,7 +487,7 @@ WHERE OWNER=:1 AND TABLE_NAME=:2 AND COLUMN_NAME LIKE :3 ORDER BY COLUMN_ID`,
 			}
 			out = append(out, sqltext.CompletionItem{Name: name, Kind: sqltext.CompletionColumn, Detail: typ})
 		}
-		return out, nil
+		return out, classify(rows.Err(), "oracle.completion", s)
 	case browse.CompletionFunctions, browse.CompletionProcedures:
 		typ := "FUNCTION"
 		kind := sqltext.CompletionFunction
@@ -487,7 +495,7 @@ WHERE OWNER=:1 AND TABLE_NAME=:2 AND COLUMN_NAME LIKE :3 ORDER BY COLUMN_ID`,
 			typ, kind = "PROCEDURE", sqltext.CompletionProcedure
 		}
 		rows, err := db.QueryContext(ctx, `SELECT OBJECT_NAME FROM ALL_OBJECTS
-WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND OBJECT_NAME LIKE :3 ORDER BY OBJECT_NAME`, owner, typ, likePrefix(req.Prefix))
+WHERE OWNER=NVL(:1, USER) AND OBJECT_TYPE=:2 AND UPPER(OBJECT_NAME) LIKE :3 ESCAPE '\' ORDER BY OBJECT_NAME`, owner, typ, pattern)
 		if err != nil {
 			return nil, classify(err, "oracle.completion.routines", s)
 		}

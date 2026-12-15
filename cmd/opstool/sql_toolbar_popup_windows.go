@@ -18,15 +18,16 @@ import (
 )
 
 type toolPopupItem struct {
-	badge     string
-	title     string
-	sub       string
-	tag       string
-	value     string
-	checked   bool
-	disabled  bool
-	separator bool // 分组分隔线（不可点击、不参与键盘焦点）
-	danger    bool // 危险操作：文字使用错误红色
+	badge       string
+	title       string
+	sub         string
+	tag         string
+	value       string
+	checked     bool
+	disabled    bool
+	separator   bool // 分组分隔线（不可点击、不参与键盘焦点）
+	loadSchemas bool
+	danger      bool // 危险操作：文字使用错误红色
 }
 
 // toolPopupRowHeight 返回菜单项行高：分隔线更矮，普通行使用共用菜单高度。
@@ -67,6 +68,7 @@ type toolPopup struct {
 	hover     int
 	focus     int
 	rect      wapi.RECT
+	firstRow  int
 	tracking  bool
 	itemRects []wapi.RECT
 }
@@ -192,6 +194,9 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 				checked: ctx.ConnID == a.id})
 		}
 	case "db":
+		if tab := d.activeSQLTab(); d.oracleTab(tab) {
+			return d.oracleSchemaItems(tab)
+		}
 		conn := ctx.ConnID
 		a := d.app.assetFor(conn)
 		seen := map[string]bool{}
@@ -276,6 +281,15 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	d.closeToolPopup()
 	d.toolPopup = toolPopup{open: true, kind: kind, items: items, hover: -1, focus: -1}
 	width, height := d.toolMenuSize(items, trigger.Right-trigger.Left)
+	if kind == "db" {
+		height = d.databaseMenuHeight(height)
+		for i, it := range items {
+			if it.checked {
+				d.toolPopup.scrollDB(i - databaseMenuRows/2)
+				break
+			}
+		}
+	}
 	pt := wapi.POINT{X: trigger.Left, Y: trigger.Bottom}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	x, y := pt.X, pt.Y+d.px(4)
@@ -309,17 +323,19 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 }
 
 func (d *nativeWindow) closeToolPopup() {
-	if d.toolPopup.hwnd != 0 {
-		hwnd := d.toolPopup.hwnd
-		if sh := d.toolPopup.shadow; sh != 0 {
-			destroyWindowW.Call(sh)
-		}
+	if d.toolPopup.hwnd == 0 {
 		d.toolPopup = toolPopup{}
-		// 先隐藏，避免主题切换释放离屏缓冲后、WM_CLOSE 处理前闪出空帧。
-		showWindowNative.Call(hwnd, 0) // SW_HIDE
-		// 延后销毁，避免在自身 WndProc 内同步 DestroyWindow 造成重入崩溃。
-		wapi.PostMessageW(hwnd, 0x0010, 0, 0) // WM_CLOSE
+		return
 	}
+	hwnd := d.toolPopup.hwnd
+	if sh := d.toolPopup.shadow; sh != 0 {
+		destroyWindowW.Call(sh)
+	}
+	d.toolPopup = toolPopup{}
+	// 先隐藏，避免主题切换释放离屏缓冲后、WM_CLOSE 处理前闪出空帧。
+	showWindowNative.Call(hwnd, 0) // SW_HIDE
+	// 延后销毁，避免在自身 WndProc 内同步 DestroyWindow 造成重入崩溃。
+	wapi.PostMessageW(hwnd, 0x0010, 0, 0) // WM_CLOSE
 }
 
 // paintToolPopup 绘制下拉内容（局部坐标）。
@@ -348,6 +364,10 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 	tp.itemRects = tp.itemRects[:0]
 	y := px(4)
 	for i, it := range tp.items {
+		if tp.kind == "db" && (i < tp.firstRow || i >= tp.firstRow+databaseMenuRows) {
+			tp.itemRects = append(tp.itemRects, wapi.RECT{})
+			continue
+		}
 		rowH := toolPopupRowHeight(it, px)
 		r := box(px(4), y, tp.rect.Right-px(8), rowH)
 		if it.separator {
@@ -447,6 +467,19 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return // 分隔线不可点击
 	}
 	kind := tp.kind
+	if kind == "db" && item.loadSchemas {
+		if s := d.activeSQLTab(); d.oracleTab(s) {
+			if root := s.explorer.nodes[explorerRootID(s.assetID)]; root != nil && root.load == "" {
+				offset := 0
+				if root.more {
+					offset = root.nextOffset
+				}
+				d.loadExplorer(s, root, offset, "")
+				d.refreshDatabasePopup()
+			}
+		}
+		return
+	}
 	d.closeToolPopup()
 	if kind == "theme" {
 		d.setNativeTheme(item.value == "dark")
@@ -521,6 +554,12 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 			d.applyToolbarConnection(s, a.id, a.db)
 		}
 	case "db":
+		if d.oracleTab(s) {
+			d.dismissSQLCompletion()
+			s.ctxSchema = item.value
+			d.syncEditorHeaderFromTab(s)
+			return
+		}
 		d.selectQueryDatabase(s, item.value)
 	case "export-menu":
 		switch item.value {
@@ -713,6 +752,13 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 						}
 					}
 					if !tp.items[idx].separator && !tp.items[idx].disabled {
+						if tp.kind == "db" {
+							if idx < tp.firstRow {
+								tp.scrollDB(idx)
+							} else if idx >= tp.firstRow+databaseMenuRows {
+								tp.scrollDB(idx - databaseMenuRows + 1)
+							}
+						}
 						tp.focus = idx
 						tp.hover = idx
 						invalidate(hwnd)
@@ -727,6 +773,17 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x020A:
+		if d != nil && d.toolPopup.kind == "db" && len(d.toolPopup.items) > databaseMenuRows {
+			tp := &d.toolPopup
+			step := 3
+			if int16(wParam>>16) > 0 {
+				step = -step
+			}
+			tp.scrollDB(tp.firstRow + step)
+			tp.focus = -1
+			invalidate(hwnd)
+			return 0
+		}
 		if d != nil {
 			d.closeToolPopup()
 		}
@@ -846,6 +903,9 @@ func (d *nativeWindow) applyToolbarConnection(s *session, assetID, defaultDB str
 		return
 	}
 	sameConn := s.assetID == assetID
+	if !sameConn {
+		s.ctxSchema = ""
+	}
 	s.assetID = assetID
 	s.browse = assetID
 	if !sameConn || s.queryDatabase == "" {

@@ -1636,7 +1636,7 @@ func (d *nativeWindow) rememberDatabase(asset, name string) {
 
 // ensureDBList 独立异步拉取连接库列表（不依赖左侧树展开）。
 func (d *nativeWindow) ensureDBList(assetID string) {
-	if assetID == "" || d.live == nil {
+	if assetID == "" || d.live == nil || d.explorerDriver(assetID) == core.DriverOracle {
 		return
 	}
 	d.dbCacheMu.Lock()
@@ -1680,7 +1680,13 @@ func (d *nativeWindow) refreshDatabasePopup() {
 	}
 	items := d.toolPopupItems("db")
 	d.toolPopup.items = items
+	d.toolPopup.scrollDB(d.toolPopup.firstRow)
+	d.toolPopup.focus = -1
+	if d.toolPopup.hwnd == 0 {
+		return
+	}
 	_, height := d.toolMenuSize(items, d.toolPopup.rect.Right)
+	height = d.databaseMenuHeight(height)
 	d.toolPopup.rect = box(0, 0, d.toolPopup.rect.Right, height)
 	// 复用当前锚点坐标，禁止移动到 (0,0)。
 	var anchor wapi.RECT

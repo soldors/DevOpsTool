@@ -349,6 +349,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	// v4：记录连接健康（成功/失败 + 往返延迟）。
 	// 取消/替代保留已确认状态；迟到事件按冻结目标身份核验，不得跨身份生效。
 	d.applyExplorerHealth(s, n.asset, ev, started, hadStart)
+	if n.request.Kind == browse.ExplorerDatabase {
+		defer d.refreshOracleSchemas(s, n)
+	}
 	result, ok := ev.Payload.(*browse.BrowseResult)
 	if ev.Err != nil || !ok {
 		message := "读取未完成"
@@ -668,6 +671,9 @@ func (d *nativeWindow) startOpenConnectionSearch(s *session, query string) {
 		}
 		group := &explorerNode{id: root.id + "/" + explorerRootID(a.id), parent: root.id, asset: a.id, label: a.name, open: true,
 			request: browse.ExplorerRequest{Kind: browse.ExplorerSearch, Search: query}}
+		if a.id == s.assetID && s.ctxSchema != "" && d.oracleTab(s) {
+			group.request.Parent.Schema = s.ctxSchema
+		}
 		root.children = append(root.children, group.id)
 		e.nodes[group.id] = group
 		d.loadExplorer(s, group, 0, "")

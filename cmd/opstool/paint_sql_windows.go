@@ -886,9 +886,16 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	if ctx.Database != "" {
 		dbText = ctx.Database
 	}
+	dbHint := "切换数据库"
+	if d.oracleTab(s) {
+		dbHint = "切换 Schema"
+		if ctx.Schema != "" {
+			dbText = ctx.Schema
+		}
+	}
 	dbR := selectBox(max(px(110), textWidth(dc, p.table, dbText)+px(34)), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
 	if s != nil {
-		d.hits.addFocus(dbR, act("db-open", "", 0), "切换数据库")
+		d.hits.addFocus(dbR, act("db-open", "", 0), dbHint)
 	}
 	// 超时文案：<0 显示「不限」，否则显示秒数（未设置回落 30s 默认）。
 	timeoutLabel := timeoutLabelForSec(d.appSettingsTimeoutSec())
