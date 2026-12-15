@@ -486,6 +486,7 @@ func (d *nativeWindow) openSSHHostModal() {
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
+			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 		}
@@ -500,7 +501,6 @@ func (d *nativeWindow) openSSHHostModal() {
 	d.sshHostBuildEdits()
 	d.sshHostRelayoutEdits()
 	modalOwners.Store(hwnd, d)
-	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)
@@ -909,6 +909,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 		x, y, width, h, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
+			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 		}

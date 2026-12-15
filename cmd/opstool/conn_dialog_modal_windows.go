@@ -103,6 +103,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
+			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 		}
@@ -119,7 +120,6 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	// 全部堆在卡片左上角 (0,0) 的 10×26 像素里，看起来像"隐形输入框"。
 	d.connRelayoutModalEdits()
 	modalOwners.Store(hwnd, d)
-	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)

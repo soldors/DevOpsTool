@@ -599,6 +599,32 @@ func (d *nativeWindow) modalSQLPreviewFont() uintptr {
 	return m.previewFont
 }
 
+// SQL 和 SSH 表单保留矩形 HWND，避免合成器把窗口裁剪区外的四角显示为黑色。
+// 在卡片上屏前及每次重绘时，复用主窗缓冲和遮罩的同一位置还原圆角背景。
+func (d *nativeWindow) paintFormCorners(dc uintptr, radius int32) {
+	m := &d.modal
+	v, ok := popupBuffers.Load(m.backdrop)
+	if !ok || !sdfBlendAvailable() {
+		return
+	}
+	bg := v.(*popupBuffer)
+	left, top := (bg.w-m.width)/2, (bg.h-m.height)/2
+	size := uintptr(radius)
+	for _, y := range []int32{0, m.height - radius} {
+		for _, x := range []int32{0, m.width - radius} {
+			sx, sy := left+x, top+y
+			if sx < 0 || sy < 0 || sx+radius > bg.w || sy+radius > bg.h {
+				continue
+			}
+			b := &d.windowBuffer
+			if b.dc != 0 && sx+radius <= b.width && sy+radius <= b.height {
+				bitBlt.Call(dc, uintptr(x), uintptr(y), size, size, b.dc, uintptr(sx), uintptr(sy), sourceCopy)
+			}
+			blendIconDIB.Call(dc, uintptr(x), uintptr(y), size, size, bg.mem, uintptr(sx), uintptr(sy), size, size, iconBlendMode)
+		}
+	}
+}
+
 func (d *nativeWindow) paintModal(dc uintptr) {
 	m := &d.modal
 	if !m.open {
@@ -607,8 +633,12 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p, pal, px := d.painter, d.ws(), d.px
 	r := box(0, 0, m.width, m.height)
 	p.fillRect(dc, r, pal.Surface)
-	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
-	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
+	radius := px(RadiusModal)
+	if m.kind == modalConn || m.kind == modalSSHHost {
+		d.paintFormCorners(dc, radius)
+	}
+	aaFillRoundRect(dc, p, r, radius, pal.Surface)
+	aaStrokeRoundRect(dc, p, r, radius, pal.Border, 1)
 
 	// 统一 28×28 关闭按钮。
 	m.closeRect = box(r.Right-px(38), px(14), px(28), px(28))
