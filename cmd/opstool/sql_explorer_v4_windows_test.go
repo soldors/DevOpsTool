@@ -236,7 +236,7 @@ func TestV4PaintHitsAndPixels(t *testing.T) {
 	for _, r := range d.hits.regions {
 		kinds[r.action.kind]++
 	}
-	for _, want := range []string{"explorer-tab", "explorer-refresh", "asset-new", "sql-obj-search", "explorer-select-conn"} {
+	for _, want := range []string{"explorer-tab", "explorer-refresh", "sql-new-connection", "sql-obj-search", "explorer-select-conn"} {
 		if kinds[want] == 0 {
 			t.Fatalf("missing hit %q in %v", want, kinds)
 		}
@@ -348,5 +348,43 @@ func TestV5TableHeadGradient(t *testing.T) {
 	d.app.theme = newTheme(true)
 	if from, to := d.wsTableHeadColors(); from != 0x1B212A || to != 0x181E26 {
 		t.Fatalf("dark head=%06X/%06X", from, to)
+	}
+}
+
+func TestSQLNewConnectionIgnoresAssetCategory(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	d.app = newWorkbenchState()
+	d.app.module = moduleSQL
+	d.layout = d.computeLayout(box(0, 0, 1200, 760))
+	surface, _, ok := newIconBitmap(0, 760)
+	if !ok {
+		t.Fatal("sidebar bitmap")
+	}
+	defer surface.release()
+	for _, v4 := range []bool{false, true} {
+		d.explorerV4 = v4
+		d.hits.reset()
+		d.paintSidebar(surface.dc, d.layout)
+		var add action
+		for _, r := range d.hits.regions {
+			switch r.action.kind {
+			case "asset-new":
+				t.Fatal("SQL sidebar opens general asset menu")
+			case "sql-new-connection":
+				add = r.action
+			}
+		}
+		if add.kind == "" {
+			t.Fatalf("missing SQL add action, v4=%v", v4)
+		}
+		for _, kind := range []string{"all", "api", "ssh", "sql"} {
+			d.app.inventory.kind = kind
+			d.conn = nil
+			d.dispatch(add)
+			if d.conn == nil || d.conn.title != connDialogDefaultTitle() || d.explorerMenu.open || d.app.inventory.kind != kind {
+				t.Fatalf("SQL add did not open database dialog independently: v4=%v category=%s", v4, kind)
+			}
+		}
 	}
 }

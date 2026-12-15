@@ -145,7 +145,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		p.roundRect(dc, addR, px(radiusControl), c.Hover)
 	}
 	drawPlusGlyph(dc, p, centeredSquare(addR, px(16)), c.Muted)
-	d.hits.addFocus(addR, act("asset-new", "", 0), "新建连接")
+	d.hits.addFocus(addR, act("sql-new-connection", "", 0), "新建数据库连接")
 	if explorer {
 		refreshR := box(addR.Left-px(28), addR.Top, px(22), px(22))
 		optionsR := box(refreshR.Left-px(24), addR.Top, px(22), px(22))

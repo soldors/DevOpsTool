@@ -1075,7 +1075,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				}
 			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
-				"inv-search", "inv-search-clear", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
+				"inv-search", "inv-search-clear", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
@@ -1941,6 +1941,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.auditDetailClose(true)
 	case "audit-copy-summary":
 		d.auditCopySummary()
+	case "sql-new-connection":
+		d.openConnectionDialog()
 	case "asset-new":
 		d.assetsNewForKind()
 	case "inv-refresh":

@@ -708,7 +708,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	v4IconButton(d, dc, refR, pal, func(r wapi.RECT) { v4RefreshIcon(dc, r, pal.Text3) })
 	v4IconButton(d, dc, newR, pal, func(r wapi.RECT) { v4PlusIcon(dc, r, pal.Text3) })
 	d.hits.addFocus(refR, d.explorerHit(s, "explorer-refresh", ""), "刷新对象树")
-	d.hits.addFocus(newR, act("asset-new", "", 0), "新建连接")
+	d.hits.addFocus(newR, act("sql-new-connection", "", 0), "新建数据库连接")
 
 	// 搜索区：对象 / 收藏 / 历史共用，占位符随页签切换。
 	if e.tab == v4TabObjects || e.tab == v4TabFavorites || e.tab == v4TabHistory {
