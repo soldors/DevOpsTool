@@ -20,6 +20,7 @@ import (
 
 // 高级过滤字段标识（只用于动作分发，不进入 FilterSpec JSON）。
 const (
+	tracerAdvMinMS    = "minms"
 	tracerAdvDB       = "db"
 	tracerAdvExclude  = "exdb"
 	tracerAdvSchema   = "schema"
@@ -117,7 +118,7 @@ func tracerSlowFilterText(f tracer.FilterSpec) string {
 
 // tracerSlowThresholdText 返回慢查询阈值摘要。
 func tracerSlowThresholdText(f tracer.FilterSpec) string {
-	return "≥" + itoa64(int64(f.SlowThreshold())) + "ms"
+	return "≥" + strconv.FormatFloat(f.SlowThreshold(), 'f', -1, 64) + "ms"
 }
 
 // tracerFieldSummary 生成菜单右侧的字段值摘要。
@@ -336,12 +337,14 @@ func (d *nativeWindow) tracerSetAdvancedField(field, value string) bool {
 		f.Login = trimmed
 	case tracerAdvSQLID:
 		f.SQLID = trimmed
-	case tracerAdvSlowMS:
+	case tracerAdvMinMS, tracerAdvSlowMS:
 		ms, ok := tracerParseMS(value)
 		if !ok {
 			return false
 		}
-		if ms <= 0 {
+		if field == tracerAdvMinMS {
+			d.tracerSetAdvancedDuration(ms)
+		} else if ms <= 0 {
 			f.SlowMS = 0
 		} else {
 			f.SlowMS = ms
@@ -459,6 +462,8 @@ func (d *nativeWindow) tracerEditAdvancedField(field string) {
 		return
 	}
 	f := d.app.tracer.advancedDraft
+	kind := modalTraceFilter
+	var validate func(string) string
 	var title, subtitle, value string
 	switch field {
 	case tracerAdvDB:
@@ -471,50 +476,40 @@ func (d *nativeWindow) tracerEditAdvancedField(field string) {
 		title, subtitle, value = "Schema", "只保留该 Schema；留空表示不限", f.Schema
 	case tracerAdvApp:
 		title, subtitle, value = "应用名", "按客户端应用名过滤；留空表示不限", f.AppName
-	case tracerAdvClient, tracerAdvIP:
-		d.showTraceClientFilter(field)
-		return
+	case tracerAdvClient:
+		kind, title, subtitle, value = modalTraceHost, "客户端主机", "按主机名筛选，点击刷新填入本机名，留空不限", f.ClientHost
+	case tracerAdvIP:
+		kind, title, subtitle, value = modalTraceIP, "客户端 IP", "仅匹配有地址的事件，留空不限。点击刷新获取或切换本机 IP", f.ClientIP
+		validate = validateTracerIP
+	case tracerAdvMinMS:
+		title, subtitle = "最小耗时", "只保留耗时不低于该值的事件，留空表示不限"
+		if f.MinDurationMS > 0 {
+			value = strconv.FormatFloat(f.MinDurationMS, 'f', -1, 64) + "ms"
+		}
 	case tracerAdvLogin:
 		title, subtitle, value = "登录名", "按数据库登录名过滤；留空表示不限", f.Login
 	case tracerAdvSQLID:
 		title, subtitle, value = "SQL ID / 会话指纹", "精确匹配语句指纹；留空表示不限", f.SQLID
 	case tracerAdvSlowMS:
 		title, subtitle = "慢查询阈值", "支持 500、500ms、1s；默认 500ms"
-		value = itoa64(int64(f.SlowThreshold())) + "ms"
+		value = strconv.FormatFloat(f.SlowThreshold(), 'f', -1, 64) + "ms"
 	default:
 		return
 	}
-	d.showModal(modalInput, title, subtitle, value, "", false, "", "", "确定",
-		func(text string, _ bool) {
-			if !d.tracerSetAdvancedField(field, text) {
-				d.setToast("输入无效，已保留原值")
-			}
-			d.openTracerAdvancedMenu()
-			d.invalidate()
-		})
-}
 
-// tracerRequestAdvancedDuration 打开自定义最小耗时输入。
-func (d *nativeWindow) tracerRequestAdvancedDuration() {
-	if d == nil || d.hwnd == 0 {
-		return
-	}
-	f := d.app.tracer.advancedDraft
-	value := ""
-	if f.MinDurationMS > 0 {
-		value = itoa64(int64(f.MinDurationMS)) + "ms"
-	}
-	d.showModal(modalInput, "最小耗时", "只保留耗时不低于该值的事件；留空表示不限",
-		value, "", false, "", "", "确定", func(text string, _ bool) {
-			ms, ok := tracerParseMS(text)
-			if !ok {
-				d.setToast("请输入有效耗时，例如 500ms 或 2s")
-			} else {
-				d.tracerSetAdvancedDuration(ms)
+	if field == tracerAdvSlowMS || field == tracerAdvMinMS {
+		validate = func(value string) string {
+			if _, ok := tracerParseMS(value); !ok {
+				return "请输入有效耗时，例如 500ms 或 2s"
 			}
-			d.openTracerAdvancedMenu()
-			d.invalidate()
-		})
+			return ""
+		}
+	}
+	d.showModalValidated(kind, title, subtitle, value, "", false, "", "", "确定", validate, func(text string, _ bool) {
+		if d.tracerSetAdvancedField(field, text) {
+			d.tracerApplyAdvancedDraft()
+		}
+	})
 }
 
 // openTracerAdvancedMenu 用分组菜单呈现完整 FilterSpec 条件。

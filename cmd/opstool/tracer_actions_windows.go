@@ -253,7 +253,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.reopenTracerAdvanced()
 		return true
 	case "tracer-adv-dur-custom":
-		d.tracerRequestAdvancedDuration()
+		d.tracerEditAdvancedField(tracerAdvMinMS)
 		return true
 	case "tracer-adv-slow-all":
 		d.tracerSetAdvancedSlow(tracerAdvSlowAll)

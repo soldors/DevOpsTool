@@ -22,20 +22,6 @@ func validateTracerIP(value string) string {
 	return ""
 }
 
-func (d *nativeWindow) showTraceClientFilter(field string) {
-	draft := d.app.tracer.advancedDraft
-	kind, title, help, value := modalTraceHost, "客户端主机", "按主机名筛选，点击刷新填入本机名，留空不限", draft.ClientHost
-	var validate func(string) string
-	if field == tracerAdvIP {
-		kind, title, help, value = modalTraceIP, "客户端 IP", "仅匹配有地址的事件，留空不限。点击刷新获取或切换本机 IP", draft.ClientIP
-		validate = validateTracerIP
-	}
-	d.showModalValidated(kind, title, help, value, "", false, "", "", "确定", validate, func(text string, _ bool) {
-		d.tracerSetAdvancedField(field, text)
-		d.reopenTracerAdvanced()
-	})
-}
-
 func (d *nativeWindow) traceLocalRect() wapi.RECT {
 	m := &d.modal
 	if m.kind != modalTraceHost && m.kind != modalTraceIP {

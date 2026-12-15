@@ -35,6 +35,7 @@ const (
 	modalSSHSnippet
 	modalTraceHost
 	modalTraceIP
+	modalTraceFilter
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -361,7 +362,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	d.clearToast()
 	width, height := d.px(500), d.px(400)
-	if kind == modalTraceHost || kind == modalTraceIP {
+	if kind == modalTraceHost || kind == modalTraceIP || kind == modalTraceFilter {
 		height = d.px(256)
 	}
 	if kind == modalStrong {
@@ -663,6 +664,8 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	if m.kind == modalTraceHost || m.kind == modalTraceIP {
 		fieldLabel = m.title
 		d.paintTraceLocalButton(dc)
+	} else if m.kind == modalTraceFilter {
+		fieldLabel = m.title
 	}
 	if m.kind == modalSSHSnippet {
 		fieldLabel = "片段名称"

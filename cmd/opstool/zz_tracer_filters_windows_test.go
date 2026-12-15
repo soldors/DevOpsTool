@@ -8,6 +8,9 @@ package main
 import (
 	"strings"
 	"testing"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/tracer"
 )
@@ -273,5 +276,53 @@ func TestTracerFiltersAdvancedFieldValidation(t *testing.T) {
 	}
 	if got := tracerParseList(" ,，; "); got != nil {
 		t.Fatalf("空列表应为 nil: %v", got)
+	}
+}
+
+func TestTracerAdvancedModalConfirm(t *testing.T) {
+	d := uiGateWindow(144, false)
+	defer d.painter.release()
+	d.app = newWorkbenchState()
+	d.app.module = moduleTrace
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	defer d.closeModal()
+	s := &d.app.tracer
+	s.filter.Keyword = "orders"
+	type entry struct{ action, value string }
+	for _, tc := range []entry{
+		{"edit-app", "Warehouse"}, {"edit-client", "PC1"}, {"edit-ip", "192.0.2.5"}, {"edit-db", "orders, archive"}, {"edit-exdb", "tempdb"}, {"edit-login", "tester"}, {"edit-schema", "dbo"}, {"edit-sqlid", "query1"}, {"edit-slowms", "2s"}, {"dur-custom", "0.5s"}, {"edit-app", ""},
+	} {
+		s.advancedDraft, s.advancedOpen = s.filter, true
+		d.tracerDispatch(act("tracer-adv-"+tc.action, "", 0))
+		m := d.modal
+		if !m.open || m.edit == 0 || m.height != d.px(256) {
+			t.Fatalf("%s dialog open=%v height=%d", tc.action, m.open, m.height)
+		}
+		local := tc.action == "edit-ip" || tc.action == "edit-client"
+		if (d.traceLocalRect().Right > 0) != local {
+			t.Fatalf("%s refresh button", tc.action)
+		}
+		submit := func(text string) {
+			wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(text))))
+			d.modalAccept()
+		}
+		if tc.action == "edit-ip" || tc.action == "edit-slowms" || tc.action == "dur-custom" {
+			submit("invalid")
+			if !d.modal.open || d.modal.inlineErr == "" || d.explorerMenu.open {
+				t.Fatalf("%s invalid value did not stay in dialog", tc.action)
+			}
+		}
+		submit(tc.value)
+		if d.modal.open || s.advancedOpen || d.explorerMenu.open || s.filter.Keyword != "orders" {
+			t.Fatalf("%s confirmation left popup open or changed search", tc.action)
+		}
+		if tc.action == "edit-app" && s.filter.AppName != tc.value {
+			t.Fatal("app name not applied")
+		}
+	}
+	f := s.filter
+	if f.ClientHost != "PC1" || f.ClientIP != "192.0.2.5" || f.MinDurationMS != 500 || f.SlowMS != 2000 || f.Schema != "dbo" || f.Login != "tester" || f.SQLID != "query1" || len(f.Databases) != 2 || len(f.ExcludeDBs) != 1 {
+		t.Fatalf("filters lost: %+v", f)
 	}
 }
