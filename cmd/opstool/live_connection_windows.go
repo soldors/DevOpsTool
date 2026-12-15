@@ -135,6 +135,8 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	switch {
 	case ev.Err != nil:
 		c.tested = "连接失败 · " + ev.Err.Message
+	case core.TestState(ev.State) == core.TestSucceeded && out != nil && out.Info != nil && c.driver == "Oracle" && !c.readOnly && out.Info.Permission == core.PermissionReadWrite:
+		c.tested = fmt.Sprintf("连接成功 · %s · %d ms · 探测通过", firstNonEmpty(version, c.driver), out.Elapsed.Milliseconds())
 	case out != nil && out.Info != nil && c.driver == "SQL Server":
 		c.tested = fmt.Sprintf("连接成功 · %s · %d ms · 目录可读", firstNonEmpty(version, "SQL Server"), out.Elapsed.Milliseconds())
 	case out != nil && out.Info != nil && out.Info.Permission == core.PermissionReadOnly:

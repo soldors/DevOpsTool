@@ -58,7 +58,8 @@ func (d *nativeWindow) connModalDesiredHeight() int32 {
 func connModalRows(cd *connDialogState) []string {
 	rows := []string{"driver", "name", "host", "port", "db", "username", "password"}
 	if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
-		rows = append(rows, "oracleMode", "oracleRole")
+		// Oracle 的 Prefer 实际发送 TCPS，协议首屏可见，切换驱动时保持密码框位置不变。
+		return append(rows, "tls", "oracleMode", "oracleRole", "readonly")
 	}
 	rows = append(rows, "readonly", "tls")
 	return rows
@@ -422,6 +423,8 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 	if rects, ok := m.connSegRects["oracleMode"]; ok {
 		for i, r := range rects {
 			if inside(r, x, y) {
+				d.cancelLiveConnTest()
+				cd.tested = ""
 				if i == 0 {
 					cd.oracleMode = "service_name"
 				} else {
@@ -438,6 +441,8 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 		roles := []string{"normal", "sysdba", "sysoper"}
 		for i, r := range rects {
 			if inside(r, x, y) && i < len(roles) {
+				d.cancelLiveConnTest()
+				cd.tested = ""
 				cd.oracleRole = roles[i]
 				invalidatePopup(m.hwnd, nil)
 				return true
@@ -465,6 +470,8 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 				if cd.envProd {
 					return true // 生产环境固定 verify-full
 				}
+				d.cancelLiveConnTest()
+				cd.tested = ""
 				cd.tlsMode = modes[i]
 				invalidatePopup(m.hwnd, nil)
 				return true
@@ -795,12 +802,13 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			d.paintConnSegmented(dc, "readonly", l.segRows["readonly"],
 				[]string{"默认可写", "默认只读", "强制锁定只读"}, connReadOnlySegmentIndex(cd), pal)
 		case "tls":
-			modes := connTLSModes()
 			labels := []string{"Disable", "Prefer", "Require", "Verify-Full"}
+			if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
+				labels = []string{"TCP 无 TLS", "TCPS 不校验", "Require", "Verify-Full"}
+			}
 			idx := tlsIndex(cd.tlsMode)
 			d.paintConnSegmented(dc, "tls", l.segRows["tls"],
 				labels, idx, pal)
-			_ = modes
 		}
 	}
 	restoreClip(dc, save)
@@ -899,6 +907,9 @@ func connRowLabel(cd *connDialogState, key string) string {
 	case "readonly":
 		return "只读策略"
 	case "tls":
+		if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
+			return "协议 / TLS"
+		}
 		return "TLS"
 	}
 	return ""

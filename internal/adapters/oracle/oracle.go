@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
+	"io"
 	"strings"
 	"time"
 
@@ -182,6 +184,9 @@ func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core
 func classify(err error, op string, s core.Secrets) error {
 	if err == nil {
 		return nil
+	}
+	if op == "oracle.ping" && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || err.Error() == "EOF") {
+		return core.NewError(core.ErrAddress, op, "EOF，核对端口及 TCP/TCPS", err)
 	}
 	msg := core.Scrub(err.Error())
 	for _, secret := range s {
