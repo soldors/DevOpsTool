@@ -48,8 +48,9 @@ func (d *nativeWindow) paintTracer(dc uintptr, r wapi.RECT) {
 func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
-	tabsH := px(v4TabbarPadV*2 + v4TabBtnH)
-	body := box(side.Left, side.Top, side.Right-side.Left, side.Bottom-side.Top-tabsH)
+	_, _, _, footer := d.v4Geometry(side)
+	body := side
+	body.Bottom = footer.Top
 	p.fillRect(dc, body, d.ideSideBg())
 
 	// 标题行：▎追踪目标 + ↻ 刷新 + ＋ 新建。
@@ -107,23 +108,11 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 		d.paintTracerRecords(dc, list)
 	}
 
-	// 底部三页签（复用既有 v4 三段式）。
-	tabbar := box(side.Left, side.Bottom-tabsH, side.Right-side.Left, tabsH)
-	p.fillRect(dc, tabbar, pal.Surface2)
-	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
-	labels := []string{"目标", "模板", "记录"}
-	for i, label := range labels {
-		rect := d.v4TabRect(side, i)
-		active := s.sidebarTab == i
-		fill, border, fg := pal.Surface, pal.BorderStrong, pal.Text2
-		if active {
-			fill, border, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
-		}
-		aaFillRoundRect(dc, p, rect, px(7), fill)
-		aaStrokeRoundRect(dc, p, rect, px(7), border, 1)
-		p.textCenter(dc, rect, p.status, fg, label)
-		d.hits.addFocus(rect, act("tracer-sidebar-tab", "", i), label)
-	}
+	d.paintSidebarSegments(dc, side, footer, d.ideSidePanel(), s.sidebarTab, [3]sidebarSegment{
+		{"目标", v4DatabaseIcon, act("tracer-sidebar-tab", "", 0)},
+		{"模板", v4FavoriteSegmentIcon, act("tracer-sidebar-tab", "", 1)},
+		{"记录", v4ClockIcon, act("tracer-sidebar-tab", "", 2)},
+	})
 }
 
 func (d *nativeWindow) tracerSearchPlaceholder() string {

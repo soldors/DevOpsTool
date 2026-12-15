@@ -1212,6 +1212,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endGridDrag()
 	case 0x0204: // WM_RBUTTONDOWN
 		d.closeContextMenu()
+		if d.openTracerContextMenu(msgX(lParam), msgY(lParam)) {
+			return 0
+		}
 		if d.app.module == moduleAPI && d.openAPIContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
 			return 0
 		}

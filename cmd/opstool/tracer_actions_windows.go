@@ -65,8 +65,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.tracerOpenTab(a.a, s.filter, true)
 		return true
 	case "tracer-target-menu":
-		d.tracerSelectTarget(a.a, a.n)
-		d.openTracerTargetMenu(a.a)
+		d.openTracerTargetMenu(a, d.windowHover.x, d.windowHover.y)
 		return true
 	case "tracer-connect":
 		d.tracerSelectTarget(a.a, a.n)
@@ -554,13 +553,27 @@ func (d *nativeWindow) tracerSortBy(key string) {
 	d.tracerFilterChanged()
 }
 
-// openTracerTargetMenu 打开连接右键分组菜单。
-func (d *nativeWindow) openTracerTargetMenu(assetID string) {
+// openTracerContextMenu 使用右键事件坐标，键盘和行末入口共享菜单。
+func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
+	if d.app.module != moduleTrace || !d.app.tracer.enabled || d.app.tracer.sidebarTab != 0 || d.modal.open || d.confirm.open {
+		return false
+	}
+	h, ok := d.hits.at(x, y)
+	if !ok || (h.action.kind != "tracer-target" && h.action.kind != "tracer-target-menu") {
+		return false
+	}
+	d.openTracerTargetMenu(h.action, x, y)
+	return true
+}
+
+func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {
+	assetID := a.a
 	target, ok := d.tracerTargetByID(assetID)
 	if !ok {
 		return
 	}
 	s := &d.app.tracer
+	d.tracerSelectTarget(assetID, a.n)
 	running := len(s.sessionsOf(assetID)) > 0
 	items := []explorerMenuEntry{
 		sshMenuSection("追踪"),
@@ -582,8 +595,11 @@ func (d *nativeWindow) openTracerTargetMenu(assetID string) {
 		explorerMenuEntry{label: "↗ 跳转至 SQL 对象浏览器", kind: "explorer", icon: menuIconFolder},
 	)
 	header := target.name + " · " + target.engine.Label()
-	mx, my := d.tracerMenuAnchor()
-	d.openTitledContextMenu(header, items, mx, my, func(choice string) {
+	pt := wapi.POINT{X: x, Y: y}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	d.openTitledContextMenu(header, items, pt.X, pt.Y, func(choice string) {
 		switch choice {
 		case "connect":
 			d.tracerOpenTab(assetID, s.filter, true)
@@ -591,7 +607,7 @@ func (d *nativeWindow) openTracerTargetMenu(assetID string) {
 			d.tracerOpenTab(assetID, s.filter, true)
 			d.setToast("已新建并行追踪标签")
 		case "config":
-			d.tracerDispatch(act("tracer-config-start", assetID, 0))
+			d.tracerDispatch(act("tracer-config-start", assetID, a.n))
 		case "stop":
 			for _, sess := range s.sessionsOf(assetID) {
 				d.tracerStop(sess)
