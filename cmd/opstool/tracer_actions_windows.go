@@ -224,7 +224,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.tracerSetSlowFilter(tracerAdvSlowErr)
 		return true
 	case "tracer-adv-edit-db", "tracer-adv-edit-exdb", "tracer-adv-edit-schema",
-		"tracer-adv-edit-app", "tracer-adv-edit-client", "tracer-adv-edit-login",
+		"tracer-adv-edit-app", "tracer-adv-edit-client", "tracer-adv-edit-ip", "tracer-adv-edit-login",
 		"tracer-adv-edit-sqlid", "tracer-adv-edit-slowms":
 		d.tracerEditAdvancedField(strings.TrimPrefix(a.kind, "tracer-adv-edit-"))
 		return true
@@ -647,6 +647,12 @@ func (d *nativeWindow) openTracerModeMenu() {
 // tracerFilterDesc 生成过滤条件的中文摘要（模板描述用）。
 func tracerFilterDesc(f tracer.FilterSpec) string {
 	parts := make([]string, 0, 4)
+	if f.ClientHost != "" {
+		parts = append(parts, "主机 "+f.ClientHost)
+	}
+	if f.ClientIP != "" {
+		parts = append(parts, "IP "+f.ClientIP)
+	}
 	if f.MinDurationMS > 0 {
 		parts = append(parts, "≥"+itoa64(int64(f.MinDurationMS))+"ms")
 	}

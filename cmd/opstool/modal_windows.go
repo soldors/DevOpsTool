@@ -33,6 +33,8 @@ const (
 	modalSSHHost
 	modalHostKey
 	modalSSHSnippet
+	modalTraceHost
+	modalTraceIP
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -41,6 +43,7 @@ const (
 const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
+	localHint     string
 	hwnd          uintptr
 	backdrop      uintptr
 	edit          uintptr
@@ -358,6 +361,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	d.clearToast()
 	width, height := d.px(500), d.px(400)
+	if kind == modalTraceHost || kind == modalTraceIP {
+		height = d.px(256)
+	}
 	if kind == modalStrong {
 		width, height = d.px(480), d.px(360)
 	}
@@ -427,6 +433,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		editY = d.px(150)
 	}
 	editRect := box(d.px(24), editY, width-d.px(48), d.px(30))
+	if kind == modalTraceHost || kind == modalTraceIP {
+		editRect.Right -= d.px(38)
+	}
 	// 统一收口：带 UI 字体创建，再按真实字高垂直居中放进外壳。
 	edit := d.createFlatEdit(hwnd, editAutoHScroll, flatEditUI)
 	if edit != 0 {
@@ -651,6 +660,10 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 
 	d.paintFlatEdit(dc, m.editRect, pal)
 	fieldLabel := "对象名称"
+	if m.kind == modalTraceHost || m.kind == modalTraceIP {
+		fieldLabel = m.title
+		d.paintTraceLocalButton(dc)
+	}
 	if m.kind == modalSSHSnippet {
 		fieldLabel = "片段名称"
 		d.paintFlatEdit(dc, m.snippetRect, pal)
@@ -784,6 +797,9 @@ func modalIdentError(name string) string {
 }
 
 func (d *nativeWindow) modalButtonAt(x, y int32) int {
+	if inside(d.traceLocalRect(), x, y) {
+		return traceLocalButton
+	}
 	m := &d.modal
 	if inside(m.closeRect, x, y) {
 		return 3
@@ -805,6 +821,8 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 
 func (d *nativeWindow) modalButtonActivate(button int) {
 	switch button {
+	case traceLocalButton:
+		d.fillTraceLocal()
 	case 0:
 		d.closeModal()
 	case 1:
@@ -860,7 +878,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			hover := -1
-			if inside(d.modal.closeRect, x, y) {
+			if inside(d.traceLocalRect(), x, y) {
+				hover = traceLocalButton
+			} else if inside(d.modal.closeRect, x, y) {
 				hover = 3
 			} else if d.modal.kind == modalProgress {
 				if inside(d.modal.noRect, x, y) {
@@ -1721,7 +1741,7 @@ func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
 		hand = arrow
 	}
 	m := &d.modal
-	if inside(m.closeRect, x, y) || inside(m.okRect, x, y) || inside(m.noRect, x, y) {
+	if inside(d.traceLocalRect(), x, y) || inside(m.closeRect, x, y) || inside(m.okRect, x, y) || inside(m.noRect, x, y) {
 		return hand
 	}
 	if m.altLabel != "" && inside(m.altRect, x, y) {

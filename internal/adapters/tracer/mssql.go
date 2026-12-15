@@ -145,26 +145,7 @@ const BuildMSSQLPermissionProbe = `SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER A
 
 // BuildMSSQLDMVQuery 构造降级模式（活跃会话）查询。
 func BuildMSSQLDMVQuery(cfg MSSQLConfig) string {
-	cfg = cfg.withDefaults()
-	app := strings.ReplaceAll(cfg.AppName, "'", "''")
-	sql := `SELECT r.session_id, r.start_time, r.status, r.command, r.cpu_time,
-       r.total_elapsed_time, r.logical_reads, r.reads, r.writes, r.row_count,
-       r.wait_type, r.blocking_session_id,
-       DB_NAME(r.database_id) AS database_name,
-       s.host_name, s.program_name, s.login_name,
-       SUBSTRING(t.text, (r.statement_start_offset / 2) + 1,
-                 ((CASE r.statement_end_offset WHEN -1 THEN DATALENGTH(t.text)
-                        ELSE r.statement_end_offset END - r.statement_start_offset) / 2) + 1) AS statement_text,
-       t.text AS batch_text
-FROM sys.dm_exec_requests AS r
-JOIN sys.dm_exec_sessions AS s ON s.session_id = r.session_id
-CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) AS t
-WHERE r.session_id <> @@SPID
-  AND r.session_id <> ISNULL(r.blocking_session_id, 0) + 0 * 0
-  AND s.is_user_process = 1
-  AND ISNULL(s.program_name, N'') <> N'` + app + `'
-ORDER BY r.total_elapsed_time DESC`
-	return sql
+	return buildMSSQLDMVQuery(cfg, true)
 }
 
 // BuildMSSQLDeadlockHealthQuery 从 system_health 会话取死锁报告（无 XEvents 权限时的死锁来源）。
@@ -247,6 +228,7 @@ func parseXEvent(item xeEvent, cfg MSSQLConfig) (TraceEvent, bool) {
 		SPID:          parseI(firstField(fields, "session_id", "spid")),
 		Database:      cleanField(fields["database_name"]),
 		ClientHost:    cleanField(fields["client_hostname"]),
+		ClientIP:      parseXEventClientIP(fields),
 		AppName:       cleanField(fields["client_app_name"]),
 		Login:         cleanField(fields["username"]),
 		SQL:           strings.TrimSpace(statement),
@@ -538,6 +520,10 @@ type MSSQLEngine struct {
 	seenSeq   []string
 	seq       int64
 	firstPoll bool
+
+	// SQL Server 客户端 IP 补全状态（避免每次轮询重复探测/查询）。
+	dmvClientIPDisabledUntil    time.Time
+	clientIPEnrichDisabledUntil time.Time
 }
 
 // NewMSSQLEngine 创建 SQL Server 追踪引擎。
@@ -690,7 +676,11 @@ func (e *MSSQLEngine) Poll(ctx context.Context) ([]TraceEvent, error) {
 		e.mu.Unlock()
 		return nil, err
 	}
-	return e.dedup(events), nil
+	out := e.dedup(events)
+	if mode == ModeXEvents {
+		e.enrichMSSQLClientIPs(ctx, out)
+	}
+	return out, nil
 }
 
 func (e *MSSQLEngine) pollXEvents(ctx context.Context) ([]TraceEvent, error) {
@@ -731,46 +721,7 @@ func (e *MSSQLEngine) pollXEvents(ctx context.Context) ([]TraceEvent, error) {
 }
 
 func (e *MSSQLEngine) pollDMV(ctx context.Context) ([]TraceEvent, error) {
-	var out []TraceEvent
-	now := time.Now()
-	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildMSSQLDMVQuery(e.cfg),
-		func(cols []string, row []string) error {
-			if len(row) < 18 {
-				return nil
-			}
-			spid := parseI(row[0])
-			ev := TraceEvent{
-				Engine:        EngineMSSQL,
-				Kind:          KindSQL,
-				At:            parseMSSQLTime(row[1], now),
-				DurationMS:    float64(parseI(row[5])), // total_elapsed_time 已是毫秒
-				CPUMS:         float64(parseI(row[4])),
-				LogicalReads:  parseI(row[6]),
-				PhysicalReads: parseI(row[7]),
-				Writes:        parseI(row[8]),
-				RowCount:      parseI(row[9]),
-				WaitType:      cleanField(row[10]),
-				SPID:          spid,
-				SessionID:     strconv.FormatInt(spid, 10),
-				Database:      cleanField(row[12]),
-				ClientHost:    cleanField(row[13]),
-				AppName:       cleanField(row[14]),
-				Login:         cleanField(row[15]),
-				SQL:           strings.TrimSpace(row[16]),
-			}
-			if blocker := parseI(row[11]); blocker > 0 {
-				ev.Blocker = "SPID " + strconv.FormatInt(blocker, 10)
-				ev.Kind = KindLock
-			}
-			ev.Slow = ev.DurationMS >= e.cfg.SlowMS
-			ev.Fingerprint = Fingerprint(ev)
-			out = append(out, ev)
-			return nil
-		})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return e.pollMSSQLDMV(ctx)
 }
 
 func parseMSSQLTime(v string, fallback time.Time) time.Time {

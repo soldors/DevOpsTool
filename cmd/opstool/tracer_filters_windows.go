@@ -25,6 +25,7 @@ const (
 	tracerAdvSchema   = "schema"
 	tracerAdvApp      = "app"
 	tracerAdvClient   = "client"
+	tracerAdvIP       = "ip"
 	tracerAdvLogin    = "login"
 	tracerAdvSQLID    = "sqlid"
 	tracerAdvSlowMS   = "slowms"
@@ -71,6 +72,9 @@ func tracerAdvancedCount(f tracer.FilterSpec) int {
 		n++
 	}
 	if f.AppName != "" {
+		n++
+	}
+	if f.ClientIP != "" {
 		n++
 	}
 	if f.ClientHost != "" {
@@ -323,6 +327,11 @@ func (d *nativeWindow) tracerSetAdvancedField(field, value string) bool {
 		f.AppName = trimmed
 	case tracerAdvClient:
 		f.ClientHost = trimmed
+	case tracerAdvIP:
+		if validateTracerIP(trimmed) != "" {
+			return false
+		}
+		f.ClientIP = trimmed
 	case tracerAdvLogin:
 		f.Login = trimmed
 	case tracerAdvSQLID:
@@ -462,8 +471,9 @@ func (d *nativeWindow) tracerEditAdvancedField(field string) {
 		title, subtitle, value = "Schema", "只保留该 Schema；留空表示不限", f.Schema
 	case tracerAdvApp:
 		title, subtitle, value = "应用名", "按客户端应用名过滤；留空表示不限", f.AppName
-	case tracerAdvClient:
-		title, subtitle, value = "客户端主机", "按客户端主机名过滤；留空表示不限", f.ClientHost
+	case tracerAdvClient, tracerAdvIP:
+		d.showTraceClientFilter(field)
+		return
 	case tracerAdvLogin:
 		title, subtitle, value = "登录名", "按数据库登录名过滤；留空表示不限", f.Login
 	case tracerAdvSQLID:
@@ -522,6 +532,7 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 		sshMenuSection("应用与会话"),
 		{label: "应用名…", kind: "tracer-adv-edit-app", shortcut: tracerTextSummary(f.AppName)},
 		{label: "客户端主机…", kind: "tracer-adv-edit-client", shortcut: tracerTextSummary(f.ClientHost)},
+		{label: "客户端 IP…", kind: "tracer-adv-edit-ip", shortcut: tracerTextSummary(f.ClientIP)},
 		{label: "登录名…", kind: "tracer-adv-edit-login", shortcut: tracerTextSummary(f.Login)},
 		{label: "SQL ID / 会话…", kind: "tracer-adv-edit-sqlid", shortcut: tracerTextSummary(f.SQLID)},
 		{label: "排除系统对象", kind: "tracer-adv-toggle-system", checked: f.ExcludeSystem},
@@ -552,10 +563,24 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 	if n := tracerAdvancedCount(f); n > 0 {
 		header += " · " + itoa(n) + " 个条件"
 	}
-	x, y := d.tracerToolbarAnchor("tracer-advanced")
-	d.openTitledContextMenu(header, items, x, y, func(kind string) {
-		d.tracerDispatch(act(kind, "", 0))
-	})
+	choose := func(kind string) { d.tracerDispatch(act(kind, "", 0)) }
+	for _, kind := range []string{"tracer-advanced", "tracer-toolbar-more", "tracer-start-filtered"} {
+		for _, hit := range d.hits.regions {
+			if hit.action.kind != kind {
+				continue
+			}
+			r := hit.rect
+			pt := wapi.POINT{X: r.Left, Y: r.Top}
+			if d.hwnd != 0 {
+				wapi.ClientToScreen(d.hwnd, &pt)
+			}
+			anchor := box(pt.X, pt.Y, r.Right-r.Left, r.Bottom-r.Top)
+			d.openTitledContextMenuAt(header, items, anchor.Right-1, anchor.Bottom-1, choose, &anchor)
+			return
+		}
+	}
+	x, y := d.tracerMenuAnchor()
+	d.openTitledContextMenu(header, items, x, y, choose)
 }
 
 // reopenTracerAdvanced 在草稿变化后重新打开菜单，便于连续编辑。

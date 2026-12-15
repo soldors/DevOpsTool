@@ -106,6 +106,7 @@ type TraceEvent struct {
 	SessionID string `json:"sessionId"`
 
 	ClientHost string `json:"clientHost"`
+	ClientIP   string `json:"clientIP,omitempty"`
 	AppName    string `json:"appName"`
 	Module     string `json:"module"`
 	Login      string `json:"login"`
@@ -149,6 +150,7 @@ type FilterSpec struct {
 	Schema        string   `json:"schema,omitempty"`
 	AppName       string   `json:"appName,omitempty"`
 	ClientHost    string   `json:"clientHost,omitempty"`
+	ClientIP      string   `json:"clientIP,omitempty"`
 	Login         string   `json:"login,omitempty"`
 	SQLID         string   `json:"sqlId,omitempty"`
 	MinDurationMS float64  `json:"minDurationMs,omitempty"`

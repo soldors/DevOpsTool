@@ -130,6 +130,10 @@ func (d *nativeWindow) openBlankExplorerMenu(s *session, screenX, screenY int32)
 }
 
 func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string, items []explorerMenuEntry, header string, screenX, screenY int32) {
+	d.showExplorerMenuPopupAt(s, nodeID, assetID, items, header, screenX, screenY, nil)
+}
+
+func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID string, items []explorerMenuEntry, header string, screenX, screenY int32, anchor *wapi.RECT) {
 	if !ensureMenuClass(d.instance) || len(items) == 0 {
 		return
 	}
@@ -163,6 +167,11 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 		}
 	}
 	rect := d.menuScreenRect(screenX, screenY, w, h)
+	if anchor != nil {
+		rect = fitDropdownMenu(*anchor, w, h, d.workAreaAtPoint(anchor.Right-1, anchor.Bottom-1), d.px(8), d.px(2))
+		maxScroll += int(h - (rect.Bottom - rect.Top))
+		w, h = rect.Right-rect.Left, rect.Bottom-rect.Top
+	}
 	hwnd := wapi.CreateWindowEx(0x00000080, menuClassName, "",
 		0x80000000|0x04000000, rect.Left, rect.Top, rect.Right-rect.Left, rect.Bottom-rect.Top,
 		d.hwnd, 0, d.instance, 0)
@@ -569,6 +578,10 @@ func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, on
 }
 
 func (d *nativeWindow) openTitledContextMenu(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string)) {
+	d.openTitledContextMenuAt(title, items, x, y, onChoose, nil)
+}
+
+func (d *nativeWindow) openTitledContextMenuAt(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string), anchor *wapi.RECT) {
 	if d == nil || len(items) == 0 {
 		return
 	}
@@ -586,7 +599,7 @@ func (d *nativeWindow) openTitledContextMenu(title string, items []explorerMenuE
 	if s == nil {
 		s = &session{id: -1, view: defaultView()}
 	}
-	d.showExplorerMenuPopup(s, "", "", items, title, x, y)
+	d.showExplorerMenuPopupAt(s, "", "", items, title, x, y, anchor)
 	d.explorerMenu.onChoose = onChoose
 }
 
@@ -733,4 +746,20 @@ func (d *nativeWindow) menuItemRectAt(index int) wapi.RECT {
 		y += d.px(menuRowHeight)
 	}
 	return wapi.RECT{}
+}
+
+// Align to the control edge, retaining scrolling when neither side has enough space.
+func fitDropdownMenu(anchor wapi.RECT, w, h int32, work wapi.RECT, margin, gap int32) wapi.RECT {
+	if blockedRect(work) {
+		return box(anchor.Right-w, anchor.Bottom+gap, w, h)
+	}
+	left, right := work.Left+margin, work.Right-margin
+	above, below := anchor.Top-gap-work.Top-margin, work.Bottom-margin-anchor.Bottom-gap
+	w = min(w, max(0, right-left))
+	x := max(left, min(right-w, anchor.Right-w))
+	if below < h && above > below {
+		h = min(h, max(0, above))
+		return box(x, anchor.Top-gap-h, w, h)
+	}
+	return box(x, anchor.Bottom+gap, w, min(h, max(0, below)))
 }

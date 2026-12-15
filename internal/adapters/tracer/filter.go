@@ -1,6 +1,7 @@
 package tracer
 
 import (
+	"net/netip"
 	"strconv"
 	"strings"
 )
@@ -10,6 +11,17 @@ import (
 // 服务端下推条件由引擎在 SQL 里完成，这里只处理 Keyword / ExcludeSystem /
 // SlowOnly / ErrorOnly / 以及阈值兜底，保证即使引擎未下推也能正确筛选。
 func (f FilterSpec) Match(ev TraceEvent) bool {
+	if f.ClientIP != "" {
+		ip := ev.ClientIP
+		if ip == "" {
+			ip = ev.ClientHost
+		}
+		got, ge := netip.ParseAddr(strings.TrimSpace(ip))
+		want, we := netip.ParseAddr(strings.TrimSpace(f.ClientIP))
+		if ge != nil || we != nil || got.Unmap() != want.Unmap() {
+			return false
+		}
+	}
 	if f.SlowOnly && !ev.Slow && ev.DurationMS < f.SlowThreshold() {
 		return false
 	}
@@ -36,7 +48,7 @@ func matchKeyword(ev TraceEvent, kw string) bool {
 	needle := strings.ToLower(kw)
 	for _, field := range []string{
 		ev.SQL, ev.Database, ev.Schema, ev.SessionID, ev.AppName, ev.Module,
-		ev.ClientHost, ev.Login, ev.SQLID, ev.WaitType, ev.Blocker,
+		ev.ClientHost, ev.ClientIP, ev.Login, ev.SQLID, ev.WaitType, ev.Blocker,
 		strconv.FormatInt(ev.SPID, 10),
 	} {
 		if field != "" && strings.Contains(strings.ToLower(field), needle) {

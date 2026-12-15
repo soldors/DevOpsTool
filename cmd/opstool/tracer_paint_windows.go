@@ -799,6 +799,7 @@ func (d *nativeWindow) paintTracerParams(dc uintptr, r wapi.RECT, events []trace
 	y := r.Top + px(10)
 	rows := [][2]string{
 		{"客户端主机", ev.ClientHost},
+		{"客户端 IP", ev.ClientIP},
 		{"应用 / Module", firstNonEmpty(ev.AppName, ev.Module)},
 		{"登录名", ev.Login},
 		{"数据库 / Schema", firstNonEmpty(ev.Database, ev.Schema)},
