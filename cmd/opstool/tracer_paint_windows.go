@@ -391,7 +391,13 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 	s := &d.app.tracer
 	v := &s.view
 	v.area = area
-	edge := area.Top + d.tracerSplitHeight(area, int32(float64(area.Bottom-area.Top)*s.splitRatio))
+	height := area.Bottom - area.Top
+	// 默认优先展示事件，宽屏最大化后避免详情区随窗口无限增高。
+	topHeight := height - 1 - min(d.px(180), height*22/100)
+	if s.splitRatio > 0 {
+		topHeight = int32(float64(height)*s.splitRatio + 0.5)
+	}
+	edge := area.Top + d.tracerSplitHeight(area, topHeight)
 	top, bottom := area, area
 	top.Bottom, bottom.Top = edge, edge+1
 	v.table, v.detail = top, bottom
@@ -561,8 +567,12 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else if s.filter.Keyword != "" || s.filter.MinDurationMS > 0 || s.filter.SlowOnly {
 			msg, sub = "没有匹配的事件", "调整右侧快筛条件后再试"
 		}
-		p.textCenter(dc, box(r.Left, bodyTop+px(40), r.Right-r.Left, px(20)), p.bodyStrong, pal.Text2, msg)
-		p.textCenter(dc, box(r.Left+px(20), bodyTop+px(64), r.Right-r.Left-px(40), px(18)), p.table, pal.Text3, sub)
+		room := r.Bottom - bodyTop
+		y := bodyTop + max(0, min(px(40), (room-px(44))/2))
+		p.textCenter(dc, box(r.Left, y, r.Right-r.Left, px(20)), p.bodyStrong, pal.Text2, msg)
+		if y+px(44) <= r.Bottom {
+			p.textCenter(dc, box(r.Left+px(20), y+px(24), r.Right-r.Left-px(40), px(18)), p.table, pal.Text3, sub)
+		}
 		return
 	}
 	for i := start; i < len(events) && i < start+visible; i++ {

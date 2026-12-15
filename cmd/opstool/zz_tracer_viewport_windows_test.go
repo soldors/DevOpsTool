@@ -132,3 +132,38 @@ func TestTracerExactThreshold(t *testing.T) {
 		}
 	}
 }
+
+func TestTracerWorkbenchDefaultDetails(t *testing.T) {
+	for _, dpi := range []int32{96, 144, 192} {
+		d := uiGateWindow(dpi, false)
+		d.app = newWorkbenchState()
+		d.app.module = moduleTrace
+		d.app.tracer.snapshotDir = t.TempDir()
+		d.enterTracer()
+		defer d.painter.release()
+		s := &d.app.tracer
+		if !s.follow || s.active != -1 || len(s.templates) == 0 {
+			t.Fatal("workbench did not initialize tracer")
+		}
+		d.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
+		for _, size := range [][2]int32{{1700, 1000}, {2560, 1528}, {3840, 2160}} {
+			d.hits.reset()
+			d.paintTracerWorkspace(0, box(d.px(268), d.px(52), size[0]-d.px(268), size[1]-d.px(80)))
+			v := s.view
+			height := v.area.Bottom - v.area.Top
+			got := v.detail.Bottom - v.detail.Top
+			want := min(d.px(180), max(d.px(104), height*22/100))
+			if got != want {
+				t.Fatalf("dpi=%d size=%v detail=%d want=%d", dpi, size, got, want)
+			}
+			if dpi == 144 {
+				t.Logf("%dx%d available=%d detail=%d", size[0], size[1], height, got)
+			}
+		}
+		s.splitRatio = 0.5
+		d.paintTracerSplit(0, s.view.area)
+		if s.view.detail.Bottom-s.view.detail.Top <= d.px(180) {
+			t.Fatal("manual drag capped")
+		}
+	}
+}

@@ -342,6 +342,7 @@ func newWorkbenchState() *appState {
 		sqlTimeoutSec:  settings.TimeoutSec,
 		audit:          auditState{moduleFilter: "全部"},
 		inventory:      inventoryState{kind: "all", env: "all"},
+		tracer:         newTracerState(),
 		sessions:       nil,
 		nextID:         1,
 		ssh:            sshState{active: -1, nextID: 1, downloadsSel: -1},

@@ -131,7 +131,7 @@ type tracerState struct {
 	records   []tracer.SnapshotFile
 
 	view       tracerViewport
-	splitRatio float64 // 上区高度占比（0.25~0.8）
+	splitRatio float64 // 手动拖动后的结果区占比，0 表示自动布局
 	splitDrag  bool
 	detailTab  int
 	selected   int
@@ -151,7 +151,7 @@ type tracerState struct {
 
 func newTracerState() tracerState {
 	return tracerState{
-		active: -1, splitRatio: 0.72, follow: true,
+		active: -1, follow: true,
 		templates: builtinTracerTemplates(),
 	}
 }
