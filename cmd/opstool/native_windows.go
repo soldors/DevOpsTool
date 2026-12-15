@@ -1012,8 +1012,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case 0x0111: // WM_COMMAND
 		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
-			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd) {
-			if lParam == d.sidebarFilter.assetHwnd {
+			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd || lParam == d.sidebarFilter.target.hwnd || lParam == d.sidebarFilter.quick.hwnd) {
+			if lParam == d.sidebarFilter.target.hwnd {
+				d.applySidebarFilter(traceTargetEdit, nativeEditText(lParam))
+			} else if lParam == d.sidebarFilter.quick.hwnd {
+				d.applySidebarFilter(traceQuickEdit, nativeEditText(lParam))
+			} else if lParam == d.sidebarFilter.assetHwnd {
 				d.applySidebarFilter(sidebarFilterAssets, nativeEditText(lParam))
 			} else if lParam == d.sidebarFilter.sshHwnd {
 				d.applySidebarFilter(sidebarFilterSSH, nativeEditText(lParam))
@@ -1181,6 +1185,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if d.app.module == moduleAPI && d.explorerDragging {
 			d.explorerScrollPressed = true
 		}
+		d.endTracerDrag(false)
 		d.endExplorerResize(false)
 		if d.app.api.apiScrollDrag == 1 || d.app.api.apiScrollDrag == 2 {
 			d.app.api.apiScrollDrag = 0
@@ -1201,6 +1206,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endSplitDrag()
 		return 0
 	case 0x001F: // WM_CANCELMODE
+		d.endTracerDrag(true)
 		d.endExplorerResize(true)
 		d.endExplorerScrollDrag(true)
 		d.endGridDrag()
@@ -1286,6 +1292,13 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point)))
 			if ok != 0 && inside(d.layout.inspector, point.X, point.Y) {
 				d.scrollInspector(-int32(int16(wParam>>16)) * d.px(96) / 120)
+				return 0
+			}
+		}
+		if d.app.module == moduleTrace && d.app.tracer.enabled && !d.explorerMenu.open {
+			point := unpackPointInt16(lParam)
+			if ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
+				d.scrollTracer(point.X, point.Y, int(int16(wParam>>16)), shiftDown())
 				return 0
 			}
 		}

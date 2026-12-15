@@ -20,6 +20,9 @@ import (
 
 // tracerDispatch 处理追踪模块的动作；返回是否已处理。
 func (d *nativeWindow) tracerDispatch(a action) bool {
+	if d.tracerToolbarAction(a) {
+		return true
+	}
 	s := &d.app.tracer
 	switch a.kind {
 	case "tracer-sidebar-tab":
@@ -36,7 +39,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.invalidate()
 		return true
 	case "tracer-refresh":
-		d.reloadLiveAssets()
+		if d.live != nil {
+			d.reloadLiveAssets()
+		}
 		d.app.tracer.hostSel = 0
 		d.setToast("连接列表已刷新")
 		d.invalidate()
@@ -75,7 +80,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.tracerSelectTarget(a.a, a.n)
 		s.advancedOpen = true
 		s.advancedDraft = s.filter
-		d.invalidate()
+		d.openTracerAdvancedMenu()
 		return true
 	case "tracer-pause-target", "tracer-stop-target":
 		for _, sess := range s.sessionsOf(a.a) {
@@ -133,7 +138,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-start-filtered":
 		s.advancedOpen = true
 		s.advancedDraft = s.filter
-		d.invalidate()
+		d.openTracerAdvancedMenu()
 		return true
 	case "tracer-pause":
 		if sess := s.activeSession(); sess != nil {
@@ -160,7 +165,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		}
 		return true
 	case "tracer-follow":
-		s.follow = !s.follow
+		s.follow = true
 		d.invalidate()
 		return true
 	case "tracer-mode":
@@ -184,63 +189,101 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.tracerExportCSV()
 		return true
 	case "tracer-advanced":
-		s.advancedOpen = !s.advancedOpen
-		if s.advancedOpen {
+		if !s.advancedOpen {
 			s.advancedDraft = s.filter
 		}
-		d.invalidate()
+		s.advancedOpen = true
+		d.openTracerAdvancedMenu()
 		return true
 	case "tracer-advanced-apply":
-		s.filter = s.advancedDraft
-		s.advancedOpen = false
-		// 应用并重启：运行中的标签先安全停止再按新过滤重启。
-		if sess := s.activeSession(); sess != nil {
-			wasRunning := sess.status == tracerRecording || sess.status == tracerPaused
-			sess.filter = s.filter
-			if wasRunning {
-				d.tracerStop(sess)
-				d.tracerStart(sess)
-			}
-		}
-		d.invalidate()
+		// 只更新前端过滤并立即重绘，不重启采集、不改写已捕获事件。
+		d.tracerApplyAdvancedDraft()
 		return true
 	case "tracer-advanced-cancel":
 		s.advancedOpen = false
 		d.invalidate()
 		return true
 	case "tracer-advanced-save":
+		d.tracerApplyAdvancedDraft()
 		s.templates = append(s.templates, tracerTemplate{
-			Name: "自定义模板 " + itoa(len(s.templates)+1), Desc: tracerFilterDesc(s.advancedDraft),
-			Filter: s.advancedDraft,
+			Name: "自定义模板 " + itoa(len(s.templates)+1), Desc: tracerFilterDesc(s.filter),
+			Filter: s.filter,
 		})
-		s.filter = s.advancedDraft
-		s.advancedOpen = false
 		d.setToast("已另存为模板")
 		d.invalidate()
 		return true
 	case "tracer-slow-toggle":
-		if s.filter.SlowOnly || s.filter.ErrorOnly {
-			s.filter.SlowOnly, s.filter.ErrorOnly = false, false
-		} else {
-			s.filter.SlowOnly = true
-			s.filter.SlowMS = s.filter.SlowThreshold()
-		}
-		d.invalidate()
+		d.openTracerSlowMenu()
+		return true
+	case "tracer-slow-all":
+		d.tracerSetSlowFilter(tracerAdvSlowAll)
+		return true
+	case "tracer-slow-only":
+		d.tracerSetSlowFilter(tracerAdvSlowOnly)
+		return true
+	case "tracer-slow-error":
+		d.tracerSetSlowFilter(tracerAdvSlowErr)
+		return true
+	case "tracer-adv-edit-db", "tracer-adv-edit-exdb", "tracer-adv-edit-schema",
+		"tracer-adv-edit-app", "tracer-adv-edit-client", "tracer-adv-edit-login",
+		"tracer-adv-edit-sqlid", "tracer-adv-edit-slowms":
+		d.tracerEditAdvancedField(strings.TrimPrefix(a.kind, "tracer-adv-edit-"))
+		return true
+	case "tracer-adv-toggle-system":
+		s.advancedDraft.ExcludeSystem = !s.advancedDraft.ExcludeSystem
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-0":
+		d.tracerSetAdvancedDuration(0)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-100":
+		d.tracerSetAdvancedDuration(100)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-500":
+		d.tracerSetAdvancedDuration(500)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-1000":
+		d.tracerSetAdvancedDuration(1000)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-5000":
+		d.tracerSetAdvancedDuration(5000)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-dur-custom":
+		d.tracerRequestAdvancedDuration()
+		return true
+	case "tracer-adv-slow-all":
+		d.tracerSetAdvancedSlow(tracerAdvSlowAll)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-slow-only":
+		d.tracerSetAdvancedSlow(tracerAdvSlowOnly)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-slow-error":
+		d.tracerSetAdvancedSlow(tracerAdvSlowErr)
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-clear":
+		d.tracerClearAdvancedDraft()
+		d.reopenTracerAdvanced()
 		return true
 	case "tracer-threshold2":
 		d.openTracerThresholdMenu()
 		return true
 	case "tracer-threshold-set":
-		s.filter.MinDurationMS = float64(a.n)
-		if a.n > 0 {
-			s.filter.SlowMS = float64(a.n)
-		}
-		d.invalidate()
+		d.tracerSetMinDuration(float64(a.n))
 		return true
 	case "tracer-sort":
 		d.tracerSortBy(a.a)
 		return true
 	case "tracer-row":
+		s.view.sql.Pos = 0
+		s.view.selectedID = ""
 		s.selected = a.n
 		s.follow = false
 		d.invalidate()
@@ -491,6 +534,9 @@ func (d *nativeWindow) tracerSortBy(key string) {
 	switch key {
 	case "time":
 		if s.sortCol == 0 {
+			if s.sortDir == 0 {
+				s.sortDir = 1
+			}
 			s.sortDir = -s.sortDir
 		} else {
 			s.sortCol, s.sortDir = 0, 1
@@ -504,7 +550,8 @@ func (d *nativeWindow) tracerSortBy(key string) {
 	default:
 		return
 	}
-	d.invalidate()
+	s.follow = false
+	d.tracerFilterChanged()
 }
 
 // openTracerTargetMenu 打开连接右键分组菜单。
@@ -544,9 +591,7 @@ func (d *nativeWindow) openTracerTargetMenu(assetID string) {
 			d.tracerOpenTab(assetID, s.filter, true)
 			d.setToast("已新建并行追踪标签")
 		case "config":
-			s.advancedOpen = true
-			s.advancedDraft = s.filter
-			d.invalidate()
+			d.tracerDispatch(act("tracer-config-start", assetID, 0))
 		case "stop":
 			for _, sess := range s.sessionsOf(assetID) {
 				d.tracerStop(sess)
@@ -581,18 +626,6 @@ func (d *nativeWindow) openTracerModeMenu() {
 		items = append(items, toolPopupItem{title: tracer.ModeLabel(sess.engine, m), value: string(m)})
 	}
 	d.openTracerPopup("tracer-mode", items)
-}
-
-// openTracerThresholdMenu 打开耗时快筛下拉。
-func (d *nativeWindow) openTracerThresholdMenu() {
-	items := []toolPopupItem{
-		{title: "全部耗时", value: "0"},
-		{title: "≥100ms", value: "100"},
-		{title: "≥500ms", value: "500"},
-		{title: "≥1s", value: "1000"},
-		{title: "≥5s", value: "5000"},
-	}
-	d.openTracerPopup("tracer-threshold", items)
 }
 
 // tracerFilterDesc 生成过滤条件的中文摘要（模板描述用）。
@@ -681,7 +714,7 @@ func (d *nativeWindow) tracerPopupChoose(kind, value string) {
 	case "tracer-mode":
 		d.tracerDispatch(act("tracer-mode-set", value, 0))
 	case "tracer-threshold":
-		d.tracerDispatch(act("tracer-threshold-set", "", atoiSafe(value)))
+		d.tracerSetMinDuration(float64(atoiSafe(value)))
 	}
 }
 

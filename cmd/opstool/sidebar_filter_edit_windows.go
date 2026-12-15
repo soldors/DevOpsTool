@@ -20,9 +20,28 @@ const (
 	sidebarFilterAPI    = "api"
 	sidebarFilterSSH    = "ssh"
 	sidebarFilterAssets = "assets"
+	traceTargetEdit     = "tracer-search"
+	traceQuickEdit      = "tracer-quick-search"
 )
 
+type tracerEdit struct {
+	hwnd         uintptr
+	field, inner wapi.RECT
+	cue          string
+}
+
+func (f *sidebarFilterState) traceEdit(kind string) *tracerEdit {
+	switch kind {
+	case traceTargetEdit:
+		return &f.target
+	case traceQuickEdit:
+		return &f.quick
+	}
+	return nil
+}
+
 type sidebarFilterState struct {
+	target, quick         tracerEdit
 	assetHwnd             uintptr
 	assetField, assetRect wapi.RECT
 	apiHwnd               uintptr
@@ -41,6 +60,9 @@ type sidebarFilterState struct {
 
 // sidebarFilterEdit 返回某侧栏对应的原生 EDIT 句柄（可能为 0）。
 func (d *nativeWindow) sidebarFilterEdit(kind string) uintptr {
+	if e := d.sidebarFilter.traceEdit(kind); e != nil {
+		return e.hwnd
+	}
 	if kind == sidebarFilterAssets {
 		return d.sidebarFilter.assetHwnd
 	}
@@ -72,6 +94,10 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 		tag = 80
 	} else if kind == sidebarFilterAssets {
 		tag = 81
+	} else if kind == traceTargetEdit {
+		tag = 82
+	} else if kind == traceQuickEdit {
+		tag = 83
 	}
 	sidebarFilterOwners.Store(edit, d)
 	if ok, _, _ := editSubclass.Call(edit, sidebarFilterCallback, uintptr(tag), 0); ok == 0 {
@@ -81,6 +107,8 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 	}
 	if kind == sidebarFilterAPI {
 		d.sidebarFilter.apiHwnd = edit
+	} else if e := d.sidebarFilter.traceEdit(kind); e != nil {
+		e.hwnd = edit
 	} else if kind == sidebarFilterAssets {
 		d.sidebarFilter.assetHwnd = edit
 	} else {
@@ -91,6 +119,12 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 
 // sidebarFilterCue 返回当前页签对应的占位提示。
 func (d *nativeWindow) sidebarFilterCue(kind string) string {
+	switch kind {
+	case traceTargetEdit:
+		return d.tracerSearchPlaceholder()
+	case traceQuickEdit:
+		return "筛选 SQL / 库 / 会话"
+	}
 	if kind == sidebarFilterAssets {
 		return "搜索名称、地址或驱动…"
 	}
@@ -115,6 +149,12 @@ func (d *nativeWindow) sidebarFilterCue(kind string) string {
 
 // sidebarFilterKeyword 返回当前生效的过滤词。
 func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
+	switch kind {
+	case traceTargetEdit:
+		return d.app.tracer.search
+	case traceQuickEdit:
+		return d.app.tracer.filter.Keyword
+	}
 	if kind == sidebarFilterAssets {
 		return d.app.inventory.search
 	}
@@ -130,6 +170,20 @@ func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
 
 // applySidebarFilter 由原生 EDIT 内容驱动过滤（实时）。
 func (d *nativeWindow) applySidebarFilter(kind, text string) {
+	if kind == traceTargetEdit || kind == traceQuickEdit {
+		if text == d.sidebarFilterKeyword(kind) {
+			return
+		}
+		if kind == traceTargetEdit {
+			d.app.tracer.search = text
+			d.app.tracer.hostSel = 0
+			d.invalidate()
+		} else {
+			d.app.tracer.filter.Keyword = text
+			d.tracerFilterChanged()
+		}
+		return
+	}
 	if kind == sidebarFilterAssets {
 		if d.app.inventory.search != text {
 			d.app.inventory.search = text
@@ -176,6 +230,9 @@ func (d *nativeWindow) clearSidebarFilter(kind string) {
 
 // sidebarFilterFieldRect 返回某侧栏筛选框的外壳矩形（物理像素）。
 func (d *nativeWindow) sidebarFilterFieldRect(kind string) wapi.RECT {
+	if e := d.sidebarFilter.traceEdit(kind); e != nil {
+		return e.field
+	}
 	if kind == sidebarFilterAssets {
 		return d.sidebarFilter.assetField
 	}
@@ -192,6 +249,9 @@ func (d *nativeWindow) syncSidebarFilterEdits() {
 	}
 	// 模态弹窗/认证弹窗打开时隐藏，避免穿透叠字。
 	blocked := d.modal.open || d.confirm.open || d.app.api.authModal
+	trace := !blocked && d.app.module == moduleTrace && d.app.tracer.enabled
+	d.syncSidebarFilterEdit(traceTargetEdit, trace)
+	d.syncSidebarFilterEdit(traceQuickEdit, trace && d.app.tracer.activeSession() != nil)
 	apiShow := !blocked && d.app.module == moduleAPI
 	sshShow := !blocked && !d.explorerCollapsed && d.app.module == moduleSSH
 	d.syncSidebarFilterEdit(sidebarFilterAPI, apiShow)
@@ -231,6 +291,10 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 	}
 	// 页签切换后重绘子控件的占位词。
 	cue := d.sidebarFilterCue(kind)
+	if e := d.sidebarFilter.traceEdit(kind); e != nil && e.cue != cue {
+		e.cue = cue
+		invalidateRect.Call(h, 0, 1)
+	}
 	if kind == sidebarFilterAPI && d.sidebarFilter.apiCue != cue {
 		d.sidebarFilter.apiCue = cue
 		invalidateRect.Call(h, 0, 1)
@@ -244,6 +308,9 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 		wapi.SendMessageW(h, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(d.sidebarFilterKeyword(kind)))))
 	}
 	prev := &d.sidebarFilter.apiRect
+	if e := d.sidebarFilter.traceEdit(kind); e != nil {
+		prev = &e.inner
+	}
 	switch kind {
 	case sidebarFilterAssets:
 		prev = &d.sidebarFilter.assetRect
@@ -262,7 +329,7 @@ func blockedRect(r wapi.RECT) bool { return r.Right <= r.Left || r.Bottom <= r.T
 
 // hideSidebarFilterEdits 立即隐藏筛选框（模块切换/打开弹窗前调用）。
 func (d *nativeWindow) hideSidebarFilterEdits() {
-	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets} {
+	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit} {
 		if h := d.sidebarFilterEdit(kind); h != 0 {
 			showWindowNative.Call(h, 0)
 		}
@@ -285,7 +352,7 @@ func (d *nativeWindow) focusSidebarFilter(kind string) bool {
 }
 
 func (d *nativeWindow) refreshSidebarFilterFonts() {
-	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets} {
+	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit} {
 		d.applyFlatEditFont(d.sidebarFilterEdit(kind), flatEditUI)
 	}
 }
@@ -294,7 +361,7 @@ func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 	if edit == 0 {
 		return 0
 	}
-	if edit != d.sidebarFilter.assetHwnd && edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
+	if edit != d.sidebarFilter.target.hwnd && edit != d.sidebarFilter.quick.hwnd && edit != d.sidebarFilter.assetHwnd && edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
 		return 0
 	}
 	pal := d.v4Panel()
@@ -346,13 +413,22 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		d, _ = v.(*nativeWindow)
 	}
 	kind := sidebarFilterAPI
-	if id == 81 {
+	if id == 82 {
+		kind = traceTargetEdit
+	} else if id == 83 {
+		kind = traceQuickEdit
+	} else if id == 81 {
 		kind = sidebarFilterAssets
 	} else if id == 80 {
 		kind = sidebarFilterSSH
 	}
 	if msg == 0x0082 { // WM_NCDESTROY
 		sidebarFilterOwners.Delete(hwnd)
+		if d != nil {
+			if e := d.sidebarFilter.traceEdit(kind); e != nil {
+				*e = tracerEdit{}
+			}
+		}
 		if d != nil && kind == sidebarFilterAssets {
 			d.sidebarFilter.assetHwnd = 0
 			d.sidebarFilter.assetRect = wapi.RECT{}
@@ -364,7 +440,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		}
 	}
 	if d != nil {
-		if kind == sidebarFilterAssets && (msg == 7 || msg == 8) {
+		if (kind == sidebarFilterAssets || kind == traceTargetEdit || kind == traceQuickEdit) && (msg == 7 || msg == 8) {
 			d.invalidate()
 		}
 		switch msg {

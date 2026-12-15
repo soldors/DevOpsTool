@@ -169,6 +169,9 @@ func (d *nativeWindow) moveExplorerScrollDrag(x, y int32) bool {
 
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
+	if d.moveTracerDrag(x, y) {
+		return
+	}
 	if d.gridScrollbarMouseMove(x, y) || d.moveExplorerScrollDrag(x, y) {
 		return
 	}
@@ -217,7 +220,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	resizeHit, _ := d.hits.at(x, y)
 	var cursorID uintptr
 	switch {
-	case d.dragSplit:
+	case d.dragSplit || d.app.tracer.splitDrag || resizeHit.action.kind == "tracer-split":
 		cursorID = 32645 // IDC_SIZENS
 	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
 		resizeHit.action.kind == "inv-sidebar-resize" || resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
@@ -392,6 +395,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	}
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
 		wapi.SetFocus(d.hwnd)
+	}
+	if d.beginTracerDrag(x, y) {
+		return
 	}
 	if ok && r.action.kind == "splitter" {
 		d.dragSplit = true
@@ -581,6 +587,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.endTracerDrag(true) {
+		return
+	}
 	if d.app.api.apiSplitDrag {
 		d.app.api.apiSplitDrag = false
 		d.app.api.apiSplitCapture = false
@@ -738,6 +747,10 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		return
 	}
 	delta := int16(wParam >> 16)
+	if d.app.module == moduleTrace && d.app.tracer.enabled {
+		d.scrollTracer(d.windowHover.x, d.windowHover.y, int(delta), shiftDown())
+		return
+	}
 	if d.app.module == moduleSSH && d.windowHover.active &&
 		inside(d.app.ssh.sidebar.view, d.windowHover.x, d.windowHover.y) {
 		step := -int32(delta) * d.px(sshHostRowH) / 120
@@ -1499,6 +1512,14 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 // dispatch 执行命中动作。
 func (d *nativeWindow) dispatch(a action) {
 	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
+	switch a.kind {
+	case traceTargetEdit, traceQuickEdit:
+		d.focusSidebarFilter(a.kind)
+		return
+	case "tracer-search-clear", "tracer-quick-search-clear":
+		d.clearSidebarFilter(strings.TrimSuffix(a.kind, "-clear"))
+		return
+	}
 	if strings.HasPrefix(a.kind, "tracer-") && d.tracerDispatch(a) {
 		return
 	}
@@ -2785,6 +2806,10 @@ func (d *nativeWindow) cycleConnection() {
 
 // onMouseHWheel 处理横向滚轮（触控板双指横滑）。
 func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
+	if d.app.module == moduleTrace && d.app.tracer.enabled {
+		d.scrollTracer(d.windowHover.x, d.windowHover.y, -int(int16(wParam>>16)), true)
+		return
+	}
 	delta := int32(int16(uint16(wParam >> 16)))
 	if delta == 0 {
 		return

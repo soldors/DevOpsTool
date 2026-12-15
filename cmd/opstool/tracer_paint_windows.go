@@ -35,8 +35,10 @@ func (d *nativeWindow) paintTracer(dc uintptr, r wapi.RECT) {
 	sideW := d.ideBrowserWidth(r, d.app.tracer.sideW)
 	side := box(r.Left, r.Top, sideW, r.Bottom-r.Top)
 	main := box(side.Right, r.Top, r.Right-side.Right, r.Bottom-r.Top)
+	d.sidebarFilter.quick.field = wapi.RECT{}
 	d.paintTracerSidebar(dc, side)
 	d.paintTracerWorkspace(dc, main)
+	d.syncSidebarFilterEdits()
 	hit := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
 	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(hit))
 	d.hits.add(hit, act("trace-side-resize", "", 0), "拖动调整追踪侧栏宽度")
@@ -71,11 +73,7 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 
 	// 搜索框。
 	search := box(header.Left+px(v4SearchPadH), header.Bottom+px(4), header.Right-header.Left-px(2*v4SearchPadH), px(tracerSearchH))
-	colors := p.col()
-	colors.Canvas = d.ideSearchFill()
-	drawSearchField(dc, p, colors, search, s.search, d.tracerSearchPlaceholder())
-	d.hits.addFocus(search, act("tracer-search", "", 0), "搜索")
-	d.app.ssh.filterRect = wapi.RECT{} // 避免与 SSH 搜索框矩形混用
+	d.paintTracerSearch(dc, search, traceTargetEdit)
 
 	y := search.Bottom + px(8)
 	// 目标页签：类型快筛胶囊（全部 / MS / OR）。
@@ -318,8 +316,12 @@ func (d *nativeWindow) paintTracerWorkspace(dc uintptr, main wapi.RECT) {
 	d.paintTracerTabs(dc, tabs)
 
 	body := box(main.Left, tabs.Bottom, main.Right-main.Left, main.Bottom-tabs.Bottom)
-	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right-body.Left, px(tracerToolbarH)))
-	d.paintTracerSplit(dc, box(body.Left, body.Top+px(tracerToolbarH), body.Right-body.Left, body.Bottom-body.Top-px(tracerToolbarH)))
+	h := d.tracerToolbarHeight(body.Right - body.Left)
+	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right-body.Left, h))
+	body.Top += h
+	if !blockedRect(body) {
+		d.paintTracerSplit(dc, body)
+	}
 }
 
 // paintTracerTabs 绘制多会话标签（状态点 + 引擎徽标 + 条数 + ×）。
@@ -333,7 +335,8 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 		if count > 0 {
 			label += " (" + tracerCountShort(count) + ")"
 		}
-		tw := px(30) + textWidth(dc, p.bodyStrong, label) + px(44)
+		badgeW := max(px(22), textWidth(dc, p.badge, sess.engine.Badge())+px(6))
+		tw := badgeW + textWidth(dc, p.bodyStrong, label) + px(56)
 		tr := d.workspaceTabRect(tabs, x, tw)
 		if tr.Right > tabs.Right-px(10) {
 			break
@@ -350,20 +353,16 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 			dot = pal.Accent
 		}
 		p.dot(dc, tr.Left+px(11), (tr.Top+tr.Bottom)/2, px(3), dot)
-		badge := box(tr.Left+px(17), tr.Top+(tr.Bottom-tr.Top-px(14))/2, px(14), px(14))
+		badge := box(tr.Left+px(17), tr.Top+(tr.Bottom-tr.Top-px(16))/2, badgeW, px(16))
 		fill := pal.Accent
 		if sess.engine == tracer.EngineOracle {
 			fill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
 		}
 		aaFillRoundRect(dc, p, badge, px(3), fill)
-		lbl := label
-		if textWidth(dc, p.badge, sess.engine.Badge()) > badge.Right-badge.Left {
-			lbl = label
-		}
 		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, sess.engine.Badge())
 		textLeft := badge.Right + px(6)
 		textW := tr.Right - px(26) - textLeft
-		p.textLeft(dc, box(textLeft, tr.Top, textW, tr.Bottom-tr.Top), font, tc, lbl)
+		p.textLeft(dc, box(textLeft, tr.Top, textW, tr.Bottom-tr.Top), font, tc, label)
 		// 先登记切换区，再登记 ×（× 命中优先，绝不被标签吞掉）。
 		d.hits.addFocus(tr, act("tracer-tab", "", i), sess.connName)
 		cl := box(tr.Right-px(22), tr.Top+(tr.Bottom-tr.Top-px(14))/2, px(14), px(14))
@@ -399,155 +398,52 @@ func formatFloat1(v float64) string {
 	return itoa(whole) + "." + itoa(frac)
 }
 
-// paintTracerToolbar 绘制控制与快筛工具条。
-func (d *nativeWindow) paintTracerToolbar(dc uintptr, bar wapi.RECT) {
-	p, pal, px := d.painter, d.ws(), d.px
-	s := &d.app.tracer
-	sess := s.activeSession()
-	p.fillRect(dc, bar, pal.Surface)
-	p.hLine(dc, bar.Left, bar.Bottom-1, bar.Right-bar.Left, pal.Border)
-	y := bar.Top + px(8)
-	h := px(28)
-	x := bar.Left + px(PaneContentPad)
-
-	// 状态胶囊。
-	dotColor := d.painter.col().Muted
-	switch sess.status {
-	case tracerRecording:
-		dotColor = d.painter.col().Success
-	case tracerPaused:
-		dotColor = d.painter.col().Warning
-	case tracerReplay:
-		dotColor = pal.Accent
-	case tracerFailed:
-		dotColor = d.painter.col().Danger
-	}
-	statusLabel := sess.status.label()
-	sw := px(20) + textWidth(dc, p.status, statusLabel)
-	pill := box(x, y, sw, h)
-	aaFillRoundRect(dc, p, pill, px(6), pal.Surface2)
-	p.dot(dc, pill.Left+px(9), (pill.Top+pill.Bottom)/2, px(3), dotColor)
-	p.textLeft(dc, box(pill.Left+px(16), pill.Top, sw-px(20), h), p.status, pal.Text2, statusLabel)
-	x = pill.Right + px(8)
-
-	// 开始 / 暂停 / 停止。
-	x = d.tracerToolBtn(dc, x, y, h, "开始", act("tracer-start", "", 0), sess.status != tracerRecording)
-	if sess.status == tracerPaused {
-		x = d.tracerToolBtn(dc, x, y, h, "继续", act("tracer-resume", "", 0), true)
-	} else {
-		x = d.tracerToolBtn(dc, x, y, h, "暂停", act("tracer-pause", "", 0), sess.status == tracerRecording)
-	}
-	x = d.tracerToolBtn(dc, x, y, h, "停止", act("tracer-stop", "", 0),
-		sess.status == tracerRecording || sess.status == tracerPaused)
-	// 采集模式下拉（录制中禁用）。
-	modeW := px(132)
-	modeR := box(x, y, modeW, h)
-	drawSelect(dc, p, d.painter.col(), modeR, tracer.ModeLabel(sess.engine, sess.mode),
-		sess.status == tracerRecording, d.hoverIn(modeR))
-	d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
-	x = modeR.Right + px(8)
-	x = d.tracerToolBtn(dc, x, y, h, "清屏", act("tracer-clear", "", 0), true)
-	x = d.tracerToolBtn(dc, x, y, h, "滚底", act("tracer-follow", "", 0), true)
-	x = d.tracerToolBtn(dc, x, y, h, "保存快照", act("tracer-snapshot", "", 0), sess.ring.Len() > 0)
-	x = d.tracerToolBtn(dc, x, y, h, "导出 CSV", act("tracer-export", "", 0), sess.ring.Len() > 0)
-
-	// 右区：快筛搜索 + 耗时 + 仅慢/错 + 高级过滤。
-	right := bar.Right - px(12)
-	advW := px(96)
-	adv := box(right-advW, y, advW, h)
-	drawSelect(dc, p, d.painter.col(), adv, "高级过滤", false, d.hoverIn(adv))
-	d.hits.addFocus(adv, act("tracer-advanced", "", 0), "高级过滤")
-	right = adv.Left - px(8)
-
-	slowW := px(84)
-	slowR := box(right-slowW, y, slowW, h)
-	drawSelect(dc, p, d.painter.col(), slowR, "仅慢/错", s.filter.SlowOnly || s.filter.ErrorOnly, d.hoverIn(slowR))
-	d.hits.addFocus(slowR, act("tracer-slow-toggle", "", 0), "仅慢/错")
-	right = slowR.Left - px(8)
-
-	thW := px(104)
-	thR := box(right-thW, y, thW, h)
-	drawSelect(dc, p, d.painter.col(), thR, tracerThresholdText(s.filter.MinDurationMS), false, d.hoverIn(thR))
-	d.hits.addFocus(thR, act("tracer-threshold2", "", 0), "耗时筛选")
-	right = thR.Left - px(8)
-
-	searchW := min(px(260), max(px(140), right-bar.Left-px(320)))
-	if searchW > 0 {
-		sr := box(right-searchW, y, searchW, h)
-		drawSearchField(dc, p, d.painter.col(), sr, s.filter.Keyword, "筛选 SQL / 库 / 会话")
-		d.hits.addFocus(sr, act("tracer-quick-search", "", 0), "快速筛选")
-	}
-}
-
-// tracerToolBtn 绘制一个无框工具按钮并登记命中，返回下一个 x。
-func (d *nativeWindow) tracerToolBtn(dc uintptr, x, y, h int32, label string, a action, enabled bool) int32 {
-	p, pal, px := d.painter, d.ws(), d.px
-	w := px(16) + textWidth(dc, p.status, label) + px(12)
-	r := box(x, y, w, h)
-	ink := pal.Text2
-	if !enabled {
-		ink = pal.Text3
-	}
-	if enabled && d.hoverIn(r) {
-		p.roundRect(dc, r, px(5), d.painter.col().Hover)
-	}
-	ir := box(r.Left+px(3), r.Top+(h-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
-	switch a.kind {
-	case "tracer-stop":
-		aaFillRoundRect(dc, p, insetRect(ir, px(3), px(3)), px(2), ink)
-	case "tracer-pause":
-		for _, dx := range []int32{4, 10} {
-			aaFillRoundRect(dc, p, box(ir.Left+px(dx), ir.Top+px(3), px(2), px(10)), px(1), ink)
-		}
-	case "tracer-clear":
-		drawSSHClearIcon(dc, p, ir, ink)
-	default:
-		icon := menuIconPlay
-		switch a.kind {
-		case "tracer-follow":
-			icon = menuIconExpand
-		case "tracer-snapshot":
-			icon = menuIconBookmark
-		case "tracer-export":
-			icon = menuIconExport
-		}
-		d.drawMenuIcon(dc, ir, explorerMenuEntry{icon: icon}, ink)
-	}
-	p.textLeft(dc, box(r.Left+px(22), r.Top, w-px(24), h), p.status, ink, label)
-	if enabled {
-		d.hits.addFocus(r, a, label)
-	}
-	return r.Right + px(4)
-}
-
-// paintTracerSplit 绘制上下分栏（事件表 | 详情）。
 func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
-	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
-	splitH := px(7)
-	ratio := s.splitRatio
-	if ratio < 0.25 {
-		ratio = 0.25
-	}
-	if ratio > 0.82 {
-		ratio = 0.82
-	}
-	topH := int32(float64(area.Bottom-area.Top-splitH) * ratio)
-	top := box(area.Left, area.Top, area.Right-area.Left, topH)
-	split := box(area.Left, top.Bottom, area.Right-area.Left, splitH)
-	bottom := box(area.Left, split.Bottom, area.Right-area.Left, area.Bottom-split.Bottom)
-
+	v := &s.view
+	v.area = area
+	edge := area.Top + d.tracerSplitHeight(area, int32(float64(area.Bottom-area.Top)*s.splitRatio))
+	top, bottom := area, area
+	top.Bottom, bottom.Top = edge, edge+1
+	v.table, v.detail = top, bottom
+	v.split = d.ideDividerHitRect(edge, area.Left, area.Right, false)
 	sess := s.activeSession()
 	if sess == nil {
 		return
 	}
+	if v.sessionID != sess.id {
+		v.sessionID = sess.id
+		v.selectedID = ""
+		s.scroll, s.follow = 0, true
+		v.sql.Pos, v.hbar.Pos = 0, 0
+	}
 	events := d.tracerEventsInto(sess.frameEvents[:0])
+	if v.selectedID != "" && (s.selected < 0 || s.selected >= len(events) || events[s.selected].ID != v.selectedID) {
+		s.selected = -1
+		for i := range events {
+			if events[i].ID == v.selectedID {
+				s.selected = i
+				break
+			}
+		}
+	}
+	if s.selected >= 0 && s.selected < len(events) {
+		v.selectedID = events[s.selected].ID
+	} else {
+		v.selectedID = ""
+	}
 	defer func() { clear(events); sess.frameEvents = events[:0] }()
-	d.paintTracerTable(dc, top, events)
-	p.fillRect(dc, split, pal.Surface)
-	d.paintSQLSplitterHandle(dc, split, pal, false, s.splitDrag)
-	d.hits.add(split, act("tracer-split", "", 0), "拖动调整上下分栏")
-	d.paintTracerDetails(dc, bottom, events)
+	if !blockedRect(top) {
+		d.paintTracerTable(dc, top, events)
+	}
+	v.sql.Visible = false
+	if !blockedRect(bottom) {
+		clip := clipToRect(dc, bottom)
+		d.paintTracerDetails(dc, bottom, events)
+		restoreClip(dc, clip)
+	}
+	d.paintIDEDivider(dc, edge, area.Left, area.Right, false, s.splitDrag || d.hoverIn(v.split))
+	d.hits.add(v.split, act("tracer-split", "", 0), "拖动调整上下分栏")
 }
 
 // tracerColumns 返回当前引擎的列定义（w=0 表示弹性列）。
@@ -603,11 +499,42 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 	for _, c := range cols {
 		fixed += c.w
 	}
-	flexW := (r.Right - r.Left) - fixed - px(24)
-	if flexW < px(160) {
-		flexW = px(160)
+	v := &s.view
+	rowH := px(tracerRowH)
+	bodyTop := r.Top + headerH
+	v.vbar.Vertical = true
+	v.vbar.SetDPI(d.dpi)
+	v.hbar.SetDPI(d.dpi)
+	rail := px(10)
+	totalW := fixed + px(184)
+	if totalW > r.Right-r.Left-rail {
+		r.Bottom -= rail
 	}
-	x := r.Left + px(12)
+	visible := max(0, int((r.Bottom-bodyTop)/rowH))
+	if visible == 0 {
+		v.vbar.Visible = false
+		v.hbar.Visible = false
+		return
+	}
+	if s.follow {
+		s.scroll = max(0, len(events)-visible)
+	}
+	v.vbar.SetMetrics(int64(visible), int64(len(events)), int64(s.scroll))
+	s.scroll = int(v.vbar.Pos)
+	start := s.scroll
+	if v.vbar.Visible {
+		r.Right -= rail
+		v.vbar.SetTrack(box(r.Right, bodyTop, rail, r.Bottom-bodyTop))
+	}
+	v.hbar.SetMetrics(int64(r.Right-r.Left), int64(totalW), v.hbar.Pos)
+	if v.hbar.Visible {
+		v.hbar.SetTrack(box(r.Left, r.Bottom, r.Right-r.Left, rail))
+	}
+	defer d.drawTraceBars(dc, &v.vbar, &v.hbar)
+	saved := clipToRect(dc, r)
+	defer restoreClip(dc, saved)
+	flexW := max(px(160), r.Right-r.Left-fixed-px(24))
+	x := r.Left + px(12) - int32(v.hbar.Pos)
 	for i, c := range cols {
 		w := c.w
 		if w == 0 {
@@ -627,28 +554,18 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else {
 			p.textLeft(dc, txt, p.tableHead, d.painter.col().Muted, label)
 		}
-		d.hits.add(box(x, r.Top, w, headerH), act("tracer-sort", c.key, i), "按 "+c.label+" 排序")
+		if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) {
+			d.hits.add(hit, act("tracer-sort", c.key, i), "按 "+c.label+" 排序")
+		}
 		x += w
 	}
 
-	rowH := px(tracerRowH)
-	bodyTop := r.Top + headerH
-	visible := int((r.Bottom - bodyTop) / rowH)
-	if visible <= 0 {
-		return
-	}
-	start := 0
-	if len(events) > visible {
-		if s.follow {
-			start = len(events) - visible
-		} else {
-			start = min(s.scroll, max(0, len(events)-visible))
-		}
-	}
 	if len(events) == 0 {
 		msg := "等待事件…"
 		sub := "双击左侧连接即可开始采集"
-		if sess.status == tracerStopped || sess.status == tracerIdle {
+		if sess.ring.Len() > 0 || len(sess.replay) > 0 {
+			msg, sub = "没有匹配的事件", "调整筛选条件后再试"
+		} else if sess.status == tracerStopped || sess.status == tracerIdle {
 			msg, sub = "追踪已停止", "点击工具栏「开始」继续采集，或关闭标签"
 		} else if sess.status == tracerFailed {
 			msg, sub = "采集失败", sess.lastErr
@@ -668,7 +585,7 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else if i%2 == 1 {
 			p.fillRect(dc, row, blendColor(pal.Surface, pal.Surface2, 0.5))
 		}
-		cx := r.Left + px(12)
+		cx := r.Left + px(12) - int32(v.hbar.Pos)
 		for _, c := range cols {
 			w := c.w
 			if w == 0 {
@@ -680,10 +597,7 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		}
 		d.hits.addFocus(row, act("tracer-row", "", i), "事件行")
 	}
-	// 暂停/停止时给出顶部提示条。
-	if sess.status == tracerPaused {
-		p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(14), headerH), p.status, d.painter.col().Warning, "已暂停采集 · 点击「暂停」恢复")
-	}
+
 }
 
 // tracerDrawCell 绘制一个表格单元格。
@@ -787,47 +701,7 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []trac
 	p.fillRect(dc, head, pal.Surface2)
 	p.hLine(dc, head.Left, head.Bottom-1, head.Right-head.Left, pal.Border)
 
-	labels := []string{"SQL 详情", "绑定参数 / 上下文", "Top SQL 聚合", "阻塞 / 属性"}
-	x := head.Left + px(10)
-	for i, label := range labels {
-		w := textWidth(dc, p.body, label) + px(20)
-		tab := box(x, head.Top+px(5), w, headH-px(10))
-		active := s.detailTab == i
-		if active {
-			aaFillRoundRect(dc, p, tab, px(5), pal.Surface)
-			p.fillRect(dc, box(tab.Left+px(6), tab.Bottom-px(2), tab.Right-tab.Left-px(12), px(2)), pal.Accent)
-		}
-		fg := pal.Text2
-		if active {
-			fg = pal.Text
-		}
-		p.textCenter(dc, tab, p.body, fg, label)
-		d.hits.addFocus(tab, act("tracer-detail-tab", "", i), label)
-		x = tab.Right + px(4)
-	}
-
-	// 右侧同基线动作按钮。
-	acts := []struct{ kind, glyph, label string }{
-		{"tracer-copy-sql", "⧉", "复制 SQL"},
-		{"tracer-format", "≡", "格式化"},
-		{"tracer-open-sql", "↗", "在 SQL 编辑器中打开"},
-		{"tracer-explain", "◫", "查看执行计划"},
-	}
-	bx := head.Right - px(10)
-	for i := len(acts) - 1; i >= 0; i-- {
-		a := acts[i]
-		w := px(18) + textWidth(dc, p.status, a.label)
-		btn := box(bx-w, head.Top+px(5), w, headH-px(10))
-		hover := d.hoverIn(btn)
-		if hover {
-			aaFillRoundRect(dc, p, btn, px(RadiusControl), d.painter.col().Hover)
-		}
-		p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top), p.status, pal.Text2,
-			a.glyph+" "+a.label)
-		d.hits.addFocus(btn, act(a.kind, "", 0), a.label)
-		bx = btn.Left - px(4)
-	}
-
+	d.paintTracerDetailHeader(dc, head)
 	body := box(r.Left, head.Bottom, r.Right-r.Left, r.Bottom-head.Bottom)
 
 	switch s.detailTab {
@@ -864,19 +738,29 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.status, d.painter.col().Muted, summary)
 	y += lineH + px(6)
 	lines := wrapTracerText(dc, p.code, ev.SQL, r.Right-r.Left-pad*2)
-	maxLines := int((r.Bottom - y - px(8)) / lineH)
-	for i, ln := range lines {
-		if i >= maxLines {
-			break
-		}
-		p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.code, pal.Text, ln)
-		y += lineH
+	errorStart := len(lines)
+	if ev.Error && ev.Raw["message"] != "" {
+		lines = append(lines, wrapTracerText(dc, p.code, "错误："+ev.Raw["message"], r.Right-r.Left-pad*2)...)
 	}
-	if ev.Error && ev.Raw != nil {
-		if msg := ev.Raw["message"]; msg != "" {
-			p.textLeft(dc, box(r.Left+pad, y+px(4), r.Right-r.Left-pad*2, lineH), p.table, d.painter.col().Danger,
-				"错误："+msg)
+	count := int((r.Bottom - y - px(4)) / lineH)
+	if count <= 0 {
+		return
+	}
+	bar := &d.app.tracer.view.sql
+	bar.Vertical = true
+	bar.SetDPI(d.dpi)
+	bar.SetMetrics(int64(count), int64(len(lines)), bar.Pos)
+	if bar.Visible {
+		bar.SetTrack(box(r.Right-px(10), y, px(10), r.Bottom-y))
+		d.drawTraceBars(dc, bar)
+	}
+	for i := int(bar.Pos); i < min(len(lines), int(bar.Pos)+count); i++ {
+		ink := pal.Text
+		if i >= errorStart {
+			ink = p.col().Danger
 		}
+		p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.code, ink, lines[i])
+		y += lineH
 	}
 }
 
@@ -895,15 +779,16 @@ func wrapTracerText(dc uintptr, font uintptr, text string, width int32) []string
 		runes := []rune(raw)
 		start := 0
 		for start < len(runes) {
-			end := len(runes)
-			for end > start {
-				if textWidth(dc, font, string(runes[start:end])) <= width {
-					break
+			// Bound width probes to the visible line even for very long SQL.
+			end := start + 1
+			hi := min(len(runes), start+max(1, int(width)))
+			for end < hi {
+				mid := (end + hi + 1) / 2
+				if textWidth(dc, font, string(runes[start:mid])) <= width {
+					end = mid
+				} else {
+					hi = mid - 1
 				}
-				end--
-			}
-			if end == start {
-				end = start + 1
 			}
 			out = append(out, string(runes[start:end]))
 			start = end
@@ -1249,17 +1134,13 @@ func px2(d *nativeWindow) int32 { return d.px(2) }
 
 // tracerThresholdText 把耗时阈值渲染为下拉文案。
 func tracerThresholdText(ms float64) string {
-	switch {
-	case ms <= 0:
+	if ms <= 0 {
 		return "全部耗时"
-	case ms < 500:
-		return "≥" + itoa64(int64(ms)) + "ms"
-	case ms < 1000:
-		return "≥500ms"
-	case ms < 5000:
-		return "≥1s"
 	}
-	return "≥5s"
+	if ms >= 1000 {
+		return "≥" + strconv.FormatFloat(ms/1000, 'f', -1, 64) + "s"
+	}
+	return "≥" + strconv.FormatFloat(ms, 'f', -1, 64) + "ms"
 }
 
 // maxI64 返回两个 int64 的较大值。
@@ -1277,4 +1158,17 @@ func sortStrings(list []string) {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}
+}
+
+func (d *nativeWindow) paintTracerSearch(dc uintptr, r wapi.RECT, kind string) {
+	d.sidebarFilter.traceEdit(kind).field = r
+	d.hits.addFocus(r, act(kind, "", 0), d.sidebarFilterCue(kind))
+	d.paintExplorerSearch(dc, r, d.ideSidePanel(), kind, kind+"-clear")
+}
+func (d *nativeWindow) tracerFilterChanged() {
+	s := &d.app.tracer
+	s.scroll, s.selected = 0, -1
+	s.view.selectedID = ""
+	s.view.sql.Pos = 0
+	d.invalidate()
 }

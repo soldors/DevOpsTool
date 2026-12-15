@@ -6,8 +6,10 @@ package main
 // mssql/oracle 适配器、saveFileDialog 与既有 toast/confirm 机制。
 
 import (
+	"cmp"
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/twgh/xcgui/wapi"
 	"strings"
@@ -128,6 +130,7 @@ type tracerState struct {
 	templates []tracerTemplate
 	records   []tracer.SnapshotFile
 
+	view       tracerViewport
 	splitRatio float64 // 上区高度占比（0.25~0.8）
 	splitDrag  bool
 	detailTab  int
@@ -148,7 +151,7 @@ type tracerState struct {
 
 func newTracerState() tracerState {
 	return tracerState{
-		active: -1, splitRatio: 0.58, follow: true,
+		active: -1, splitRatio: 0.72, follow: true,
 		templates: builtinTracerTemplates(),
 	}
 }
@@ -229,7 +232,7 @@ func (d *nativeWindow) tracerFilteredTargets() []tracerTarget {
 			continue
 		}
 		if kw != "" {
-			hay := strings.ToLower(t.name + " " + t.host + " " + t.port + " " + t.database + " " + t.engine.Label())
+			hay := strings.ToLower(t.name + " " + t.host + ":" + t.port + " " + t.database + " " + t.engine.Label())
 			if !strings.Contains(hay, kw) {
 				continue
 			}
@@ -585,7 +588,7 @@ func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceE
 	}
 	out := events[:0]
 	for _, ev := range events {
-		if f.Match(ev) {
+		if tracerViewMatches(f, ev) {
 			out = append(out, ev)
 		}
 	}
@@ -596,13 +599,13 @@ func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceE
 			reverseEvents(out)
 		}
 	case 1: // 耗时
-		sortEventsBy(out, func(a, b tracer.TraceEvent) bool { return a.DurationMS < b.DurationMS })
-		if s.sortDir < 0 {
-			reverseEvents(out)
-		}
-	}
-	if !s.follow && len(out) > 0 {
-		// 非跟随模式：保持用户滚动位置由 paint 层处理，这里不裁剪。
+		slices.SortStableFunc(out, func(a, b tracer.TraceEvent) int {
+			order := cmp.Compare(a.DurationMS, b.DurationMS)
+			if s.sortDir < 0 {
+				return -order
+			}
+			return order
+		})
 	}
 	return out
 }
@@ -613,12 +616,25 @@ func reverseEvents(ev []tracer.TraceEvent) {
 	}
 }
 
-func sortEventsBy(ev []tracer.TraceEvent, less func(a, b tracer.TraceEvent) bool) {
-	for i := 1; i < len(ev); i++ {
-		for j := i; j > 0 && less(ev[j], ev[j-1]); j-- {
-			ev[j], ev[j-1] = ev[j-1], ev[j]
-		}
+// Display filters also apply to events already collected and replay snapshots.
+func tracerViewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bool {
+	eqDB := func(name string) bool { return strings.EqualFold(name, ev.Database) }
+	if len(f.Databases) > 0 && !slices.ContainsFunc(f.Databases, eqDB) || slices.ContainsFunc(f.ExcludeDBs, eqDB) {
+		return false
 	}
+	if f.Schema != "" && !strings.EqualFold(f.Schema, ev.Schema) ||
+		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), lowerTrim(f.AppName)) ||
+		f.ClientHost != "" && !strings.Contains(lowerTrim(ev.ClientHost), lowerTrim(f.ClientHost)) ||
+		f.Login != "" && !strings.Contains(lowerTrim(ev.Login), lowerTrim(f.Login)) {
+		return false
+	}
+	if f.SQLID != "" && (strings.EqualFold(f.SQLID, ev.SessionID) || ev.SPID != 0 && strconv.FormatInt(ev.SPID, 10) == f.SQLID) {
+		f.SQLID = ""
+	}
+	if f.SlowOnly && f.SlowMS > 0 {
+		ev.Slow = ev.DurationMS >= f.SlowMS
+	}
+	return f.Match(ev)
 }
 
 // tracerSelectedEvent 返回当前选中事件。
