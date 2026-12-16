@@ -15,9 +15,12 @@ import (
 type homePage struct {
 	showLocal                            bool
 	mon                                  homemon.Manager
-	ready, minimized, hidden, pins       bool
+	ready, minimized, hidden             bool
 	target                               string
 	items                                []homeItem
+	recent                               [5][]homeItem
+	filter, pinOffset, pinLimit          int
+	pinList, overview                    wapi.RECT
 	anchors                              map[string]wapi.RECT
 	list, side                           wapi.RECT
 	offset, sideOffset, limit, sideLimit int
@@ -28,6 +31,7 @@ type homeItem struct {
 	kind     module
 	at       time.Time
 	apiID    uint64
+	traceID  int
 	history  bool
 }
 
@@ -46,7 +50,7 @@ func (d *nativeWindow) enterHome() {
 		for i := len(hist) - 1; i >= max(0, len(hist)-30); i-- {
 			e := hist[i]
 			if e.id != "" {
-				h.items = append(h.items, homeItem{name: "SQL · " + firstNonEmpty(e.database, e.connName, "历史查询"), id: e.id, kind: moduleSQL, at: e.at, history: true})
+				h.items = append(h.items, homeItem{name: firstNonEmpty(e.database, e.connName, "历史查询"), id: e.id, kind: moduleSQL, at: e.at, history: true})
 			}
 		}
 	}
@@ -65,10 +69,13 @@ func (d *nativeWindow) enterHome() {
 	for _, e := range d.app.api.history {
 		h.items = append(h.items, homeItem{name: firstNonEmpty(requests[e.reqID], e.method+" 请求"), kind: moduleAPI, at: e.at, apiID: e.id})
 	}
+	h.items = append(h.items, d.homeTraces()...)
 	sort.SliceStable(h.items, func(i, j int) bool { return h.items[i].at.After(h.items[j].at) })
-	if len(h.items) > 30 {
-		h.items = append([]homeItem(nil), h.items[:30]...)
+	for i := range h.recent {
+		h.recent[i] = homeRecentRows(h.items, i)
 	}
+	h.items = h.recent[h.filter]
+	h.pinOffset = 0
 	h.sideOffset = 0
 	d.syncHome()
 }
@@ -178,19 +185,49 @@ func (d *nativeWindow) homeAction(a action) {
 			}
 			d.homeMenu("trace", "选择目标并开始追踪", opts, func(id string) { d.switchModule(moduleTrace); d.tracerOpenTab(id, d.app.tracer.filter, true) })
 		}
-	case "tab":
-		h.pins = a.n == 1
+	case "pin":
+		if d.app.assetFor(a.b) != nil {
+			d.assetsOpen(a.b)
+		}
+	case "unpin":
+		var ids []string
+		for _, v := range d.homePins() {
+			if v.id != a.b {
+				ids = append(ids, v.id)
+			}
+		}
+		s := d.app.settings
+		s.HomePins = strings.Join(ids, "\n")
+		d.homeSettings(s)
+	case "overview":
+		inv := &d.app.inventory
+		inv.search, inv.env, inv.kind = "", "all", a.b
+		inv.cardRow, inv.detailsOpen = 0, false
+		d.switchModule(moduleAssets)
+	case "filter":
+		if a.n < 0 || a.n >= len(h.recent) {
+			return
+		}
+		h.filter = a.n
+		h.items = h.recent[a.n]
 		h.sideOffset = 0
 	case "item":
-		if h.pins {
-			rows := d.homePins()
-			if a.n < len(rows) {
-				d.assetsOpen(rows[a.n].id)
-			}
-		} else if a.n < len(h.items) {
+		if a.n >= 0 && a.n < len(h.items) {
 			item := h.items[a.n]
 			d.switchModule(item.kind)
 			switch item.kind {
+			case moduleTrace:
+				if item.id != "" {
+					d.tracerOpenReplay(item.id)
+					return
+				}
+				for i, s := range d.app.tracer.sessions {
+					if s.id == item.traceID {
+						d.tracerDispatch(action{kind: "tracer-tab", n: i})
+						return
+					}
+				}
+				d.setToast("追踪会话已关闭")
 			case moduleSQL:
 				if !item.history {
 					d.openEmptySnippet(item.id)
@@ -341,6 +378,9 @@ func (d *nativeWindow) scrollHome(pt wapi.POINT, delta int) {
 	}
 	if inside(h.list, pt.X, pt.Y) {
 		h.offset = max(0, min(h.limit, h.offset+by))
+	}
+	if inside(h.pinList, pt.X, pt.Y) {
+		h.pinOffset = max(0, min(h.pinLimit, h.pinOffset+by))
 	}
 	if inside(h.side, pt.X, pt.Y) {
 		h.sideOffset = max(0, min(h.sideLimit, h.sideOffset+by))

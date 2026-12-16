@@ -190,13 +190,26 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 		}
 	}
 	y = chart.Bottom + gap
-	left := w * 65 / 100
-	h.list = box(r.Left, y, left, r.Bottom-y)
-	h.side = box(r.Left+left+gap, y, w-left-gap, r.Bottom-y)
+	usable := w - 2*gap
+	left, right := usable*33/100, usable*28/100
+	if h.target != "" {
+		left = usable * 40 / 100
+		right = usable * 26 / 100
+	}
+	bh := r.Bottom - y
+	oh := min(px(112), bh*40/100)
+	h.list = box(r.Left, y, left, bh)
+	h.side = box(r.Left+left+gap, y, usable-left-right, bh)
+	h.pinList = box(r.Right-right, y, right, bh-oh-gap)
+	h.overview = box(r.Right-right, r.Bottom-oh, right, oh)
+	panel(h.pinList)
+	panel(h.overview)
 	panel(h.list)
 	panel(h.side)
 	d.homePrograms(dc, h.list)
-	d.homeItems(dc, h.side)
+	d.homeRecent(dc, h.side)
+	d.homeFavorites(dc, h.pinList)
+	d.homeOverview(dc, h.overview)
 }
 func (d *nativeWindow) homeMSSQL() bool {
 	if a := d.app.assetFor(d.home.target); a != nil {

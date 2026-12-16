@@ -39,12 +39,32 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 		title += fmt.Sprintf("  %d–%d / %d", h.offset+1, h.offset+count, len(rows))
 	}
 	w := r.Right - r.Left
-	p.textLeft(dc, box(r.Left, r.Top, w-px(110), px(40)), p.font(FontPanelTitle), c.Text, title)
+	tw := w
+	if remote {
+		tw -= px(110)
+		if tw < px(170) {
+			title = "SQL 程序"
+		}
+	}
+	p.textLeft(dc, box(r.Left, r.Top, tw, px(40)), p.font(FontPanelTitle), c.Text, title)
 	y := r.Top + px(40)
 	line := func(fields []string, heading bool) {
 		x := r.Left
 		if heading {
 			p.fillRect(dc, box(x, y, w, rh), c.Rail)
+		}
+		if remote && w < px(390) {
+			widths = []int32{39, 15, 15, 15, 16}
+			fields = []string{fields[0], fields[2], fields[3], fields[4], fields[5]}
+			if heading {
+				fields = []string{labels[0], "连接", "活跃", "阻塞", "秒"}
+			}
+		} else if !remote && w < px(285) {
+			widths = []int32{44, 25, 31}
+			fields = []string{fields[0], fields[1], fields[3]}
+			if heading {
+				fields[2] = "MB"
+			}
 		}
 		for i, text := range fields {
 			cw := widths[i] * w / 100
@@ -52,10 +72,10 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 			ink := c.Text
 			if heading {
 				ink = c.Muted
-			} else if remote && i == 4 && text != "0" {
+			} else if remote && i == len(fields)-2 && text != "0" {
 				ink = c.Warning
 			}
-			if i == 0 || remote && i == 1 {
+			if i == 0 || remote && len(fields) == 6 && i == 1 {
 				p.textLeft(dc, cell, p.font(FontSub), ink, text)
 			} else {
 				p.textRight(dc, cell, p.font(FontSub), ink, text)
@@ -83,44 +103,4 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 		}
 	}
 
-}
-func (d *nativeWindow) homeItems(dc uintptr, r wapi.RECT) {
-	h, p, c, px := &d.home, d.painter, d.painter.col(), d.px
-	r = inset(r, px(8), 0)
-	w := r.Right - r.Left
-	bw := min(px(85), (w-px(50))/2)
-	for i, label := range []string{"最近使用", "常用资产"} {
-		d.homeButton(dc, box(r.Left+int32(i)*(bw+px(3)), r.Top+px(7), bw, px(26)), "tab", label, i, h.pins == (i == 1))
-	}
-	rows := h.items
-	if h.pins {
-		rows = d.homePins()
-		d.homeButton(dc, box(r.Right-px(42), r.Top+px(7), px(42), px(26)), "manage", "管理", 0, false)
-	}
-	y := r.Top + px(41)
-	rh := px(34)
-	count := max(0, int((r.Bottom-y)/rh))
-	h.sideLimit = max(0, len(rows)-count)
-	h.sideOffset = min(h.sideLimit, h.sideOffset)
-	if len(rows) == 0 {
-		p.textCenter(dc, box(r.Left, y, w, r.Bottom-y), p.font(FontSub), c.Muted, condStr(h.pins, "点击管理添加常用资产", "暂无最近使用记录"))
-	}
-	for i := h.sideOffset; i < min(len(rows), h.sideOffset+count); i++ {
-		v := rows[i]
-		b := box(r.Left, y, w, rh)
-		if d.hoverIn(b) {
-			p.fillRect(dc, b, c.Hover)
-		}
-		p.hLine(dc, r.Left, y, w, c.SoftBorder)
-		drawModuleGlyph(dc, p, box(r.Left+px(4), y+px(9), px(16), px(16)), v.kind, c.Accent)
-		sub := topBarLabels[v.kind]
-		if !h.pins {
-			sub = v.at.Format("01-02 15:04")
-		}
-		sw := min(px(84), w/3)
-		p.textLeft(dc, box(r.Left+px(26), y, w-sw-px(30), rh), p.font(FontBody), c.Text, v.name)
-		p.textRight(dc, box(r.Right-sw, y, sw, rh), p.font(FontGroup), c.Muted, sub)
-		d.hits.addFocus(b, act("home", "item", i), v.name)
-		y += rh
-	}
 }
