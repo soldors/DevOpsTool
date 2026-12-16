@@ -92,3 +92,49 @@ func TestHomePreferencesAndPause(t *testing.T) {
 		t.Fatal("switch failed to stop")
 	}
 }
+
+func TestHomeChartPausePixels(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int32{96, 144, 192} {
+		d := &nativeWindow{dpi: dpi, app: newAppState()}
+		d.painter = newNativePainter(dpi, newTheme(false))
+		edge := d.px(360)
+		surface, pixels, ok := newIconBitmap(0, edge)
+		if !ok {
+			t.Fatal("DIB")
+		}
+		c := d.painter.col()
+		end := time.Now()
+		for _, mode := range []string{"continuous", "paused", "missing"} {
+			d.painter.fillRect(surface.dc, box(0, 0, edge, edge), c.Panel)
+			a, b := homemon.Empty(), homemon.Empty()
+			a.At = end.Add(-2 * time.Minute)
+			b.At = end
+			a.Values[0], b.Values[0] = 50, 50
+			b.Break = mode == "paused"
+			if mode == "missing" {
+				a.Values[0] = -1
+			}
+			d.home.mon.History = []homemon.Snapshot{a, b}
+			d.homePlot(surface.dc, box(0, 0, d.px(336), d.px(120)), 0, c.Accent)
+			flushIconGDI.Call()
+			marked, total := 0, 0
+			for x := d.px(220); x < d.px(330); x++ {
+				total++
+				for y := d.px(58); y <= d.px(62); y++ {
+					if pixels[y*edge+x]&0xffffff != c.Panel {
+						marked++
+						break
+					}
+				}
+			}
+			t.Log(dpi, mode, marked, total)
+			if mode == "missing" && marked != 0 || mode == "continuous" && marked != total || mode == "paused" && (marked == 0 || marked == total) {
+				t.Fatal("wrong gap style")
+			}
+		}
+		surface.release()
+		d.painter.release()
+	}
+}

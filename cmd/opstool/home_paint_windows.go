@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/twgh/xcgui/wapi"
+	"math"
 	"opstool/internal/homemon"
 	"time"
 )
@@ -115,6 +116,17 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 	if h.target != "" && right-x > px(100) {
 		right -= px(94)
 		d.homeButton(dc, box(right, y+px(8), px(88), px(28)), "charts", condStr(h.showLocal, "数据库曲线", "本机曲线"), 0, false)
+	}
+	hasGap := false
+	for i, s := range h.mon.History {
+		if i > 0 && s.Break {
+			hasGap = true
+			break
+		}
+	}
+	if hasGap && right-x > px(92) {
+		right -= px(92)
+		p.textRight(dc, box(right, y, px(86), px(44)), p.font(FontSub), c.Muted, "虚线为停采段")
 	}
 	if right-x > px(180) {
 		p.textRight(dc, box(right-px(70), y, px(64), px(44)), p.font(FontSub), c.Muted, "近 5 分钟")
@@ -234,7 +246,9 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			}
 			nx := b.Right - int32(float64(w)*float64(end.Sub(s.At))/float64(homemon.Window))
 			ny := b.Bottom - int32(float64(height)*v/peak)
-			if valid && !s.Break {
+			if valid && s.Break {
+				d.homeGap(dc, x, y, nx, ny, ink)
+			} else if valid {
 				DrawAALine(dc, x, y, nx, ny, ink, float32(d.px(2)))
 			} else {
 				p.dot(dc, nx, ny, d.px(2), ink)
@@ -244,5 +258,23 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		if valid {
 			p.dot(dc, x, y, d.px(3), ink)
 		}
+	}
+}
+
+// A pause has two known endpoints but no samples in between. Keep the
+// wall-clock spacing and use a faint dashed guide only between valid values.
+func (d *nativeWindow) homeGap(dc uintptr, x, y, nx, ny int32, ink uint32) {
+	dx, dy := float64(nx-x), float64(ny-y)
+	length := math.Hypot(dx, dy)
+	if length == 0 {
+		return
+	}
+	color := blendColor(ink, d.painter.col().Panel, 0.36)
+	n := max(1, int(math.Round(length/float64(d.px(9)))))
+	point := func(f float64) (int32, int32) { return x + int32(math.Round(dx*f)), y + int32(math.Round(dy*f)) }
+	for j := 0; j < n; j++ {
+		x1, y1 := point((float64(j) + 0.2) / float64(n))
+		x2, y2 := point((float64(j) + 0.8) / float64(n))
+		DrawAALine(dc, x1, y1, x2, y2, color, float32(d.px(1)))
 	}
 }

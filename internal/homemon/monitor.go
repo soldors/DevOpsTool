@@ -66,7 +66,7 @@ func (m *Manager) Start(src Source, post func(func()), changed func()) {
 	refresh := make(chan struct{}, 1)
 	m.refresh = refresh
 	m.Refreshing = true
-	gen, gate, interval := m.generation, m.gate, m.Interval
+	gen, gate := m.generation, m.gate
 	m.workers.Add(1)
 	go func() {
 		defer m.workers.Done()
@@ -89,9 +89,11 @@ func (m *Manager) Start(src Source, post func(func()), changed func()) {
 			}
 			s.Break = first
 			s.At = time.Now()
-			ack := make(chan struct{})
+			// Send the UI-owned interval back with the acknowledgement. Changing
+			// cadence must not restart the source or discard its rate baseline.
+			ack := make(chan time.Duration, 1)
 			post(func() {
-				defer close(ack)
+				defer func() { ack <- m.Interval }()
 				if gen != m.generation {
 					return
 				}
@@ -106,16 +108,16 @@ func (m *Manager) Start(src Source, post func(func()), changed func()) {
 			select {
 			case <-ctx.Done():
 				return
-			case <-ack:
-			}
-			timer := time.NewTimer(interval)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
-			case <-refresh:
-				timer.Stop()
-			case <-timer.C:
+			case interval := <-ack:
+				timer := time.NewTimer(interval)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return
+				case <-refresh:
+					timer.Stop()
+				case <-timer.C:
+				}
 			}
 		}
 	}()
@@ -133,6 +135,14 @@ func (m *Manager) accept(s Snapshot) {
 }
 
 func (m *Manager) Close() { m.Stop(); m.workers.Wait(); m.History = nil }
+
+func (m *Manager) SetInterval(interval time.Duration) {
+	if interval <= 0 || interval == m.Interval {
+		return
+	}
+	m.Interval = interval
+	m.Refresh()
+}
 
 func (m *Manager) Refresh() {
 	if m.Running() {

@@ -95,3 +95,29 @@ func TestWindowsSample(t *testing.T) {
 		t.Fatal("missing local readings")
 	}
 }
+
+func TestIntervalPreservesContinuity(t *testing.T) {
+	var m Manager
+	defer m.Close()
+	queue := make(chan func(), 1)
+	m.Start(func(context.Context) Snapshot { return Empty() }, func(f func()) { queue <- f }, func() {})
+	for i := 0; i < 3; i++ {
+		if i > 0 {
+			m.SetInterval(time.Duration(5+i) * time.Second)
+		}
+		select {
+		case f := <-queue:
+			f()
+		case <-time.After(time.Second):
+			t.Fatal("no update")
+		}
+		if m.History[i].Break != (i == 0) {
+			t.Fatal("interval change restarted source")
+		}
+	}
+	m.Stop()
+	m.SetInterval(time.Minute)
+	if m.Running() {
+		t.Fatal("interval change resumed hidden monitor")
+	}
+}

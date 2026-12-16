@@ -247,9 +247,7 @@ func (d *nativeWindow) homeAction(a action) {
 		d.homeMenu(a.a, "刷新频率", opts, func(k string) {
 			n, err := strconv.Atoi(k)
 			if err == nil && n >= 5 {
-				m.Stop()
-				m.Interval = time.Duration(n) * time.Second
-				d.syncHome()
+				m.SetInterval(time.Duration(n) * time.Second)
 			}
 		})
 	case "target", "manage":
