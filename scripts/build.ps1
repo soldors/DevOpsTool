@@ -14,7 +14,14 @@ if ($Win7 -and -not $PSBoundParameters.ContainsKey('GoExe')) {
 $GoExe = (Get-Command -Name $GoExe -CommandType Application -ErrorAction Stop).Source
 $project = Split-Path -Parent $PSScriptRoot
 $targets = if ($Arch -eq 'all') { 'amd64', '386' } else { $Arch }
-$outputDir = if ($Win7) { 'dist/win7' } else { 'dist' }
+$outputRoot = $project
+if ((Test-Path -LiteralPath (Join-Path $project '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $configured = git -C $project config --local --path --get opstool.projectDirectory
+    if ($configured) { $outputRoot = (Resolve-Path -LiteralPath $configured).Path }
+}
+$dist = Join-Path $outputRoot 'dist'
+if ($Win7) { $dist = Join-Path $dist 'win7' }
+$outputDir = $dist
 $product = if ($Win7) { 'OpsTool-Win7' } else { 'OpsTool-Demo' }
 $linkFlags = '-H=windowsgui -s -w'
 $savedEnvironment = @{}
@@ -64,6 +71,8 @@ try {
     $env:CGO_ENABLED = '0'
     $env:GOOS = 'windows'
     $env:GOTOOLCHAIN = 'local'
+    New-Item -ItemType Directory -Force -Path $dist | Out-Null
+    Assert-OpsToolIntegrity $dist
     if ($Release) {
         if ($SkipGate -or $Arch -ne 'all') { throw 'Release requires both architectures and all gates.' }
         Assert-OpsToolReleaseEnvironment
@@ -72,13 +81,11 @@ try {
         $changes = git status --porcelain
         if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Release requires a clean checkout.' }
         $folder = '{0}-{1}' -f $revision.Substring(0,12), (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
-        $outputDir = Join-Path $env:LOCALAPPDATA "OpsTool\releases\$folder"
+        $outputDir = Join-Path $dist "releases\$folder"
         New-Item -ItemType Directory -Path $outputDir | Out-Null
         $hashes = @()
-    } else {
-        New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
+        Assert-OpsToolIntegrity $outputDir
     }
-    Assert-OpsToolIntegrity $outputDir
     & $GoExe version
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run the selected Go toolchain.' }
 
@@ -111,7 +118,19 @@ try {
     if ($Release) {
         Set-Content -LiteralPath (Join-Path $outputDir 'REVISION.txt') -Value $revision -Encoding ascii
         Set-Content -LiteralPath (Join-Path $outputDir 'SHA256SUMS.txt') -Value $hashes -Encoding ascii
+        # Publish only after both architectures pass. Keep the verified archive intact.
+        $files = @("$product-x64.exe", "$product-x86.exe", 'THIRD_PARTY_NOTICES.txt', 'SHA256SUMS.txt', 'REVISION.txt')
+        foreach ($name in $files) {
+            $file = Get-Item -LiteralPath (Join-Path $outputDir $name)
+            $dest = Join-Path $dist $name
+            Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
+            if ($file.Extension -eq '.exe') { Assert-OpsToolIntegrity $dest }
+            if ((Get-FileHash -LiteralPath $dest).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                throw "Published file mismatch: $dest"
+            }
+        }
         Write-Output "Verified release: $outputDir"
+        Write-Output "Published to: $dist"
     }
 }
 finally {

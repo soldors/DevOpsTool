@@ -48,7 +48,8 @@ go test -count=1 ./cmd/opstool
 ### Windows 正式交付
 
 1. 从已提交、干净的本地 main 运行上面的正式构建命令。每次新建独立目录
-   `%LOCALAPPDATA%\OpsTool\releases\<提交短码>-<时间戳>`。开发构建仍写入 `dist`。
+   `dist\releases\<提交短码>-<时间戳>`。双架构通过后同步到项目 `dist` 根目录并复核完整性与哈希。
+   开发构建直接写入 `dist`，Win7 使用 `dist\win7`。多工作树可通过本地 Git 配置 `opstool.projectDirectory` 指定项目根目录。
    正式交付禁止使用 `-SkipGate`。
 2. 编译前检查输出目录，编译后逐个检查 EXE 的 Windows 强制完整性标签。
    低于中等完整性或无法读取安全信息时停止。不得降低数据目录权限、删除实例锁、

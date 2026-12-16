@@ -30,6 +30,8 @@ API 支持匿名请求及 Bearer、Basic、API Key 三种认证方式。SSH 主�
 .\scripts\build.ps1
 ```
 
+构建默认输出到项目 `dist`，Win7 使用 `dist/win7`。多工作树可用 `git config --local opstool.projectDirectory "D:/Codes/DevOpsTool"` 指定共享项目根目录。`-Arch all -Release` 在输出目录的 `releases` 下保留独立归档，验收通过后同步到输出目录。程序版本由 `cmd/opstool/main_windows.go` 的 `appVersion` 统一提供，新增兼容功能递增次版本，修复递增补丁版本，重复编译不升版。
+
 集成后的模块依赖要求 Go 1.26。构建脚本关闭 CGO，生成 `amd64` 和 `386` 两个独立的 EXE。构建 Win7 测试包时使用 `-Win7`，通过 `-GoExe` 指定与目标镜像补丁级别匹配的 [XTLS/go-win7 SDK](https://github.com/XTLS/go-win7#compatibility)。
 
 ```powershell
