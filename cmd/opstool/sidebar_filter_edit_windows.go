@@ -577,7 +577,7 @@ func (d *nativeWindow) paintExplorerSearch(dc uintptr, r wapi.RECT, pal v4Palett
 	}
 	p, px := d.painter, d.px
 	// 聚焦时使用主题强调色描边（与原生 EDIT 焦点一致）。
-	focused := kind == sidebarFilterAPI && d.sidebarFilterEdit(kind) != 0 && !d.keyboardFocus
+	focused := false
 	if h := d.sidebarFilterEdit(kind); h != 0 {
 		if f, _, _ := uiaNativeFocus.Call(); f == h {
 			focused = true

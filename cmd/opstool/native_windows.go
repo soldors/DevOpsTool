@@ -1331,6 +1331,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if d.onKeyDown(wParam) {
 			return 0
 		}
+	case 0x0302: // WM_PASTE
+		if d.pasteToFocus() {
+			return 0
+		}
 	case wapi.WM_CHAR:
 		if d.onChar(wParam) {
 			return 0

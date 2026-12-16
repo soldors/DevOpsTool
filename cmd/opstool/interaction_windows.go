@@ -1025,6 +1025,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			return false
 		}
 	}
+	if wParam == vkInsert && shiftDown() && !ctrlDown() && d.pasteToFocus() {
+		return true
+	}
 	if d.apiURLKeyDown(wParam) {
 		return true
 	}
@@ -1250,6 +1253,8 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 		return true
 	}
 	switch {
+	case wParam == 0x16: // Ctrl+V, translated by the Win32 message loop
+		return d.pasteToFocus()
 	case wParam == vkBack:
 		return d.applyBackspaceToFocus()
 	case wParam >= 0xD800 && wParam <= 0xDBFF:
@@ -1276,6 +1281,47 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 	return d.applyTextToFocus(text)
 }
 
+// Only the workbench's custom fields need clipboard handling. Native EDIT,
+// Scintilla and terminal controls own their respective paste paths.
+func (d *nativeWindow) pasteToFocus() bool {
+	if d.ime.active || d.modal.open || d.popup != 0 || d.explorerMenu.open || d.settingsDlg.open {
+		return false
+	}
+	kind := d.inputTarget().field.kind
+	switch kind {
+	case "api-auth-field":
+		if d.app.api.authStyle == "none" {
+			return false
+		}
+	case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-sidebar-search", "api-resp-find",
+		"sql-obj-search", "sql-find-input", "filter":
+	case "trace-search", "audit-search", "inv-search":
+		if (kind == "trace-search" && d.app.module != moduleTrace) || (kind == "audit-search" && d.app.module != moduleAudit) || (kind == "inv-search" && d.app.module != moduleAssets) {
+			return false
+		}
+	default:
+		return false
+	}
+	text := clipboardTextReader(d.hwnd)
+	if kind != "api-body" {
+		text = strings.TrimRight(text, "\r\n")
+		if strings.ContainsAny(text, "\r\n") {
+			d.setToast("此输入框仅支持单行文本")
+			return true
+		}
+		if kind == "api-url" {
+			text = strings.TrimSpace(text)
+		}
+	} else {
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+	}
+	if text != "" {
+		// A previous sidebar search must not intercept the currently focused field.
+		d.applyTextToField(text)
+	}
+	return true
+}
+
 // applyTextToFocus 把一段已提交文本追加到当前聚焦的文本框（D52 起同时服务 WM_CHAR
 // 与 IME 提交结果，保证中文组合输入与直接输入走同一路径）。
 func (d *nativeWindow) applyTextToFocus(text string) bool {
@@ -1288,8 +1334,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	}
 	// D57：认证弹窗打开时，文本输入落到遮蔽草稿字段。
 	if d.app.module == moduleAPI && d.app.api.authModal {
-		d.appendAuthDraft(text)
-		return true
+		return d.applyTextToField(text)
 	}
 	// 稳定文本目标优先：API/SSH 搜索框在过滤后树行数变化会让按序 focusIndex 漂移，
 	// 这里按记住的 kind 直接路由，保证连续输入始终落到同一个搜索框。
@@ -1308,6 +1353,14 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	case "tracer-quick-search":
 		d.app.tracer.filter.Keyword += text
 		d.invalidate()
+		return true
+	}
+	return d.applyTextToField(text)
+}
+
+func (d *nativeWindow) applyTextToField(text string) bool {
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		d.appendAuthDraft(text)
 		return true
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
