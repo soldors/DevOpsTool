@@ -106,7 +106,7 @@ func TestTopBarCloseHoverInk(t *testing.T) {
 func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
+	labels := [...]string{"首页", "SQL", "API", "SSH", "追踪", "审计", "资产"}
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		for _, width := range []int32{760, 1000} {
 			t.Run(fmt.Sprintf("%d%%-%d", dpi*100/96, width), func(t *testing.T) {
@@ -191,7 +191,7 @@ func TestTopBarHitOwnership(t *testing.T) {
 	}
 }
 
-// TestTopBarNarrowKeyboardModules 窄窗下六个模块仍可键盘到达。
+// TestTopBarNarrowKeyboardModules 窄窗下七个模块仍可键盘到达。
 func TestTopBarNarrowKeyboardModules(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleSQL

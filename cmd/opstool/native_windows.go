@@ -43,6 +43,7 @@ var (
 )
 
 type nativeWindow struct {
+	home              homePage
 	reclaim           memoryReclaimer
 	sqlCompletion     sqlCompletionState
 	explorerCollapsed bool
@@ -323,6 +324,9 @@ func runNative(opts startOptions) error {
 	} else if opts.theme == "dark" {
 		d.app.theme = newTheme(true)
 	}
+	if opts.module == "" && !opts.verificationMode() && opts.open == "" {
+		opts.module = firstNonEmpty(d.app.settings.Startup, "home")
+	}
 	if m, ok := moduleFromKey(opts.module); ok {
 		d.app.module = m
 		if m == moduleTrace {
@@ -356,6 +360,11 @@ func runNative(opts startOptions) error {
 	loadUIConfig(d)
 	d.loadSQLStores()
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
+	d.home.ready = !opts.verificationMode()
+	if d.app.module == moduleHome {
+		d.enterHome()
+	}
+	defer d.home.mon.Close()
 	if opts.apiTab >= 0 {
 		d.app.api.tab = opts.apiTab
 	}
@@ -1082,7 +1091,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.toggleMaximized()
 			return 0
 		}
+	case 0x0018: // WM_SHOWWINDOW
+		d.home.hidden = wParam == 0
+		d.syncHome()
 	case wapi.WM_SIZE:
+		d.home.minimized = wParam == wapi.SIZE_MINIMIZED
+		d.syncHome()
 		d.finishGridCellInput(true)
 		if wParam != wapi.SIZE_MINIMIZED {
 			wasVisible := d.tabActiveVisible()
@@ -1274,6 +1288,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wapi.WM_MOUSEWHEEL:
+		if d.app.module == moduleHome && !d.explorerMenu.open {
+			pt := unpackPointInt16(lParam)
+			screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+			d.scrollHome(pt, int(int16(wParam>>16)))
+			return 0
+		}
 		d.finishGridCellInput(true)
 		// 标签栏区域：鼠标滚轮横向滚动 SQL 标签（与浏览器行为一致）。
 		if d.app.module == moduleSQL && !d.explorerMenu.open {
@@ -1373,6 +1393,8 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.home.ready = false
+		d.home.mon.Stop()
 		d.stopSSHCursorBlink()
 		d.closeSnippetManager()
 		d.closeSnippetDialog()

@@ -11,7 +11,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-var topBarLabels = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
+var topBarLabels = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产", "首页"}
 
 const (
 	topBarTabInset    = 11
@@ -47,7 +47,10 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	// 品牌：27×27 圆角标 + 13px 半粗名称（原型 .brand / .logo / .brand-name）。
 	iconR := box(bar.Left+px(16), bar.Top+(bar.Bottom-bar.Top-px(27))/2, px(27), px(27))
 	drawBrandGlyph(dc, p, iconR, c.Primary, c.PrimaryText)
-	p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(64), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
+	themeArea, _, _ := d.topBarControls(bar)
+	if d.topBarModules(bar, themeArea.Left)[0].Left >= iconR.Right+px(73) {
+		p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(64), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
+	}
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
 	// 全局左侧栏开关：位于设置按钮右侧，单个开关即可。
@@ -97,10 +100,13 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 			txtColor, font = c.Accent, p.font(FontNavActive)
 		}
 		iconBox := box(r.Left+px(topBarTabInset), r.Top+(r.Bottom-r.Top-px(topBarTabIcon))/2, px(topBarTabIcon), px(topBarTabIcon))
+		if m == moduleHome {
+			iconBox = box(r.Left+px(topBarTabInset), r.Top+(r.Bottom-r.Top-px(15))/2, px(15), px(15))
+		}
 		if w >= px(38) {
 			drawModuleGlyph(dc, p, iconBox, m, txtColor)
 		}
-		textLeft := iconBox.Right + px(topBarTabLabelGap)
+		textLeft := iconBox.Left + px(topBarTabIcon) + px(topBarTabLabelGap)
 		textRight := r.Right - px(topBarTabMinRight)
 		if textRight-textLeft >= p.topBarLabelWidths[m]+1 {
 			p.textLeft(dc, box(textLeft, r.Top, textRight-textLeft, r.Bottom-r.Top), font, txtColor, topBarLabels[m])
@@ -190,7 +196,7 @@ func windowCaptionGlyph(kind string, zoomed bool) string {
 	return kind
 }
 
-// topBarModules 返回六个模块页签的胶囊矩形（原型 .tb-tab：高 33、间隙 2、垂直居中）。
+// topBarModules 返回七个模块页签的胶囊矩形（原型 .tb-tab：高 33、间隙 2、垂直居中）。
 // 宽度按“图标通道 + 实测标签宽 + 右侧余量”计算；窄窗先收紧间距与留白，
 // 仍放不下才按比例收缩，保证文字不被意外截断、页签不压住右侧控件。
 func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
@@ -216,6 +222,7 @@ func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(mod
 		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(10), px(2), controlsLeft - px(4)},
 		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(8), px(1), controlsLeft - px(2)},
 		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(3), 0, controlsLeft - px(1)},
+		{bar.Left + px(48), 0, controlsLeft - px(2)},
 	}
 	chosen := candidates[len(candidates)-1]
 	var available int32
@@ -316,6 +323,10 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	// 连接 / 目标：唯一读取 resolveStatusBarConnState() 的派生结果。
 	// 对象树浏览、详情栏查看其他连接都不会改写这里。
 	connText := ""
+	if d.app.module == moduleHome {
+		p.dot(dc, x+px(3), mid, px(3), c.Success)
+		connText = "首页 · " + condStr(d.home.mon.Paused, "已暂停", "就绪")
+	}
 	if d.app.module == moduleSQL {
 		st := d.statusBarConnState()
 		dot := c.Muted
@@ -619,6 +630,9 @@ func paintModuleIcon(dc uintptr, p nativePainter, r wapi.RECT, m module, color u
 	case moduleAudit:
 		i.path(dc, p, color, iconPoint{12, 3}, iconPoint{5, 6}, iconPoint{5, 12}, iconPoint{7, 16}, iconPoint{12, 21}, iconPoint{17, 16}, iconPoint{19, 12}, iconPoint{19, 6}, iconPoint{12, 3})
 		i.path(dc, p, color, iconPoint{9, 12}, iconPoint{11, 14}, iconPoint{15, 10})
+	case moduleHome:
+
+		i.path(dc, p, color, iconPoint{2, 11}, iconPoint{12, 3}, iconPoint{22, 11}, iconPoint{19, 11}, iconPoint{19, 21}, iconPoint{14, 21}, iconPoint{14, 14}, iconPoint{10, 14}, iconPoint{10, 21}, iconPoint{5, 21}, iconPoint{5, 11}, iconPoint{2, 11})
 	case moduleAssets:
 		i.path(dc, p, color, iconPoint{3, 19}, iconPoint{3, 6}, iconPoint{10, 6}, iconPoint{12, 8}, iconPoint{21, 8}, iconPoint{21, 19}, iconPoint{3, 19})
 	}

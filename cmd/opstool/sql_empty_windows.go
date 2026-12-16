@@ -13,9 +13,10 @@ import (
 )
 
 type emptySnippet struct {
-	name string
-	path string
-	sub  string
+	modified time.Time
+	name     string
+	path     string
+	sub      string
 }
 
 // sqlSnippets 读取本地保存的 SQL 片段（最多 3 条，按修改时间倒序）。
@@ -43,7 +44,7 @@ func (d *nativeWindow) sqlSnippets(limit int) []emptySnippet {
 			continue
 		}
 		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
-		items = append(items, item{emptySnippet: emptySnippet{name: name, path: filepath.Join(dir, entry.Name()),
+		items = append(items, item{emptySnippet: emptySnippet{modified: info.ModTime(), name: name, path: filepath.Join(dir, entry.Name()),
 			sub: info.ModTime().Format("01-02 15:04")}, mod: info.ModTime()})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].mod.After(items[j].mod) })

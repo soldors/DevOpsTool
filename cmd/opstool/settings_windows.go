@@ -47,6 +47,8 @@ const (
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
 // 字段保持值类型，snapshot 可直接赋值做到深拷贝。
 type AppSettings struct {
+	HomePins               string            `json:"homePins,omitempty"`
+	Startup                string            `json:"startup,omitempty"`
 	Version                int               `json:"version"`
 	Theme                  string            `json:"theme"`
 	Accent                 AccentMode        `json:"accent"`

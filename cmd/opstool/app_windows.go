@@ -30,12 +30,15 @@ const (
 	moduleTrace
 	moduleAudit
 	moduleAssets
+	moduleHome
 )
 
-var moduleOrder = [...]module{moduleSQL, moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
+var moduleOrder = [...]module{moduleHome, moduleSQL, moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
 
 func (m module) label() string {
 	switch m {
+	case moduleHome:
+		return "首页"
 	case moduleSQL:
 		return "SQL 工作台"
 	case moduleAPI:
@@ -70,6 +73,8 @@ func (e environment) label() string {
 // moduleFromKey 把命令行 -module 键转成模块。
 func moduleFromKey(key string) (module, bool) {
 	switch key {
+	case "home":
+		return moduleHome, true
 	case "sql":
 		return moduleSQL, true
 	case "api":

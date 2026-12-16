@@ -1527,6 +1527,8 @@ func (d *nativeWindow) dispatch(a action) {
 		return
 	}
 	switch a.kind {
+	case "home":
+		d.homeAction(a)
 	case "module":
 		d.switchModule(module(a.n))
 	case "caption":
@@ -2461,6 +2463,11 @@ func (d *nativeWindow) switchModule(m module) {
 		d.sshTermBlurViewport()
 	}
 	d.app.module = m
+	if m == moduleHome {
+		d.enterHome()
+	} else {
+		d.home.mon.Stop()
+	}
 	// 进入追踪模块：切换到新工作台（首次进入启用并载入快照列表）。
 	if m == moduleAssets {
 		// 进入资产页即按三大类真实数据重建列表与计数（杜绝缓存过期 / 显示 0）。

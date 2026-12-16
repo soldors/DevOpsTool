@@ -1,0 +1,248 @@
+package main
+
+import (
+	"fmt"
+	"github.com/twgh/xcgui/wapi"
+	"opstool/internal/homemon"
+	"time"
+)
+
+func (d *nativeWindow) homeButton(dc uintptr, r wapi.RECT, key, label string, n int, selected bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	ink, bg := c.Text, c.Panel
+	if d.hoverIn(r) {
+		bg = c.Hover
+	}
+	if selected {
+		ink, bg = c.AccentText, c.AccentSoft
+	}
+	p.roundRect(dc, r, px(radiusPanel), bg)
+	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	p.textCenter(dc, inset(r, px(4), 0), p.font(FontSub), ink, label)
+	d.home.anchors[key] = r
+	d.hits.addFocus(r, act("home", key, n), label)
+}
+func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
+	h, p, c, px := &d.home, d.painter, d.painter.col(), d.px
+	h.anchors = make(map[string]wapi.RECT)
+	p.fillRect(dc, area, c.Rail)
+	gap := px(12)
+	r := inset(area, gap, gap)
+	w, height := r.Right-r.Left, r.Bottom-r.Top
+	if w < px(500) || height < px(300) {
+		p.textCenter(dc, r, p.font(FontBody), c.Muted, "放大窗口查看工作台")
+		return
+	}
+	panel := func(b wapi.RECT) {
+		p.roundRect(dc, b, px(radiusPanel), c.Panel)
+		p.roundFrame(dc, b, px(radiusPanel), c.Border, 1)
+	}
+	y := r.Top
+	if height >= px(445) {
+		p.textLeft(dc, box(r.Left, y, px(74), px(30)), p.font(FontEmptyTitle), c.Text, "工作台")
+		p.textLeft(dc, box(r.Left+px(76), y, px(150), px(30)), p.font(FontSub), c.Muted, time.Now().Format("1月2日")+" 星期"+string([]rune("日一二三四五六")[time.Now().Weekday()]))
+		start, _ := moduleFromKey(firstNonEmpty(d.app.settings.Startup, "home"))
+		d.homeButton(dc, box(r.Right-px(126), y, px(126), px(28)), "startup", "启动页 · "+topBarLabels[start]+"  ▾", 0, false)
+		y += px(40)
+	}
+	qw := (w - 3*gap) / 4
+	qh := min(px(54), height/10)
+	for i, label := range []string{"新建查询", "新建请求", "连接终端", "开始追踪"} {
+		b := box(r.Left+int32(i)*(qw+gap), y, qw, qh)
+		panel(b)
+		if d.hoverIn(b) {
+			p.roundRect(dc, inset(b, 1, 1), px(radiusPanel), c.Hover)
+		}
+		ink := []uint32{c.Accent, c.Success, c.AccentText, c.Warning}[i]
+		drawModuleGlyph(dc, p, box(b.Left+gap, y+(qh-px(20))/2, px(20), px(20)), module(i), ink)
+		p.textLeft(dc, box(b.Left+px(40), y, qw-px(50), qh), p.font(FontBodyBold), c.Text, label)
+		if qw > px(135) {
+			drawChevronIcon(dc, p, box(b.Right-px(24), y+(qh-px(14))/2, px(14), px(14)), false, c.Muted)
+		}
+		if i == 2 {
+			h.anchors["ssh"] = b
+		}
+		if i == 3 {
+			h.anchors["trace"] = b
+		}
+		d.hits.addFocus(b, act("home", "quick", i), label)
+	}
+	y += qh + gap
+	chart := box(r.Left, y, w, min(px(300), (r.Bottom-y)*46/100))
+	panel(chart)
+	target := "本机"
+	if a := d.app.assetFor(h.target); a != nil {
+		target = a.name + " · " + a.driver
+	}
+	header := inset(box(r.Left, y, w, px(44)), gap, 0)
+	p.textLeft(dc, box(header.Left, y, px(72), px(44)), p.font(FontPanelTitle), c.Text, "资源监控")
+	tw := min(px(205), w/4)
+	d.homeButton(dc, box(header.Left+px(76), y+px(8), tw, px(28)), "target", target+"  ▾", 0, true)
+	last := h.latest()
+	state := "等待采样"
+	ink := c.Muted
+	if !last.At.IsZero() {
+		state = "更新于 " + last.At.Format("15:04:05")
+		ink = c.Success
+	}
+	if last.Warning != "" {
+		state = "采集失败"
+		ink = c.Danger
+	}
+	if h.mon.Refreshing {
+		state = "正在刷新"
+		if !last.At.IsZero() {
+			state += " · " + last.At.Format("15:04:05")
+		}
+		ink = c.Muted
+	}
+	if h.mon.Paused && last.Warning == "" {
+		state = "已暂停"
+		if !last.At.IsZero() {
+			state += " · " + last.At.Format("15:04:05")
+		}
+		ink = c.Warning
+	}
+	right := header.Right
+	for i, key := range []string{"refresh", "pause", "interval"} {
+		bw := []int32{px(49), px(49), px(90)}[i]
+		label := []string{"刷新", condStr(h.mon.Paused, "恢复", "暂停"), fmt.Sprintf("%d 秒刷新 ▾", max(5, int(h.mon.Interval/time.Second)))}[i]
+		right -= bw
+		d.homeButton(dc, box(right, y+px(8), bw, px(28)), key, label, 0, key == "pause" && h.mon.Paused)
+		right -= px(6)
+	}
+	x := header.Left + px(86) + tw
+	if h.target != "" && right-x > px(100) {
+		right -= px(94)
+		d.homeButton(dc, box(right, y+px(8), px(88), px(28)), "charts", condStr(h.showLocal, "数据库曲线", "本机曲线"), 0, false)
+	}
+	if right-x > px(180) {
+		p.textRight(dc, box(right-px(70), y, px(64), px(44)), p.font(FontSub), c.Muted, "近 5 分钟")
+		right -= px(74)
+	}
+	if right > x {
+		p.textLeft(dc, box(x, y, right-x, px(44)), p.font(FontSub), ink, state)
+	}
+	p.hLine(dc, header.Left, header.Bottom, w-2*gap, c.Border)
+	names := []string{"CPU 使用率", "内存使用率", "系统盘使用率", "网络 ↑↓ MB/s"}
+	remote := h.target != "" && !h.showLocal
+	if remote {
+		names = []string{"当前连接", "活跃会话", "阻塞会话", "批请求 / 秒"}
+		if !d.homeMSSQL() {
+			names[3] = "最长执行 / 秒"
+		}
+	}
+	bottom := chart.Bottom
+	if h.showLocal && h.target != "" {
+		bottom -= px(33)
+		p.hLine(dc, header.Left, bottom, w-2*gap, c.Border)
+		for i, title := range []string{"连接", "活跃", "阻塞", condStr(d.homeMSSQL(), "批请求/秒", "最长秒")} {
+			text := "—"
+			if !last.At.IsZero() && last.Warning == "" && last.Database[i] >= 0 {
+				text = fmt.Sprintf("%.0f", last.Database[i])
+				if i == 3 {
+					text = fmt.Sprintf("%.1f", last.Database[i])
+				}
+			}
+			p.textCenter(dc, box(r.Left+int32(i)*w/4, bottom, w/4, px(32)), p.font(FontBodyBold), c.AccentText, title+"   "+text)
+		}
+		names[0] = "本机 CPU 使用率"
+	}
+	for i, label := range names {
+		b := box(r.Left+int32(i)*w/4, header.Bottom+px(6), w/4, bottom-header.Bottom-px(12))
+		if i != 0 {
+			p.vLine(dc, b.Left, b.Top, b.Bottom-b.Top, c.Border)
+		}
+		b = inset(b, gap, 0)
+		color := []uint32{c.Accent, c.Success, c.Warning, c.AccentText}[i]
+		p.textLeft(dc, box(b.Left, b.Top, b.Right-b.Left, px(20)), p.font(FontSub), c.Muted, label)
+		value := "—"
+		v := last.Values[i]
+		if v >= 0 {
+			switch {
+			case remote && i < 3:
+				value = fmt.Sprintf("%.0f", v)
+			case remote:
+				value = fmt.Sprintf("%.1f", v)
+			case i == 3:
+				value = fmt.Sprintf("↑%.2f  ↓%.2f", v, last.Values[4])
+			default:
+				value = fmt.Sprintf("%.1f%%", v)
+			}
+		}
+		p.textLeft(dc, box(b.Left, b.Top+px(20), b.Right-b.Left, px(24)), p.font(FontEmptyTitle), color, value)
+		b.Top += px(50)
+		b.Bottom -= px(5)
+		if b.Bottom > b.Top+px(10) {
+			d.homePlot(dc, b, i, color)
+		}
+	}
+	y = chart.Bottom + gap
+	left := w * 65 / 100
+	h.list = box(r.Left, y, left, r.Bottom-y)
+	h.side = box(r.Left+left+gap, y, w-left-gap, r.Bottom-y)
+	panel(h.list)
+	panel(h.side)
+	d.homePrograms(dc, h.list)
+	d.homeItems(dc, h.side)
+}
+func (d *nativeWindow) homeMSSQL() bool {
+	if a := d.app.assetFor(d.home.target); a != nil {
+		return a.driver == "SQL Server" || a.driver == "mssql"
+	}
+	return false
+}
+func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) {
+	h, p, c := &d.home, d.painter, d.painter.col()
+	w, height := b.Right-b.Left, b.Bottom-b.Top
+	for j := int32(0); j <= 3; j++ {
+		p.hLine(dc, b.Left, b.Top+j*height/3, w, c.SoftBorder)
+	}
+	series := []int{index}
+	if index == 3 && (h.target == "" || h.showLocal) {
+		series = append(series, 4)
+	}
+	peak := 1.0
+	if index < 3 && (h.target == "" || h.showLocal) {
+		peak = 100
+	} else {
+		for _, s := range h.mon.History {
+			for _, k := range series {
+				peak = max(peak, s.Values[k]*1.1)
+			}
+		}
+	}
+	if height >= d.px(55) && w >= d.px(135) {
+		axis := d.px(36)
+		p.textLeft(dc, box(b.Left, b.Top-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, fmt.Sprintf("%.0f", peak))
+		p.textLeft(dc, box(b.Left, b.Bottom-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, "0")
+		b.Left += axis
+		w -= axis
+	}
+	end := h.latest().At
+	for _, k := range series {
+		if k == 4 {
+			ink = c.Success
+		}
+		var x, y int32
+		valid := false
+		for _, s := range h.mon.History {
+			v := s.Values[k]
+			if v < 0 {
+				valid = false
+				continue
+			}
+			nx := b.Right - int32(float64(w)*float64(end.Sub(s.At))/float64(homemon.Window))
+			ny := b.Bottom - int32(float64(height)*v/peak)
+			if valid && !s.Break {
+				DrawAALine(dc, x, y, nx, ny, ink, float32(d.px(2)))
+			} else {
+				p.dot(dc, nx, ny, d.px(2), ink)
+			}
+			x, y, valid = nx, ny, true
+		}
+		if valid {
+			p.dot(dc, x, y, d.px(3), ink)
+		}
+	}
+}
