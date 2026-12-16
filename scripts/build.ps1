@@ -118,7 +118,15 @@ try {
     if ($Release) {
         Set-Content -LiteralPath (Join-Path $outputDir 'REVISION.txt') -Value $revision -Encoding ascii
         Set-Content -LiteralPath (Join-Path $outputDir 'SHA256SUMS.txt') -Value $hashes -Encoding ascii
-        # Publish only after both architectures pass. Keep the verified archive intact.
+        Write-Output "Verified release: $outputDir"
+        # Keep the published pair together while either binary is in use.
+        foreach ($suffix in 'x64', 'x86') {
+            $binary = Join-Path $dist "$product-$suffix.exe"
+            if (Get-Process -Name "$product-$suffix" -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $binary }) {
+                Write-Warning "In use: $binary. Kept dist unchanged. Use the verified archive at $outputDir."
+                return
+            }
+        }
         $files = @("$product-x64.exe", "$product-x86.exe", 'THIRD_PARTY_NOTICES.txt', 'SHA256SUMS.txt', 'REVISION.txt')
         foreach ($name in $files) {
             $file = Get-Item -LiteralPath (Join-Path $outputDir $name)
@@ -129,7 +137,7 @@ try {
                 throw "Published file mismatch: $dest"
             }
         }
-        Write-Output "Verified release: $outputDir"
+
         Write-Output "Published to: $dist"
     }
 }
