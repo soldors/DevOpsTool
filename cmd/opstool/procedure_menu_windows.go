@@ -164,8 +164,9 @@ func (d *nativeWindow) procedureCallSQL(n *explorerNode, copySQL bool) {
 }
 
 type procedureSourceState struct {
-	node   explorerNode
-	target core.Target
+	confirm func(title, message, action string) bool
+	node    explorerNode
+	target  core.Target
 }
 
 func (d *nativeWindow) startProcedureMaintenance(s *session, n *explorerNode, verb, newName, definition string) {
@@ -233,7 +234,11 @@ func (d *nativeWindow) applyProcedureSource(s *session, definition string) {
 		d.setToast("无法核对修改后的过程声明，请检查名称及 SQL")
 		return
 	}
-	if !d.confirmAction("应用存储过程定义", "保存对 "+d.nodeContextLabel(n)+" · "+n.entry.Name+" 的修改？", "应用") {
+	confirm := state.confirm
+	if confirm == nil {
+		confirm = d.confirmAction
+	}
+	if !confirm("应用存储过程定义", "保存对 "+d.nodeContextLabel(n)+" · "+n.entry.Name+" 的修改？", "应用") {
 		return
 	}
 	currentText := s.text

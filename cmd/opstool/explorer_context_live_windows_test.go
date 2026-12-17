@@ -354,6 +354,60 @@ func testLiveProcedureMenu(t *testing.T, reader *mssql.Adapter, target core.Targ
 		t.Fatalf("procedure invocation history has the wrong association: %+v", list)
 	}
 
+	d.consumeExplorerDefinition(&node, def[0].Detail, "source")
+	source := d.app.currentSession()
+	if source == nil || source.procedureSource == nil {
+		t.Fatal("procedure source did not open for editing")
+	}
+	d.focusIndex = -1
+	accepted := false
+	prompts := 0
+	source.procedureSource.confirm = func(title, message, action string) bool {
+		prompts++
+		if title != "应用存储过程定义" || !strings.Contains(message, "probe_proc") {
+			t.Fatal("wrong procedure confirmation")
+		}
+		return accepted
+	}
+	for _, step := range []struct {
+		value string
+		run   func()
+	}{
+		{"43", func() { d.dispatch(act("run", "", source.id)) }},
+		{"44", func() {
+			if !d.onKeyDown(vkF5Key) {
+				t.Fatal("F5 was not handled")
+			}
+		}},
+	} {
+		d.panes[source.id].SetText("ALTER PROCEDURE [source].[probe_proc] @offset int AS SELECT " + step.value)
+		accepted = false
+		prompts = 0
+		step.run()
+		if prompts != 1 || source.runID != "" {
+			t.Fatalf("cancel failed: prompts=%d run=%s", prompts, source.runID)
+		}
+		accepted = true
+		step.run()
+		if prompts != 2 {
+			t.Fatal("missing confirmation")
+		}
+		if source.runID == "" || d.app.currentSession() != source {
+			t.Fatalf("procedure definition was not submitted after confirmation in its own tab: %s", d.app.toast)
+		}
+		deadline = time.Now().Add(8 * time.Second)
+		for source.runID != "" && time.Now().Before(deadline) {
+			d.drainPending()
+			time.Sleep(5 * time.Millisecond)
+		}
+		if source.status != statusDone {
+			t.Fatalf("applying procedure definition did not finish: state=%v toast=%s", source.status, d.app.toast)
+		}
+		if got := execSQL(target.Database, "SET NOCOUNT ON; EXEC [source].[probe_proc] 0;"); got != step.value {
+			t.Fatalf("updated procedure returned %q, want %q", got, step.value)
+		}
+	}
+
 	d.app.sessions = nil
 	d.emptyExplorer = &session{id: 0}
 	tree := d.emptyExplorer.explorerState()
