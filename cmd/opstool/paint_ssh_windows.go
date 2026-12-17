@@ -294,6 +294,15 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	if conn || s.downloadsOpen {
 		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 	}
+	bx += tc.Right - tc.Left + px(4)
+	// SSH 隧道：有运行中隧道时显示运行计数徽标；断开态也允许查看/启停。
+	tunLabel := "隧道"
+	if n := d.sshTunnelRunningCount(); n > 0 {
+		tunLabel = "隧道 " + itoaSmall(n)
+	}
+	tun := box(bx, tb.Top+px(8), sshToolWidth(d, dc, tunLabel), px(28))
+	sshToolButton(d, dc, tun, tunLabel, drawFileGlyph, true)
+	d.hits.addFocus(tun, act("ssh-tunnel-menu", "", 0), "SSH 隧道")
 	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {

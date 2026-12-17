@@ -1095,7 +1095,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-toggle", "sftp-toggle", "sftp-follow", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
+			case "ssh-toggle", "sftp-toggle", "sftp-follow", "sftp-download", "taskcenter-toggle", "ssh-tunnel-menu", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -2454,6 +2454,8 @@ func (d *nativeWindow) dispatch(a action) {
 		s.downloadsScroll = 0
 		s.downloadsDetailScroll = 0
 		d.invalidate()
+	case "ssh-tunnel-menu":
+		d.openSSHTunnelMenu()
 	case "dl-row":
 		// G-TC-M2：行点击选中本帧快照中的任务并打开详情。
 		s := &d.app.ssh
