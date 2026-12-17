@@ -22,6 +22,8 @@ func (d *nativeWindow) cancelWindowWork() {
 		sess.gen++
 		sess.sftpTrans = nil
 	}
+	// P2-2：窗口退出时兜底停止全部远程监控（cancelSSHWork 已逐会话停止）。
+	d.stopAllSSHRemoteMonitors()
 	d.app.api.pending = false
 	d.app.api.viewID++
 }

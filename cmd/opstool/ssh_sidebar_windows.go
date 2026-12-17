@@ -113,6 +113,8 @@ func (d *nativeWindow) sshConnectionReady(sess *sshSession, host sshHost) {
 	if sess.sftpOpen {
 		d.refreshSFTPDir(sess)
 	}
+	// P2-2：连接就绪后按会话开关自动启动远程监控（设置 SSHRemoteMonitor 决定新会话开关）。
+	d.syncSSHRemoteMonitors()
 }
 
 func (d *nativeWindow) sshSelectSidebar(tab int) {

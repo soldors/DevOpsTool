@@ -80,6 +80,7 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 		sess.gen++
 		sess.status = sshConnecting
 		sess.lines = append(sess.lines, sshLine{"正在探查 " + host.host + ":" + host.port + " 的主机指纹…", "muted"})
+		d.syncSSHRemoteMonitors()
 		d.invalidate()
 		d.sshLive.inspectAndPrompt(sess, host)
 		return
@@ -92,11 +93,13 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 		}
 		sess.status = sshAwaitTrust
 		sess.lines = append(sess.lines, sshLine{"等待确认主机指纹…", "muted"})
+		d.syncSSHRemoteMonitors()
 		d.invalidate()
 		return
 	}
 	sess.status = sshConnecting
 	sess.lines = append(sess.lines, sshLine{"正在连接 " + host.host + ":" + host.port + " …", "muted"})
+	d.syncSSHRemoteMonitors()
 	d.invalidate()
 	d.completeMockConnect(sess, host)
 }
@@ -126,6 +129,8 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 func sshAlg(h *sshHost) string { return "ssh-ed25519" }
 
 func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
+	// P2-2：停止该会话的远程监控运行，取消 context 并等待 Stop。
+	d.stopSSHRemoteMonitorRun(sess)
 	if sess.connectCancel != nil {
 		sess.connectCancel()
 		sess.connectCancel = nil
@@ -163,6 +168,7 @@ func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 	sess.status = sshDisconnected
 	sess.gen++
 	sess.lines = append(sess.lines, sshLine{"会话已断开。", "danger"})
+	d.syncSSHRemoteMonitors()
 	d.invalidate()
 }
 
@@ -187,6 +193,7 @@ func (d *nativeWindow) reconnectSSH() {
 		sess.gen++
 		sess.status = sshConnecting
 		sess.lines = append(sess.lines, sshLine{"重新连接中…", "muted"})
+		d.syncSSHRemoteMonitors()
 		d.invalidate()
 		d.sshLive.inspectAndPrompt(sess, host)
 		return
@@ -194,6 +201,7 @@ func (d *nativeWindow) reconnectSSH() {
 	sess.gen++
 	sess.status = sshConnecting
 	sess.lines = append(sess.lines, sshLine{"重新连接中…", "muted"})
+	d.syncSSHRemoteMonitors()
 	d.invalidate()
 	d.completeMockConnect(sess, host)
 }
@@ -286,6 +294,8 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 		cols: 80, rows: 24, sftpPath: "/home/" + sshUser(hostID),
 		lines: []sshLine{{"新会话：" + hostID, "quiet"}},
 	}
+	// P2-2：设置开启时新会话自动启用远程监控（连接成功后开始采样）。
+	sess.monitor.on = d.app.settings.SSHRemoteMonitor
 	if d.sshLive != nil {
 		sess.sftpPath = "."
 	}
@@ -296,6 +306,8 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	if s.splitActive() {
 		s.clearSplit()
 	}
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 
@@ -317,6 +329,8 @@ func (d *nativeWindow) closeSSHSession(index int) {
 	}
 	sess.gen++ // 使迟到事件失效
 	d.memoryDropped(sshDropSize(sess, true), false)
+	// 关闭会话前确保其监控运行已停止。
+	d.stopSSHRemoteMonitorRun(sess)
 	s.sessions = slices.Delete(s.sessions, index, index+1)
 	if len(s.sessions) == 0 {
 		s.active = -1
@@ -331,6 +345,8 @@ func (d *nativeWindow) closeSSHSession(index int) {
 	} else {
 		d.sshPruneSplit()
 	}
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 
@@ -509,9 +525,17 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 		return
 	}
 	keep := d.app.ssh.sessions[index]
+	for _, sess := range d.app.ssh.sessions {
+		if sess != keep {
+			d.stopSSHRemoteMonitorRun(sess)
+			sess.monitor = sshRemoteMonitorState{}
+		}
+	}
 	d.app.ssh.sessions = []*sshSession{keep}
 	d.app.ssh.active = 0
 	d.app.ssh.clearSplit()
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 
@@ -520,12 +544,15 @@ func (d *nativeWindow) closeSSHAllSessions() {
 	for _, sess := range d.app.ssh.sessions {
 		d.cancelSSHAutoReconnect(sess)
 		d.cancelSSHWork(sess)
+		d.stopSSHRemoteMonitorRun(sess)
 	}
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
 	d.app.ssh.clearSplit()
 	d.sshBroadcastDisable()
 	d.sshTermBlurViewport()
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 

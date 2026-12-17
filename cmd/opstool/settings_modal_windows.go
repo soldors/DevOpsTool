@@ -443,6 +443,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.MaxRows = atoiSmall(value, 5000)
 	case "readonly":
 		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
+	case "sshmonitor":
+		s.working.SSHRemoteMonitorIntervalSec = atoiSmall(value, 3)
 	default:
 		return
 	}
@@ -465,6 +467,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.AllowMultipleInstances = !s.working.AllowMultipleInstances
 	case "sshreconnect":
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
+	case "sshremotemonitor":
+		s.working.SSHRemoteMonitor = !s.working.SSHRemoteMonitor
 	default:
 		return
 	}
@@ -705,6 +709,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
+		s.SSHRemoteMonitor, s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitor, def.SSHRemoteMonitorIntervalSec
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances
