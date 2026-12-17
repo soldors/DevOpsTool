@@ -25,6 +25,10 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	}
 	sshTermFeedVT(sess, string(buf[:end]))
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
+	// 查找条打开时随新输出实时重算命中（不主动抢滚动位置）。
+	if d.app.ssh.find.open && d.app.ssh.find.query != "" && d.app.ssh.activeSession() == sess {
+		d.sshTermFindRefresh(sess)
+	}
 	if sess.grid == nil && len(sess.lines) > 2000 {
 		trim := len(sess.lines) - 2000
 		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)
@@ -108,6 +112,12 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 		sess.sftpCancel = nil
 	}
 	if state != "ready" || listing == nil {
+		if sess.sftpHasPrev {
+			// 路径跳转失败：恢复上一目录与列表，保留用户体验。
+			d.restoreSFTPPrevPath(sess, "路径跳转失败，已保留当前目录")
+			d.invalidate()
+			return
+		}
 		sess.sftpEntries = nil
 		if err != nil {
 			d.setToast("目录读取失败：" + sshErrText(err))
@@ -115,10 +125,14 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 		d.invalidate()
 		return
 	}
+	sess.sftpHasPrev = false
+	sess.sftpPrevEntries = nil
 	sess.sftpEntries = sess.sftpEntries[:0]
 	for _, e := range listing.Entries {
 		sess.sftpEntries = append(sess.sftpEntries, sftpEntry{name: e.Name, isDir: e.IsDir, size: e.Size})
 	}
+	// 目录切换/刷新后滚动回到顶部。
+	sess.sftpScroll = 0
 	if listing.Truncated {
 		d.setToast("目录条目过多，已截断显示")
 	}
@@ -130,6 +144,9 @@ func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state 
 	sess := d.sshSessionByID(uiID)
 	if sess == nil || sess.sftpTrans == nil || sess.sftpTrans.id != tid || !sess.sftpTrans.pending {
 		return
+	}
+	if out != nil && sess.sftpTrans != nil && out.Upload {
+		sess.sftpTrans.upload = true
 	}
 	switch state {
 	case "running":
@@ -144,6 +161,9 @@ func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state 
 		sess.sftpTrans.progress = 1
 		if out != nil {
 			sess.sftpTrans.localPath = out.LocalPath
+			if out.Upload {
+				sess.sftpTrans.upload = true
+			}
 		}
 	case "canceled":
 		sess.sftpTrans.pending = false
@@ -152,11 +172,25 @@ func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state 
 	case "failed":
 		sess.sftpTrans.pending = false
 		sess.sftpTrans.canceling = false
+		if sess.sftpTrans.upload && !sess.sftpTrans.overwrite && ssh.IsUploadTargetExists(err) {
+			// 上传目标已存在（默认拒绝覆盖）：界面确认后以 Overwrite=true 重传。
+			local, remote := sess.sftpTrans.localPath, sess.sftpTrans.remotePath
+			d.promptSFTPOverwrite(sess.id, sess.gen, sess.hostID, local, remote)
+			d.sftpUploadFinished(sess, "failed")
+			d.invalidate()
+			return
+		}
 		if err != nil {
 			sess.sftpTrans.err = err.Message
+		} else if sess.sftpTrans.upload {
+			sess.sftpTrans.err = "上传失败"
 		} else {
 			sess.sftpTrans.err = "下载失败"
 		}
+	}
+	if state != "running" {
+		// 上传终态：成功刷新目录并推进队列；失败/取消清理队列。
+		d.sftpUploadFinished(sess, state)
 	}
 	d.invalidate()
 }

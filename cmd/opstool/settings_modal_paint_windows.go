@@ -721,10 +721,19 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 
 func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、下载目录与主机指纹安全", pal)
+	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、心跳保活、下载目录与主机指纹安全", pal)
 	w := content.Right - content.Left
 	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", d.settingsDlg.working.SSHAutoReconnect, pal)
 	y += px(42)
+	// SSH 心跳保活（keepalive@openssh.com）：默认 30 秒，0 关闭。
+	d.settingsLabel(dc, content.Left, y, w, "心跳保活间隔", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "keepalive",
+		[]settingsOption{{"关闭", "0"}, {"15 秒", "15"}, {"30 秒", "30"}, {"60 秒", "60"}, {"120 秒", "120"}},
+		itoaSmall(d.settingsDlg.working.SSHKeepaliveSec), pal)
+	y += px(58)
+	p.textLeft(dc, box(content.Left, y, w, px(18)), p.status, pal.text3,
+		"按间隔发送心跳探测闲置连接；失败时按断线处理（连接关闭后恢复）。")
+	y += px(30)
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
 	y += px(82)

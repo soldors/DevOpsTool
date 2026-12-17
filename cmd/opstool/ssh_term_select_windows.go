@@ -136,9 +136,7 @@ func (d *nativeWindow) sshTermRightClick(x, y int32) bool {
 	}
 	if text := clipboardTextReader(d.hwnd); text != "" {
 		d.sshTermFocusViewport(sess)
-		d.sshWriteTermBytes([]byte(text))
-		d.setToast("已粘贴")
-		return true
+		return d.sshTermPasteText(text)
 	}
 	return false
 }

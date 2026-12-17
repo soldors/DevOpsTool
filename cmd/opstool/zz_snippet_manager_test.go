@@ -345,6 +345,9 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 
 func sendSnippetSaveShortcut(t *testing.T, edit uintptr) {
 	t.Helper()
+	// 键盘状态是线程局部：锁定 OS 线程，避免调度迁移丢失 Ctrl 状态（并发负载下偶发）。
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	user32 := windows.NewLazySystemDLL("user32.dll")
 	getKeys, setKeys := user32.NewProc("GetKeyboardState"), user32.NewProc("SetKeyboardState")
 	var original [256]byte

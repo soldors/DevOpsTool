@@ -301,6 +301,9 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		return
 	}
 	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
+	if s.find.open {
+		d.paintSSHTermFindBar(dc, sess)
+	}
 	if sess.sftpOpen {
 		sftpRect := d.sshSFTPRect(term)
 		d.paintSFTP(dc, sftpRect)
@@ -488,7 +491,8 @@ func sshTone(c colorToken, tone string) uint32 {
 	return c.Text
 }
 
-// paintSFTP 绘制当前会话的 SFTP 抽屉（D45/D46）。
+// paintSFTP 绘制当前会话的 SFTP 抽屉（D45/D46）：路径可编辑、隐藏文件开关、
+// 上传入口、滚轮滚动与可视滚动条、底部传输进度（下载/上传方向区分）。
 func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	sess := d.app.ssh.activeSession()
@@ -496,42 +500,87 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		return
 	}
 	p.fillRect(dc, r, c.Panel)
-	p.textLeft(dc, box(r.Left+px(14), r.Top+px(8), px(160), px(22)), p.panelTitle, c.Text, "文件传输")
-	upR := box(r.Right-px(72), r.Top+px(9), px(24), px(22))
+	titleR, pathR, list, footer, rowH := d.sftpChromeLayout(r)
+	p.textLeft(dc, titleR, p.panelTitle, c.Text, "文件传输")
+
+	// 顶部工具栏：显示隐藏文件（.）切换 + 上传。
+	hiddenLabel := "显示隐藏文件"
+	hiddenW := textWidth(dc, p.status, hiddenLabel) + px(14)
+	hiddenR := box(r.Right-px(14)-hiddenW, r.Top+px(8), hiddenW, px(22))
+	if sess.sftpShowHidden {
+		p.roundRect(dc, hiddenR, px(radiusControl), c.AccentSoft)
+	} else if d.hoverIn(hiddenR) {
+		p.roundRect(dc, hiddenR, px(radiusControl), c.Hover)
+	}
+	hiddenInk := c.Muted
+	if sess.sftpShowHidden {
+		hiddenInk = c.AccentText
+	}
+	p.textCenter(dc, hiddenR, p.status, hiddenInk, hiddenLabel)
+	d.hits.addFocus(hiddenR, act("sftp-hidden", "", 0), "显示/隐藏以 . 开头的文件")
+
+	uploadLabel := "上传"
+	uploadW := textWidth(dc, p.status, uploadLabel) + px(20)
+	uploadR := box(hiddenR.Left-px(6)-uploadW, r.Top+px(8), uploadW, px(22))
+	if d.hoverIn(uploadR) {
+		p.roundRect(dc, uploadR, px(radiusControl), c.Hover)
+	}
+	p.textCenter(dc, uploadR, p.status, c.Text, uploadLabel)
+	d.hits.addFocus(uploadR, act("sftp-upload", "", 0), "上传文件到当前目录")
+
+	// 路径行右侧：上级目录 / 刷新。
+	upR := box(r.Right-px(72), pathR.Top+(pathR.Bottom-pathR.Top-px(22))/2, px(24), px(22))
 	if d.hoverIn(upR) {
 		p.roundRect(dc, upR, px(4), c.Hover)
 	}
 	drawChevron(dc, p, (upR.Left+upR.Right)/2, (upR.Top+upR.Bottom)/2, px(4), false, c.Muted)
 	d.hits.addFocus(upR, act("sftp-up", "", 0), "上级目录")
-	refreshR := box(r.Right-px(42), r.Top+px(9), px(24), px(22))
+	refreshR := box(r.Right-px(42), upR.Top, px(24), px(22))
 	if d.hoverIn(refreshR) {
 		p.roundRect(dc, refreshR, px(4), c.Hover)
 	}
 	drawRefreshGlyph(dc, p, box(refreshR.Left+px(5), refreshR.Top+px(4), px(14), px(14)), c.Muted)
 	d.hits.addFocus(refreshR, act("sftp-refresh", "", 0), "刷新")
-	pathR := box(r.Left+px(14), r.Top+px(38), r.Right-r.Left-px(28), px(26))
-	p.roundRect(dc, pathR, px(radiusControl), c.Raised)
-	p.textLeft(dc, box(pathR.Left+px(8), pathR.Top, pathR.Right-pathR.Left-px(14), pathR.Bottom-pathR.Top), p.code, c.Muted, sess.sftpPath)
-	ly := pathR.Bottom + px(8)
-	rowH := px(32)
-	if len(sess.sftpEntries) == 0 {
-		p.textLeft(dc, box(r.Left+px(14), ly, r.Right-r.Left-px(28), px(22)), p.table, c.Muted, "（空目录）")
+
+	// 路径栏：编辑态由原生 EDIT 覆盖显示，否则自绘路径文本。
+	if sess.sftpPathEditing {
+		p.roundRect(dc, pathR, px(radiusControl), c.Search)
+		p.roundFrame(dc, pathR, px(radiusControl), c.Accent, 1)
+	} else {
+		p.roundRect(dc, pathR, px(radiusControl), c.Raised)
+		p.roundFrame(dc, pathR, px(radiusControl), c.Border, 1)
+		p.textLeft(dc, box(pathR.Left+px(8), pathR.Top, max(0, pathR.Right-pathR.Left-px(14)), pathR.Bottom-pathR.Top), p.code, c.Muted, sess.sftpPath)
 	}
-	for _, e := range sess.sftpEntries {
-		if ly+rowH > r.Bottom-px(70) {
-			break
-		}
-		rowR := box(r.Left+px(10), ly, r.Right-r.Left-px(20), rowH)
+	d.hits.addFocus(pathR, act("sftp-path", "", 0), "点击编辑路径并按 Enter 跳转")
+
+	// 过滤隐藏项 + 排序（目录在前、文件在后，组内名称升序）。
+	entries := sftpVisibleEntries(sess)
+	rows := d.sftpListRows(list)
+	maxScroll := max(0, len(entries)-rows)
+	if sess.sftpScroll < 0 {
+		sess.sftpScroll = 0
+	}
+	if sess.sftpScroll > maxScroll {
+		sess.sftpScroll = maxScroll
+	}
+	if len(entries) == 0 {
+		p.textLeft(dc, box(r.Left+px(14), list.Top, max(0, r.Right-r.Left-px(28)), px(22)), p.table, c.Muted, "（空目录）")
+	}
+	ly := list.Top
+	end := min(len(entries), sess.sftpScroll+rows)
+	for i := sess.sftpScroll; i < end; i++ {
+		e := entries[i]
+		rowR := box(list.Left, ly, list.Right-list.Left, rowH)
 		if d.hoverIn(rowR) {
 			p.roundRect(dc, rowR, px(4), c.Hover)
 		}
 		if e.isDir {
 			drawFolderGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Warning)
-			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(110), rowH), p.code, c.Text, e.name+"/")
+			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, max(0, rowR.Right-rowR.Left-px(50)), rowH), p.code, c.Text, e.name+"/")
 			d.hits.addFocus(rowR, act2("sftp-dir", e.name, ""), e.name)
 		} else {
 			drawFileGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Muted)
-			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(160), rowH), p.code, c.Text, e.name)
+			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, max(0, rowR.Right-rowR.Left-px(160)), rowH), p.code, c.Text, e.name)
 			p.textRight(dc, box(rowR.Right-px(150), rowR.Top, px(50), rowH), p.status, c.Muted, formatBytes(e.size))
 			dl := box(rowR.Right-px(90), rowR.Top+px(5), px(80), px(22))
 			drawSecondaryButton(dc, p, c, dl, "下载", true, d.hoverIn(dl))
@@ -539,35 +588,61 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		}
 		ly += rowH
 	}
-	if sess.sftpTrans != nil {
-		t := sess.sftpTrans
-		pr := box(r.Left+px(12), r.Bottom-px(60), r.Right-r.Left-px(24), px(50))
-		p.roundRect(dc, pr, px(radiusControl), c.Raised)
-		switch {
-		case t.canceling:
-			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Muted, "正在取消下载…")
-		case t.canceled:
-			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Muted, "已取消下载")
-		case t.err != "":
-			p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), pr.Right-pr.Left-px(20), px(20)), p.table, c.Danger, "下载失败："+t.err)
-		case t.pending:
-			p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), pr.Right-pr.Left-px(110), px(20)), p.table, c.Text, "正在下载 "+t.name)
-			p.textRight(dc, box(pr.Left, pr.Top+px(6), pr.Right-pr.Left-px(10), px(20)), p.table, c.Muted, fmt.Sprintf("%d%%", int(t.progress*100)))
-			bar := box(pr.Left+px(10), pr.Top+px(30), pr.Right-pr.Left-px(80), px(8))
-			p.roundRect(dc, bar, 4, c.Border)
-			fill := box(bar.Left, bar.Top, int32(float64(bar.Right-bar.Left)*t.progress), 8)
-			if fill.Right > fill.Left {
-				p.roundRect(dc, fill, 4, c.Accent)
-			}
-			cancel := box(pr.Right-px(66), pr.Top+px(26), px(56), px(22))
-			drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
-			d.hits.addFocus(cancel, act("sftp-cancel", "", 0), "取消下载")
-		default:
-			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Success, "下载完成 "+t.name)
+	// 可视滚动条（仅条目超出可视行数时出现）。
+	if maxScroll > 0 && list.Bottom > list.Top {
+		track := box(list.Right+px(6), list.Top+px(2), px(4), list.Bottom-list.Top-px(4))
+		aaFillRoundRect(dc, p, track, px(2), c.Border)
+		viewH := list.Bottom - list.Top - px(4)
+		thumbH := int32(float64(viewH) * float64(rows) / float64(len(entries)))
+		if thumbH < px(24) {
+			thumbH = min(px(24), viewH)
 		}
+		travel := viewH - thumbH
+		thumbY := track.Top
+		if travel > 0 && maxScroll > 0 {
+			thumbY += int32(float64(travel) * float64(sess.sftpScroll) / float64(maxScroll))
+		}
+		aaFillRoundRect(dc, p, box(track.Left, thumbY, px(4), thumbH), px(2), c.Muted)
+	}
+
+	if sess.sftpTrans != nil {
+		d.paintSFTPTransfer(dc, footer, sess.sftpTrans)
 	}
 }
 
+// paintSFTPTransfer 绘制底部传输进度卡（下载/上传方向与结果文案区分）。
+func (d *nativeWindow) paintSFTPTransfer(dc uintptr, pr wapi.RECT, t *sftpTransfer) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	p.roundRect(dc, pr, px(radiusControl), c.Raised)
+	p.roundFrame(dc, pr, px(radiusControl), c.Border, 1)
+	status := sftpTransferStatusText(t)
+	if t.pending && !t.canceling && !t.canceled && t.err == "" {
+		verb := "下载"
+		if t.upload {
+			verb = "上传"
+		}
+		p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), max(0, pr.Right-pr.Left-px(110)), px(20)), p.table, c.Text, status)
+		p.textRight(dc, box(pr.Left, pr.Top+px(6), max(0, pr.Right-pr.Left-px(10)), px(20)), p.table, c.Muted, fmt.Sprintf("%d%%", int(t.progress*100)))
+		bar := box(pr.Left+px(10), pr.Top+px(30), max(0, pr.Right-pr.Left-px(80)), px(8))
+		p.roundRect(dc, bar, 4, c.Border)
+		fill := box(bar.Left, bar.Top, int32(float64(bar.Right-bar.Left)*t.progress), 8)
+		if fill.Right > fill.Left {
+			p.roundRect(dc, fill, 4, c.Accent)
+		}
+		cancel := box(pr.Right-px(66), pr.Top+px(26), px(56), px(22))
+		drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
+		d.hits.addFocus(cancel, act("sftp-cancel", "", 0), "取消"+verb)
+		return
+	}
+	ink := c.Success
+	switch {
+	case t.err != "":
+		ink = c.Danger
+	case t.canceled || t.canceling:
+		ink = c.Muted
+	}
+	p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), max(0, pr.Right-pr.Left-px(20)), px(20)), p.table, ink, status)
+}
 func drawRefreshGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.paintIcon(dc, r, shapeRefresh, color, func(dc uintptr, r wapi.RECT, ink uint32) {
 		i := newIcon(p, r)
@@ -581,10 +656,20 @@ func drawFolderGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func formatBytes(n int64) string {
-	if n < 1024 {
-		return fmt.Sprintf("%d B", n)
+	if n < 0 {
+		n = 0
 	}
-	return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	v := float64(n)
+	i := 0
+	for v >= 1024 && i < len(units)-1 {
+		v /= 1024
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%.0f %s", v, units[i])
+	}
+	return fmt.Sprintf("%.1f %s", v, units[i])
 }
 
 var _ = strings.TrimSpace

@@ -356,11 +356,49 @@ func (m *Manager) publish(id core.SSHID, generation uint64, state string, errs .
 // sessionKeepalive 是默认保活间隔。
 const sessionKeepalive = 30 * time.Second
 
-// StartKeepalive 周期发送 keepalive 请求；失败视为连接断开（返回错误）。
+// keepaliveReplyTimeout 把单次心跳应答等待限制在合理区间，避免服务器失联时
+// SendRequest 长期阻塞导致漏检；短测试间隔时也不会拖到 5 秒。
+func keepaliveReplyTimeout(interval time.Duration) time.Duration {
+	timeout := interval
+	if timeout < 200*time.Millisecond {
+		timeout = 200 * time.Millisecond
+	}
+	if timeout > 5*time.Second {
+		timeout = 5 * time.Second
+	}
+	return timeout
+}
+
+// breakConnection 在心跳失败时关闭底层会话/连接但不标记本地主动关闭，
+// 让输出泵走统一的「连接意外中断」通知链路（衔接自动重连与审计）。
+func (s *Session) breakConnection() {
+	s.mu.Lock()
+	already := s.closed
+	sess, conn := s.session, s.conn
+	s.mu.Unlock()
+	if already {
+		return
+	}
+	if sess != nil {
+		_ = sess.Close()
+	}
+	if conn != nil {
+		_ = conn.Close()
+	}
+}
+
+// StartKeepalive 周期发送 keepalive@openssh.com 心跳；失败/超时视为连接断开。
+//
+// interval <= 0 直接返回不启动；发送请求不长期阻塞（受应答超时与 pumpDone
+// 约束），输出泵/连接关闭后 goroutine 必然退出，不泄漏。
 func (s *Session) StartKeepalive(interval time.Duration, onBroken func()) {
+	if s == nil || interval <= 0 {
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
+		replyTimeout := keepaliveReplyTimeout(interval)
 		for {
 			select {
 			case <-s.pumpDone:
@@ -372,7 +410,25 @@ func (s *Session) StartKeepalive(interval time.Duration, onBroken func()) {
 				if closed {
 					return
 				}
-				if _, err := s.session.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+				reply := make(chan error, 1)
+				go func() {
+					_, err := s.session.SendRequest("keepalive@openssh.com", true, nil)
+					reply <- err
+				}()
+				timer := time.NewTimer(replyTimeout)
+				var err error
+				broken := false
+				select {
+				case <-s.pumpDone:
+					timer.Stop()
+					return
+				case err = <-reply:
+					timer.Stop()
+				case <-timer.C:
+					broken = true
+				}
+				if broken || err != nil {
+					s.breakConnection()
 					if onBroken != nil {
 						onBroken()
 					}

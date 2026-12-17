@@ -257,6 +257,11 @@ func (d *nativeWindow) syncSidebarFilterEdits() {
 	d.syncSidebarFilterEdit(sidebarFilterAPI, apiShow)
 	d.syncSidebarFilterEdit(sidebarFilterSSH, sshShow)
 	d.syncSidebarFilterEdit(sidebarFilterAssets, !blocked && d.app.module == moduleAssets)
+	// SSH 终端查找条与 SFTP 路径编辑框：按模块/弹窗/会话状态同步显隐。
+	sshOverlayOK := !blocked && d.app.module == moduleSSH && !d.settingsDlg.open &&
+		!d.app.ssh.downloadsOpen && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open
+	d.syncSSHTermFindOverlay(sshOverlayOK)
+	d.syncSSHSFTPPathEdit(sshOverlayOK && !d.explorerCollapsed)
 }
 
 // syncSidebarFilterEdit 同步单个筛选框。
@@ -334,6 +339,12 @@ func (d *nativeWindow) hideSidebarFilterEdits() {
 			showWindowNative.Call(h, 0)
 		}
 	}
+	// 模态弹窗/模块切换/设置打开：隐藏并销毁 SSH 查找与 SFTP 路径输入子窗。
+	if sess := d.app.ssh.activeSession(); sess != nil {
+		sess.sftpPathEditing = false
+	}
+	d.destroySSHTermFindEdit()
+	d.destroySFTPPathEdit()
 }
 
 // focusSidebarFilter 把焦点移到对应原生 EDIT（点击外壳任意位置都生效）。

@@ -349,7 +349,8 @@ func sshTermPrivateMode(sess *sshSession, params string, final byte) {
 		case 1006:
 			sess.mouseSGR = set
 		case 2004:
-			// Bracketed paste：已由解析层吞掉，无副作用。
+			// Bracketed Paste：记录远端开关状态，供粘贴管线包裹 200~/201~。
+			sess.bracketedPaste = set
 		}
 	}
 	sshTermSyncLines(sess)
@@ -418,7 +419,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	for i := 0; i < visibleRows; i++ {
 		abs := start + i
 		if abs < len(sess.scrollback) {
-			rows = append(rows, termCellRow{text: sess.historyLine(abs), history: true})
+			rows = append(rows, termCellRow{text: sess.historyLine(abs), history: true, abs: abs})
 			continue
 		}
 		gr := abs - len(sess.scrollback)
@@ -426,7 +427,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 			rows = append(rows, termCellRow{})
 			continue
 		}
-		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr})
+		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr, abs: abs})
 	}
 	return rows, start
 }
@@ -437,6 +438,7 @@ type termCellRow struct {
 	cells   []termCell
 	row     int
 	history bool
+	abs     int // 逻辑绝对行号（历史行 0 起；备用屏时仅 grid 行）
 }
 
 // sshTermAdoptCursor 兼容旧调用：外部直接写 sess.curRow/curCol 时采纳到网格。

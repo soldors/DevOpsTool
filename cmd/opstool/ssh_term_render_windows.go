@@ -95,9 +95,15 @@ type termCellStyle struct {
 	selected  bool
 }
 
-// termStyleOf 解析某单元格的最终样式（处理反显/选区/主题对比）。
+// termFindHit 是某一行内的查找命中（显示列区间；current=当前活动命中）。
+type termFindHit struct {
+	start, end int
+	current    bool
+}
+
+// termStyleOf 解析某单元格的最终样式（处理反显/选区/查找高亮/主题对比）。
 func termStyleOf(cell termCell, sess *sshSession, sel *sshTermSelection, row int, col int,
-	pal wsPalette, tok colorToken, dark bool) termCellStyle {
+	pal wsPalette, tok colorToken, dark bool, hits []termFindHit) termCellStyle {
 	fg := termResolveColor(cell.fg, pal, tok, dark)
 	bg := pal.Surface
 	if cell.bg.kind != termColorDefault {
@@ -111,6 +117,19 @@ func termStyleOf(cell termCell, sess *sshSession, sel *sshTermSelection, row int
 		if from, to, hit := sshTermSelectionSpans(*sel, row); hit && col >= from && col < to {
 			selected = true
 			fg, bg = tok.Text, tok.AccentSoft
+		}
+	}
+	// 查找命中高亮：普通命中用柔和主题底色，当前活动命中用强调色区分。
+	if !selected {
+		for _, h := range hits {
+			if col >= h.start && col < h.end {
+				if h.current {
+					fg, bg = tok.PrimaryText, tok.Accent
+				} else {
+					fg, bg = tok.Text, tok.AccentSoft
+				}
+				break
+			}
 		}
 	}
 	if cell.attr&termAttrDim != 0 {
@@ -149,14 +168,31 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 	wp := d.ws()
 	dark := d.app.theme.dark
 	sums, start := sshTermViewRows(sess, rows)
+	find := &d.app.ssh.find
+	alt := sess.altGrid != nil && sess.grid == sess.altGrid
 
 	for i := 0; i < rows && i < len(sums); i++ {
 		row := sums[i]
 		ly := termTop + int32(i)*lineH
 		if row.history {
-			// 历史行：纯文本、弱化色。
-			p.textLeft(dc, box(textX, ly, charW*int32(cols), lineH), font, tok.Text3, row.text)
+			// 历史行：纯文本、弱化色；查找命中在其上叠画高亮。
+			text := sshTermClipDisplay(row.text, cols)
+			if find.open {
+				d.paintTermHistoryFindBg(dc, row.abs, textX, ly, charW, lineH, tok)
+			}
+			p.textLeft(dc, box(textX, ly, charW*int32(cols), lineH), font, tok.Text3, text)
+			if find.open {
+				d.paintTermHistoryFindCurrent(dc, text, row.abs, textX, ly, charW, lineH, tok, font)
+			}
 			continue
+		}
+		absRow := row.row
+		if !alt {
+			absRow += len(sess.scrollback)
+		}
+		var hits []termFindHit
+		if find.open {
+			hits = find.rowHits(absRow)
 		}
 		cells := row.cells
 		c := 0
@@ -166,7 +202,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 				c++
 				continue
 			}
-			st := termStyleOf(cell, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark)
+			st := termStyleOf(cell, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark, hits)
 			key := st.key()
 			start := c
 			text := make([]rune, 0, 16)
@@ -179,7 +215,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 					c++
 					continue
 				}
-				nst := termStyleOf(nx, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark)
+				nst := termStyleOf(nx, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark, hits)
 				if !nx.widthEqual(key, nst) {
 					break
 				}
@@ -221,4 +257,88 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 // widthEqual 比较两个样式是否可合并为同一 Run（dim 不参与，因已折算进 fg）。
 func (c termCell) widthEqual(key runKey, s termCellStyle) bool {
 	return s.key() == key
+}
+// sshTermClipDisplay 按显示列截断文本（超出部分丢弃）。
+func sshTermClipDisplay(text string, cols int) string {
+	if cols <= 0 {
+		return ""
+	}
+	w := 0
+	for i, r := range text {
+		rw := sshTermRuneWidth(r)
+		if rw == 0 {
+			continue
+		}
+		if w+rw > cols {
+			return text[:i]
+		}
+		w += rw
+	}
+	return text
+}
+
+// sshTermHistorySubstring 按显示列区间 [startCol,endCol) 提取文本片段。
+func sshTermHistorySubstring(text string, startCol, endCol int) string {
+	if endCol <= startCol {
+		return ""
+	}
+	col := 0
+	var b strings.Builder
+	for _, r := range text {
+		w := sshTermRuneWidth(r)
+		if w == 0 {
+			if col >= startCol && col+w <= endCol {
+				b.WriteRune(r)
+			}
+			continue
+		}
+		if col >= startCol && col+w <= endCol {
+			b.WriteRune(r)
+		}
+		col += w
+		if col >= endCol {
+			break
+		}
+	}
+	return b.String()
+}
+
+// paintTermHistoryFindBg 在历史行文本下方绘制普通命中底色（先于文字绘制）。
+func (d *nativeWindow) paintTermHistoryFindBg(dc uintptr, absRow int, textX, ly, charW, lineH int32, tok colorToken) {
+	f := &d.app.ssh.find
+	hits := f.rowHits(absRow)
+	if len(hits) == 0 {
+		return
+	}
+	p, px := d.painter, d.px
+	for _, h := range hits {
+		rect := box(textX+int32(h.start)*charW, ly, int32(h.end-h.start)*charW, lineH)
+		if h.current {
+			p.fillRect(dc, rect, tok.Accent)
+		} else {
+			p.fillRect(dc, rect, tok.AccentSoft)
+		}
+	}
+	_ = px
+}
+
+// paintTermHistoryFindCurrent 在历史行文本之上重绘当前命中片段（强调色底+反白字）。
+func (d *nativeWindow) paintTermHistoryFindCurrent(dc uintptr, text string, absRow int, textX, ly, charW, lineH int32, tok colorToken, font uintptr) {
+	f := &d.app.ssh.find
+	hits := f.rowHits(absRow)
+	if len(hits) == 0 {
+		return
+	}
+	p := d.painter
+	for _, h := range hits {
+		if !h.current {
+			continue
+		}
+		sub := sshTermHistorySubstring(text, h.start, h.end)
+		if sub == "" {
+			continue
+		}
+		rect := box(textX+int32(h.start)*charW, ly, int32(h.end-h.start)*charW, lineH)
+		p.textLeft(dc, rect, font, tok.PrimaryText, sub)
+	}
 }

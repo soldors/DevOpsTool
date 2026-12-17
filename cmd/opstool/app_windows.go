@@ -860,16 +860,24 @@ type sshSession struct {
 	sshID      string // 后端 SSHID（-live）
 	cols, rows int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen       bool
-	sftpPath       string
-	sftpEntries    []sftpEntry
-	sftpTrans      *sftpTransfer
-	sftpGen        int
-	sftpCancel     context.CancelFunc
-	connectCancel  context.CancelFunc
-	terminalTail   []byte
-	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
-	curRow, curCol int           // 终端光标（行/列，网格镜像）
+	sftpOpen        bool
+	sftpPath        string
+	sftpEntries     []sftpEntry
+	sftpScroll      int  // 列表首行下标（滚轮/翻页/夹紧）
+	sftpShowHidden  bool // 显示以 . 开头的隐藏条目（默认隐藏）
+	sftpPathEditing bool // 路径栏处于原生 EDIT 编辑态
+	sftpPrevPath    string
+	sftpPrevEntries []sftpEntry
+	sftpHasPrev     bool     // 等待路径跳转结果（失败时恢复上一目录）
+	sftpQueue       []string // 拖拽多文件上传队列（逐个执行）
+	sftpTrans       *sftpTransfer
+	bracketedPaste  bool // 远端启用 ?2004h Bracketed Paste
+	sftpGen         int
+	sftpCancel      context.CancelFunc
+	connectCancel   context.CancelFunc
+	terminalTail    []byte
+	termParser      sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	curRow, curCol  int           // 终端光标（行/列，网格镜像）
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
@@ -931,6 +939,8 @@ type hostKeyPrompt struct {
 
 type sshState struct {
 	cursorOn bool // 自绘光标闪烁相位（本地）
+	// 终端查找条（Ctrl+Shift+F）：仅当前活动会话实时计算，切换模块安全隐藏。
+	find sshTermFindState
 	// 终端鼠标上报（拖动中标记；模式位在会话上）。
 	mouseReporting bool
 	hosts          []sshHost
@@ -943,6 +953,8 @@ type sshState struct {
 	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
 	sideW int32
 	sftpW int32
+	// SFTP 路径栏原生 EDIT 句柄（切换会话/收起面板/切模块/弹窗时销毁）。
+	sftpPathHwnd uintptr
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
 	sidebar      sshSidebarState
 	hostFilter   string
@@ -1001,15 +1013,18 @@ type sftpEntry struct {
 }
 
 type sftpTransfer struct {
-	id        core.TransferID
-	name      string
-	progress  float64
-	pending   bool
-	canceling bool
-	canceled  bool
-	err       string
-	localPath string
-	taskID    string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
+	id         core.TransferID
+	name       string
+	progress   float64
+	upload     bool // true = 上传方向
+	overwrite  bool // 本次上传已获得覆盖授权
+	remotePath string
+	pending    bool
+	canceling  bool
+	canceled   bool
+	err        string
+	localPath  string
+	taskID     string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
 }
 
 // activeSession 返回当前 SSH 会话。

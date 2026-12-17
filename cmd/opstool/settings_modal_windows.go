@@ -135,6 +135,12 @@ func (d *nativeWindow) openSettings() {
 	d.closeToolPopup()
 	d.closeContextMenu()
 	d.closeConfirm()
+	// 打开设置前隐藏/销毁 SSH 查找与 SFTP 路径输入子窗，避免遮挡与残留。
+	if sess := d.app.ssh.activeSession(); sess != nil {
+		sess.sftpPathEditing = false
+	}
+	d.destroySSHTermFindEdit()
+	d.destroySFTPPathEdit()
 	initial := d.app.settings.normalized()
 	if d.live != nil {
 		initial.AllowMultipleInstances = loadSettingsFile(settingsPath()).AllowMultipleInstances
@@ -443,6 +449,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.MaxRows = atoiSmall(value, 5000)
 	case "readonly":
 		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
+	case "keepalive":
+		s.working.SSHKeepaliveSec = atoiSmall(value, sshKeepaliveDefaultSec)
 	default:
 		return
 	}
@@ -705,6 +713,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
+		s.SSHKeepaliveSec = def.SSHKeepaliveSec
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

@@ -106,10 +106,11 @@ func (d *nativeWindow) sshHandleTermKey(vk uintptr, ctrl, shift, alt bool) bool 
 	if !d.sshTermFocused() {
 		return false
 	}
-	if ctrl && shift && vk == 'V' { // Ctrl+Shift+V：粘贴
-		if text := clipboardTextReader(d.hwnd); text != "" {
-			d.sshWriteTermBytes([]byte(text))
-		}
+	if ctrl && shift && vk == 'F' { // Ctrl+Shift+F：打开终端内容查找
+		return d.sshTermFindOpen()
+	}
+	if ctrl && shift && vk == 'V' { // Ctrl+Shift+V：安全粘贴管线（多行确认 + Bracketed Paste）
+		d.sshTermPasteClipboard()
 		return true
 	}
 	if ctrl && !shift && vk == 'C' { // 有选区复制，否则发送 SIGINT

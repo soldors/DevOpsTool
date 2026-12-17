@@ -68,9 +68,23 @@ type AppSettings struct {
 	DownloadDir            string            `json:"downloadDir"`
 	ExplorerPage           int               `json:"explorerPage"`
 	SSHAutoReconnect       bool              `json:"sshAutoReconnect"`
+	// SSHKeepaliveSec 是 SSH 心跳保活间隔（秒）：0=关闭，15/30/60/120；缺省 30。
+	SSHKeepaliveSec int `json:"sshKeepaliveSec"`
 }
 
-const settingsVersion = 2
+const (
+	settingsVersion         = 3
+	sshKeepaliveDefaultSec  = 30
+)
+
+// sshKeepaliveAllowed 报告秒数是否属于合法心跳间隔选项。
+func sshKeepaliveAllowed(sec int) bool {
+	switch sec {
+	case 0, 15, 30, 60, 120:
+		return true
+	}
+	return false
+}
 
 func defaultSettings() AppSettings {
 	downloads := ""
@@ -84,16 +98,25 @@ func defaultSettings() AppSettings {
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 		SSHAutoReconnect: true,
+		SSHKeepaliveSec:  sshKeepaliveDefaultSec,
 	}
 }
 
 func (s AppSettings) normalized() AppSettings {
 	def := defaultSettings()
-	if s.Version < 2 {
+	oldVersion := s.Version
+	if oldVersion < 2 {
 		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
 		s.SSHAutoReconnect = true
 	}
+	if oldVersion < 3 {
+		// v2 及更旧配置没有 sshKeepaliveSec 字段：缺省迁移为 30 秒（显式 0 仍可关闭）。
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
+	}
 	s.Version = settingsVersion
+	if !sshKeepaliveAllowed(s.SSHKeepaliveSec) {
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
+	}
 	if s.Theme != "dark" {
 		s.Theme = "light"
 	}
@@ -172,7 +195,8 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.AllowMultipleInstances != snapshot.AllowMultipleInstances ||
 		draft.DownloadDir != snapshot.DownloadDir ||
 		draft.ExplorerPage != snapshot.ExplorerPage ||
-		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect
+		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect ||
+		draft.SSHKeepaliveSec != snapshot.SSHKeepaliveSec
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。
