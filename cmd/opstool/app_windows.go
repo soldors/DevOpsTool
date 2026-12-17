@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -901,6 +902,16 @@ type sshSession struct {
 	userDisconnected    bool // 用户主动断开/关闭：不自动重连
 	// P2-2 远程主机资源监控（每会话独立；仅当前活动且已连接的会话运行）。
 	monitor sshRemoteMonitorState
+
+	// P2-4 · 会话日志录制（按会话独立；UI 线程启动/停止，输出路径加锁写入）。
+	recordMu      *sync.Mutex
+	recorder      *ssh.SessionRecorder
+	recordStarted time.Time
+	recordPath    string
+	recordBytes   int64
+	// P2-4 · ZMODEM 桥（见 ssh_zmodem_ui_windows.go）。
+	zmodem         *sshZmodemSession
+	zmodemRawWrite func([]byte) (int, error) // 可选：按会话注入协议字节写入（测试/替代通道）
 }
 
 type sshSessionStatus int

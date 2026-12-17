@@ -70,9 +70,24 @@ type AppSettings struct {
 	SSHAutoReconnect            bool              `json:"sshAutoReconnect"`
 	SSHRemoteMonitor            bool              `json:"sshRemoteMonitor"`
 	SSHRemoteMonitorIntervalSec int               `json:"sshRemoteMonitorIntervalSec"`
+	SSHLogAutoRecord            bool              `json:"sshLogAutoRecord"`
+	SSHLogRawANSI               bool              `json:"sshLogRawANSI"`
+	SSHLogDir                   string            `json:"sshLogDir,omitempty"`
 }
 
 const settingsVersion = 3
+
+// defaultSSHLogDir 返回 SSH 会话日志默认目录：与工作区数据目录同源的
+// %LOCALAPPDATA%\OpsTool\workbench\ssh_logs（无法读取时退回配置目录）。
+func defaultSSHLogDir() string {
+	dir := os.Getenv("LOCALAPPDATA")
+	if dir == "" {
+		if cfg, err := os.UserConfigDir(); err == nil {
+			dir = cfg
+		}
+	}
+	return filepath.Join(dir, "OpsTool", "workbench", "ssh_logs")
+}
 
 func defaultSettings() AppSettings {
 	downloads := ""
@@ -85,7 +100,7 @@ func defaultSettings() AppSettings {
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
-		SSHAutoReconnect: true, SSHRemoteMonitorIntervalSec: 3,
+		SSHAutoReconnect: true, SSHRemoteMonitorIntervalSec: 3, SSHLogDir: defaultSSHLogDir(),
 	}
 }
 
@@ -94,6 +109,11 @@ func (s AppSettings) normalized() AppSettings {
 	if s.Version < 2 {
 		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
 		s.SSHAutoReconnect = true
+	}
+	if s.Version < 3 {
+		// v3 新增会话录制设置：默认不录制、纯文本日志，目录沿用默认值。
+		s.SSHLogAutoRecord = false
+		s.SSHLogRawANSI = false
 	}
 	s.Version = settingsVersion
 	if s.Theme != "dark" {
@@ -156,6 +176,11 @@ func (s AppSettings) normalized() AppSettings {
 	default:
 		s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitorIntervalSec
 	}
+	if strings.TrimSpace(s.SSHLogDir) == "" {
+		s.SSHLogDir = def.SSHLogDir
+	} else {
+		s.SSHLogDir = filepath.Clean(strings.TrimSpace(s.SSHLogDir))
+	}
 	return s
 }
 
@@ -182,7 +207,10 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.ExplorerPage != snapshot.ExplorerPage ||
 		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect ||
 		draft.SSHRemoteMonitor != snapshot.SSHRemoteMonitor ||
-		draft.SSHRemoteMonitorIntervalSec != snapshot.SSHRemoteMonitorIntervalSec
+		draft.SSHRemoteMonitorIntervalSec != snapshot.SSHRemoteMonitorIntervalSec ||
+		draft.SSHLogAutoRecord != snapshot.SSHLogAutoRecord ||
+		draft.SSHLogRawANSI != snapshot.SSHLogRawANSI ||
+		draft.SSHLogDir != snapshot.SSHLogDir
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。
@@ -524,4 +552,12 @@ func (d *nativeWindow) settingsDownloadDir() string {
 		return filepath.Join(home, "Downloads")
 	}
 	return d.workspaceSettingsDir()
+}
+
+// settingsSSHLogDir 返回会话日志实际输出目录（优先已保存设置，空值走默认）。
+func (d *nativeWindow) settingsSSHLogDir() string {
+	if d != nil && d.app != nil && strings.TrimSpace(d.app.settings.SSHLogDir) != "" {
+		return d.app.settings.SSHLogDir
+	}
+	return defaultSSHLogDir()
 }

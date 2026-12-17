@@ -1122,7 +1122,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-toggle", "ssh-monitor", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
+			case "ssh-toggle", "ssh-monitor", "ssh-record-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -1137,7 +1137,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				}
 			case "ssh-broadcast-toggle", "ssh-broadcast-send", "ssh-broadcast-send-enter", "ssh-broadcast-livekeys",
 				"ssh-broadcast-targets", "ssh-broadcast-targets-panes", "ssh-broadcast-targets-all", "ssh-broadcast-targets-clear",
-				"ssh-broadcast-compose", "ssh-unsplit":
+				"ssh-broadcast-compose", "ssh-unsplit", "ssh-zmodem-cancel":
 				if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
 					d.dispatch(r.action)
@@ -2386,6 +2386,16 @@ func (d *nativeWindow) dispatch(a action) {
 		d.toggleSSHSession()
 	case "ssh-monitor":
 		d.toggleSSHRemoteMonitor()
+	case "ssh-record-toggle":
+		d.toggleSSHRecording()
+	case "ssh-zmodem-cancel":
+		sess := d.app.ssh.activeSession()
+		if d.app.ssh.splitActive() && a.n >= 0 && a.n < len(d.app.ssh.splitPanes) {
+			if pane := d.sshSessionByID(d.app.ssh.splitPanes[a.n]); pane != nil {
+				sess = pane
+			}
+		}
+		d.sshZmodemCancel(sess)
 	case "ssh-interrupt":
 		d.sshTermFocusViewport(d.app.ssh.activeSession())
 		d.sshWriteTermBytes([]byte{0x03})

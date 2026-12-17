@@ -17,6 +17,16 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 		return
 	}
 	d.reclaim.lastOutput = time.Now()
+	// P2-4：ZMODEM 检测发生在 VT 解析之前；协议字节绝不进入终端网格。
+	data = d.sshZmodemFilterOutput(sess, data)
+	if len(data) == 0 {
+		if d.sshSessionVisibleInPanes(sess) {
+			d.invalidateSSHOutput()
+		}
+		return
+	}
+	// 记录器接收穿过 ZMODEM 过滤后的原始终端字节（保留 ANSI，由后端清洗）。
+	d.sshRecordOutput(sess, data)
 	buf := append(sess.terminalTail, data...)
 	end := 0
 	for end < len(buf) && utf8.FullRune(buf[end:]) {

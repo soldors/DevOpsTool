@@ -129,8 +129,14 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 func sshAlg(h *sshHost) string { return "ssh-ed25519" }
 
 func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
+	if sess == nil {
+		return
+	}
 	// P2-2：停止该会话的远程监控运行，取消 context 并等待 Stop。
 	d.stopSSHRemoteMonitorRun(sess)
+	// P2-4：断线/关闭/重连/退出前先取消 ZMODEM 传输并落盘会话日志。
+	d.sshZmodemCancel(sess)
+	d.sshStopRecording(sess)
 	if sess.connectCancel != nil {
 		sess.connectCancel()
 		sess.connectCancel = nil
@@ -537,11 +543,21 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 		return
 	}
 	keep := d.app.ssh.sessions[index]
-	for _, sess := range d.app.ssh.sessions {
-		if sess != keep {
-			d.stopSSHRemoteMonitorRun(sess)
-			sess.monitor = sshRemoteMonitorState{}
+	for i, sess := range d.app.ssh.sessions {
+		if i == index || sess == nil {
+			continue
 		}
+		d.stopSSHRemoteMonitorRun(sess)
+		sess.monitor = sshRemoteMonitorState{}
+		sess.userDisconnected = true
+		d.cancelSSHAutoReconnect(sess)
+		sess.gen++
+		d.cancelSSHWork(sess)
+		if d.sshLive != nil {
+			d.sshLive.disconnect(sess.id)
+		}
+		sess.gen++
+		d.memoryDropped(sshDropSize(sess, true), false)
 	}
 	d.app.ssh.sessions = []*sshSession{keep}
 	d.app.ssh.active = 0

@@ -1400,6 +1400,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.home.ready = false
 		d.home.mon.Stop()
 		d.stopSSHCursorBlink()
+		// P2-4：窗口销毁前停止全部会话录制并取消 ZMODEM 传输。
+		d.sshZmodemCancelAll()
+		d.sshStopAllRecordings()
 		d.closeSnippetManager()
 		d.closeSnippetDialog()
 		d.finishGridCellInput(false)

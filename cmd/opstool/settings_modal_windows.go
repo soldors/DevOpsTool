@@ -445,6 +445,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
 	case "sshmonitor":
 		s.working.SSHRemoteMonitorIntervalSec = atoiSmall(value, 3)
+	case "sshlogformat":
+		s.working.SSHLogRawANSI = value == "raw"
 	default:
 		return
 	}
@@ -469,6 +471,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
 	case "sshremotemonitor":
 		s.working.SSHRemoteMonitor = !s.working.SSHRemoteMonitor
+	case "sshlogauto":
+		s.working.SSHLogAutoRecord = !s.working.SSHLogAutoRecord
 	default:
 		return
 	}
@@ -588,6 +592,12 @@ func (d *nativeWindow) settingsModalPath(kind, id string) {
 		if d.settingsModalCommit() {
 			d.settingsModalToast("下载目录已恢复默认")
 		}
+	case "path:sshlog:open":
+		dir := d.settingsSSHLogDir()
+		_ = os.MkdirAll(dir, 0o755)
+		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
+	case "path:sshlog:copy":
+		d.settingsModalCopyPath(d.settingsSSHLogDir())
 	}
 	_ = kind
 }
@@ -710,6 +720,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 	case 3:
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
 		s.SSHRemoteMonitor, s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitor, def.SSHRemoteMonitorIntervalSec
+		s.SSHLogAutoRecord, s.SSHLogRawANSI, s.SSHLogDir = def.SSHLogAutoRecord, def.SSHLogRawANSI, def.SSHLogDir
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

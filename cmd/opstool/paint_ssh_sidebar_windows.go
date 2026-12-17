@@ -117,8 +117,12 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 	case sshSidebarSnippets:
 		kind, empty = "ssh-snippet", "暂无命令片段"
 		for _, item := range s.sidebar.Snippets {
-			if sidebarFilterContains(strings.ToLower(item.Name+" "+item.Command), needle) {
-				rows = append(rows, rowItem{item.ID, item.Name, strings.SplitN(item.Command, "\n", 2)[0], "", -1})
+			if sidebarFilterContains(strings.ToLower(item.Name+" "+item.Group+" "+item.Command), needle) {
+				detail := strings.SplitN(item.Command, "\n", 2)[0]
+				if strings.TrimSpace(item.Group) != "" {
+					detail = item.Group + " · " + detail
+				}
+				rows = append(rows, rowItem{item.ID, item.Name, detail, "", -1})
 			}
 		}
 	case sshSidebarHistory:
