@@ -86,9 +86,8 @@ const (
 
 // ZFILE conversion/management options.
 const (
-	zmodemZCBin       = 1 // binary transfer, no newline conversion
-	zmodemZF1ZMClob   = 4 // replace an existing file
-	zmodemZMODEMClose = 0
+	zmodemZCBin     = 1 // binary transfer, no newline conversion
+	zmodemZF1ZMClob = 4 // replace an existing file
 )
 
 const (
@@ -271,9 +270,12 @@ func zmodemNeedsEscape(b byte, escCtrl, esc8 bool) bool {
 	if escCtrl && (b < 0x20 || (b >= 0x80 && b < 0xa0)) {
 		return true
 	}
-	if esc8 && b >= 0x80 {
-		return true
-	}
+	// The legacy ESC8 flag is intentionally ignored. Receivers (including
+	// lrzsz) use (c & 0x60) == 0x40 to recognize a ZDLE escape, which can only
+	// represent bytes in 0x00-0x1f and 0x80-0x9f. Escaping other high-bit
+	// bytes would produce frames lrzsz rejects. lrzsz itself only honours
+	// ESCCTL, so matching it is the interoperable choice.
+	_ = esc8
 	return false
 }
 
@@ -684,9 +686,11 @@ func zmodemStartSignatures() []string {
 	return out
 }
 
+var zmodemStartSigs = zmodemStartSignatures()
+
 func zmodemHoldbackLen(p []byte) int {
 	maxLen := 0
-	for _, sig := range zmodemStartSignatures() {
+	for _, sig := range zmodemStartSigs {
 		if len(sig)-1 > maxLen {
 			maxLen = len(sig) - 1
 		}
@@ -696,7 +700,7 @@ func zmodemHoldbackLen(p []byte) int {
 	}
 	for n := len(p); n > 0; n-- {
 		suffix := string(p[len(p)-n:])
-		for _, sig := range zmodemStartSignatures() {
+		for _, sig := range zmodemStartSigs {
 			if len(sig) > n && strings.HasPrefix(sig, suffix) {
 				return n
 			}
@@ -710,8 +714,8 @@ func zmodemHoldbackLen(p []byte) int {
 // XON/XOFF flow-control noise, and uses deadlines when the ReadWriter supports
 // them so context cancellation can interrupt a blocked read.
 type zmodemConn struct {
-	ctx    context.Context
-	rw     io.ReadWriter
+	ctx     context.Context
+	rw      io.ReadWriter
 	timeout time.Duration
 
 	readDeadliner  interface{ SetReadDeadline(time.Time) error }
@@ -983,13 +987,6 @@ func (z *zmodemConn) writeHeader(format zmodemHeaderFormat, typ byte, data [4]by
 	return z.writeRaw(out)
 }
 
-func (z *zmodemConn) writeHeaderTimeout(format zmodemHeaderFormat, typ byte, data [4]byte, timeout time.Duration) error {
-	old := z.timeout
-	z.timeout = timeout
-	defer func() { z.timeout = old }()
-	return z.writeHeader(format, typ, data)
-}
-
 // readHeader scans past non-ZMODEM bytes until a valid header is found. A
 // header whose CRC fails is skipped rather than aborting; framing errors are
 // left to the caller's state machine.
@@ -1069,13 +1066,14 @@ func (z *zmodemConn) readHeaderBody(format zmodemHeaderFormat) (zmodemHeader, er
 		if err != nil {
 			return zmodemHeader{}, err
 		}
-		// Consume CR [LF] without blocking on a header that ends at CR only.
-		// The optional XON is skipped by readByte as flow control.
+		// Consume CR [LF] [XON]. XON is optional but lrzsz emits it for every
+		// hex header except ZFIN and ZACK; consuming it here keeps a
+		// synchronous net.Pipe peer from blocking on its trailing byte.
 		c, err := z.readByte()
 		if err == nil {
 			switch c {
 			case '\r', 0x8d:
-				c2, err2 := z.readByteWithin(zmodemShortPeekTimeout)
+				c2, err2 := z.readRawByteWithTimeout(zmodemShortPeekTimeout)
 				if err2 == nil {
 					if c2 != '\n' && c2 != 0x8a {
 						z.unreadByte(c2)
@@ -1090,6 +1088,16 @@ func (z *zmodemConn) readHeaderBody(format zmodemHeaderFormat) (zmodemHeader, er
 			}
 		} else if !errors.Is(err, ErrZmodemTimeout) {
 			return zmodemHeader{}, err
+		}
+		if h.typ != zmodemFIN && h.typ != zmodemACK {
+			c3, err3 := z.readRawByteWithTimeout(zmodemShortPeekTimeout)
+			if err3 == nil {
+				if !zmodemIsFlowControl(c3) {
+					z.unreadByte(c3)
+				}
+			} else if !errors.Is(err3, ErrZmodemTimeout) {
+				return zmodemHeader{}, err3
+			}
 		}
 		return h, nil
 	case zmodemFormatBin16, zmodemFormatBin32:
@@ -1631,9 +1639,7 @@ func ReceiveZmodem(ctx context.Context, rw io.ReadWriter, opts ZmodemReceiveOpti
 	z := newZmodemConn(ctx, rw, opts.Timeout)
 	defer z.close()
 	defer func() {
-		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-			z.sendCancel()
-		} else if err != nil {
+		if err != nil {
 			z.sendCancel()
 		}
 	}()
@@ -1868,7 +1874,6 @@ func SendZmodem(ctx context.Context, rw io.ReadWriter, Files []ZmodemFile, opts 
 			flags := h.data[3]
 			crc32Mode = flags&zmodemCanFC32 != 0
 			z.escCtrl = flags&zmodemEscCtl != 0
-			z.esc8 = flags&zmodemEsc8 != 0
 			remoteBuf := int(h.data[0]) | int(h.data[1])<<8
 			if remoteBuf >= 32 && remoteBuf < blockSize {
 				blockSize = remoteBuf
@@ -1998,12 +2003,16 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 				return nil
 			case zmodemCAN, zmodemABORT, zmodemFIN:
 				return zmodemRemoteError(h.typ)
-			case zmodemNAK, zmodemRINIT:
+			case zmodemNAK:
 				attempts++
 				if attempts > zmodemMaxSendAttempts {
 					return fmt.Errorf("%w: receiver kept rejecting ZFILE", ErrZmodemProtocol)
 				}
 				resend = true
+			case zmodemRINIT:
+				// A repeated/stale receiver init (for example the answer to
+				// our initial ZRQINIT) must not make us send a duplicate
+				// ZFILE; wait for the response to the offer already sent.
 			default:
 				// Ignore unexpected frames while waiting for ZRPOS/ZSKIP.
 			}
