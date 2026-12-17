@@ -100,6 +100,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 	b := d.live.api
 	if b == nil {
 		d.app.api.pending = false
+		d.app.api.activeSendID = 0
 		d.setToast("未启用 -live API")
 		d.invalidate()
 		return
@@ -309,6 +310,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 	a.pending = false
 	a.activeSendID = 0
 	if a.sendViewID != a.viewID {
+		d.finishAPIBatch("请求已切换，批量停止")
 		d.invalidate()
 		return
 	}
@@ -360,17 +362,9 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		}
 	}
 	// 阶段三·3：用发送时冻结的断言快照评估（避免发送后编辑影响本次结果）。
-	asserts := a.sendAsserts
-	if len(asserts) == 0 {
-		if spec := a.activeRequestSpec(); spec != nil {
-			asserts = spec.asserts
-		}
-	}
-	if len(asserts) > 0 {
-		out.assertResults = evaluateAPIAsserts(asserts, out)
-	}
+	out.assertResults = evaluateAPIAsserts(a.sendAsserts, out)
 	a.acceptAPIResponse(out)
-	success := err == nil && out.code > 0 && out.code < 400
+	success := err == nil && apiBatchSuccess(out)
 	if d.app.module == moduleAPI {
 		d.invalidate()
 	}

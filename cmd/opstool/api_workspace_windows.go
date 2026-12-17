@@ -310,7 +310,7 @@ func apiCursorID(kind string) uintptr {
 		return 32513 // IDC_IBEAM
 	case "api-splitter", "api-sidebar-resize":
 		return 32644 // IDC_SIZEWE
-	case "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
+	case "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
 		"api-req-save", "api-coll", "api-coll-toggle", "api-coll-more", "api-req-more", "api-req", "api-request-tab", "api-request-tab-close",
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
 		"api-resp-mode", "api-resp-overflow", "api-resptab", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",

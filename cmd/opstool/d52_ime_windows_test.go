@@ -44,6 +44,7 @@ func TestD52ImeComposeCancel(t *testing.T) {
 // TestD52ApplyTextToFocusApiUrl 校验提交文本经统一路径写入 API URL 字段。
 func TestD52ApplyTextToFocusApiUrl(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.app.module = moduleAPI
 	d.app.api.editField = "url"
 	d.app.api.url = ""
 	// 模拟焦点落在 api-url 区域。

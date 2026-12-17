@@ -70,6 +70,9 @@ func (d *nativeWindow) paintResponseTools(dc uintptr, r wapi.RECT) (wapi.RECT, s
 		{"api-resp-lineno", "行号", "响应行号", 44, 4, a.respLineNo},
 		{"api-resp-wrap", "换行", "响应自动换行", 44, 5, a.respWrap},
 	}
+	if a.response != nil && a.response.truncate {
+		items[2] = tool{"api-resp-export", "导出预览", "仅导出截断预览（非完整响应）", 72, 3, false}
+	}
 	rightW := min(px(78), w/2)
 	available := w - rightW
 	visible := 0

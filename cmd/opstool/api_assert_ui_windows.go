@@ -74,7 +74,18 @@ func (d *nativeWindow) paintAPIAsserts(dc uintptr, r wapi.RECT) {
 				label += " " + a.Value
 			}
 		}
-		p.textLeft(dc, box(row.Left+px(8), row.Top, row.Right-row.Left-px(80), rowH), p.table, c.Text, label)
+		status, color := "待验证", c.Muted
+		if resp := d.app.api.response; resp != nil && i < len(resp.assertResults) && resp.assertResults[i].Assert == a {
+			result := resp.assertResults[i]
+			if result.Pass {
+				status, color = "通过", c.Success
+			} else {
+				status, color = "失败", c.Danger
+				label += " · " + result.Reason
+			}
+		}
+		p.textLeft(dc, box(row.Left+px(6), row.Top, px(48), rowH), p.status, color, status)
+		p.textLeft(dc, box(row.Left+px(56), row.Top, row.Right-row.Left-px(90), rowH), p.table, c.Text, label)
 		// 删除按钮
 		delR := box(row.Right-px(30), row.Top+px(3), px(24), px(24))
 		if d.hoverIn(delR) {

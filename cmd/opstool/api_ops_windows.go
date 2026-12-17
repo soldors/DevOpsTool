@@ -312,6 +312,7 @@ func (d *nativeWindow) addAPIRequest() {
 	// V602/G263：新建请求继承未挂靠草稿（此前被静默丢弃的编辑）。
 	if a.orphanDraft != nil {
 		req.method, req.url, req.body = a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body
+		req.bodyType = a.orphanDraft.bodyType
 		req.headers = append([]apiHeader(nil), a.orphanDraft.headers...)
 		req.auth, req.credRef = a.orphanDraft.auth, a.orphanDraft.credRef
 		a.orphanDraft = nil
@@ -362,9 +363,7 @@ func (d *nativeWindow) saveAPIRequest() {
 	}
 	// V702/G416：显式保存成功——当前编辑落为已保存内容并清除工作稿；
 	// 失败（上方校验/store 错误）时工作稿保留，可重试。
-	spec.method, spec.url, spec.body = a.method, a.url, a.body
-	spec.headers = append([]apiHeader(nil), a.headers...)
-	spec.auth, spec.credRef = a.authStyle, a.credRef
+	*spec = current
 	if a.draftsByID != nil {
 		delete(a.draftsByID, spec.id)
 	}
@@ -394,9 +393,13 @@ func (d *nativeWindow) cancelAPI() {
 		return
 	}
 	if d.live != nil && a.liveMode {
+		if a.batch.active {
+			a.batch.cancel = true
+		}
 		d.cancelLiveAPI()
 		return
 	}
+	defer d.finishAPIBatch("已取消")
 	d.mock.CancelAPI(a.activeSendID)
 	a.pending = false
 	a.activeSendID = 0
@@ -469,13 +472,15 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 	case apiEvtDone:
 		a.pending = false
 		a.activeSendID = 0
-		if a.sendViewID == a.viewID && e.resp != nil {
-			e.resp.reqID = sendID
-			a.acceptAPIResponse(e.resp)
-		}
-		if a.batch.active {
-			success := e.resp != nil && e.resp.err == "" && e.resp.code > 0 && e.resp.code < 400
-			d.onAPIBatchResult(success)
+		if a.sendViewID != a.viewID {
+			d.finishAPIBatch("请求已切换，批量停止")
+		} else {
+			if e.resp != nil {
+				e.resp.reqID = sendID
+				e.resp.assertResults = evaluateAPIAsserts(a.sendAsserts, e.resp)
+				a.acceptAPIResponse(e.resp)
+			}
+			d.onAPIBatchResult(apiBatchSuccess(e.resp))
 		}
 	}
 	if d.app.module == moduleAPI {

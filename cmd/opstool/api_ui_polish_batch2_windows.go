@@ -26,7 +26,9 @@ func (a *apiState) apiWorkingEqualSpec(spec apiRequestSpec) bool {
 	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.credRef != spec.credRef {
 		return false
 	}
-	// 超时/请求体类型在工作区没有独立副本（编辑即写回 spec），不参与脏判定。
+	if normalizeAPIBodyKind(a.bodyType) != normalizeAPIBodyKind(spec.bodyType) {
+		return false
+	}
 	if headersDiffer(a.headers, spec.headers) {
 		return false
 	}

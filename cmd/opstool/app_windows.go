@@ -665,7 +665,8 @@ type apiState struct {
 	historySel         int // 选中历史下标（-1 未选）
 	bodyType           apiBodyKind
 	bodyTypeAnchor     wapi.RECT
-	sendAsserts        []apiAssert   // 发送时冻结的断言快照
+	sendAsserts        []apiAssert // 发送时冻结的断言快照
+	inputEdit          apiInputEdit
 	batch              apiBatchState // 集合顺序执行（可选）
 }
 

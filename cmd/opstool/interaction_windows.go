@@ -343,6 +343,7 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	d.app.api.inputEdit.selected = false
 	if d.ctActive() && !d.modal.open && d.popup == 0 {
 		x, y := msgX(lParam), msgY(lParam)
 		if d.ctTypeMenu.open {
@@ -1028,6 +1029,14 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkInsert && shiftDown() && !ctrlDown() && d.pasteToFocus() {
 		return true
 	}
+	switch wParam {
+	case vkDelete:
+		if d.apiFieldControl(vkDelete) {
+			return true
+		}
+	case vkLeft, vkRight, vkHome, vkEnd, vkTabKey, vkEscape:
+		d.app.api.inputEdit.selected = false
+	}
 	if d.apiURLKeyDown(wParam) {
 		return true
 	}
@@ -1116,7 +1125,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
+			case "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -1253,6 +1262,8 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 		return true
 	}
 	switch {
+	case wParam == 1 || wParam == 3 || wParam == 24 || wParam == 26:
+		return d.apiFieldControl(wParam)
 	case wParam == 0x16: // Ctrl+V, translated by the Win32 message loop
 		return d.pasteToFocus()
 	case wParam == vkBack:
@@ -1340,6 +1351,9 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	// 这里按记住的 kind 直接路由，保证连续输入始终落到同一个搜索框。
 	switch d.textTargetKind {
 	case "api-sidebar-search":
+		if d.apiFieldEdit(text, false) {
+			return true
+		}
 		d.setAPISearch(d.app.api.sidebarSearch + text)
 		d.invalidate()
 		return true
@@ -1363,6 +1377,9 @@ func (d *nativeWindow) applyTextToField(text string) bool {
 		d.appendAuthDraft(text)
 		return true
 	}
+	if d.apiFieldEdit(text, false) {
+		return true
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "filter":
@@ -1373,15 +1390,8 @@ func (d *nativeWindow) applyTextToField(text string) bool {
 			}
 			d.invalidate()
 			return true
-		case "api-sidebar-search":
-			d.setAPISearch(d.app.api.sidebarSearch + text)
-			d.invalidate()
-			return true
 		case "ssh-host-filter":
 			d.applySidebarFilter(sidebarFilterSSH, d.sidebarFilterKeyword(sidebarFilterSSH)+text)
-			return true
-		case "api-resp-find":
-			d.apiFindAppend(text)
 			return true
 		case "sql-obj-search":
 			d.sqlObjSearchAppend(text)
@@ -1389,12 +1399,6 @@ func (d *nativeWindow) applyTextToField(text string) bool {
 		case "sql-find-input":
 			d.sqlFindAppend(text)
 			return true
-		case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval":
-			d.app.api.editField, d.app.api.editHeader = strings.TrimPrefix(r.action.kind, "api-"), r.action.n
-			apiAppendAPI(&d.app.api, text)
-			d.invalidate()
-			return true
-
 		case "trace-search":
 			d.app.trace.search += text
 			d.app.trace.page = 0
@@ -1422,6 +1426,9 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 		d.backspaceAuthDraft()
 		return true
 	}
+	if d.apiFieldEdit("", true) {
+		return true
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "audit-search":
@@ -1442,10 +1449,6 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			}
 			d.invalidate()
 			return true
-		case "api-sidebar-search":
-			d.setAPISearch(trimLastRune(d.app.api.sidebarSearch))
-			d.invalidate()
-			return true
 		case "ssh-host-filter":
 			d.applySidebarFilter(sidebarFilterSSH, trimLastRune(d.sidebarFilterKeyword(sidebarFilterSSH)))
 			return true
@@ -1456,9 +1459,6 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 		case "tracer-quick-search":
 			d.app.tracer.filter.Keyword = trimLastRune(d.app.tracer.filter.Keyword)
 			d.invalidate()
-			return true
-		case "api-resp-find":
-			d.apiFindBackspace()
 			return true
 		case "sql-obj-search":
 			d.sqlObjSearchBackspace()
@@ -1471,12 +1471,6 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			d.app.trace.page = 0
 			d.invalidate()
 			return true
-		case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval":
-			d.app.api.editField, d.app.api.editHeader = strings.TrimPrefix(r.action.kind, "api-"), r.action.n
-			apiBackspace(&d.app.api)
-			d.invalidate()
-			return true
-
 		case "ssh-input":
 			if sess := d.app.ssh.activeSession(); sess != nil {
 				sess.input = trimLastRune(sess.input)

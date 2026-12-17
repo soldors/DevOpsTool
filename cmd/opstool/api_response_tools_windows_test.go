@@ -37,6 +37,14 @@ func TestAPIResponseModeRoundTrip(t *testing.T) {
 }
 
 func TestAPIResponseBounds(t *testing.T) {
+	checkAPIResponseBounds(t, false)
+}
+
+func TestAPIResponseBoundsWithAssertionsAndTruncation(t *testing.T) {
+	checkAPIResponseBounds(t, true)
+}
+
+func checkAPIResponseBounds(t *testing.T, preview bool) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	for _, dpi := range []int32{96, 120, 144, 192} {
@@ -52,6 +60,10 @@ func TestAPIResponseBounds(t *testing.T) {
 			a := &d.app.api
 			a.response = &apiResponse{status: "200 OK", code: 200, body: strings.Repeat("example\n", 100), elapsed: 1924 * time.Millisecond}
 			a.sent = true
+			if preview {
+				a.response.truncate = true
+				a.response.assertResults = []apiAssertResult{{Reason: "响应被截断，JSON 断言无法可靠评估"}}
+			}
 			for _, width := range []int32{220, 260, 305, 360, 420, 520, 750} {
 				r := box(0, 0, d.px(width), d.px(450))
 				for _, find := range []bool{false, true} {
@@ -60,6 +72,9 @@ func TestAPIResponseBounds(t *testing.T) {
 					d.paintAPIResponse(surf.dc, r)
 					seen := map[string]bool{}
 					for _, it := range d.toolPopupItems("api-resp-overflow") {
+						if preview && it.value == "api-resp-export" && !strings.Contains(it.title, "预览") {
+							t.Fatal("missing preview label", it.title)
+						}
 						seen[it.value] = true
 					}
 					for i, h := range d.hits.regions {
@@ -76,7 +91,13 @@ func TestAPIResponseBounds(t *testing.T) {
 								t.Fatalf("width %d overlap %s %s", width, h.action.kind, prev.action.kind)
 							}
 						}
+						if preview && h.action.kind == "api-resp-export" && !strings.Contains(h.label, "预览") {
+							t.Fatal("missing preview hint")
+						}
 						seen[h.action.kind] = true
+					}
+					if preview && !seen["api-reqtab"] {
+						t.Fatal("missing assertion summary")
 					}
 					if seen["api-resp-mode"] {
 						for _, it := range d.toolPopupItems("api-resp-mode") {

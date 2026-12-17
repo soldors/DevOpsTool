@@ -33,6 +33,7 @@ func (a *apiState) stashWorkingDraft() {
 				a.orphanDraft = &apiRequestSpec{}
 			}
 			a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body = a.method, a.url, a.body
+			a.orphanDraft.bodyType = a.bodyType
 			a.orphanDraft.headers = append([]apiHeader(nil), a.headers...)
 			a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
 		}
@@ -43,7 +44,7 @@ func (a *apiState) stashWorkingDraft() {
 	}
 	a.draftsByID[spec.id] = &apiWorkingDraft{
 		spec: apiRequestSpec{
-			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body,
+			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
 			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, credRef: a.credRef,
 		},
 		editField:       a.editField,
@@ -58,6 +59,7 @@ func (a *apiState) stashWorkingDraft() {
 func (a *apiState) loadWorkingDraft(id string) {
 	if dr := a.draftsByID[id]; dr != nil {
 		a.method, a.url, a.body = dr.spec.method, dr.spec.url, dr.spec.body
+		a.bodyType = dr.spec.bodyType
 		a.headers = append([]apiHeader(nil), dr.spec.headers...)
 		a.authStyle, a.credRef = dr.spec.auth, dr.spec.credRef
 		a.editField, a.editHeader = dr.editField, dr.editHeader
@@ -66,6 +68,9 @@ func (a *apiState) loadWorkingDraft(id string) {
 		return
 	}
 	// V802/G569：无工作稿时回落已保存请求——光标落在末尾（打字即追加）。
+	if spec := a.activeRequestSpec(); spec != nil {
+		a.bodyType = spec.bodyType
+	}
 	a.urlCaret = int32(len([]rune(a.url)))
 	a.urlView = 0
 	a.editField, a.editHeader = "", -1
@@ -73,6 +78,7 @@ func (a *apiState) loadWorkingDraft(id string) {
 
 // resetWorkingFields initializes an empty request view without consuming orphanDraft.
 func (a *apiState) resetWorkingFields() {
+	a.bodyType = ""
 	a.method, a.url, a.body, a.authStyle, a.credRef = "GET", "", "", "none", ""
 	a.headers, a.editField, a.editHeader = nil, "", -1
 	a.requestRowFirst = [2]int{}

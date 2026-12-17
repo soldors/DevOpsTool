@@ -43,7 +43,14 @@ func evaluateAPIAsserts(asserts []apiAssert, resp *apiResponse) []apiAssertResul
 	}
 	var parsed any
 	jsonParsed := false
-	if resp != nil && strings.TrimSpace(resp.body) != "" {
+	needJSON := false
+	for _, a := range asserts {
+		if a.Kind == apiAssertJSON {
+			needJSON = true
+			break
+		}
+	}
+	if needJSON && resp != nil && !resp.truncate && strings.TrimSpace(resp.body) != "" {
 		var v any
 		if err := json.Unmarshal([]byte(resp.body), &v); err == nil {
 			parsed, jsonParsed = v, true
@@ -60,6 +67,10 @@ func evaluateOneAssert(a apiAssert, resp *apiResponse, parsed any, jsonParsed bo
 	res := apiAssertResult{Assert: a}
 	if resp == nil {
 		res.Reason = "无响应可评估"
+		return res
+	}
+	if resp.err != "" {
+		res.Reason = "请求失败，无法评估"
 		return res
 	}
 	switch a.Kind {
@@ -114,17 +125,17 @@ func applyStringCompare(res *apiAssertResult, got string, a apiAssert) {
 	case "", "=":
 		res.Pass = got == a.Value
 		if !res.Pass {
-			res.Reason = fmt.Sprintf("实际 %q ≠ 期望 %q", got, a.Value)
+			res.Reason = "值与期望不符"
 		}
 	case "!=":
 		res.Pass = got != a.Value
 		if !res.Pass {
-			res.Reason = fmt.Sprintf("实际 %q 不应等于 %q", got, a.Value)
+			res.Reason = "值等于排除项"
 		}
 	case "contains":
 		res.Pass = strings.Contains(got, a.Value)
 		if !res.Pass {
-			res.Reason = fmt.Sprintf("实际 %q 不包含 %q", got, a.Value)
+			res.Reason = "未包含期望内容"
 		}
 	default:
 		res.Reason = "未知比较符：" + a.Op

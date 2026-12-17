@@ -48,6 +48,11 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 		d.paintIDEDivider(dc, split.Left, split.Top, split.Bottom, true, api.apiSplitDrag || d.hoverIn(hit))
 	}
 
+	if api.inputEdit.selected && api.inputEdit.target == d.apiEditTarget() {
+		if h, ok := d.hits.focusRect(d.focusIndex); ok {
+			p.hLine(dc, h.rect.Left, h.rect.Bottom-d.px(2), h.rect.Right-h.rect.Left, pal.Accent)
+		}
+	}
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
@@ -846,6 +851,19 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	inner := r
 	detHit, detFocus := d.paintResponseTools(dc, r)
 	bodyTop := r.Top + px(64)
+	if summary := apiAssertSummary(resp); summary != "" && inner.Bottom-bodyTop >= px(60) {
+		inner.Bottom -= px(24)
+		line := box(r.Left, inner.Bottom, r.Right-r.Left, px(24))
+		p.hLine(dc, r.Left, inner.Bottom, r.Right-r.Left, c.Border)
+		pass, total, reason := apiAssertTally(resp)
+		color := c.Success
+		if pass != total {
+			color = c.Danger
+			summary += " · " + reason
+		}
+		p.textLeft(dc, inset(line, px(7), 0), p.status, color, summary)
+		d.hits.addFocus(line, act("api-reqtab", "", 3), "查看断言结果")
+	}
 	if summary := api.visibleAPIComparison(); summary != "" && resp != nil && inner.Bottom-bodyTop >= px(90) {
 		inner.Bottom -= px(24)
 		p.hLine(dc, r.Left, inner.Bottom, r.Right-r.Left, c.Border)
@@ -913,7 +931,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		if resp.truncate {
 			note := box(bodyR.Right-px(180), bodyR.Bottom-px(22), px(170), px(18))
 			p.roundRect(dc, note, px(9), c.WarningBg)
-			p.textCenter(dc, note, p.status, c.Warning, fmt.Sprintf("正文已截断 · %s", formatBytesI(resp.total)))
+			p.textCenter(dc, note, p.status, c.Warning, "正文已截断 · 仅预览")
 		}
 	}
 	if detHit.Right > detHit.Left {

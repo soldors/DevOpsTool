@@ -20,6 +20,7 @@ type apiBatchState struct {
 	cursor    int
 	okCount   int
 	failCount int
+	envID     string
 	scopeID   string // 集合/文件夹 ID（含子文件夹）
 	label     string
 }
@@ -86,7 +87,8 @@ func (d *nativeWindow) startAPIBatch(rootCollID string) {
 		d.setToast("该集合内没有请求")
 		return
 	}
-	a.batch = apiBatchState{active: true, order: items, cursor: 0, scopeID: rootCollID,
+	a.inputEdit = apiInputEdit{}
+	a.batch = apiBatchState{active: true, order: items, envID: a.activeEnvironmentID(), scopeID: rootCollID,
 		label: a.collectionNameByID(rootCollID)}
 	d.setToast("开始顺序执行：" + a.batch.label + "（" + itoa(len(items)) + " 个请求）")
 	d.apiBatchRunNext()
@@ -95,34 +97,56 @@ func (d *nativeWindow) startAPIBatch(rootCollID string) {
 // apiBatchRunNext 执行队列中的下一条（或结束）。
 func (d *nativeWindow) apiBatchRunNext() {
 	a := &d.app.api
-	if !a.batch.active {
-		return
+	for a.batch.active && !a.pending {
+		b := &a.batch
+		if b.cancel {
+			d.finishAPIBatch("已取消")
+			return
+		}
+		if b.cursor >= len(b.order) {
+			d.finishAPIBatch("完成")
+			return
+		}
+		if a.activeEnvironmentID() != b.envID {
+			d.finishAPIBatch("环境已切换，批量停止")
+			return
+		}
+		item := b.order[b.cursor]
+		if a.findCollectionIndex(item.collID) >= 0 && a.findRequestIndex(item.collID, item.reqID) >= 0 {
+			d.selectAPIRequest(item.collID, item.reqID)
+			if a.activeCollectionID() == item.collID && a.activeRequestID() == item.reqID {
+				d.sendAPI()
+				if a.pending {
+					return
+				}
+			}
+		}
+		// 删除或同步校验失败时没有异步终态，直接推进，避免递归。
+		b.failCount++
+		b.cursor++
 	}
-	if a.batch.cancel {
-		d.finishAPIBatch("已取消")
-		return
+}
+
+func apiBatchSuccess(r *apiResponse) bool {
+	if r == nil || r.err != "" || r.code < 200 || r.code >= 400 {
+		return false
 	}
-	if a.batch.cursor >= len(a.batch.order) {
-		d.finishAPIBatch("完成")
-		return
+	for _, v := range r.assertResults {
+		if !v.Pass {
+			return false
+		}
 	}
-	item := a.batch.order[a.batch.cursor]
-	// 选中该请求并发送（会读取其最新草稿；这里直接按已保存 spec 发送）。
-	ci := a.findCollectionIndex(item.collID)
-	ri := a.findRequestIndex(item.collID, item.reqID)
-	if ci < 0 || ri < 0 {
-		a.batch.cursor++
-		d.apiBatchRunNext()
-		return
-	}
-	d.selectAPIRequest(item.collID, item.reqID)
-	d.sendAPI()
+	return true
 }
 
 // onAPIBatchResult 在一条请求终态后推进队列（由 onLiveAPIResult 调用）。
 func (d *nativeWindow) onAPIBatchResult(success bool) {
 	a := &d.app.api
 	if !a.batch.active {
+		return
+	}
+	if a.batch.cancel {
+		d.finishAPIBatch("已取消")
 		return
 	}
 	if success {

@@ -3,6 +3,7 @@ package main
 // V41 API 代码视图：JSON 格式化、轻量语法着色、行号/换行与响应工具动作。
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -464,7 +465,11 @@ func (d *nativeWindow) copyAPIResponseBody() bool {
 		return false
 	}
 	if clipboardWriter(d.hwnd, a.response.body) {
-		d.setToast("已复制响应正文")
+		if a.response.truncate {
+			d.setToast("仅复制了截断预览")
+		} else {
+			d.setToast("已复制响应正文")
+		}
 		return true
 	}
 	d.setToast("无法写入剪贴板，请重试")
@@ -497,35 +502,47 @@ func apiWriteBodyAtomic(path, body string) error {
 	return os.Rename(name, path)
 }
 
-// exportAPIResponseBody 供 UI 与单测共用；扩展名决定 .json/.txt。
+// 默认禁止将截断预览作为完整正文保存。
 func (d *nativeWindow) exportAPIResponseBody(path string) error {
-	a := &d.app.api
-	if a.response == nil {
+	return d.writeAPIResponse(path, d.app.api.response, false)
+}
+
+func (d *nativeWindow) writeAPIResponse(path string, r *apiResponse, preview bool) error {
+	if r == nil {
 		return os.ErrNotExist
 	}
-	if err := apiWriteBodyAtomic(path, a.response.body); err != nil {
+	if r.truncate && !preview {
+		return errors.New("正文已截断，只能导出预览")
+	}
+	if err := apiWriteBodyAtomic(path, r.body); err != nil {
 		return err
 	}
-	d.setToast("已导出响应正文")
+	if r.truncate {
+		d.setToast("已导出截断预览，文件不包含完整响应")
+	} else {
+		d.setToast("已导出响应正文")
+	}
 	return nil
 }
 
-// exportAPIResponse 通过另存为对话框导出；取消返回 false。
 func (d *nativeWindow) exportAPIResponse() bool {
-	a := &d.app.api
-	if a.response == nil || a.response.body == "" {
+	// 保存对话框可能处理新消息，固定本次选择的响应。
+	r := d.app.api.response
+	if r == nil || r.body == "" {
 		d.setToast("暂无可导出的响应正文")
 		return false
 	}
-	ext := ".txt"
-	if apiJSONLooksJSON(a.response.body) {
-		ext = ".json"
+	title, name := "导出响应正文", "response.txt"
+	if r.truncate {
+		title, name = "仅导出截断预览（非完整响应）", "response-preview.txt"
+	} else if apiJSONLooksJSON(r.body) {
+		name = "response.json"
 	}
-	path := d.saveFileDialog("导出响应正文", "response"+ext)
+	path := d.saveFileDialog(title, name)
 	if path == "" {
 		return false
 	}
-	if err := d.exportAPIResponseBody(path); err != nil {
+	if err := d.writeAPIResponse(path, r, r.truncate); err != nil {
 		d.setToast("导出失败：" + err.Error())
 		return false
 	}
