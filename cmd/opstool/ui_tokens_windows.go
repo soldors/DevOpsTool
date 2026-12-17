@@ -92,4 +92,6 @@ const (
 	BadgeSize                = 24
 	IconGridSize             = 16
 	IconStrokeWidth          = 1.5
+	// SSHRemoteMonitorStripHeight 是 SSH 终端内远程监控条的逻辑高度。
+	SSHRemoteMonitorStripHeight = 26
 )

@@ -294,20 +294,37 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	if conn || s.downloadsOpen {
 		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 	}
+	bx += tc.Right - tc.Left + px(4)
+	// 远程主机资源监控：真实连接可用；Demo 点击给出不可用提示。
+	monLabel := "监控"
+	monEnabled := conn || sess.monitor.on
+	mon := box(bx, tb.Top+px(8), sshToolWidth(d, dc, monLabel), px(28))
+	sshToolButtonState(d, dc, mon, monLabel, drawSSHMonitorGlyph, monEnabled, sess.monitor.on)
+	if monEnabled {
+		d.hits.addFocus(mon, act("ssh-monitor", "", 0), "远程监控")
+	}
 	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
 		d.paintTaskCenter(dc, term)
 		return
 	}
-	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
+	// P2-2：监控条位于工具栏下缘、终端正文顶部；正文区扣除条高后重新同步 PTY 行列。
+	if strip := d.sshRemoteMonitorStripRect(term, sess); strip.Right > strip.Left {
+		sess.monitor.strip = strip
+		d.paintSSHRemoteMonitorStrip(dc, strip, sess)
+	} else {
+		sess.monitor.strip = wapi.RECT{}
+	}
+	body := d.sshTerminalContentRect(term, sess)
+	d.paintTerminal(dc, d.sshTerminalViewport(body, sess), sess)
 	if sess.sftpOpen {
-		sftpRect := d.sshSFTPRect(term)
+		sftpRect := d.sshSFTPRect(body)
 		d.paintSFTP(dc, sftpRect)
 		// SFTP 面板左侧 1px 发丝线 + 隐形拖拽热区。
-		paneSash := d.ideDividerHitRect(sftpRect.Left, term.Top, term.Bottom, true)
+		paneSash := d.ideDividerHitRect(sftpRect.Left, body.Top, body.Bottom, true)
 		dragging := d.explorerDragging && d.explorerResizeKind == "ssh-sftp"
-		d.paintIDEDivider(dc, sftpRect.Left, term.Top, term.Bottom, true, dragging || d.hoverIn(paneSash))
+		d.paintIDEDivider(dc, sftpRect.Left, body.Top, body.Bottom, true, dragging || d.hoverIn(paneSash))
 		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
 	}
 }
@@ -319,19 +336,41 @@ func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
 
 // sshToolButton 绘制 SQL 风格的无底框图标+文字工具项。
 func sshToolButton(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled bool) {
+	sshToolButtonState(d, dc, r, label, icon, enabled, false)
+}
+
+// sshToolButtonState 同 sshToolButton，active 表示开关类工具的开启态。
+func sshToolButtonState(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled, active bool) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	ink := c.Text
 	if !enabled {
 		ink = c.DisabledText
 	}
-	if enabled && d.hoverIn(r) {
-		p.roundRect(dc, r, px(RadiusControl), c.Hover)
+	if active {
+		ink = c.AccentText
+	}
+	if enabled && (d.hoverIn(r) || active) {
+		bg := c.Hover
+		if active {
+			bg = c.AccentSoft
+		}
+		p.roundRect(dc, r, px(RadiusControl), bg)
 	}
 	iconR := box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
 	if icon != nil {
 		icon(dc, p, iconR, condU32(enabled, ink, c.DisabledText))
 	}
 	p.textLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(8), r.Bottom-r.Top), p.status, ink, label)
+}
+
+// drawSSHMonitorGlyph 绘制远程监控图标（显示器 + 脉搏线）。
+func drawSSHMonitorGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	i := newIcon(p, r)
+	i.rect(dc, p, 4, 5, 20, 17, color)
+	i.line(dc, p, 9, 17, 9, 20, color)
+	i.line(dc, p, 15, 17, 15, 20, color)
+	i.line(dc, p, 6, 20, 18, 20, color)
+	i.path(dc, p, color, iconPoint{6, 11}, iconPoint{9, 11}, iconPoint{11, 7}, iconPoint{13, 14}, iconPoint{15, 11}, iconPoint{18, 11})
 }
 
 func drawSSHClearIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {

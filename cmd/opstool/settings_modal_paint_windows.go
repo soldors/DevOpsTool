@@ -517,7 +517,7 @@ func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
 	case 2:
 		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
 	case 3:
-		return px(48) + px(42) + px(76) + px(62) + px(16)
+		return px(48) + px(42) + px(42) + px(56) + px(76) + px(62) + px(16)
 	default:
 		note := d.settingsWorkspaceNote()
 		chars := max(10, int(width/max(1, px(7))))
@@ -725,6 +725,13 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 	w := content.Right - content.Left
 	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", d.settingsDlg.working.SSHAutoReconnect, pal)
 	y += px(42)
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshremotemonitor", "自动开启远程监控", d.settingsDlg.working.SSHRemoteMonitor, pal)
+	y += px(42)
+	d.settingsLabel(dc, content.Left, y, w, "远程监控刷新间隔", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "sshmonitor",
+		[]settingsOption{{"3s", "3"}, {"5s", "5"}, {"10s", "10"}},
+		itoaSmall(d.settingsDlg.working.SSHRemoteMonitorIntervalSec), pal)
+	y += px(56)
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
 	y += px(82)

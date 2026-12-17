@@ -1095,7 +1095,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
+			case "ssh-toggle", "ssh-monitor", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -2349,6 +2349,8 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "ssh-toggle":
 		d.toggleSSHSession()
+	case "ssh-monitor":
+		d.toggleSSHRemoteMonitor()
 	case "ssh-interrupt":
 		d.sshTermFocusViewport(d.app.ssh.activeSession())
 		d.sshWriteTermBytes([]byte{0x03})
@@ -2401,6 +2403,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.refreshSSHHosts()
 	case "ssh-sess":
 		d.app.ssh.active = a.n
+		d.syncSSHRemoteMonitors()
+		d.syncSSHActivePTY()
 		d.sshTermFocusViewport(d.app.ssh.activeSession())
 		d.invalidate()
 	case "ssh-sess-close":
@@ -2435,6 +2439,9 @@ func (d *nativeWindow) dispatch(a action) {
 		s.downloadsSel = -1
 		s.downloadsScroll = 0
 		s.downloadsDetailScroll = 0
+		// P2-2：覆盖层打开时暂停远程监控，关闭后按状态恢复。
+		d.syncSSHRemoteMonitors()
+		d.syncSSHActivePTY()
 		d.invalidate()
 	case "dl-row":
 		// G-TC-M2：行点击选中本帧快照中的任务并打开详情。
@@ -2598,6 +2605,9 @@ func (d *nativeWindow) switchModule(m module) {
 			p.Hide()
 		}
 	}
+	// P2-2：进入/离开 SSH 模块时同步远程监控运行态（离开停止，返回按会话状态恢复）。
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 

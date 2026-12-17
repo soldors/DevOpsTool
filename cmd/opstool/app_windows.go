@@ -888,6 +888,8 @@ type sshSession struct {
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc
 	userDisconnected    bool // 用户主动断开/关闭：不自动重连
+	// P2-2 远程主机资源监控（每会话独立；仅当前活动且已连接的会话运行）。
+	monitor sshRemoteMonitorState
 }
 
 type sshSessionStatus int

@@ -71,7 +71,8 @@ func (d *nativeWindow) sshTerminalBody(main wapi.RECT) wapi.RECT {
 
 func (d *nativeWindow) sshTerminalRectForPanel() wapi.RECT {
 	_, main := d.sshCards(d.layout.workArea)
-	return d.sshTerminalBody(main)
+	// 远程监控条占据终端正文区顶部；面板拖拽与 PTY 同步都使用扣除后的正文矩形。
+	return d.sshTerminalContentRect(d.sshTerminalBody(main), d.app.ssh.activeSession())
 }
 
 func (d *nativeWindow) sshSFTPRect(term wapi.RECT) wapi.RECT {

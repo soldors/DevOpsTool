@@ -99,6 +99,20 @@ func (s *Session) notifyClosed(cause error) {
 // Done 返回会话退出信号（远程断开或本地关闭）。
 func (s *Session) Done() <-chan struct{} { return s.pumpDone }
 
+// MonitorClient 返回会话底层 SSH 客户端，仅供远程监控打开独立的只读 exec
+// 会话（与终端 PTY 完全分离，不得用于向终端注入输入）。会话关闭后返回 nil。
+func (s *Session) MonitorClient() *gossh.Client {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	return s.conn
+}
+
 // Manager 管理多个独立终端会话。
 type Manager struct {
 	trust  *sshcfg.Store

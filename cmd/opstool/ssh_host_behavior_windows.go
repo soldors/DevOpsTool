@@ -30,6 +30,8 @@ func (d *nativeWindow) sshActivateHostSession(hostID string) *sshSession {
 		return nil
 	}
 	s.active = selected
+	d.syncSSHRemoteMonitors()
+	d.syncSSHActivePTY()
 	return s.sessions[selected]
 }
 

@@ -47,30 +47,32 @@ const (
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
 // 字段保持值类型，snapshot 可直接赋值做到深拷贝。
 type AppSettings struct {
-	HomePins               string            `json:"homePins,omitempty"`
-	Startup                string            `json:"startup,omitempty"`
-	Version                int               `json:"version"`
-	Theme                  string            `json:"theme"`
-	Accent                 AccentMode        `json:"accent"`
-	UIScale                int               `json:"uiScale"`
-	FontRendering          FontRenderingMode `json:"fontRendering"`
-	EditorFont             string            `json:"editorFont"`
-	EditorFontSize         int               `json:"editorFontSize"`
-	TabWidth               int               `json:"tabWidth"`
-	ShowLineNumbers        bool              `json:"showLineNumbers"`
-	AutoComplete           bool              `json:"autoComplete"`
-	WordWrap               bool              `json:"wordWrap"`
-	TimeoutSec             int               `json:"timeoutSec"`
-	MaxRows                int               `json:"maxRows"`
-	ReadOnlyPolicy         ReadOnlyPolicy    `json:"readOnlyPolicy"`
-	CloseConfirm           bool              `json:"closeConfirm"`
-	AllowMultipleInstances bool              `json:"allowMultipleInstances"`
-	DownloadDir            string            `json:"downloadDir"`
-	ExplorerPage           int               `json:"explorerPage"`
-	SSHAutoReconnect       bool              `json:"sshAutoReconnect"`
+	HomePins                    string            `json:"homePins,omitempty"`
+	Startup                     string            `json:"startup,omitempty"`
+	Version                     int               `json:"version"`
+	Theme                       string            `json:"theme"`
+	Accent                      AccentMode        `json:"accent"`
+	UIScale                     int               `json:"uiScale"`
+	FontRendering               FontRenderingMode `json:"fontRendering"`
+	EditorFont                  string            `json:"editorFont"`
+	EditorFontSize              int               `json:"editorFontSize"`
+	TabWidth                    int               `json:"tabWidth"`
+	ShowLineNumbers             bool              `json:"showLineNumbers"`
+	AutoComplete                bool              `json:"autoComplete"`
+	WordWrap                    bool              `json:"wordWrap"`
+	TimeoutSec                  int               `json:"timeoutSec"`
+	MaxRows                     int               `json:"maxRows"`
+	ReadOnlyPolicy              ReadOnlyPolicy    `json:"readOnlyPolicy"`
+	CloseConfirm                bool              `json:"closeConfirm"`
+	AllowMultipleInstances      bool              `json:"allowMultipleInstances"`
+	DownloadDir                 string            `json:"downloadDir"`
+	ExplorerPage                int               `json:"explorerPage"`
+	SSHAutoReconnect            bool              `json:"sshAutoReconnect"`
+	SSHRemoteMonitor            bool              `json:"sshRemoteMonitor"`
+	SSHRemoteMonitorIntervalSec int               `json:"sshRemoteMonitorIntervalSec"`
 }
 
-const settingsVersion = 2
+const settingsVersion = 3
 
 func defaultSettings() AppSettings {
 	downloads := ""
@@ -83,7 +85,7 @@ func defaultSettings() AppSettings {
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
-		SSHAutoReconnect: true,
+		SSHAutoReconnect: true, SSHRemoteMonitorIntervalSec: 3,
 	}
 }
 
@@ -148,6 +150,12 @@ func (s AppSettings) normalized() AppSettings {
 	default:
 		s.ExplorerPage = def.ExplorerPage
 	}
+	// 远程监控刷新间隔仅允许 3/5/10 秒；旧版本配置缺省或非法值回落 3 秒。
+	switch s.SSHRemoteMonitorIntervalSec {
+	case 3, 5, 10:
+	default:
+		s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitorIntervalSec
+	}
 	return s
 }
 
@@ -172,7 +180,9 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.AllowMultipleInstances != snapshot.AllowMultipleInstances ||
 		draft.DownloadDir != snapshot.DownloadDir ||
 		draft.ExplorerPage != snapshot.ExplorerPage ||
-		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect
+		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect ||
+		draft.SSHRemoteMonitor != snapshot.SSHRemoteMonitor ||
+		draft.SSHRemoteMonitorIntervalSec != snapshot.SSHRemoteMonitorIntervalSec
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。
@@ -422,6 +432,8 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	}
 	d.applyUIScale(s.UIScale)
 	d.applyEditorSettings(s)
+	// 刷新间隔等设置变化时同步监控生命周期（仅对已开启监控的会话生效）。
+	d.syncSSHRemoteMonitors()
 	return changedAppearance
 }
 
