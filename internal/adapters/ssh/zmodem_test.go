@@ -615,6 +615,93 @@ func TestZmodemReceiveRejectsPathTraversal(t *testing.T) {
 	}
 }
 
+func TestZmodemReceiveSanitizesWindowsName(t *testing.T) {
+	dir := t.TempDir()
+	content := []byte("sanitized payload")
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	peerErr := make(chan error, 1)
+	go func() {
+		peerErr <- zmodemTestDownloadPeer(server, false, "bad:name<>.txt", content, false)
+	}()
+
+	files, err := ReceiveZmodem(ctx, client, ZmodemReceiveOptions{
+		Dir:          dir,
+		Timeout:      2 * time.Second,
+		DisableCRC32: true,
+	})
+	if err != nil {
+		t.Fatalf("ReceiveZmodem: %v", err)
+	}
+	if perr := <-peerErr; perr != nil {
+		t.Fatalf("peer: %v", perr)
+	}
+	const wantName = "bad_name__.txt"
+	if len(files) != 1 || files[0].Name != wantName {
+		t.Fatalf("files = %+v, want name %q", files, wantName)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, wantName))
+	if err != nil {
+		t.Fatalf("read sanitized destination: %v", err)
+	}
+	if !bytes.Equal(got, content) {
+		t.Fatalf("sanitized destination content = %q, want %q", got, content)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != wantName {
+		t.Fatalf("destination directory = %v, want only %q", entries, wantName)
+	}
+}
+
+func TestZmodemReceiveOverwritesWhenAllowed(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "existing.bin")
+	if err := os.WriteFile(target, []byte("old contents"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	content := zmodemTestPayload(1200)
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	peerErr := make(chan error, 1)
+	go func() {
+		peerErr <- zmodemTestDownloadPeer(server, false, "existing.bin", content, false)
+	}()
+
+	files, err := ReceiveZmodem(ctx, client, ZmodemReceiveOptions{
+		Dir:          dir,
+		Overwrite:    true,
+		Timeout:      2 * time.Second,
+		DisableCRC32: true,
+	})
+	if err != nil {
+		t.Fatalf("ReceiveZmodem: %v", err)
+	}
+	if perr := <-peerErr; perr != nil {
+		t.Fatalf("peer: %v", perr)
+	}
+	if len(files) != 1 {
+		t.Fatalf("received %d files, want 1", len(files))
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read overwritten file: %v", err)
+	}
+	if !bytes.Equal(got, content) {
+		t.Fatalf("overwritten content differs: got %d bytes, want %d", len(got), len(content))
+	}
+}
+
 func TestZmodemCancelSendsSequence(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
@@ -675,6 +762,141 @@ func TestZmodemCancelSendsSequence(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("peer did not observe the cancel sequence")
+	}
+}
+
+// zmodemTestPartialPeer sends one ZFILE and enough data to force a temporary
+// file to exist, then waits for the receiver's cancellation sequence.
+func zmodemTestPartialPeer(conn net.Conn, name string, first []byte, midfile chan<- struct{}, cancelSeen chan<- []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pc := newZmodemConn(ctx, conn, 2*time.Second)
+	defer pc.close()
+
+	h, err := pc.readHeader()
+	if err != nil {
+		return fmt.Errorf("read initial ZRINIT: %w", err)
+	}
+	if h.typ != zmodemRINIT {
+		return fmt.Errorf("initial frame %d, want ZRINIT", h.typ)
+	}
+	if err := pc.writeRaw(zmodemEncodeHeader(zmodemFormatBin16, zmodemFILE, [4]byte{0, 0, 0, zmodemZCBin}, false, false)); err != nil {
+		return err
+	}
+	info := append([]byte(name), 0)
+	info = append(info, []byte(fmt.Sprintf("%d 0 100644 0 1 %d", len(first), len(first)))...)
+	if err := pc.writeRaw(zmodemTestDataSubpacket(info, zmodemZCRCW, false)); err != nil {
+		return err
+	}
+	h, err = pc.readHeader()
+	if err != nil {
+		return fmt.Errorf("read ZRPOS: %w", err)
+	}
+	if h.typ != zmodemRPOS {
+		return fmt.Errorf("got frame %d, want ZRPOS", h.typ)
+	}
+	if err := pc.writeRaw(zmodemEncodeHeader(zmodemFormatBin16, zmodemDATA, zmodemPositionData(0), false, false)); err != nil {
+		return err
+	}
+	if err := pc.writeRaw(zmodemTestDataSubpacket(first, zmodemZCRCW, false)); err != nil {
+		return err
+	}
+	h, err = pc.readHeader()
+	if err != nil {
+		return fmt.Errorf("read ZACK: %w", err)
+	}
+	if h.typ != zmodemACK || h.position() != uint32(len(first)) {
+		return fmt.Errorf("got frame %d position %d, want ZACK %d", h.typ, h.position(), len(first))
+	}
+	select {
+	case midfile <- struct{}{}:
+	default:
+	}
+	buf := make([]byte, 0, 32)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		b, rerr := pc.readRawByteWithTimeout(200 * time.Millisecond)
+		if rerr != nil {
+			if errors.Is(rerr, ErrZmodemTimeout) {
+				continue
+			}
+			return rerr
+		}
+		buf = append(buf, b)
+		if bytes.Contains(buf, []byte(zmodemCancelSequence)) {
+			cancelSeen <- []byte(zmodemCancelSequence)
+			return nil
+		}
+	}
+	return errors.New("receiver did not send the cancel sequence")
+}
+
+func TestZmodemCancelCleansTemporaryFile(t *testing.T) {
+	dir := t.TempDir()
+	first := zmodemTestPayload(700)
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	midfile := make(chan struct{}, 1)
+	cancelSeen := make(chan []byte, 1)
+	peerErr := make(chan error, 1)
+	go func() {
+		peerErr <- zmodemTestPartialPeer(server, "partial.bin", first, midfile, cancelSeen)
+	}()
+
+	var audits []ZmodemAuditRecord
+	result := make(chan error, 1)
+	go func() {
+		_, err := ReceiveZmodem(ctx, client, ZmodemReceiveOptions{
+			Dir:     dir,
+			Timeout: 2 * time.Second,
+			Audit:   func(record ZmodemAuditRecord) { audits = append(audits, record) },
+		})
+		result <- err
+	}()
+
+	select {
+	case <-midfile:
+	case <-time.After(3 * time.Second):
+		t.Fatal("peer never reached the middle of the file transfer")
+	}
+	cancel()
+
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("ReceiveZmodem error = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("ReceiveZmodem did not return after cancellation")
+	}
+	if perr := <-peerErr; perr != nil {
+		t.Fatalf("peer: %v", perr)
+	}
+	select {
+	case seq := <-cancelSeen:
+		if !bytes.Equal(seq, []byte(zmodemCancelSequence)) {
+			t.Fatal("wrong cancel sequence observed")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("peer did not observe the cancel sequence")
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("temporary file was not cleaned up: %v", entries)
+	}
+	if len(audits) != 1 {
+		t.Fatalf("audit records = %d, want 1", len(audits))
+	}
+	if audits[0].State != ZmodemStateCanceled || audits[0].Direction != ZmodemDownload ||
+		audits[0].FileName != "partial.bin" || audits[0].Bytes != int64(len(first)) {
+		t.Fatalf("audit = %+v", audits[0])
 	}
 }
 
