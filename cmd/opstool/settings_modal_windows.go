@@ -443,6 +443,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.MaxRows = atoiSmall(value, 5000)
 	case "readonly":
 		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
+	case "sshlogformat":
+		s.working.SSHLogRawANSI = value == "raw"
 	default:
 		return
 	}
@@ -465,6 +467,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.AllowMultipleInstances = !s.working.AllowMultipleInstances
 	case "sshreconnect":
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
+	case "sshlogauto":
+		s.working.SSHLogAutoRecord = !s.working.SSHLogAutoRecord
 	default:
 		return
 	}
@@ -584,6 +588,12 @@ func (d *nativeWindow) settingsModalPath(kind, id string) {
 		if d.settingsModalCommit() {
 			d.settingsModalToast("下载目录已恢复默认")
 		}
+	case "path:sshlog:open":
+		dir := d.settingsSSHLogDir()
+		_ = os.MkdirAll(dir, 0o755)
+		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
+	case "path:sshlog:copy":
+		d.settingsModalCopyPath(d.settingsSSHLogDir())
 	}
 	_ = kind
 }
@@ -705,6 +715,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
+		s.SSHLogAutoRecord, s.SSHLogRawANSI, s.SSHLogDir = def.SSHLogAutoRecord, def.SSHLogRawANSI, def.SSHLogDir
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

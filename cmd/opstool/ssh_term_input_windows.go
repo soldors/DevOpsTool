@@ -107,6 +107,10 @@ func (d *nativeWindow) sshWriteToSession(sess *sshSession, data []byte) bool {
 	if sess == nil || sess.status != sshConnected || len(data) == 0 {
 		return false
 	}
+	// P2-4：ZMODEM 协议占线期间终端键盘输入不写入远端。
+	if sshZmodemTransportActive(sess) {
+		return false
+	}
 	if sess.scrollBack != 0 {
 		sess.scrollBack = 0
 	}
@@ -121,8 +125,8 @@ func (d *nativeWindow) sshWriteToSession(sess *sshSession, data []byte) bool {
 		return sshTestWriteHook(data)
 	}
 	if d.sshLive == nil {
-		// 演示模式：本地回显，保持交互可感知。
-		sshTermFeed(sess, string(data))
+		// 演示模式：本地回显，保持交互可感知（与真实输出共用过滤/录制入口）。
+		d.sshFeedOutputToTerminal(sess, data)
 		d.invalidate()
 		return true
 	}

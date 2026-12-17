@@ -273,6 +273,34 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(clr, act("ssh-clear", "", 0), "清屏")
 	}
 	bx += clr.Right - clr.Left + px(8)
+	// 录制开关（P2-4）：录制中显示红点与耗时。
+	recLabel, recording := sshRecordingStatusText(sess)
+	recW := sshToolWidth(d, dc, recLabel)
+	rec := box(bx, tb.Top+px(8), recW, px(28))
+	if d.hoverIn(rec) && conn {
+		p.roundRect(dc, rec, px(RadiusControl), c.Hover)
+	}
+	recInk := c.Text
+	if !conn {
+		recInk = c.DisabledText
+	} else if recording {
+		recInk = c.Danger
+	}
+	recIcon := box(rec.Left+px(8), rec.Top+(rec.Bottom-rec.Top-px(10))/2, px(10), px(10))
+	if recording {
+		p.dot(dc, (recIcon.Left+recIcon.Right)/2, (recIcon.Top+recIcon.Bottom)/2, px(5), c.Danger)
+	} else {
+		aaCircleStroke(dc, (recIcon.Left+recIcon.Right)/2, (recIcon.Top+recIcon.Bottom)/2, px(4), condU32(conn, recInk, c.DisabledText), 1.2)
+	}
+	p.textLeft(dc, box(recIcon.Right+px(6), rec.Top, rec.Right-recIcon.Right-px(8), rec.Bottom-rec.Top), p.status, recInk, recLabel)
+	if conn {
+		tooltip := "开始录制会话日志"
+		if recording {
+			tooltip = "停止录制（已录制 " + recLabel + "）"
+		}
+		d.hits.addFocus(rec, act("ssh-record-toggle", "", 0), tooltip)
+	}
+	bx = rec.Right + px(8)
 	p.vLine(dc, bx, tb.Top+px(10), px(24), c.Border)
 	bx += px(10)
 	// SFTP 抽屉（远程文件浏览）：连接态可用，文案明确为「SFTP 文件」。
@@ -503,6 +531,7 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
 	if sess.grid != nil {
 		d.paintTermGridArea(dc, sess, textX, termTop, lineH, charW, cols, rows, c, font)
+		d.paintSSHZmodemBar(dc, r, sess, hitPane)
 		return
 	}
 
@@ -541,6 +570,7 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 			s.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
 		}
 	}
+	d.paintSSHZmodemBar(dc, r, sess, hitPane)
 }
 
 func (d *nativeWindow) sshTerminalFont() uintptr {

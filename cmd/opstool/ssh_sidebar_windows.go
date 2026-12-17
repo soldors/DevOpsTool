@@ -21,7 +21,11 @@ const (
 )
 
 type sshSnippet struct {
-	ID, Name, Command string
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Command   string `json:"command"`
+	Group     string `json:"group,omitempty"`
+	AutoEnter bool   `json:"autoEnter,omitempty"`
 }
 
 type sshRecentHost struct {
@@ -113,6 +117,8 @@ func (d *nativeWindow) sshConnectionReady(sess *sshSession, host sshHost) {
 	if sess.sftpOpen {
 		d.refreshSFTPDir(sess)
 	}
+	// P2-4：设置开启时，新连接会话自动开始录制（幂等）。
+	d.sshAutoStartRecording(sess)
 }
 
 func (d *nativeWindow) sshSelectSidebar(tab int) {
@@ -203,40 +209,47 @@ func (d *nativeWindow) openSSHSnippet(id string) {
 	if id != "" && item == nil {
 		return
 	}
-	name, command, title := "", "", "新建命令片段"
-	if item != nil {
-		name, command, title = item.Name, item.Command, "编辑命令片段"
-	}
-	d.showModalValidated(modalSSHSnippet, title, "保存常用的终端输入", name, "", false, command, "", "保存",
-		func(value string) string {
-			command := nativeEditText(d.modal.snippetEdit)
-			if strings.TrimSpace(value) == "" || strings.TrimSpace(command) == "" {
-				return "请输入片段名称和 Shell 命令"
-			}
-			if !d.saveSSHSnippet(id, value, command) {
-				return "保存失败，请检查工作区存储"
-			}
-			return ""
-		}, nil)
+	d.openSSHSnippetModal(id)
 }
 
 func (d *nativeWindow) saveSSHSnippet(id, name, command string) bool {
+	// 兼容旧调用：保留编辑中片段的已有分组与自动回车设置。
+	if existing := d.sshSnippetByID(id); existing != nil {
+		return d.saveSSHSnippetFull(id, name, command, existing.Group, existing.AutoEnter)
+	}
+	return d.saveSSHSnippetFull(id, name, command, "", false)
+}
+
+func (d *nativeWindow) saveSSHSnippetFull(id, name, command, group string, autoEnter bool) bool {
 	next := d.app.ssh.sidebar.sshSidebarData
 	next.Snippets = slices.Clone(next.Snippets)
 	name = strings.TrimSpace(name)
 	command = strings.ReplaceAll(command, "\r\n", "\n")
+	group = strings.TrimSpace(group)
 	if name == "" || strings.TrimSpace(command) == "" {
 		return false
 	}
 	if id == "" {
-		id = strconv.FormatInt(time.Now().UnixNano(), 36)
-		next.Snippets = append(next.Snippets, sshSnippet{id, name, command})
+		base := time.Now().UnixNano()
+		id = strconv.FormatInt(base, 36)
+		for exists := true; exists; {
+			exists = false
+			for _, v := range next.Snippets {
+				if v.ID == id {
+					exists = true
+					base++
+					id = strconv.FormatInt(base, 36)
+					break
+				}
+			}
+		}
+		next.Snippets = append(next.Snippets, sshSnippet{ID: id, Name: name, Command: command, Group: group, AutoEnter: autoEnter})
 	} else {
 		idx := slices.IndexFunc(next.Snippets, func(v sshSnippet) bool { return v.ID == id })
 		if idx < 0 {
 			return false
 		}
-		next.Snippets[idx] = sshSnippet{id, name, command}
+		next.Snippets[idx] = sshSnippet{ID: id, Name: name, Command: command, Group: group, AutoEnter: autoEnter}
 	}
 	return d.updateSSHSidebar(next)
 }
@@ -262,13 +275,7 @@ func (d *nativeWindow) useSSHSnippet(id string) {
 	if item == nil {
 		return
 	}
-	if sess := d.app.ssh.activeSession(); sess != nil && sess.status == sshConnected {
-		// Send the saved text as entered, without appending Enter.
-		d.sshTermFocusViewport(sess)
-		d.sshWriteTermBytes([]byte(item.Command))
-		return
-	}
-	d.sshCopy(item.Command, "已复制命令片段")
+	d.useSSHSnippetTemplate(item)
 }
 
 func (d *nativeWindow) sshCopy(text, message string) {

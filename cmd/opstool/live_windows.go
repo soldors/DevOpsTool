@@ -168,6 +168,9 @@ func (b *liveWorkbench) evictConnectionPools(connID string) {
 // closeLiveBoth 关闭 live 工作台与 SSH 桥（G-TC-M1：任务库写者锁必须
 // 释放，重开可接管）。生产关闭与测试清理共用；两者幂等可安全重复调用。
 func (d *nativeWindow) closeLiveBoth() {
+	// P2-4：退出前取消 ZMODEM 传输并把会话日志 flush/close。
+	d.sshZmodemCancelAll()
+	d.sshStopAllRecordings()
 	if d.sshLive != nil {
 		d.sshLive.close()
 		d.sshLive = nil

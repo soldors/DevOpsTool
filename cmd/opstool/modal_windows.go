@@ -33,6 +33,7 @@ const (
 	modalSSHHost
 	modalHostKey
 	modalSSHSnippet
+	modalSSHSnippetVars
 	modalTraceHost
 	modalTraceIP
 	modalTraceFilter
@@ -44,36 +45,41 @@ const (
 const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
-	localHint     string
-	hwnd          uintptr
-	backdrop      uintptr
-	edit          uintptr
-	snippetEdit   uintptr
-	snippetRect   wapi.RECT
-	editRect      wapi.RECT
-	editFocused   bool
-	width, height int32
-	closeRect     wapi.RECT
-	pressed       int
-	validateIdent bool
-	open          bool
-	kind          modalKind
-	title         string
-	subtitle      string
-	checkLabel    string
-	checked       bool
-	preview       string
-	dangerHint    string
-	okLabel       string
-	okRect        wapi.RECT
-	noRect        wapi.RECT
-	checkRect     wapi.RECT
-	hover         int
-	altLabel      string
-	altRect       wapi.RECT
-	onAlt         func(value string)
-	require       string
-	onOK          func(value string, checked bool)
+	localHint          string
+	hwnd               uintptr
+	backdrop           uintptr
+	edit               uintptr
+	snippetEdit        uintptr
+	snippetRect        wapi.RECT
+	snippetGroupEdit   uintptr
+	snippetGroupRect   wapi.RECT
+	snippetAutoChecked bool
+	snippetAutoRect    wapi.RECT
+	snippetVars        *sshSnippetVarsState
+	editRect           wapi.RECT
+	editFocused        bool
+	width, height      int32
+	closeRect          wapi.RECT
+	pressed            int
+	validateIdent      bool
+	open               bool
+	kind               modalKind
+	title              string
+	subtitle           string
+	checkLabel         string
+	checked            bool
+	preview            string
+	dangerHint         string
+	okLabel            string
+	okRect             wapi.RECT
+	noRect             wapi.RECT
+	checkRect          wapi.RECT
+	hover              int
+	altLabel           string
+	altRect            wapi.RECT
+	onAlt              func(value string)
+	require            string
+	onOK               func(value string, checked bool)
 	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
 	validateOK               func(value string) string
 	inlineErr                string
@@ -280,6 +286,10 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.safeModalClick(x, y)
 	case modalScopeFilter:
 		return d.scopeModalClick(x, y)
+	case modalSSHSnippet:
+		return d.sshSnippetModalClick(x, y)
+	case modalSSHSnippetVars:
+		return d.sshSnippetVarsClick(x, y)
 	}
 	return false
 }
@@ -526,6 +536,14 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
 		}
+		var restoreSSHFocus *sshSession
+		if d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
+			if d.modal.kind == modalSSHSnippetVars && d.modal.snippetVars != nil {
+				restoreSSHFocus = d.sshSessionByID(d.modal.snippetVars.sessionID)
+			} else if d.app != nil {
+				restoreSSHFocus = d.app.ssh.activeSession()
+			}
+		}
 		d.modal = modalDialog{}
 		// Win32 模态窗销毁铁律（顺序不可换）：
 		//   ① EnableWindow(main, TRUE)
@@ -561,6 +579,9 @@ func (d *nativeWindow) closeModal() {
 		if d.hwnd != 0 {
 			modalCloseRecord("restore-focus")
 			d.restoreFocus()
+			if restoreSSHFocus != nil && restoreSSHFocus.status == sshConnected {
+				d.sshTermFocusViewport(restoreSSHFocus)
+			}
 			d.reassertMainWindowAfterDestroy()
 		}
 		modalCloseRecord("done")
@@ -654,6 +675,12 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.3)
 
 	switch m.kind {
+	case modalSSHSnippet:
+		d.paintSSHSnippetModal(dc, r)
+		return
+	case modalSSHSnippetVars:
+		d.paintSSHSnippetVarsModal(dc, r)
+		return
 	case modalSearch:
 		d.paintSearch(dc, r, p, pal, px)
 		d.paintFlatEdit(dc, m.editRect, pal)
@@ -837,7 +864,8 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate || m.kind == modalScopeFilter {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
+		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -887,7 +915,8 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalSSHSnippet {
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate ||
+				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -980,7 +1009,8 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost {
+			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost ||
+				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
 				setCapture.Call(hwnd)
@@ -1295,6 +1325,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 	case 0x0111: // WM_COMMAND：原生 EDIT 的 EN_CHANGE 通知
+		if d != nil && d.modal.kind == modalSSHSnippetVars && uint32(wParam>>16) == 0x0300 {
+			invalidatePopup(hwnd, nil)
+			return 0
+		}
 		if d != nil && d.modal.kind == modalProcDebug && lParam != 0 && uint32(wParam>>16) == 0x0300 {
 			d.procModalEditChanged(lParam)
 			return 0
@@ -1328,16 +1362,37 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	if msg == 0x0100 { // WM_KEYDOWN
 		if owner, ok := modalOwners.Load(ref); ok {
-			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet {
+			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				if wParam == vkTabKey {
-					focus := d.modal.snippetEdit
-					if hwnd == focus {
-						focus = d.modal.edit
+					var fields []uintptr
+					if d.modal.kind == modalSSHSnippet {
+						fields = []uintptr{d.modal.edit, d.modal.snippetGroupEdit, d.modal.snippetEdit}
+					} else if st := d.modal.snippetVars; st != nil {
+						fields = st.edits
 					}
-					wapi.SetFocus(focus)
+					cur := -1
+					for i, h := range fields {
+						if h == hwnd {
+							cur = i
+							break
+						}
+					}
+					if len(fields) > 0 {
+						next := 0
+						if cur >= 0 {
+							if shiftDown() {
+								next = (cur - 1 + len(fields)) % len(fields)
+							} else {
+								next = (cur + 1) % len(fields)
+							}
+						}
+						if fields[next] != 0 {
+							wapi.SetFocus(fields[next])
+						}
+					}
 					return 0
 				}
-				if wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
+				if d.modal.kind == modalSSHSnippet && wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
 					ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 					return ret
 				}
@@ -1427,6 +1482,11 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 func (d *nativeWindow) modalAccept() {
 	m := d.modal
 	if !m.open {
+		return
+	}
+	if m.kind == modalSSHSnippetVars {
+		// Enter 默认执行安全的「填充到终端」，不会直接执行命令。
+		d.sshSnippetVarsAction(false)
 		return
 	}
 	value := d.modalValue()

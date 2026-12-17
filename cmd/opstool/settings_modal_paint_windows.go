@@ -517,7 +517,7 @@ func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
 	case 2:
 		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
 	case 3:
-		return px(48) + px(42) + px(76) + px(62) + px(16)
+		return px(48) + px(42) + px(82) + px(42) + px(56) + px(70) + px(54) + px(16)
 	default:
 		note := d.settingsWorkspaceNote()
 		chars := max(10, int(width/max(1, px(7))))
@@ -728,6 +728,18 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
 	y += px(82)
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshlogauto", "自动录制新会话日志", d.settingsDlg.working.SSHLogAutoRecord, pal)
+	y += px(42)
+	d.settingsLabel(dc, content.Left, y, w, "日志格式", pal)
+	format := "clean"
+	if d.settingsDlg.working.SSHLogRawANSI {
+		format = "raw"
+	}
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "sshlogformat",
+		[]settingsOption{{"纯文本", "clean"}, {"原始 ANSI", "raw"}}, format, pal)
+	y += px(56)
+	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "sshlog", "会话日志目录", d.settingsSSHLogDir(), pal)
+	y += px(70)
 	aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")
