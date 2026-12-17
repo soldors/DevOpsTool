@@ -61,11 +61,20 @@ type environment int
 const (
 	envProd environment = iota
 	envTest
+	envDev
+	envCustom
 )
 
 func (e environment) label() string {
-	if e == envProd {
+	switch e {
+	case envProd:
 		return "生产环境"
+	case envTest:
+		return "测试环境"
+	case envDev:
+		return "开发环境"
+	case envCustom:
+		return "自定义环境"
 	}
 	return "测试环境"
 }
@@ -835,16 +844,18 @@ type sshLine struct {
 
 // sshHost 是主机清单项（D39/D40）。
 type sshHost struct {
-	id       string
-	name     string
-	host     string
-	port     string
-	user     string
-	credRef  string
-	authKind string // sshAuthPassword / sshAuthKey
-	keyPath  string // 私钥认证的本地路径（非秘密；口令在凭据存储）
-	env      environment
-	live     bool // -live 真实主机（需信任/门禁）
+	id         string
+	name       string
+	host       string
+	port       string
+	user       string
+	credRef    string
+	authKind   string // sshAuthPassword / sshAuthKey
+	keyPath    string // 私钥认证的本地路径（非秘密；口令在凭据存储）
+	env        environment
+	Group      string `json:"group,omitempty"`      // 主机分组（空 = 未分组）
+	JumpHostID string `json:"jumpHostId,omitempty"` // 跳板主机 id（空 = 直连）
+	live       bool   // -live 真实主机（需信任/门禁）
 }
 
 // sshSession 是一个独立终端会话（D39/D42）。
@@ -939,7 +950,8 @@ type sshState struct {
 	sessions       []*sshSession
 	active         int
 	nextID         int
-	hostForm       sshHostForm // 新建/编辑主机表单
+	hostForm       sshHostForm          // 新建/编辑主机表单
+	configImport   sshConfigImportState // 「导入 SSH Config」预览/确认状态
 	prompt         hostKeyPrompt
 	liveMode       bool
 	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
@@ -1003,12 +1015,15 @@ type sshHostForm struct {
 	password      string
 	keyPath       string
 	keyPass       string
-	editingHostID string // 非空：编辑已有主机（而非新建）
-	origAuthMode  string // 打开编辑窗时的认证方式（判定是否沿用已存凭据）
-	origKeyPath   string // 打开编辑窗时的私钥路径（换了则不沿用旧口令）
-	credRef       string // 由密码/私钥字段派生，不再让用户手填
-	envProd       bool   // 仅兼容旧配置持久化，UI 不再展示
-	editing       string // 兼容旧输入路由
+	editingHostID string      // 非空：编辑已有主机（而非新建）
+	origAuthMode  string      // 打开编辑窗时的认证方式（判定是否沿用已存凭据）
+	origKeyPath   string      // 打开编辑窗时的私钥路径（换了则不沿用旧口令）
+	credRef       string      // 由密码/私钥字段派生，不再让用户手填
+	envProd       bool        // 仅兼容旧配置持久化，UI 不再展示
+	group         string      // 主机分组（空 = 未分组）
+	env           environment // 分段选择的环境（生产/测试/开发/自定义）
+	envSet        bool        // 是否显式选择过环境（未选择时沿用旧 envProd 语义）
+	editing       string      // 兼容旧输入路由
 	err           string
 	tested        string // 弹窗内「测试连接」反馈
 }

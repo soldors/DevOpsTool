@@ -30,8 +30,9 @@ type sshRecentHost struct {
 }
 
 type sshSidebarData struct {
-	Snippets []sshSnippet
-	History  []sshRecentHost
+	Snippets        []sshSnippet
+	History         []sshRecentHost
+	CollapsedGroups []string
 }
 
 type sshSidebarState struct {
@@ -175,7 +176,8 @@ func (d *nativeWindow) sshSidebarKey(key uintptr, ctrl, shift, alt bool) bool {
 				return true
 			case "ssh-host-open", "ssh-host-more", "ssh-host-new", "ssh-host-new-empty", "ssh-host-empty-new",
 				"ssh-host-new-top", "ssh-host-filter", "ssh-host-filter-clear", "ssh-host-refresh", "ssh-sidebar-tab",
-				"ssh-snippet-new", "ssh-snippet", "ssh-recent", "ssh-sess", "ssh-sess-close":
+				"ssh-snippet-new", "ssh-snippet", "ssh-recent", "ssh-sess", "ssh-sess-close", "ssh-group",
+				"ssh-config-import":
 				d.dispatch(hit.action)
 				return true
 			default:

@@ -366,6 +366,13 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		p.vLine(dc, x, mid-px(6), px(12), c.SoftBorder)
 		x += px(22)
 	}
+	if d.app.module == moduleSSH {
+		if marker, ink, ok := d.sshStatusEnvMarker(); ok {
+			mw := textWidth(dc, p.status, marker) + px(8)
+			p.textLeft(dc, box(x, bar.Top, mw, bar.Bottom-bar.Top), p.status, ink, marker)
+			x += mw
+		}
+	}
 	d.statusBarDirty = false
 
 	// 任务/错误：SQL 用真实任务状态；其余显示 statusMsg（仅在有错误时）。

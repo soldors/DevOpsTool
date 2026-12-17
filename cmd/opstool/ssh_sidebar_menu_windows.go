@@ -122,6 +122,14 @@ func (d *nativeWindow) openSSHSidebarMenu(a action, x, y int32) {
 				})
 			})
 	default:
+		if a.kind == "ssh-group" {
+			title, items := d.sshGroupMenu(a.a)
+			group := a.a
+			d.openTitledContextMenu(title, items, screen.X, screen.Y, func(choice string) {
+				d.handleSSHGroupMenu(group, choice)
+			})
+			return
+		}
 		id := ""
 		if a.kind == "ssh-host" || a.kind == "ssh-host-more" {
 			id = a.a

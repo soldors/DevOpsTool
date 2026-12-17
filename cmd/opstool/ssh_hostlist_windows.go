@@ -140,7 +140,7 @@ func (d *nativeWindow) sshHostIndexByID(id string) int {
 // sshHostListKey 处理主机列表键盘：↑/↓ 移动选中、Enter 新建会话、PgUp/PgDn 滚动。
 func (d *nativeWindow) sshHostListKey(wParam uintptr) bool {
 	a := &d.app.ssh
-	vis := a.sshFilteredHosts()
+	vis := a.sshVisibleHostOrder()
 	if len(vis) == 0 {
 		return false
 	}
@@ -166,10 +166,11 @@ func (d *nativeWindow) sshHostListKey(wParam uintptr) bool {
 			a.hostSel = vis[pos+1]
 		}
 	case 0x21: // PageUp
-		a.hostScroll = max(0, a.hostScroll-3*sshHostRowH)
+		a.hostScroll = max(0, a.hostScroll-3*int(d.px(sshHostRowH)))
+		d.invalidate()
 		return true
 	case 0x22: // PageDown
-		a.hostScroll += 3 * sshHostRowH
+		a.hostScroll += 3 * int(d.px(sshHostRowH))
 		d.invalidate()
 		return true
 	default:
@@ -189,8 +190,19 @@ func (d *nativeWindow) sshEnsureHostVisible() {
 	if a.hostSel < 0 {
 		return
 	}
-	top := a.hostSel * sshHostRowH
-	if top < a.hostScroll {
-		a.hostScroll = top
+	top, height, ok := a.sshHostRowOffset(a.hostSel)
+	if !ok {
+		return
+	}
+	topPx, rowPx := int(d.px(int32(top))), int(d.px(int32(height)))
+	viewH := int(a.sidebar.view.Bottom - a.sidebar.view.Top)
+	if topPx < a.hostScroll {
+		a.hostScroll = topPx
+	}
+	if viewH > 0 && topPx+rowPx > a.hostScroll+viewH {
+		a.hostScroll = topPx + rowPx - viewH
+	}
+	if a.hostScroll < 0 {
+		a.hostScroll = 0
 	}
 }

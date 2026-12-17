@@ -2427,6 +2427,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-host":
 		// 单击：仅选中高亮；已有会话则切换激活，绝不新建标签（杜绝僵尸标签）。
 		d.sshActivateHostSession(a.a)
+	case "ssh-group":
+		d.sshToggleGroup(a.a)
 	case "ssh-host-open":
 		d.sshConnectOrActivate(a.a)
 	case "ssh-host-more":
@@ -2458,6 +2460,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
 		d.refreshSSHHosts()
+	case "ssh-config-import":
+		d.openSSHConfigImport()
 	case "ssh-sess":
 		s := &d.app.ssh
 		if a.n >= 0 && a.n < len(s.sessions) {

@@ -86,14 +86,15 @@ func (d *nativeWindow) sshHostModalWidth() int32 { return d.px(560) }
 
 // 两种认证方式共用私钥表单的高度，切换时只替换凭据控件。
 const (
-	sshHostHeader  = 56
-	sshHostFooter  = 60
-	sshHostRowStep = 36
+	sshHostHeader   = 56
+	sshHostFooter   = 60
+	sshHostRowStep  = 36
+	sshHostMetaRows = 2 // 分组 + 运行环境（独立于 sshHostModalRows，保持旧表单契约）
 )
 
 func (d *nativeWindow) sshHostModalDesiredHeight() int32 {
 	rows := len(sshHostModalRows(&sshHostForm{authMode: sshAuthKey}))
-	return d.px(sshHostHeader) + int32(rows)*d.px(sshHostRowStep) + d.px(16) + d.px(sshHostFooter)
+	return d.px(sshHostHeader) + int32(rows+sshHostMetaRows)*d.px(sshHostRowStep) + d.px(16) + d.px(sshHostFooter)
 }
 
 // sshHostModalLayout 返回卡片内布局（绘制与 EDIT 定位的唯一真源）。
@@ -103,6 +104,7 @@ type sshHostModalLayout struct {
 	body    wapi.RECT
 
 	rowTops  map[string]int32
+	metaTops map[string]int32
 	segRects map[string]wapi.RECT
 }
 
@@ -110,7 +112,7 @@ func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 	m := &d.modal
 	ph := d.px
 	l := sshHostModalLayout{headerH: ph(sshHostHeader), footerH: ph(sshHostFooter),
-		rowTops: map[string]int32{}, segRects: map[string]wapi.RECT{}}
+		rowTops: map[string]int32{}, metaTops: map[string]int32{}, segRects: map[string]wapi.RECT{}}
 	m.sshHeaderH, m.sshFooterH = l.headerH, l.footerH
 	bodyTop := l.headerH
 	bodyBottom := max(bodyTop, m.height-l.footerH)
@@ -129,6 +131,10 @@ func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 			l.segRects[key] = box(ph(24)+labelW, top+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
 		}
 	}
+	metaTop := contentTop + int32(len(rows))*rowH
+	l.metaTops["group"] = metaTop
+	l.metaTops["env"] = metaTop + rowH
+	l.segRects["sshEnv"] = box(ph(24)+labelW, metaTop+rowH+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
 	return l
 }
 
@@ -137,17 +143,30 @@ func (d *nativeWindow) sshHostFieldShell(key string) wapi.RECT {
 	l := d.sshHostModalLayout()
 	top, ok := l.rowTops[key]
 	if !ok {
-		return wapi.RECT{}
+		top, ok = l.metaTops[key]
+		if !ok {
+			return wapi.RECT{}
+		}
 	}
 	ph := d.px
 	labelW := sshHostModalLabelW(ph)
 	w := max(0, d.modal.width-ph(24)-labelW-ph(24))
 	// 密码/口令行的眼睛图标放在输入框右边框之外（与「新建数据库连接」一致），
 	// 因此外壳右侧让出图标位，避免图标压在输入区内。
-	if key == "password" || key == "keyPass" {
+	if key == "password" || key == "keyPass" || key == "group" {
 		w -= ph(34)
 	}
 	return box(ph(24)+labelW, top+ph(4), w, ph(30))
+}
+
+// sshHostGroupPickRect 返回分组输入框右侧「选择已有分组」按钮矩形。
+func (d *nativeWindow) sshHostGroupPickRect() wapi.RECT {
+	shell := d.sshHostFieldShell("group")
+	if shell.Right <= shell.Left {
+		return wapi.RECT{}
+	}
+	px := d.px
+	return box(shell.Right+px(2), shell.Top, px(30), shell.Bottom-shell.Top)
 }
 
 // sshHostFieldTrailing 返回字段右侧图标预留宽度（密码/口令留眼睛图标位，私钥路径留「浏览…」位）。
@@ -231,6 +250,8 @@ func sshHostFieldValue(f *sshHostForm, key string) string {
 		return f.keyPath
 	case "keyPass":
 		return f.keyPass
+	case "group":
+		return f.group
 	}
 	return ""
 }
@@ -252,6 +273,8 @@ func sshHostSetFieldValue(f *sshHostForm, key, v string) {
 		f.keyPath = v
 	case "keyPass":
 		f.keyPass = v
+	case "group":
+		f.group = v
 	}
 }
 
@@ -290,7 +313,25 @@ func (d *nativeWindow) sshHostSetCue(edit uintptr, key string) {
 		setEditCue(edit, "私钥路径，或 cred://ssh/名称")
 	case "keyPass":
 		setEditCue(edit, "私钥口令（可选）")
+	case "group":
+		setEditCue(edit, "未分组（可输入新分组）")
 	}
+}
+
+// sshHostBuildGroupEdit 创建分组输入框。分组字段独立于 sshHostModalRows，
+// 以保持既有主机表单字段契约与 Tab 顺序测试不变。
+func (d *nativeWindow) sshHostBuildGroupEdit() {
+	m := &d.modal
+	if m.sshGroupEdit != 0 {
+		return
+	}
+	f := &d.app.ssh.hostForm
+	edit := d.sshHostCreateEdit("group", f.group, false)
+	if edit == 0 {
+		return
+	}
+	m.sshGroupEdit = edit
+	d.sshHostSetCue(edit, "group")
 }
 
 // sshHostRelayoutEdits 依据当前布局重新摆放原生 EDIT（原子提交 + 视口裁剪）。
@@ -311,6 +352,12 @@ func (d *nativeWindow) sshHostRelayoutEdits() {
 			intersectRect(inner, view) != (wapi.RECT{})
 		places = append(places, editPlacement{hwnd: e, rect: inner, visible: visible})
 	}
+	if m.sshGroupEdit != 0 {
+		inner := d.flatSingleLineRect(d.sshHostFieldShell("group"), flatEditUI, 0)
+		visible := inner.Right > inner.Left && inner.Bottom > inner.Top &&
+			intersectRect(inner, view) != (wapi.RECT{})
+		places = append(places, editPlacement{hwnd: m.sshGroupEdit, rect: inner, visible: visible})
+	}
 	d.deferRelayoutEdits(view, places, m.hwnd)
 }
 
@@ -321,9 +368,16 @@ func (d *nativeWindow) sshHostDestroyEdits() {
 			destroyWindowW.Call(e)
 		}
 	}
+	if d.modal.sshGroupEdit != 0 {
+		destroyWindowW.Call(d.modal.sshGroupEdit)
+	}
 	d.modal.sshEdits = nil
 	d.modal.sshEditRects = nil
 	d.modal.sshFieldKeys = nil
+	d.modal.sshGroupEdit = 0
+	d.modal.sshGroupPickerOpen = false
+	d.modal.sshGroupChoices = nil
+	d.modal.sshGroupChoiceNames = nil
 	d.modal.sshFocusedKey = ""
 }
 
@@ -338,6 +392,9 @@ func (d *nativeWindow) sshHostCommitEdits() bool {
 			break
 		}
 		sshHostSetFieldValue(f, d.modal.sshFieldKeys[i], nativeEditText(e))
+	}
+	if d.modal.sshGroupEdit != 0 {
+		f.group = nativeEditText(d.modal.sshGroupEdit)
 	}
 	return true
 }
@@ -357,12 +414,16 @@ func (d *nativeWindow) sshHostApplyPasswordMask() {
 
 // sshHostCycleFocus 在字段间移动焦点（Tab / Shift+Tab）。
 func (d *nativeWindow) sshHostCycleFocus(back bool) {
-	n := len(d.modal.sshEdits)
+	handles := append([]uintptr(nil), d.modal.sshEdits...)
+	if d.modal.sshGroupEdit != 0 {
+		handles = append(handles, d.modal.sshGroupEdit)
+	}
+	n := len(handles)
 	if n == 0 {
 		return
 	}
 	idx := -1
-	for i, e := range d.modal.sshEdits {
+	for i, e := range handles {
 		if e == d.sshHostFocusedEdit() {
 			idx = i
 			break
@@ -376,8 +437,8 @@ func (d *nativeWindow) sshHostCycleFocus(back bool) {
 	default:
 		idx = (idx + 1) % n
 	}
-	if idx >= 0 && idx < n && d.modal.sshEdits[idx] != 0 {
-		wapi.SetFocus(d.modal.sshEdits[idx])
+	if idx >= 0 && idx < n && handles[idx] != 0 {
+		wapi.SetFocus(handles[idx])
 	}
 }
 
@@ -387,6 +448,9 @@ func (d *nativeWindow) sshHostFocusedEdit() uintptr {
 		if key == d.modal.sshFocusedKey && i < len(d.modal.sshEdits) {
 			return d.modal.sshEdits[i]
 		}
+	}
+	if d.modal.sshFocusedKey == "group" {
+		return d.modal.sshGroupEdit
 	}
 	return 0
 }
@@ -440,6 +504,9 @@ func (d *nativeWindow) sshHostFocusEdit(edit uintptr) {
 			d.modal.sshFocusedKey = d.modal.sshFieldKeys[i]
 			return
 		}
+	}
+	if edit != 0 && edit == d.modal.sshGroupEdit {
+		d.modal.sshFocusedKey = "group"
 	}
 }
 
@@ -499,6 +566,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	}
 	d.sshHostModalLayout()
 	d.sshHostBuildEdits()
+	d.sshHostBuildGroupEdit()
 	d.sshHostRelayoutEdits()
 	modalOwners.Store(hwnd, d)
 	enableWindow.Call(d.hwnd, 0)
@@ -561,6 +629,29 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 			}
 		}
 	}
+	// 分组 + 运行环境（独立于 sshHostModalRows 的元数据行）。
+	if top, ok := l.metaTops["group"]; ok {
+		p.textLeft(dc, box(px(24), top, labelW-px(14), px(28)), p.table, pal.Text2, "分组")
+		shell := d.sshHostFieldShell("group")
+		d.paintModalFieldShell(dc, shell, m.sshFocusedKey == "group", px)
+		pick := d.sshHostGroupPickRect()
+		m.sshGroupPickRect = pick
+		if pick.Right > pick.Left {
+			fill := pal.Surface2
+			if m.sshGroupPickerOpen {
+				fill = pal.AccentSoft
+			}
+			aaFillRoundRect(dc, p, pick, px(RadiusControl), fill)
+			aaStrokeRoundRect(dc, p, pick, px(RadiusControl), pal.BorderStrong, 1)
+			drawChevron(dc, p, (pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2, px(4), true, pal.Text2)
+		}
+	}
+	if top, ok := l.metaTops["env"]; ok {
+		p.textLeft(dc, box(px(24), top, labelW-px(14), px(28)), p.table, pal.Text2, "运行环境")
+		d.paintConnSegmented(dc, "sshEnv", l.segRects["sshEnv"], []string{"生产", "测试", "开发", "自定义"},
+			envSegmentIndex(sshFormEnv(f)), pal)
+	}
+	d.paintSSHHostGroupPicker(dc, pal, px)
 	restoreClip(dc, save)
 
 	// 密码/口令显隐眼睛
@@ -624,6 +715,84 @@ func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32)
 	}
 }
 
+// sshHostGroupOptions 返回快速选择列表：已存在分组（首次出现顺序）+ 未分组。
+func (d *nativeWindow) sshHostGroupOptions() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, h := range d.app.ssh.hosts {
+		g := strings.TrimSpace(h.Group)
+		if g == "" || seen[g] {
+			continue
+		}
+		seen[g] = true
+		out = append(out, g)
+	}
+	if len(out) >= 8 {
+		out = out[:7]
+	}
+	return append(out, "")
+}
+
+// sshHostGroupPickerLayout 返回分组快速选择面板与各行矩形（卡片本地坐标）。
+func (d *nativeWindow) sshHostGroupPickerLayout() (wapi.RECT, []wapi.RECT, []string) {
+	names := d.sshHostGroupOptions()
+	shell := d.sshHostFieldShell("group")
+	if shell.Right <= shell.Left || len(names) == 0 {
+		return wapi.RECT{}, nil, nil
+	}
+	px := d.px
+	rowH := px(28)
+	pad := px(4)
+	h := int32(len(names))*rowH + 2*pad
+	body := d.modal.sshBodyRect
+	top := shell.Bottom + px(4)
+	if top+h > body.Bottom-px(4) {
+		top = shell.Top - px(4) - h
+	}
+	if top < body.Top+px(4) {
+		top = body.Top + px(4)
+	}
+	panel := box(shell.Left, top, shell.Right-shell.Left, h)
+	rows := make([]wapi.RECT, len(names))
+	for i := range names {
+		rows[i] = box(panel.Left+pad, panel.Top+pad+int32(i)*rowH, panel.Right-panel.Left-2*pad, rowH)
+	}
+	return panel, rows, names
+}
+
+// paintSSHHostGroupPicker 绘制分组快速选择面板并记录命中矩形。
+func (d *nativeWindow) paintSSHHostGroupPicker(dc uintptr, pal wsPalette, px func(int32) int32) {
+	m := &d.modal
+	if !m.sshGroupPickerOpen {
+		m.sshGroupPickerRect = wapi.RECT{}
+		m.sshGroupChoices = nil
+		m.sshGroupChoiceNames = nil
+		return
+	}
+	panel, rows, names := d.sshHostGroupPickerLayout()
+	m.sshGroupPickerRect = panel
+	m.sshGroupChoices = rows
+	m.sshGroupChoiceNames = names
+	if panel.Right <= panel.Left || len(rows) == 0 {
+		return
+	}
+	p := d.painter
+	aaFillRoundRect(dc, p, panel, px(RadiusMenu), pal.Surface)
+	aaStrokeRoundRect(dc, p, panel, px(RadiusMenu), pal.BorderStrong, 1)
+	cur := strings.TrimSpace(d.app.ssh.hostForm.group)
+	for i, row := range rows {
+		name, label := names[i], names[i]
+		if name == "" {
+			label = "未分组"
+		}
+		if name == cur {
+			aaFillRoundRect(dc, p, row, px(RadiusControl), pal.AccentSoft)
+		}
+		p.textLeft(dc, box(row.Left+px(8), row.Top, row.Right-row.Left-px(16), row.Bottom-row.Top),
+			p.body, pal.Text, label)
+	}
+}
+
 // ---------- 命中与交互 ----------
 
 // sshHostModalClick 处理弹窗内的按钮/分段/眼睛点击。
@@ -640,6 +809,34 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 	if r, ok := m.sshFooterBtns["save"]; ok && inside(r, x, y) {
 		d.sshHostModalSave()
 		return true
+	}
+	if br := d.sshHostGroupPickRect(); br.Right > br.Left && inside(br, x, y) {
+		d.sshHostCommitEdits()
+		m.sshGroupPickerOpen = !m.sshGroupPickerOpen
+		invalidatePopup(m.hwnd, nil)
+		return true
+	}
+	if m.sshGroupPickerOpen {
+		for i, r := range m.sshGroupChoices {
+			if i >= len(m.sshGroupChoiceNames) || !inside(r, x, y) {
+				continue
+			}
+			d.sshHostCommitEdits()
+			name := m.sshGroupChoiceNames[i]
+			f := &d.app.ssh.hostForm
+			f.group = name
+			if m.sshGroupEdit != 0 {
+				wapi.SendMessageW(m.sshGroupEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(name))))
+			}
+			m.sshGroupPickerOpen = false
+			invalidatePopup(m.hwnd, nil)
+			return true
+		}
+		if inside(m.sshGroupPickerRect, x, y) {
+			return true
+		}
+		m.sshGroupPickerOpen = false
+		invalidatePopup(m.hwnd, nil)
 	}
 	if br := d.sshHostBrowseRect(); br.Right > br.Left && inside(br, x, y) {
 		d.sshHostBrowseKey()
@@ -665,6 +862,20 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 			return true
 		}
 	}
+	// 运行环境分段
+	if rects, ok := m.connSegRects["sshEnv"]; ok {
+		for i, r := range rects {
+			if !inside(r, x, y) {
+				continue
+			}
+			f := &d.app.ssh.hostForm
+			f.env = envSegmentValue(i)
+			f.envSet = true
+			f.envProd = f.env == envProd
+			invalidatePopup(m.hwnd, nil)
+			return true
+		}
+	}
 	return false
 }
 
@@ -680,6 +891,7 @@ func (d *nativeWindow) sshHostSwitchAuth(mode string) {
 	f.tested = ""
 	m := &d.modal
 	m.sshPwVisible = false
+	m.sshGroupPickerOpen = false
 	common := d.sshHostBuildEdits()
 	d.sshHostRelayoutEdits()
 	if common < len(m.sshEdits) && m.sshEdits[common] != 0 {

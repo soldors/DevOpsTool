@@ -15,11 +15,21 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, header.Left, header.Bottom-1, header.Right-header.Left, pal.Border)
 	bar := box(r.Left+px(14), r.Top+(header.Bottom-header.Top-px(11))/2, px(3), px(11))
 	aaFillRoundRect(dc, p, bar, px(2), pal.Accent)
-	p.textLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(76), header.Bottom-header.Top), p.panelTitle, pal.Text2, "主机浏览器")
 	add := box(r.Right-px(34), bar.Top-px(6), px(24), px(24))
 	refresh := box(add.Left-px(30), add.Top, px(24), px(24))
+	importBtn := box(refresh.Left-px(4)-px(40), add.Top, px(40), px(24))
+	titleRight := add.Left - px(4)
+	if s.sidebar.tab == sshSidebarHosts {
+		titleRight = importBtn.Left - px(6)
+	}
+	p.textLeft(dc, box(bar.Right+px(8), r.Top, max(0, titleRight-(bar.Right+px(8))), header.Bottom-header.Top), p.panelTitle, pal.Text2, "主机浏览器")
 	switch s.sidebar.tab {
 	case sshSidebarHosts:
+		if d.hoverIn(importBtn) {
+			aaFillRoundRect(dc, p, importBtn, px(RadiusControl), pal.Surface3)
+		}
+		p.textCenter(dc, importBtn, p.status, pal.Text2, "导入")
+		d.hits.addFocus(importBtn, act("ssh-config-import", "", 0), "导入 SSH Config…")
 		v4IconButton(d, dc, refresh, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
 		d.hits.addFocus(refresh, act("ssh-host-refresh", "", 0), "刷新主机")
 		v4IconButton(d, dc, add, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
@@ -45,6 +55,52 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 	s := &d.app.ssh
 	p, px := d.painter, d.px
 	needle := lowerTrim(d.sidebarFilterKeyword(sidebarFilterSSH))
+	rowH := px(sshHostRowH)
+	groupH := px(sshGroupRowH)
+	if s.sidebar.tab == sshSidebarHosts {
+		groups := s.sshHostGroups(needle)
+		if blockedRect(view) {
+			return
+		}
+		if len(groups) == 0 {
+			d.paintSSHHostsEmpty(dc, view, needle != "")
+			return
+		}
+		totalH := int32(0)
+		for _, g := range groups {
+			totalH += groupH
+			if !g.Collapsed {
+				totalH += int32(len(g.Hosts)) * rowH
+			}
+		}
+		s.hostScroll = max(0, min(s.hostScroll, int(totalH-(view.Bottom-view.Top))))
+		saved, _, _ := gdiSaveDC.Call(dc)
+		if saved != 0 {
+			gdiIntersectClipRect.Call(dc, uintptr(view.Left), uintptr(view.Top), uintptr(view.Right), uintptr(view.Bottom))
+			defer gdiRestoreDC.Call(dc, saved)
+		}
+		y := view.Top - int32(s.hostScroll)
+		for _, g := range groups {
+			if y+groupH > view.Top && y < view.Bottom {
+				row := box(view.Left, y, view.Right-view.Left, groupH)
+				d.hits.addFocus(intersectRect(row, view), act("ssh-group", g.Name, 0), g.Label)
+				d.paintSSHGroupHeader(dc, row, g, pal)
+			}
+			y += groupH
+			if g.Collapsed {
+				continue
+			}
+			for _, hi := range g.Hosts {
+				if y+rowH > view.Top && y < view.Bottom {
+					row := box(view.Left, y, view.Right-view.Left, rowH-px(2))
+					d.hits.addFocus(intersectRect(row, view), act("ssh-host", s.hosts[hi].id, 0), s.hosts[hi].name)
+					d.paintSSHHostRow(dc, row, view, s.hosts[hi], hi == s.hostSel, pal)
+				}
+				y += rowH
+			}
+		}
+		return
+	}
 	type rowItem struct {
 		id, title, detail, when string
 		hostIndex               int
@@ -73,16 +129,11 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 			}
 		}
 	}
-	rowH := px(sshHostRowH)
 	s.hostScroll = max(0, min(s.hostScroll, len(rows)*int(rowH)-int(view.Bottom-view.Top)))
 	if blockedRect(view) {
 		return
 	}
 	if len(rows) == 0 {
-		if s.sidebar.tab == sshSidebarHosts {
-			d.paintSSHHostsEmpty(dc, view, needle != "")
-			return
-		}
 		if needle != "" {
 			empty = "没有匹配的记录"
 		}
@@ -138,6 +189,19 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 	}
 }
 
+// paintSSHGroupHeader 绘制可折叠分组标题：箭头 + 分组名 + 数量。
+func (d *nativeWindow) paintSSHGroupHeader(dc uintptr, row wapi.RECT, g sshHostGroup, pal v4Palette) {
+	p, px := d.painter, d.px
+	if d.hoverIn(row) {
+		aaFillRoundRect(dc, p, row, px(6), pal.Surface3)
+	}
+	drawChevron(dc, p, row.Left+px(16), (row.Top+row.Bottom)/2, px(4), !g.Collapsed, pal.Text3)
+	p.textLeft(dc, box(row.Left+px(28), row.Top, row.Right-row.Left-px(62), row.Bottom-row.Top),
+		p.bodyStrong, pal.Text2, g.Label)
+	p.textRight(dc, box(row.Right-px(32), row.Top, px(22), row.Bottom-row.Top),
+		p.status, pal.Text3, itoa(len(g.Hosts)))
+}
+
 func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host sshHost, selected bool, pal v4Palette) {
 	p, px := d.painter, d.px
 	fill := pal.Surface
@@ -148,6 +212,10 @@ func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host ssh
 		fill = pal.Surface3
 	}
 	aaFillRoundRect(dc, p, row, px(7), fill)
+	// 环境色条（仅语义主题色）：生产 Danger / 测试 Accent / 开发 Success / 自定义 Muted。
+	if bar := box(row.Left+px(3), row.Top+px(9), px(3), row.Bottom-row.Top-px(18)); bar.Bottom > bar.Top {
+		aaFillRoundRect(dc, p, bar, px(2), envRiskColor(d.painter.col(), host.env))
+	}
 	label, badgeColor := sshHostBadgeText(host), pal.Accent
 	if label == "KEY" {
 		badgeColor = themeSSHKeyBadge

@@ -60,6 +60,9 @@ const (
 // 生产实现为系统文件对话框；测试可替换为固定返回值。
 var sshHostFilePicker func(initialDir string) (string, bool)
 
+// sshConfigFilePicker 是「选择 SSH Config 文件」的可注入入口。
+var sshConfigFilePicker func(initialDir string) (string, bool)
+
 // sshKeyInitialDir 返回默认起始目录：%USERPROFILE%\.ssh（存在时）否则用户目录。
 func sshKeyInitialDir() string {
 	home, err := os.UserHomeDir()
@@ -87,20 +90,40 @@ func pickSSHKeyFile(initialDir string) (string, bool) {
 	if sshHostFilePicker != nil {
 		return sshHostFilePicker(initialDir)
 	}
+	return pickSSHOpenFile(initialDir, "选择私钥文件", sshKeyFilter())
+}
+
+// sshConfigFilter 构造 SSH Config 文件选择器的过滤器串。
+func sshConfigFilter() *uint16 {
+	filter := "SSH 配置文件 (config;*.conf)\x00config;*.conf\x00" +
+		"所有文件 (*.*)\x00*.*\x00\x00"
+	return mustUTF16(filter)
+}
+
+// pickSSHConfigFile 弹出系统文件选择框选择 OpenSSH 客户端配置。
+func pickSSHConfigFile(initialDir string) (string, bool) {
+	if sshConfigFilePicker != nil {
+		return sshConfigFilePicker(initialDir)
+	}
+	return pickSSHOpenFile(initialDir, "选择 SSH Config 文件", sshConfigFilter())
+}
+
+// pickSSHOpenFile 是 SSH 相关文件选择框的共用实现（comdlg32!GetOpenFileNameW）。
+func pickSSHOpenFile(initialDir, title string, filter *uint16) (string, bool) {
 	buf := make([]uint16, 1024)
-	title := mustUTF16("选择私钥文件")
+	titlePtr := mustUTF16(title)
 	var dirPtr *uint16
 	if initialDir != "" {
 		dirPtr = mustUTF16(initialDir)
 	}
 	ofn := openFileNameW{
 		owner:       0,
-		filter:      sshKeyFilter(),
+		filter:      filter,
 		filterIndex: 1,
 		file:        &buf[0],
 		maxFile:     uint32(len(buf)),
 		initialDir:  dirPtr,
-		title:       title,
+		title:       titlePtr,
 		flags:       ofnFileMustExist | ofnPathMustExist | ofnNoChangeDir | ofnHideReadOnly | ofnExplorer,
 	}
 	ofn.structSize = uint32(unsafe.Sizeof(ofn))
