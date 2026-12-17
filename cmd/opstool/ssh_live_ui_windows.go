@@ -23,7 +23,9 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 		_, size := utf8.DecodeRune(buf[end:])
 		end += size
 	}
+	beforeCWD := sess.termCWD
 	sshTermFeedVT(sess, string(buf[:end]))
+	d.onTerminalCWDChanged(sess, beforeCWD)
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
 	if sess.grid == nil && len(sess.lines) > 2000 {
 		trim := len(sess.lines) - 2000
@@ -117,7 +119,10 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 	}
 	sess.sftpEntries = sess.sftpEntries[:0]
 	for _, e := range listing.Entries {
-		sess.sftpEntries = append(sess.sftpEntries, sftpEntry{name: e.Name, isDir: e.IsDir, size: e.Size})
+		sess.sftpEntries = append(sess.sftpEntries, sftpEntry{
+			name: e.Name, isDir: e.IsDir, size: e.Size,
+			mode: uint32(e.Mode) & 0o7777, modTime: e.ModTime,
+		})
 	}
 	if listing.Truncated {
 		d.setToast("目录条目过多，已截断显示")

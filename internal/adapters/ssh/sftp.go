@@ -7,13 +7,13 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
-	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sshcfg"
@@ -21,16 +21,18 @@ import (
 
 // FileEntry 是目录列表项。
 type FileEntry struct {
-	Name    string    `json:"name"`
-	Size    int64     `json:"size"`
-	IsDir   bool      `json:"isDir"`
-	ModTime time.Time `json:"modTime"`
+	Name    string      `json:"name"`
+	Size    int64       `json:"size"`
+	IsDir   bool        `json:"isDir"`
+	Mode    os.FileMode `json:"mode"`
+	ModTime time.Time   `json:"modTime"`
 }
 
 // SFTPClient 是一条 SFTP 会话（基于独立 SSH 连接）。
 type SFTPClient struct {
-	conn   *gossh.Client
+	conn   *Conn
 	client *sftp.Client
+	audit  SFTPAuditHook
 }
 
 // OpenSFTP 建立连接并打开 SFTP 子系统。
@@ -39,7 +41,7 @@ func (c *Client) OpenSFTP(ctx context.Context, t core.Target, s core.Secrets) (*
 	if err != nil {
 		return nil, err
 	}
-	client, err := sftp.NewClient(conn)
+	client, err := sftp.NewClient(conn.Client)
 	if err != nil {
 		conn.Close()
 		return nil, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err)
@@ -59,10 +61,101 @@ func (sc *SFTPClient) ListDir(path string) ([]FileEntry, error) {
 			Name:    info.Name(),
 			Size:    info.Size(),
 			IsDir:   info.IsDir(),
+			Mode:    info.Mode(),
 			ModTime: info.ModTime(),
 		})
 	}
 	return out, nil
+}
+
+// UploadFile 把本地文件写入远端路径：先落同目录临时文件，再原子替换目标。
+// 目标已存在时由调用方负责覆盖确认；内容传输期间尊重 ctx 取消。
+func (sc *SFTPClient) UploadFile(ctx context.Context, localPath, remotePath string, mode os.FileMode) error {
+	if err := ctx.Err(); err != nil {
+		return core.NewError(core.ErrCanceled, "sftp.upload", "操作已取消", err)
+	}
+	if dangerousRemotePath(remotePath) {
+		err := core.NewError(core.ErrInvalid, "sftp.upload", "上传路径无效", nil)
+		sc.auditOp("upload", remotePath, err)
+		return err
+	}
+	local, err := os.Open(localPath)
+	if err != nil {
+		sc.auditOp("upload", remotePath, err)
+		return err
+	}
+	defer local.Close()
+	if mode == 0 {
+		if info, statErr := local.Stat(); statErr == nil {
+			mode = info.Mode().Perm()
+		}
+	}
+	tmp := path.Join(path.Dir(remotePath),
+		".opstool-upload-"+strings.TrimPrefix(core.NewID("tmp"), "tmp-")+".tmp")
+	out, err := sc.client.Create(tmp)
+	if err != nil {
+		err = classifySFTP("sftp.upload", err, nil)
+		sc.auditOp("upload", remotePath, err)
+		return err
+	}
+	cleanup := func() { _ = sc.client.Remove(tmp) }
+	buf := make([]byte, 64*1024)
+	for {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			out.Close()
+			cleanup()
+			err := core.NewError(core.ErrCanceled, "sftp.upload", "操作已取消", ctxErr)
+			sc.auditOp("upload", remotePath, err)
+			return err
+		}
+		n, readErr := local.Read(buf)
+		if n > 0 {
+			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
+				out.Close()
+				cleanup()
+				err := classifySFTP("sftp.upload", writeErr, nil)
+				sc.auditOp("upload", remotePath, err)
+				return err
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			out.Close()
+			cleanup()
+			err := classifySFTP("sftp.upload", readErr, nil)
+			sc.auditOp("upload", remotePath, err)
+			return err
+		}
+	}
+	if err := out.Close(); err != nil {
+		cleanup()
+		err = classifySFTP("sftp.upload", err, nil)
+		sc.auditOp("upload", remotePath, err)
+		return err
+	}
+	if mode != 0 {
+		if err := sc.client.Chmod(tmp, mode.Perm()); err != nil {
+			cleanup()
+			err = classifySFTP("sftp.upload", err, nil)
+			sc.auditOp("upload", remotePath, err)
+			return err
+		}
+	}
+	if err := sc.client.PosixRename(tmp, remotePath); err != nil {
+		if rerr := sc.client.Remove(remotePath); rerr == nil {
+			err = sc.client.Rename(tmp, remotePath)
+		}
+		if err != nil {
+			cleanup()
+			err = classifySFTP("sftp.upload", err, nil)
+			sc.auditOp("upload", remotePath, err)
+			return err
+		}
+	}
+	sc.auditOp("upload", remotePath, nil)
+	return nil
 }
 
 // Close 释放 SFTP 会话与底层连接。
@@ -73,6 +166,18 @@ func (sc *SFTPClient) Close() {
 	if sc.conn != nil {
 		sc.conn.Close()
 	}
+}
+
+// StatFile 返回远端路径的修改时间与权限，供编辑器写回后刷新冲突基线。
+func (sc *SFTPClient) StatFile(ctx context.Context, p string) (time.Time, os.FileMode, error) {
+	if err := ctx.Err(); err != nil {
+		return time.Time{}, 0, core.NewError(core.ErrCanceled, "sftp.stat", "操作已取消", err)
+	}
+	info, err := sc.client.Stat(p)
+	if err != nil {
+		return time.Time{}, 0, classifySFTP("sftp.stat", err, nil)
+	}
+	return info.ModTime(), info.Mode(), nil
 }
 
 // TransferProgress 是下载进行中事件的载荷。
@@ -505,7 +610,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	defer conn.Close()
 	stopCancel := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stopCancel()
-	sftpClient, err := sftp.NewClient(conn)
+	sftpClient, err := sftp.NewClient(conn.Client)
 	if err != nil {
 		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err), meta)
 	}

@@ -136,6 +136,7 @@ type nativeWindow struct {
 	ctCopySourceTable  string
 	ctEditBody         bool
 	sshPreferenceFont  uintptr
+	sftpEditor         *sftpEditorWindow
 	thread             uint32
 	instance           uintptr
 	painter            nativePainter
@@ -1233,6 +1234,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 		if d.openSSHHostContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
+			return 0
+		}
+		if d.openSFTPContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
 			return 0
 		}
 		if d.onGridCellRightClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {

@@ -39,6 +39,7 @@ type sshLive struct {
 	sessions *ssh.Manager
 	browse   *ssh.BrowseManager
 	transfer *ssh.TransferManager
+	tunnels  *ssh.TunnelManager
 	creds    core.CredentialResolver
 	audit    *audit.Service
 	d        *nativeWindow
@@ -75,6 +76,19 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 		browseToUI: map[core.BrowseID]browseOwner{},
 		taskHosts:  map[string]sshHost{},
 	}
+	b.tunnels = ssh.NewTunnelManager(trust, disp, b.dialTunnelHost, filepath.Join(dir, "ssh_tunnels.json"))
+	core.RegisterSSHTunnelResolver(b.tunnels)
+	// 持久化隧道在启动时自动拉起（失败保留 error 状态，不阻塞 SSH 主流程）。
+	for _, st := range b.tunnels.Status() {
+		if st.Spec.AutoStart {
+			spec := st.Spec
+			b.wg.Add(1)
+			go func() {
+				defer b.wg.Done()
+				_ = b.tunnels.Start(b.ctx, spec.ID)
+			}()
+		}
+	}
 	// G-TC-M1：持久下载任务存储（应用数据目录下 sftp-downloads）。
 	// 初始化失败（含单写者冲突）不拖垮 SSH 终端与目录浏览——legacy
 	// DownloadOpts 直发保留；持久下载入口经 taskCenterErr 明确阻止。
@@ -110,6 +124,10 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 
 func (b *sshLive) close() {
 	b.cancel()
+	core.UnregisterSSHTunnelResolver(b.tunnels)
+	if b.tunnels != nil {
+		_ = b.tunnels.Close()
+	}
 	b.wg.Wait()
 	b.sessions.Close()
 	b.browse.Close()
@@ -226,7 +244,13 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 	go func() {
 		defer b.wg.Done()
 		defer cancel()
-		secrets, rerr := resolver.Resolve(ctx, core.CredentialRef(host.credRef))
+		var secrets core.Secrets
+		var rerr error
+		if host.authKind == sshAuthAgent {
+			secrets = core.Secrets{"username": host.user, "authMode": "agent"}
+		} else {
+			secrets, rerr = resolver.Resolve(ctx, core.CredentialRef(host.credRef))
+		}
 		if rerr != nil {
 			b.d.postToUI(func() {
 				cur := b.d.sshSessionByID(uiID)
@@ -239,6 +263,20 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			})
 			return
 		}
+		opts, oerr := b.hostDialOptions(ctx, host)
+		if oerr != nil {
+			b.d.postToUI(func() {
+				cur := b.d.sshSessionByID(uiID)
+				if cur == nil || cur.gen != gen {
+					return
+				}
+				cur.status = sshFailed
+				cur.lines = append(cur.lines, sshLine{"跳板机配置错误：" + sshErrText(oerr), "danger"})
+				b.d.invalidateSSHOutput()
+			})
+			return
+		}
+		ctx = ssh.WithDialOptions(ctx, opts)
 		id, session, serr := b.sessions.Start(ctx, target, secrets, size,
 			func(_ core.SSHID, data []byte) {
 				b.d.postToUI(func() { b.d.onLiveSSHOutput(uiID, gen, data) })
@@ -587,15 +625,16 @@ func sshErrText(err error) string {
 
 // sshHostRecord 是真实主机持久化记录（不含秘密，只存凭据引用）。
 type sshHostRecord struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Host     string `json:"host"`
-	Port     string `json:"port"`
-	User     string `json:"user"`
-	CredRef  string `json:"credRef"`
-	AuthKind string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
-	KeyPath  string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
-	Env      string `json:"env"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Host       string `json:"host"`
+	Port       string `json:"port"`
+	User       string `json:"user"`
+	CredRef    string `json:"credRef"`
+	AuthKind   string `json:"authKind,omitempty"`   // password / key / agent（旧档缺省按 password）
+	KeyPath    string `json:"keyPath,omitempty"`    // 私钥路径（非秘密；口令在凭据存储）
+	JumpHostID string `json:"jumpHostId,omitempty"` // 可选跳板机主机 ID（旧档缺省为空）
+	Env        string `json:"env"`
 }
 
 // loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
@@ -625,7 +664,7 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		}
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
-			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env), live: true,
+			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, jumpHostID: r.JumpHostID, env: parseEnv(r.Env), live: true,
 		})
 	}
 }
@@ -687,7 +726,7 @@ func (d *nativeWindow) persistLiveSSHHosts() error {
 		if h.env == envProd {
 			envKey = "prod"
 		}
-		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath, Env: envKey})
+		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath, JumpHostID: h.jumpHostID, Env: envKey})
 	}
 	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
 }

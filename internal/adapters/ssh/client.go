@@ -128,67 +128,40 @@ func (c *Client) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.
 	}, nil
 }
 
-func (c *Client) dialWithAuth(ctx context.Context, t core.Target, s core.Secrets) (*gossh.Client, string, error) {
-	user := s["username"]
-	if user == "" {
-		user = t.ConnectUser
+func (c *Client) dialWithAuth(ctx context.Context, t core.Target, s core.Secrets) (*Conn, string, error) {
+	conn, version, err := c.dialChain(ctx, t, s, dialOptionsFromContext(ctx))
+	if err == nil {
+		return conn, version, nil
 	}
-	if user == "" {
-		return nil, "", core.NewError(core.ErrInvalid, "ssh.auth", "缺少 SSH 用户名", nil)
+	var pe *HostKeyPromptError
+	if errors.As(err, &pe) {
+		return nil, "", pe
 	}
-	// 统一认证构造：「测试连接」与真实终端会话共用（私钥 / 密码）。
-	methods, aerr := authMethodsFromSecrets(s)
-	if aerr != nil {
-		return nil, "", aerr
+	var ce *core.Error
+	if errors.As(err, &ce) {
+		ce.Message = core.Scrub(ce.Message, s)
+		return nil, "", ce
 	}
-	usesKey := AuthUsesKey(s)
-	callback := func(hostname string, remote net.Addr, key gossh.PublicKey) error {
-		fp := fingerprintOf(key)
-		if c.Trust != nil {
-			state := c.Trust.Verify(t.Host, t.Port, fp.Algorithm, fp.Fingerprint)
-			if state == sshcfg.TrustConfirmed {
-				return nil
-			}
-			return core.NewError(core.ErrHostKey, "ssh.handshake",
-				"主机指纹未确认或已变化，连接被拒绝", nil)
+	msg := err.Error()
+	switch {
+	case containsAny(msg, []string{"unable to authenticate", "auth failed", "permission denied"}):
+		hint := "SSH 认证失败，请检查用户名与密码"
+		if AuthUsesKey(s) {
+			hint = "SSH 认证失败，请检查用户名与私钥（及私钥口令）"
+		} else if AuthUsesAgent(s) {
+			hint = "SSH Agent 认证失败，请确认已加载正确密钥"
 		}
-		return core.NewError(core.ErrHostKey, "ssh.handshake", "未配置主机信任", nil)
-	}
-	config := &gossh.ClientConfig{
-		User:            user,
-		Auth:            methods,
-		HostKeyCallback: callback,
-		Timeout:         10 * time.Second,
-	}
-	addr := net.JoinHostPort(t.Host, fmt.Sprintf("%d", portOrDefault(t.Port)))
-	conn, err := dialContext(ctx, addr, config)
-	if err != nil {
-		var ce *core.Error
-		if errors.As(err, &ce) {
-			ce.Message = core.Scrub(ce.Message, s) // 回调错误（如 host-key）保留分类并脱敏
-			return nil, "", ce
+		return nil, "", core.NewError(core.ErrAuth, "ssh.auth", hint, core.ScrubError(err, s))
+	case containsAny(msg, []string{"no supported methods remain", "no auth"}):
+		hint := "服务器不接受密码认证"
+		if AuthUsesKey(s) {
+			hint = "服务器不接受公钥认证"
 		}
-		msg := err.Error()
-		switch {
-		case containsAny(msg, []string{"unable to authenticate", "auth failed", "permission denied"}):
-			// G36：认证失败使用固定文案，不含服务器原始错误与用户名组合。
-			hint := "SSH 认证失败，请检查用户名与密码"
-			if usesKey {
-				hint = "SSH 认证失败，请检查用户名与私钥（及私钥口令）"
-			}
-			return nil, "", core.NewError(core.ErrAuth, "ssh.auth", hint, core.ScrubError(err, s))
-		case containsAny(msg, []string{"no supported methods remain", "no auth"}):
-			hint := "服务器不接受密码认证"
-			if usesKey {
-				hint = "服务器不接受公钥认证"
-			}
-			return nil, "", core.NewError(core.ErrAuth, "ssh.auth", hint, core.ScrubError(err, s))
-		}
-		ce2 := classifyDial(err)
-		ce2.Message = core.Scrub(ce2.Message, s) // 其余错误一律脱敏（用户名/密码组合串）
-		return nil, "", ce2
+		return nil, "", core.NewError(core.ErrAuth, "ssh.auth", hint, core.ScrubError(err, s))
 	}
-	return conn, string(conn.ServerVersion()), nil
+	ce2 := classifyDial(err)
+	ce2.Message = core.Scrub(ce2.Message, s)
+	return nil, "", ce2
 }
 
 // dialContext 分两段实现 ctx 取消（G35）：

@@ -443,6 +443,16 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.MaxRows = atoiSmall(value, 5000)
 	case "readonly":
 		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
+	case "termtheme":
+		s.working.SSHTermTheme = value
+	case "termfont":
+		s.working.SSHTermFont = value
+	case "termsize":
+		s.working.SSHTermFontSize = atoiSmall(value, 13)
+	case "cursor":
+		s.working.SSHCursorStyle = value
+	case "scrollback":
+		s.working.SSHScrollbackLines = atoiSmall(value, 10000)
 	default:
 		return
 	}
@@ -465,6 +475,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.AllowMultipleInstances = !s.working.AllowMultipleInstances
 	case "sshreconnect":
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
+	case "sshhighlight":
+		s.working.SSHKeywordHighlight = !s.working.SSHKeywordHighlight
 	default:
 		return
 	}
@@ -705,6 +717,8 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
+		s.SSHTermTheme, s.SSHTermFont, s.SSHTermFontSize = def.SSHTermTheme, def.SSHTermFont, def.SSHTermFontSize
+		s.SSHCursorStyle, s.SSHScrollbackLines, s.SSHKeywordHighlight = def.SSHCursorStyle, def.SSHScrollbackLines, def.SSHKeywordHighlight
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

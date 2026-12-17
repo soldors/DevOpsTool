@@ -26,6 +26,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/credentials"
 )
@@ -35,13 +36,17 @@ import (
 const (
 	sshAuthPassword = "password"
 	sshAuthKey      = "key"
+	sshAuthAgent    = "agent"
 )
 
 // sshHostModalRows 返回当前认证方式下的渲染行键（顺序即视觉顺序）。
 func sshHostModalRows(f *sshHostForm) []string {
-	rows := []string{"auth", "name", "host", "port", "user"}
+	rows := []string{"auth", "jump", "name", "host", "port", "user"}
 	if f != nil && f.authMode == sshAuthKey {
 		return append(rows, "keyPath", "keyPass")
+	}
+	if f != nil && f.authMode == sshAuthAgent {
+		return rows
 	}
 	return append(rows, "password")
 }
@@ -74,6 +79,8 @@ func sshHostRowLabel(key string) string {
 		return "私钥路径"
 	case "keyPass":
 		return "私钥口令"
+	case "jump":
+		return "跳板机（可选）"
 	}
 	return ""
 }
@@ -231,6 +238,8 @@ func sshHostFieldValue(f *sshHostForm, key string) string {
 		return f.keyPath
 	case "keyPass":
 		return f.keyPass
+	case "jump":
+		return f.jumpHostID
 	}
 	return ""
 }
@@ -252,6 +261,8 @@ func sshHostSetFieldValue(f *sshHostForm, key, v string) {
 		f.keyPath = v
 	case "keyPass":
 		f.keyPass = v
+	case "jump":
+		f.jumpHostID = v
 	}
 }
 
@@ -550,8 +561,14 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 			sel := 0
 			if f.authMode == sshAuthKey {
 				sel = 1
+			} else if f.authMode == sshAuthAgent {
+				sel = 2
 			}
-			d.paintConnSegmented(dc, "sshAuth", l.segRects[key], []string{"密码", "私钥"}, sel, pal)
+			d.paintConnSegmented(dc, "sshAuth", l.segRects[key], []string{"密码", "私钥", "SSH Agent"}, sel, pal)
+		}
+		if key == "jump" {
+			shell := d.sshHostFieldShell(key)
+			d.drawAPIGhostButton(dc, shell, d.sshJumpLabel(), apiGhostButtonStyle{hover: d.hoverIn(shell)})
 		}
 		if key == "keyPath" {
 			// 私钥路径右侧「浏览…」：调 comdlg32 原生文件选择框。
@@ -629,6 +646,11 @@ func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32)
 // sshHostModalClick 处理弹窗内的按钮/分段/眼睛点击。
 func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 	m := &d.modal
+	if shell := d.sshHostFieldShell("jump"); shell.Right > shell.Left && inside(shell, x, y) {
+		d.sshHostCommitEdits()
+		d.openSSHJumpMenu()
+		return true
+	}
 	if r, ok := m.sshFooterBtns["test"]; ok && inside(r, x, y) {
 		d.sshHostModalTest()
 		return true
@@ -660,6 +682,8 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 			want := sshAuthPassword
 			if i == 1 {
 				want = sshAuthKey
+			} else if i == 2 {
+				want = sshAuthAgent
 			}
 			d.sshHostSwitchAuth(want)
 			return true
@@ -717,9 +741,24 @@ func (d *nativeWindow) sshHostModalTest() {
 	// 编辑态留空则沿用已存凭据：测试连接与保存使用同一套有效凭据。
 	secrets, _ := d.sshHostEffectiveSecrets()
 	user := strings.TrimSpace(f.user)
+	jumpHostID := strings.TrimSpace(f.jumpHostID)
 	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 8*time.Second)
 	go func() {
 		defer cancel()
+		// 跳板链测试：Ping 会逐跳校验指纹/认证；不跳过任何 Trust.Verify。
+		if jumpHostID != "" {
+			opts, oerr := d.sshLive.hostDialOptions(ctx, sshHost{id: "ssh-form", jumpHostID: jumpHostID})
+			if oerr != nil {
+				d.postToUI(func() {
+					if d.modal.kind == modalSSHHost && d.modal.hwnd == dialog && d.app.ssh.hostForm.authMode == authMode {
+						d.app.ssh.hostForm.tested = "跳板机配置错误：" + sshErrText(oerr)
+						d.invalidateSSHHostModal()
+					}
+				})
+				return
+			}
+			ctx = ssh.WithDialOptions(ctx, opts)
+		}
 		_, _, err := client.InspectHostKey(ctx, host, port)
 		msg := "服务可达"
 		if err != nil && !core.IsKind(err, core.ErrHostKey) {
@@ -793,6 +832,9 @@ func (d *nativeWindow) sshHostModalSave() {
 			}
 			f.credRef = string(ref)
 		}
+	} else if f.authMode == sshAuthAgent {
+		// Agent 模式不保存密码/私钥口令；连接时从本机 OpenSSH Agent 取密钥。
+		f.credRef = ""
 	} else {
 		pass := effective["password"]
 		if strings.TrimSpace(pass) == "" {

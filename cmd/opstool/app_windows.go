@@ -835,16 +835,17 @@ type sshLine struct {
 
 // sshHost 是主机清单项（D39/D40）。
 type sshHost struct {
-	id       string
-	name     string
-	host     string
-	port     string
-	user     string
-	credRef  string
-	authKind string // sshAuthPassword / sshAuthKey
-	keyPath  string // 私钥认证的本地路径（非秘密；口令在凭据存储）
-	env      environment
-	live     bool // -live 真实主机（需信任/门禁）
+	id         string
+	name       string
+	host       string
+	port       string
+	user       string
+	credRef    string
+	authKind   string // sshAuthPassword / sshAuthKey / sshAuthAgent
+	keyPath    string // 私钥认证的本地路径（非秘密；口令在凭据存储）
+	jumpHostID string // 可选跳板机主机 ID（为空=直连）
+	env        environment
+	live       bool // -live 真实主机（需信任/门禁）
 }
 
 // sshSession 是一个独立终端会话（D39/D42）。
@@ -860,30 +861,38 @@ type sshSession struct {
 	sshID      string // 后端 SSHID（-live）
 	cols, rows int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen       bool
-	sftpPath       string
-	sftpEntries    []sftpEntry
-	sftpTrans      *sftpTransfer
-	sftpGen        int
-	sftpCancel     context.CancelFunc
-	connectCancel  context.CancelFunc
-	terminalTail   []byte
-	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
-	curRow, curCol int           // 终端光标（行/列，网格镜像）
+	sftpOpen        bool
+	sftpPath        string
+	sftpEntries     []sftpEntry
+	sftpTrans       *sftpTransfer
+	sftpGen         int
+	sftpCancel      context.CancelFunc
+	connectCancel   context.CancelFunc
+	terminalTail    []byte
+	termParser      sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	termCWD         string        // OSC 7 报告的远端当前目录
+	sftpFollow      bool          // SFTP 跟随终端目录（默认开启）
+	sftpShowHidden  bool          // SFTP 抽屉显示隐藏文件
+	sftpPathEditing bool          // 正在编辑路径（改名/新建/权限弹窗）时暂停跟随
+	sftpManual      bool          // 手动浏览后暂停跟随，直到终端再次报告目录变化
+	sftpFollowSeq   int           // 跟随防抖代次：旧计时器回调据此丢弃
+	sftpFollowTimer *time.Timer   // 跟随终端目录的防抖计时器
+	curRow, curCol  int           // 终端光标（行/列，网格镜像）
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
 	altGrid        *termGrid // 备用屏网格（非 nil 表示处于备用屏）
 	sgr            termSGR   // 当前 SGR 状态
 	historyStart   int
-	scrollback     []string // 主屏滚动历史（文本）
-	scrollBack     int      // 历史回看偏移
-	cursorVisible  bool     // ?25h/l（远端 ESC[?25h/l）
-	cursorOn       bool     // 自绘光标闪烁相位（本地）
-	mouseClick     bool     // ?1000h/l
-	mouseDrag      bool     // ?1002h/l
-	mouseSGR       bool     // ?1006h/l
-	mouseReporting bool     // 正在向远端上报鼠标（拖动中）
+	scrollback     []termHistoryLine // 主屏滚动历史（保留 ANSI 单元格样式）
+	scrollbackMax  int               // 环形缓冲上限（0=默认）
+	scrollBack     int               // 历史回看偏移
+	cursorVisible  bool              // ?25h/l（远端 ESC[?25h/l）
+	cursorOn       bool              // 自绘光标闪烁相位（本地）
+	mouseClick     bool              // ?1000h/l
+	mouseDrag      bool              // ?1002h/l
+	mouseSGR       bool              // ?1006h/l
+	mouseReporting bool              // 正在向远端上报鼠标（拖动中）
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc
@@ -974,7 +983,7 @@ type sshState struct {
 // sshHostForm 是主机表单（D40）。
 type sshHostForm struct {
 	open          bool
-	authMode      string // "password"（默认）| "key"
+	authMode      string // "password"（默认）| "key" | "agent"
 	name          string
 	host          string
 	port          string
@@ -985,6 +994,7 @@ type sshHostForm struct {
 	editingHostID string // 非空：编辑已有主机（而非新建）
 	origAuthMode  string // 打开编辑窗时的认证方式（判定是否沿用已存凭据）
 	origKeyPath   string // 打开编辑窗时的私钥路径（换了则不沿用旧口令）
+	jumpHostID    string // 可选跳板机（其他已保存 SSH 主机 ID）
 	credRef       string // 由密码/私钥字段派生，不再让用户手填
 	envProd       bool   // 仅兼容旧配置持久化，UI 不再展示
 	editing       string // 兼容旧输入路由
@@ -995,9 +1005,11 @@ type sshHostForm struct {
 // backward-compat accessors used by legacy paint paths.
 
 type sftpEntry struct {
-	name  string
-	isDir bool
-	size  int64
+	name    string
+	isDir   bool
+	size    int64
+	mode    uint32 // 权限位（0644 等）
+	modTime time.Time
 }
 
 type sftpTransfer struct {
@@ -1039,7 +1051,7 @@ func newMockSSHSession(id int, hostID string) *sshSession {
 			{"已通过 bastion-staging 连接 worker-staging-01。", "muted"},
 			{"输入 help 查看可用命令。", "muted"},
 		},
-		sftpPath: "/home/ops",
+		sftpPath: "/home/ops", sftpFollow: true,
 		sftpEntries: []sftpEntry{
 			{name: "logs", isDir: true},
 			{name: "deploy", isDir: true},

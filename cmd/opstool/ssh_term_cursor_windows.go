@@ -37,10 +37,27 @@ func (d *nativeWindow) sshCursorVisibleNow() bool {
 	return d.app.ssh.cursorOn
 }
 
-// paintTermCursor 只在当前单元格左缘画一条竖线。
+// paintTermCursor 按设置绘制块状/竖线/下划线光标；失焦但已连接时画空心框。
 func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, color uint32) {
-	rect.Right = min(rect.Right, rect.Left+max(1, d.px(2)))
-	if rect.Right > rect.Left && rect.Bottom > rect.Top {
+	if rect.Right <= rect.Left || rect.Bottom <= rect.Top {
+		return
+	}
+	style := d.app.settings.SSHCursorStyle
+	focused := d.sshTermFocused()
+	if !focused {
+		d.painter.stroke(dc, rect.Left+1, rect.Top+1, rect.Right-1, rect.Bottom-1, color)
+		return
+	}
+	switch style {
+	case "bar":
+		r := rect
+		r.Right = min(r.Right, r.Left+max(1, d.px(2)))
+		d.painter.fillRect(dc, r, color)
+	case "underline":
+		r := rect
+		r.Top = max(r.Top, r.Bottom-max(1, d.px(2)))
+		d.painter.fillRect(dc, r, color)
+	default:
 		d.painter.fillRect(dc, rect, color)
 	}
 }

@@ -721,13 +721,46 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 
 func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、下载目录与主机指纹安全", pal)
+	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、终端配色/字体/光标、回滚上限与下载目录", pal)
 	w := content.Right - content.Left
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", d.settingsDlg.working.SSHAutoReconnect, pal)
+	working := d.settingsDlg.working
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", working.SSHAutoReconnect, pal)
+	y += px(40)
+	d.settingsLabel(dc, content.Left, y, w, "终端配色（跟随应用或独立深色画布）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termtheme",
+		[]settingsOption{{"跟随", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo", "tokyo-night"}, {"Solarized", "solarized-dark"}, {"浅色", "light-classic"}},
+		working.SSHTermTheme, pal)
+	y += px(58)
+	d.settingsLabel(dc, content.Left, y, w, "终端字体（空=跟随编辑器字体）", pal)
+	fontOpts := []settingsOption{{"跟随编辑器", ""}}
+	for _, f := range editorFontCandidates(working.SSHTermFont) {
+		if len(fontOpts) >= 5 {
+			break
+		}
+		fontOpts = append(fontOpts, settingsOption{f, f})
+	}
+	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termfont", fontOpts, working.SSHTermFont, pal)
+	y += px(56)
+	d.settingsLabel(dc, content.Left, y, w, "终端字号（11–20）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termsize",
+		[]settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}},
+		itoaSmall(working.SSHTermFontSize), pal)
+	y += px(56)
+	d.settingsLabel(dc, content.Left, y, w, "光标样式", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "cursor",
+		[]settingsOption{{"块状", "block"}, {"竖线", "bar"}, {"下划线", "underline"}},
+		working.SSHCursorStyle, pal)
+	y += px(56)
+	d.settingsLabel(dc, content.Left, y, w, "回滚历史行数（保留 ANSI 颜色）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "scrollback",
+		[]settingsOption{{"5,000", "5000"}, {"10,000", "10000"}, {"20,000", "20000"}, {"50,000", "50000"}},
+		itoaSmall(working.SSHScrollbackLines), pal)
+	y += px(56)
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshhighlight", "运维关键词高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight, pal)
 	y += px(42)
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
-	y += px(82)
+	y += px(78)
 	aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")

@@ -393,3 +393,4 @@ func (d *nativeWindow) paintHostKeyPromptForTest() {
 		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
 	d.paintHostKeyModal(0, box(0, 0, d.modal.width, d.modal.height))
 }
+

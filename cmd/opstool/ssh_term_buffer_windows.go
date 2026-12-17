@@ -13,6 +13,14 @@ import (
 
 // sshTermFeedVT 把远端输出按原始顺序写入终端。
 func sshTermFeedVT(sess *sshSession, output string) {
+	if sess == nil {
+		return
+	}
+	sess.termParser.onOSC = func(payload string) {
+		if p := parseOSC7Path(payload); p != "" {
+			sess.termCWD = p
+		}
+	}
 	sess.termParser.feedVT(output, func(text string) {
 		sshTermFeed(sess, text)
 	}, func(params string, final byte) {

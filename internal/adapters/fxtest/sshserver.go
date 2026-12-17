@@ -13,6 +13,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -20,6 +21,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/pkg/sftp"
 
@@ -133,8 +135,67 @@ func (s *SSHServer) handleConn(conn net.Conn) {
 			go s.handleSession(newChan)
 			continue
 		}
+		if newChan.ChannelType() == "direct-tcpip" {
+			go s.handleDirectTCPIP(newChan)
+			continue
+		}
 		newChan.Reject(gossh.UnknownChannelType, "unsupported")
 	}
+}
+
+// SetKeyboardInteractive 启用 keyboard-interactive 认证（必须在连接前调用）。
+// 服务端按给定问题/回显标记发起挑战，接受任意应答（测试自动密码回落/UI 回调）。
+func (s *SSHServer) SetKeyboardInteractive(questions []string, echos []bool) {
+	s.config.KeyboardInteractiveCallback = func(conn gossh.ConnMetadata, client gossh.KeyboardInteractiveChallenge) (*gossh.Permissions, error) {
+		if _, err := client(conn.User(), "", questions, echos); err != nil {
+			return nil, err
+		}
+		return &gossh.Permissions{}, nil
+	}
+}
+
+// handleDirectTCPIP 支持 ProxyJump/端口转发的 direct-tcpip 通道。
+func (s *SSHServer) handleDirectTCPIP(newChan gossh.NewChannel) {
+	payload := newChan.ExtraData()
+	readString := func() string {
+		if len(payload) < 4 {
+			return ""
+		}
+		n := int(binary.BigEndian.Uint32(payload[:4]))
+		payload = payload[4:]
+		if n < 0 || n > len(payload) {
+			return ""
+		}
+		v := string(payload[:n])
+		payload = payload[n:]
+		return v
+	}
+	host := readString()
+	if len(payload) < 4 {
+		newChan.Reject(gossh.ConnectionFailed, "bad payload")
+		return
+	}
+	port := int(binary.BigEndian.Uint32(payload[:4]))
+	payload = payload[4:]
+	_ = readString()
+	if len(payload) < 4 {
+		newChan.Reject(gossh.ConnectionFailed, "bad payload")
+		return
+	}
+	_ = binary.BigEndian.Uint32(payload[:4])
+	remote, err := net.DialTimeout("tcp", net.JoinHostPort(host, fmt.Sprintf("%d", port)), 5*time.Second)
+	if err != nil {
+		newChan.Reject(gossh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, reqs, err := newChan.Accept()
+	if err != nil {
+		remote.Close()
+		return
+	}
+	go gossh.DiscardRequests(reqs)
+	go func() { _, _ = io.Copy(ch, remote); ch.Close(); remote.Close() }()
+	go func() { _, _ = io.Copy(remote, ch); remote.Close(); ch.Close() }()
 }
 
 // discardRequests 消费全局请求（keepalive 等），并确认心跳。

@@ -502,6 +502,13 @@ func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 func (d *nativeWindow) closeModal() {
 	if d.modal.hwnd != 0 {
 		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
+		if d.app != nil {
+			for _, s := range d.app.ssh.sessions {
+				if s != nil {
+					s.sftpPathEditing = false
+				}
+			}
+		}
 		if d.modal.kind == modalConn {
 			d.connDestroyModalEdits()
 			d.releaseConnEditBrush()

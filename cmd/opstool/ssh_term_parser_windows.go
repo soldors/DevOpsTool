@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"net/url"
+	"strings"
+)
 
 // ssh_term_parser_windows.go · 终端输出 VT100/ANSI 流式解析。
 //
@@ -30,6 +33,11 @@ type sshTermParser struct {
 	state    sshTermState
 	params   [128]byte
 	paramLen int // -1 表示参数过长，此时丢弃整个 CSI。
+	// OSC 缓存：最多 512 字节，超长丢弃整条，避免恶意远端造成内存膨胀。
+	osc     [512]byte
+	oscLen  int
+	oscDrop bool
+	onOSC   func(payload string)
 }
 
 // feed 提取仅供显示的文本，保持旧调用方的过滤规则。
@@ -72,6 +80,8 @@ func (p *sshTermParser) feedVT(s string, onText func(string), onCSI func(params 
 				p.paramLen = 0
 				p.state = termCSI
 			case ']':
+				p.oscLen = 0
+				p.oscDrop = false
 				p.state = termOSC
 			case 'P', '^', '_':
 				p.state = termDCS
@@ -105,16 +115,21 @@ func (p *sshTermParser) feedVT(s string, onText func(string), onCSI func(params 
 		case termOSC:
 			switch r {
 			case '\x07': // BEL 终结
+				p.finishOSC()
 				p.state = termGround
 			case '\x1b':
 				p.state = termOSCEsc
+			default:
+				p.appendOSC(r)
 			}
 		case termOSCEsc:
 			if r == '\\' { // ST（ESC \）
+				p.finishOSC()
 				p.state = termGround
 			} else if r == '\x1b' {
 				p.state = termOSCEsc
 			} else {
+				p.appendOSC(r)
 				p.state = termOSC
 			}
 		case termDCS:
@@ -130,6 +145,55 @@ func (p *sshTermParser) feedVT(s string, onText func(string), onCSI func(params 
 		}
 	}
 	flush()
+}
+
+func (p *sshTermParser) appendOSC(r rune) {
+	if p.oscDrop {
+		return
+	}
+	if r < 0x20 || r > 0x7e {
+		p.oscDrop = true
+		return
+	}
+	if p.oscLen >= len(p.osc) {
+		p.oscDrop = true
+		return
+	}
+	p.osc[p.oscLen] = byte(r)
+	p.oscLen++
+}
+
+func (p *sshTermParser) finishOSC() {
+	if !p.oscDrop && p.oscLen > 0 && p.onOSC != nil {
+		p.onOSC(string(p.osc[:p.oscLen]))
+	}
+	p.oscLen = 0
+	p.oscDrop = false
+}
+
+// parseOSC7Path 解析标准 OSC 7（7;file://<hostname><percent-encoded-path>），
+// 返回解码后的远端绝对路径；非 OSC 7 或格式非法返回空串。
+func parseOSC7Path(payload string) string {
+	if !strings.HasPrefix(payload, "7;") {
+		return ""
+	}
+	raw := strings.TrimPrefix(payload, "7;")
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "file") {
+		return ""
+	}
+	path := u.EscapedPath()
+	if path == "" {
+		return ""
+	}
+	decoded, err := url.PathUnescape(path)
+	if err != nil {
+		return ""
+	}
+	if !strings.HasPrefix(decoded, "/") {
+		return ""
+	}
+	return decoded
 }
 
 // sanitizeTerminalOutput 无状态便捷入口（用于一次性字符串；跨包请用 sshTermParser）。

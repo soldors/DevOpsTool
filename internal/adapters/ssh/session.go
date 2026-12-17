@@ -23,7 +23,7 @@ type WindowSize struct {
 type Session struct {
 	ID         core.SSHID
 	Generation uint64 // 重连代次：1 起；Reconnect 递增（G38）
-	conn       *gossh.Client
+	conn       *Conn
 	session    *gossh.Session
 	stdin      io.WriteCloser
 	mu         sync.Mutex

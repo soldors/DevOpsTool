@@ -34,11 +34,16 @@ func (d *nativeWindow) preferences() appPreferences {
 		return appPreferences{}
 	}
 	s := d.app.settings
+	sshSize := int32(s.SSHTermFontSize)
+	if sshSize < 11 || sshSize > 20 {
+		sshSize = 13
+	}
 	return appPreferences{
 		Theme: s.Theme, Accent: string(s.Accent), Scale: int32(s.UIScale), Density: "normal",
 		EditorFont: s.EditorFont, EditorSize: int32(s.EditorFontSize), EditorAutoIndent: true, EditorWrap: s.WordWrap,
 		QueryRows: s.MaxRows, QueryTimeout: s.TimeoutSec, ExplorerPage: s.ExplorerPage,
-		SSHFont: "Consolas", SSHSize: 13, SSHBackground: "follow", SSHHighlight: false,
+		SSHFont: s.SSHTermFont, SSHSize: sshSize, SSHBackground: s.SSHTermTheme,
+		SSHHighlight:   s.SSHKeywordHighlight,
 		SSHDownloadDir: d.settingsDownloadDir(), ConfirmOnExit: s.CloseConfirm,
 	}
 }

@@ -68,6 +68,12 @@ type AppSettings struct {
 	DownloadDir            string            `json:"downloadDir"`
 	ExplorerPage           int               `json:"explorerPage"`
 	SSHAutoReconnect       bool              `json:"sshAutoReconnect"`
+	SSHTermTheme           string            `json:"sshTermTheme,omitempty"`
+	SSHTermFont            string            `json:"sshTermFont,omitempty"`
+	SSHTermFontSize        int               `json:"sshTermFontSize,omitempty"`
+	SSHCursorStyle         string            `json:"sshCursorStyle,omitempty"`
+	SSHScrollbackLines     int               `json:"sshScrollbackLines,omitempty"`
+	SSHKeywordHighlight    bool              `json:"sshKeywordHighlight,omitempty"`
 }
 
 const settingsVersion = 2
@@ -83,7 +89,8 @@ func defaultSettings() AppSettings {
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
-		SSHAutoReconnect: true,
+		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
+		SSHCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
 	}
 }
 
@@ -148,6 +155,24 @@ func (s AppSettings) normalized() AppSettings {
 	default:
 		s.ExplorerPage = def.ExplorerPage
 	}
+	switch s.SSHTermTheme {
+	case "follow", "one-dark", "dracula", "tokyo-night", "solarized-dark", "light-classic":
+	default:
+		s.SSHTermTheme = def.SSHTermTheme
+	}
+	if s.SSHTermFontSize < 11 || s.SSHTermFontSize > 20 {
+		s.SSHTermFontSize = def.SSHTermFontSize
+	}
+	switch s.SSHCursorStyle {
+	case "block", "bar", "underline":
+	default:
+		s.SSHCursorStyle = def.SSHCursorStyle
+	}
+	switch s.SSHScrollbackLines {
+	case 5000, 10000, 20000, 50000:
+	default:
+		s.SSHScrollbackLines = def.SSHScrollbackLines
+	}
 	return s
 }
 
@@ -172,7 +197,13 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.AllowMultipleInstances != snapshot.AllowMultipleInstances ||
 		draft.DownloadDir != snapshot.DownloadDir ||
 		draft.ExplorerPage != snapshot.ExplorerPage ||
-		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect
+		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect ||
+		draft.SSHTermTheme != snapshot.SSHTermTheme ||
+		draft.SSHTermFont != snapshot.SSHTermFont ||
+		draft.SSHTermFontSize != snapshot.SSHTermFontSize ||
+		draft.SSHCursorStyle != snapshot.SSHCursorStyle ||
+		draft.SSHScrollbackLines != snapshot.SSHScrollbackLines ||
+		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。

@@ -365,15 +365,11 @@ func sshSessionLabel(sess *sshSession) string {
 func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	prefs := d.preferences()
-	switch prefs.SSHBackground {
-	case "dark":
-		c = newThemeAccent(true, d.app.theme.accent).color
-	case "light":
-		c = newThemeAccent(false, d.app.theme.accent).color
-	}
+	termTheme := sshTermThemeFor(prefs.SSHBackground, d.app.theme.dark)
+	c = sshTermPalette(c, termTheme)
 	font := d.sshTerminalFont()
 	d.app.ssh.termCaret = wapi.RECT{}
-	p.fillRect(dc, r, c.WorkspaceSurface)
+	p.fillRect(dc, r, termTheme.Bg)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
 	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
 	if sess.status != sshConnected {
@@ -497,6 +493,21 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	}
 	p.fillRect(dc, r, c.Panel)
 	p.textLeft(dc, box(r.Left+px(14), r.Top+px(8), px(160), px(22)), p.panelTitle, c.Text, "文件传输")
+	// 跟随终端目录开关：默认开启，状态随会话记忆。
+	followR := box(r.Right-px(118), r.Top+px(9), px(40), px(22))
+	if d.hoverIn(followR) {
+		p.roundRect(dc, followR, px(4), c.Hover)
+	}
+	followInk := c.Muted
+	if sess.sftpFollow {
+		followInk = c.Accent
+	}
+	p.textCenter(dc, followR, p.status, followInk, "跟随")
+	label := "跟随终端目录"
+	if sess.sftpFollow {
+		label = "停止跟随终端目录"
+	}
+	d.hits.addFocus(followR, act("sftp-follow", "", 0), label)
 	upR := box(r.Right-px(72), r.Top+px(9), px(24), px(22))
 	if d.hoverIn(upR) {
 		p.roundRect(dc, upR, px(4), c.Hover)
@@ -514,10 +525,13 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	p.textLeft(dc, box(pathR.Left+px(8), pathR.Top, pathR.Right-pathR.Left-px(14), pathR.Bottom-pathR.Top), p.code, c.Muted, sess.sftpPath)
 	ly := pathR.Bottom + px(8)
 	rowH := px(32)
-	if len(sess.sftpEntries) == 0 {
+	if sftpVisibleEntryCount(sess) == 0 {
 		p.textLeft(dc, box(r.Left+px(14), ly, r.Right-r.Left-px(28), px(22)), p.table, c.Muted, "（空目录）")
 	}
 	for _, e := range sess.sftpEntries {
+		if !sftpEntryVisible(sess, e) {
+			continue
+		}
 		if ly+rowH > r.Bottom-px(70) {
 			break
 		}
@@ -527,11 +541,34 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		}
 		if e.isDir {
 			drawFolderGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Warning)
-			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(110), rowH), p.code, c.Text, e.name+"/")
+			showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
+			nameH := rowH
+			if showMeta {
+				nameH = px(18)
+			}
+			nameTop := rowR.Top + (rowH-nameH)/2
+			p.textLeft(dc, box(rowR.Left+px(30), nameTop, rowR.Right-rowR.Left-px(110), nameH), p.code, c.Text, e.name+"/")
+			if showMeta {
+				if meta := sftpEntryMetaText(e); meta != "" {
+					p.textLeft(dc, box(rowR.Left+px(30), rowR.Top+px(17), rowR.Right-rowR.Left-px(110), px(14)), p.status, c.Muted, meta)
+				}
+			}
 			d.hits.addFocus(rowR, act2("sftp-dir", e.name, ""), e.name)
 		} else {
 			drawFileGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Muted)
-			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(160), rowH), p.code, c.Text, e.name)
+			showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
+			nameH := rowH
+			if showMeta {
+				nameH = px(18)
+			}
+			nameTop := rowR.Top + (rowH-nameH)/2
+			p.textLeft(dc, box(rowR.Left+px(30), nameTop, rowR.Right-rowR.Left-px(160), nameH), p.code, c.Text, e.name)
+			if showMeta {
+				if meta := sftpEntryMetaText(e); meta != "" {
+					p.textLeft(dc, box(rowR.Left+px(30), rowR.Top+px(17), rowR.Right-rowR.Left-px(160), px(14)), p.status, c.Muted, meta)
+				}
+			}
+			d.hits.add(rowR, act2("sftp-file", e.name, ""), e.name)
 			p.textRight(dc, box(rowR.Right-px(150), rowR.Top, px(50), rowH), p.status, c.Muted, formatBytes(e.size))
 			dl := box(rowR.Right-px(90), rowR.Top+px(5), px(80), px(22))
 			drawSecondaryButton(dc, p, c, dl, "下载", true, d.hoverIn(dl))

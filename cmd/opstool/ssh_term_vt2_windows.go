@@ -12,6 +12,12 @@ import (
 
 const sshTermScrollbackMax = 5000
 
+// termHistoryLine 保留滚动历史单元格样式（ANSI 16/256/TrueColor）与纯文本投影。
+type termHistoryLine struct {
+	cells []termCell
+	text  string
+}
+
 // sshTermGridInit 初始化会话网格（按当前 PTY 行列）。
 func sshTermGridInit(sess *sshSession) {
 	if sess == nil {
@@ -42,7 +48,7 @@ func sshTermGridResize(sess *sshSession, cols, rows int) {
 	}
 	if main := sess.mainGrid; main != nil {
 		for i := 0; i < main.curRow-rows+1; i++ {
-			sshTermAppendHistory(sess, main.rowText(i))
+			sshTermAppendHistoryCells(sess, main.cells[i], main.rowText(i))
 		}
 		if main != sess.grid {
 			main.resize(rows, cols, sess.sgr)
@@ -134,23 +140,58 @@ func sshTermCaptureScrollLine(sess *sshSession, row int) {
 	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid {
 		return
 	}
-	sshTermAppendHistory(sess, sess.grid.rowText(sess.grid.top))
+	sshTermAppendHistoryCells(sess, sess.grid.cells[row], sess.grid.rowText(row))
 }
 
 func sshTermAppendHistory(sess *sshSession, text string) {
+	cells := make([]termCell, 0, len([]rune(text)))
+	for _, r := range text {
+		cells = append(cells, termCell{ch: r, width: 1,
+			fg: termColor{kind: termColorDefault}, bg: termColor{kind: termColorDefault}})
+	}
+	sshTermAppendHistoryCells(sess, cells, text)
+}
+
+// sshTermAppendHistoryCells 入队时裁剪行尾默认属性空格，控制滚动历史内存。
+func sshTermAppendHistoryCells(sess *sshSession, cells []termCell, text string) {
 	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
 		return
 	}
-	if len(sess.scrollback) < sshTermScrollbackMax {
-		sess.scrollback = append(sess.scrollback, text)
+	trim := len(cells)
+	for trim > 0 {
+		c := cells[trim-1]
+		if c.width == 0 {
+			trim--
+			continue
+		}
+		if c.ch == 0 || c.ch == ' ' {
+			if c.fg.kind == termColorDefault && c.bg.kind == termColorDefault && c.attr == 0 {
+				trim--
+				continue
+			}
+		}
+		break
+	}
+	line := termHistoryLine{text: text, cells: append([]termCell(nil), cells[:trim]...)}
+	limit := sess.scrollbackMax
+	if limit <= 0 {
+		limit = sshTermScrollbackMax
+	}
+	if len(sess.scrollback) < limit {
+		sess.scrollback = append(sess.scrollback, line)
 		sess.historyStart = 0
 		return
 	}
-	sess.scrollback[sess.historyStart] = text
+	sess.scrollback[sess.historyStart] = line
 	sess.historyStart = (sess.historyStart + 1) % len(sess.scrollback)
 }
+
 func (sess *sshSession) historyLine(i int) string {
-	return sess.scrollback[(sess.historyStart+i)%len(sess.scrollback)]
+	return sess.scrollback[(sess.historyStart+i)%len(sess.scrollback)].text
+}
+
+func (sess *sshSession) historyCells(i int) []termCell {
+	return sess.scrollback[(sess.historyStart+i)%len(sess.scrollback)].cells
 }
 
 // sshTermVTDispatch 处理 CSI 序列（含私有模式）。
@@ -418,7 +459,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	for i := 0; i < visibleRows; i++ {
 		abs := start + i
 		if abs < len(sess.scrollback) {
-			rows = append(rows, termCellRow{text: sess.historyLine(abs), history: true})
+			rows = append(rows, termCellRow{text: sess.historyLine(abs), cells: sess.historyCells(abs), history: true})
 			continue
 		}
 		gr := abs - len(sess.scrollback)

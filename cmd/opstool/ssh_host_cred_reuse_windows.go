@@ -66,6 +66,9 @@ func (d *nativeWindow) sshHostEffectiveSecrets() (sec core.Secrets, reused bool)
 	if username == "" && stored != nil {
 		username = stored["username"]
 	}
+	if f.authMode == sshAuthAgent {
+		return core.Secrets{"username": username, "authMode": "agent"}, reuse
+	}
 	if f.authMode == sshAuthKey {
 		keyPath := strings.TrimSpace(f.keyPath)
 		pass := f.keyPass

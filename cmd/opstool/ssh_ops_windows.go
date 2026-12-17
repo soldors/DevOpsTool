@@ -131,6 +131,8 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 		sess.connectCancel = nil
 	}
 	sess.sftpGen++
+	d.cancelSFTPFollow(sess)
+	d.closeSFTPEditorsForSession(sess.id)
 	sess.terminalTail = nil
 	sess.termParser = sshTermParser{}
 	sess.sshID = ""
@@ -286,6 +288,11 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 		cols: 80, rows: 24, sftpPath: "/home/" + sshUser(hostID),
 		lines: []sshLine{{"新会话：" + hostID, "quiet"}},
 	}
+	sess.scrollbackMax = d.app.settings.SSHScrollbackLines
+	if sess.scrollbackMax <= 0 {
+		sess.scrollbackMax = 10000
+	}
+	sess.sftpFollow = true
 	if d.sshLive != nil {
 		sess.sftpPath = "."
 	}

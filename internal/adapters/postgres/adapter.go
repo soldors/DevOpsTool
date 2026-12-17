@@ -40,13 +40,24 @@ func (p *Pool) Conn(ctx context.Context) (*pgxpool.Conn, error) {
 
 // OpenPool 建立常驻连接池并初始化只读会话模板。
 func (a *Adapter) OpenPool(ctx context.Context, t core.Target, s core.Secrets) (*Pool, error) {
-	dsn, err := BuildConnURL(t, s)
+	resolved, release, err := core.ResolveSSHTunnel(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	if release != nil {
+		defer release()
+	}
+	dsn, err := BuildConnURL(resolved, s)
 	if err != nil {
 		return nil, err
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, classify(err, "postgres.pool", s)
+	}
+	if t.SSHTunnelHostID != "" {
+		applyTunnelServerName(cfg.ConnConfig, t.Host)
+		cfg.ConnConfig.DialFunc = core.SSHTunnelDialContext(t)
 	}
 	cfg.MaxConns = 4
 	cfg.MinConns = 1

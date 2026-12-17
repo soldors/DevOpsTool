@@ -10,6 +10,7 @@ package ssh
 // 所有失败都返回明确的中文错误，绝不回退成密码认证（避免「假成功」）。
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -110,5 +111,77 @@ func authMethodsFromSecrets(s core.Secrets) ([]gossh.AuthMethod, error) {
 
 // AuthUsesKey 报告 secrets 是否走公钥认证（供错误文案与审计分类使用）。
 func AuthUsesKey(s core.Secrets) bool { return strings.TrimSpace(s["keyPath"]) != "" }
+
+// AuthUsesAgent 报告 secrets 是否走 Windows/Unix SSH Agent 认证。
+func AuthUsesAgent(s core.Secrets) bool {
+	return strings.EqualFold(strings.TrimSpace(s["authMode"]), "agent") || strings.TrimSpace(s["agent"]) == "1"
+}
+
+func containsChallengeWord(text string) bool {
+	lower := strings.ToLower(text)
+	for _, w := range []string{"otp", "token", "验证码", "动态码", "one-time", "verification", "authenticator"} {
+		if strings.Contains(lower, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// authMethodsForDial 组装一次拨号的认证方法：agent / 私钥 / 密码+交互式挑战。
+func authMethodsForDial(ctx context.Context, s core.Secrets, handler ChallengeHandler) ([]gossh.AuthMethod, error) {
+	if AuthUsesAgent(s) {
+		method, err := agentAuthMethod()
+		if err != nil {
+			return nil, err
+		}
+		return []gossh.AuthMethod{method}, nil
+	}
+	if AuthUsesKey(s) {
+		signer, err := loadPrivateKeySigner(s["keyPath"], s["passphrase"])
+		if err != nil {
+			return nil, err
+		}
+		return []gossh.AuthMethod{gossh.PublicKeys(signer)}, nil
+	}
+	password := s["password"]
+	methods := []gossh.AuthMethod{gossh.Password(password)}
+	methods = append(methods, gossh.KeyboardInteractive(keyboardInteractive(password, handler)))
+	return methods, nil
+}
+
+// keyboardInteractive 实现受控的 keyboard-interactive 应答：
+//   - 单题、非回显、非 OTP/验证码的密码提示，可自动用已解析密码应答一次；
+//   - 其余（多题、回显、OTP/Token/验证码）交给 UI ChallengeHandler；
+//   - 最多 3 轮，防止恶意服务端死循环；错误统一脱敏。
+func keyboardInteractive(password string, handler ChallengeHandler) func(user, instruction string, questions []string, echos []bool) ([]string, error) {
+	rounds := 0
+	autoUsed := false
+	return func(user, instruction string, questions []string, echos []bool) ([]string, error) {
+		rounds++
+		if rounds > 3 {
+			return nil, core.NewError(core.ErrAuth, "ssh.challenge", "交互式认证轮次过多，连接已中止", nil)
+		}
+		if len(questions) == 1 && len(echos) == 1 && !echos[0] && !autoUsed &&
+			!containsChallengeWord(questions[0]) && !containsChallengeWord(instruction) {
+			autoUsed = true
+			return []string{password}, nil
+		}
+		if handler == nil {
+			return nil, core.NewError(core.ErrAuth, "ssh.challenge",
+				"服务器要求交互式认证（验证码/多题），当前没有可用的输入界面", nil)
+		}
+		answers, err := handler(context.Background(), user, instruction, questions, echos)
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return nil, core.NewError(core.ErrCanceled, "ssh.challenge", "交互式认证已取消", err)
+			}
+			return nil, core.NewError(core.ErrAuth, "ssh.challenge", "交互式认证未完成", core.ScrubError(err, nil))
+		}
+		if len(answers) != len(questions) {
+			return nil, core.NewError(core.ErrAuth, "ssh.challenge", "交互式认证应答数量不匹配", nil)
+		}
+		return answers, nil
+	}
+}
 
 var _ = fmt.Sprintf

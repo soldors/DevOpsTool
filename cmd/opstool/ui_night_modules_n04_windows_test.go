@@ -337,7 +337,7 @@ func TestN04G151HostFormAndTabFocus(t *testing.T) {
 		t.Fatalf("默认值异常 auth=%q port=%q", f.authMode, f.port)
 	}
 	rows := sshHostModalRows(f)
-	want := []string{"auth", "name", "host", "port", "user", "password"}
+	want := []string{"auth", "jump", "name", "host", "port", "user", "password"}
 	if len(rows) != len(want) {
 		t.Fatalf("字段=%v want %v", rows, want)
 	}
@@ -828,3 +828,4 @@ func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 		}
 	}
 }
+

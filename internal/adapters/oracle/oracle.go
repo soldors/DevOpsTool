@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"net"
 	"strings"
 	"time"
 
@@ -44,14 +45,31 @@ var (
 
 func New() *Adapter { return &Adapter{pool: dbpool.New()} }
 
+// tunnelDialer 把驱动的 TCP 拨号改道到 ResolveSSHTunnel 分配的本地端口；
+// URL 仍保留原始主机名，TLS 校验/SNI 不受隧道改写影响。
+type tunnelDialer struct{ target core.Target }
+
+func (d tunnelDialer) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	return core.SSHTunnelDialContext(d.target)(ctx, network, addr)
+}
+
 func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	url, err := BuildURL(t, s)
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open(driverName, url)
-	if err != nil {
-		return nil, classify(err, "oracle.open", s)
+	var db *sql.DB
+	if t.SSHTunnelHostID != "" {
+		connector := go_ora.NewConnector(url)
+		if oc, ok := connector.(*go_ora.OracleConnector); ok {
+			oc.Dialer(tunnelDialer{target: t})
+		}
+		db = sql.OpenDB(connector)
+	} else {
+		db, err = sql.Open(driverName, url)
+		if err != nil {
+			return nil, classify(err, "oracle.open", s)
+		}
 	}
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
@@ -143,10 +161,24 @@ func (a *Adapter) db(ctx context.Context, t core.Target, s core.Secrets) (*sql.D
 	}
 	key := strings.Join([]string{string(t.AssetID), strings.TrimSpace(t.Database),
 		strings.TrimSpace(t.OracleConnectMode), strings.TrimSpace(t.OracleRole), dsnHash(url)}, "\x1f")
+	if t.SSHTunnelHostID != "" {
+		key += "\x1fssh:" + t.SSHTunnelHostID
+	}
+	tunneled := t.SSHTunnelHostID != ""
 	return a.pool.DB(key, string(t.AssetID), func() (*sql.DB, error) {
-		db, err := sql.Open(driverName, url)
-		if err != nil {
-			return nil, classify(err, "oracle.open", s)
+		var db *sql.DB
+		if tunneled {
+			connector := go_ora.NewConnector(url)
+			if oc, ok := connector.(*go_ora.OracleConnector); ok {
+				oc.Dialer(tunnelDialer{target: t})
+			}
+			db = sql.OpenDB(connector)
+		} else {
+			var oerr error
+			db, oerr = sql.Open(driverName, url)
+			if oerr != nil {
+				return nil, classify(oerr, "oracle.open", s)
+			}
 		}
 		db.SetMaxOpenConns(8)
 		db.SetMaxIdleConns(2)

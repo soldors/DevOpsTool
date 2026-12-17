@@ -1095,7 +1095,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
+			case "ssh-toggle", "sftp-toggle", "sftp-follow", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -2426,7 +2426,25 @@ func (d *nativeWindow) dispatch(a action) {
 				sess.sftpCancel()
 				sess.sftpCancel = nil
 			}
+			if !sess.sftpOpen {
+				d.cancelSFTPFollow(sess)
+			}
 		}
+		d.invalidate()
+	case "sftp-follow":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpFollow = !sess.sftpFollow
+			if sess.sftpFollow {
+				sess.sftpManual = false
+				d.scheduleSFTPFollow(sess)
+				d.setToast("已开启跟随终端目录")
+			} else {
+				d.cancelSFTPFollow(sess)
+				d.setToast("已关闭跟随终端目录")
+			}
+		}
+		d.invalidate()
+	case "sftp-file":
 		d.invalidate()
 	case "taskcenter-toggle":
 		// G-TC-M2：下载任务中心开合（只读、零拨号）。
@@ -2463,12 +2481,16 @@ func (d *nativeWindow) dispatch(a action) {
 			} else {
 				sess.sftpPath = "/"
 			}
+			sess.sftpManual = true
+			d.cancelSFTPFollow(sess)
 			sess.sftpGen++
 			d.refreshSFTPDir(sess)
 		}
 		d.invalidate()
 	case "sftp-refresh":
 		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpManual = true
+			d.cancelSFTPFollow(sess)
 			sess.sftpGen++
 			d.refreshSFTPDir(sess)
 		}
@@ -2481,6 +2503,8 @@ func (d *nativeWindow) dispatch(a action) {
 				p += "/"
 			}
 			sess.sftpPath = p + a.a
+			sess.sftpManual = true
+			d.cancelSFTPFollow(sess)
 			sess.sftpGen++
 			if d.sshLive != nil {
 				d.refreshSFTPDir(sess)
