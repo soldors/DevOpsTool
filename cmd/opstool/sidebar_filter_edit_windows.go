@@ -334,6 +334,7 @@ func (d *nativeWindow) hideSidebarFilterEdits() {
 			showWindowNative.Call(h, 0)
 		}
 	}
+	d.hideSSHBroadcastEdit()
 }
 
 // focusSidebarFilter 把焦点移到对应原生 EDIT（点击外壳任意位置都生效）。
@@ -360,6 +361,9 @@ func (d *nativeWindow) refreshSidebarFilterFonts() {
 func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 	if edit == 0 {
 		return 0
+	}
+	if brush := d.sshBroadcastEditBrush(dc, edit); brush != 0 {
+		return brush
 	}
 	if edit != d.sidebarFilter.target.hwnd && edit != d.sidebarFilter.quick.hwnd && edit != d.sidebarFilter.assetHwnd && edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
 		return 0

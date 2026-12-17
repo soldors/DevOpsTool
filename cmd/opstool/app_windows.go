@@ -969,6 +969,25 @@ type sshState struct {
 	downloadsScroll       int            // 列表滚动偏移（行）
 	downloadsDetailScroll int32          // 详情滚动偏移（逻辑 px）
 	downloadsDetailLimit  int32          // 详情可滚动上限（绘制时回填）
+
+	// P2-1 · 会话分屏（最多 4 窗格）与多会话命令广播（轻量状态）。
+	splitMode              string       // "" 单窗 | "right" 左右 | "down" 上下（3/4 窗格按网格布局）
+	splitPanes             []int        // 窗格会话 ID（顺序即布局顺序，最多 4，不重复）
+	splitFocus             int          // 焦点窗格下标
+	splitRatio             float64      // 纵向分割线比例（x 轴，0=0.5）
+	splitRatioY            float64      // 横向分割线比例（y 轴，0=0.5）
+	splitPaneRects         [4]wapi.RECT // 本帧窗格矩形（物理像素）
+	splitMetrics           [4]sshTermMetrics
+	splitViews             [4]wapi.RECT // 本帧各窗格终端正文视口
+	paintPaneTag           int          // 绘制期窗格标记：0=单窗，>0=窗格下标+1
+	broadcastOn            bool
+	broadcastDraft         string
+	broadcastTargets       map[int]bool
+	broadcastLiveKeys      bool
+	broadcastEdit          uintptr
+	broadcastEditRect      wapi.RECT
+	broadcastComposeRect   wapi.RECT
+	broadcastTargetsAnchor wapi.RECT
 }
 
 // sshHostForm 是主机表单（D40）。

@@ -118,6 +118,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	s := &d.app.ssh
 	p.fillRect(dc, r, pal.Surface)
 	if len(s.sessions) == 0 {
+		d.hideSSHBroadcastEdit()
 		d.paintSSHMainEmpty(dc, r)
 		return
 	}
@@ -223,6 +224,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	sess := s.activeSession()
 	content := box(r.Left, r.Top+tabH, r.Right-r.Left, r.Bottom-(r.Top+tabH))
 	if sess == nil {
+		d.hideSSHBroadcastEdit()
 		d.paintSSHMainEmpty(dc, content)
 		return
 	}
@@ -294,10 +296,32 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	if conn || s.downloadsOpen {
 		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 	}
+	// 广播开关（P2-1）：轻量无底框按钮，激活时强调色文字 + 浅底。
+	bcW := textWidth(dc, d.painter.status, "广播") + px(22)
+	bc := box(tc.Right+px(2), tb.Top+px(8), bcW, px(28))
+	d.drawAPIGhostButton(dc, bc, "广播", apiGhostButtonStyle{hover: d.hoverIn(bc), active: s.broadcastOn})
+	d.hits.addFocus(bc, act("ssh-broadcast-toggle", "", 0), "广播")
+	if s.splitMode != "" {
+		unW := textWidth(dc, d.painter.status, "取消分屏") + px(18)
+		un := box(bc.Right+px(2), tb.Top+px(8), unW, px(28))
+		d.drawAPIGhostButton(dc, un, "取消分屏", apiGhostButtonStyle{hover: d.hoverIn(un)})
+		d.hits.addFocus(un, act("ssh-unsplit", "", 0), "取消分屏")
+	}
 	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
+		d.hideSSHBroadcastEdit()
 		d.paintTaskCenter(dc, term)
+		return
+	}
+	if d.sshBroadcastBarVisible() {
+		bar := box(r.Left, term.Top-px(sshBroadcastBarHeight), r.Right-r.Left, px(sshBroadcastBarHeight))
+		d.paintSSHBroadcastBar(dc, bar)
+	} else {
+		d.hideSSHBroadcastEdit()
+	}
+	if s.splitActive() {
+		d.paintSSHSplitPanes(dc, term)
 		return
 	}
 	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
@@ -361,9 +385,66 @@ func sshSessionLabel(sess *sshSession) string {
 	return sess.status.label()
 }
 
-// paintTerminal 绘制终端输出与输入行。
+// paintSSHSplitPanes 绘制 2–4 个独立窗格：每格自带终端几何/命中/选区与焦点描边。
+func (d *nativeWindow) paintSSHSplitPanes(dc uintptr, term wapi.RECT) {
+	s := &d.app.ssh
+	rects := d.sshSplitRects(term)
+	n := min(len(rects), len(s.splitPanes), sshSplitMaxPanes)
+	if n < 2 {
+		if sess := s.activeSession(); sess != nil {
+			d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
+		}
+		return
+	}
+	focus := s.splitFocusSafe()
+	p, pal, px := d.painter, d.painter.col(), d.px
+	s.splitPaneRects = [4]wapi.RECT{}
+	for i := 0; i < n; i++ {
+		rect := rects[i]
+		s.splitPaneRects[i] = rect
+		sess := d.sshSessionByID(s.splitPanes[i])
+		if sess == nil || blockedRect(rect) {
+			continue
+		}
+		// 先登记窗格聚焦区；终端/SFTP 等内部命中的后登记优先。
+		d.hits.add(rect, act("ssh-pane-focus", "", i), "聚焦窗格")
+		view := d.sshPaneViewport(rect, sess, i)
+		d.paintTerminalPane(dc, view, sess, i)
+		if i == focus && sess.sftpOpen {
+			sftpRect := d.sshSFTPRect(rect)
+			d.paintSFTP(dc, sftpRect)
+			paneSash := d.ideDividerHitRect(sftpRect.Left, rect.Top, rect.Bottom, true)
+			dragging := d.explorerDragging && d.explorerResizeKind == "ssh-sftp"
+			d.paintIDEDivider(dc, sftpRect.Left, rect.Top, rect.Bottom, true, dragging || d.hoverIn(paneSash))
+			d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
+		}
+		if i == focus {
+			// 焦点窗格：主题强调色 2px 描边（SDF 原语）。
+			inner := box(rect.Left+1, rect.Top+1, max(0, rect.Right-rect.Left-2), max(0, rect.Bottom-rect.Top-2))
+			aaStrokeRoundRect(dc, p, inner, 0, pal.Accent, max(1, px(2)))
+		}
+	}
+	for _, dv := range d.sshSplitDividers(term) {
+		active := d.explorerDragging && d.explorerResizeKind == dv.dragKind
+		d.paintIDEDivider(dc, dv.pos, dv.from, dv.to, dv.vertical, active || d.hoverIn(dv.hit))
+		d.hits.add(dv.hit, act(dv.action, "", dv.axis), dv.label)
+	}
+}
+
+// paintTerminal 绘制终端输出与输入行（单窗）。
 func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) {
+	d.paintTerminalPane(dc, r, sess, -1)
+}
+
+// paintTerminalPane 绘制一个窗格的终端；pane<0 表示单窗（沿用全局几何）。
+func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSession, pane int) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	s := &d.app.ssh
+	focused := pane < 0 || pane == s.splitFocusSafe()
+	hitPane := pane
+	if pane < 0 {
+		hitPane = 0
+	}
 	prefs := d.preferences()
 	switch prefs.SSHBackground {
 	case "dark":
@@ -372,13 +453,27 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 		c = newThemeAccent(false, d.app.theme.accent).color
 	}
 	font := d.sshTerminalFont()
-	d.app.ssh.termCaret = wapi.RECT{}
+	s.paintPaneTag = pane + 1
+	defer func() { s.paintPaneTag = 0 }()
+	if focused {
+		s.termCaret = wapi.RECT{}
+	}
 	p.fillRect(dc, r, c.WorkspaceSurface)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
 	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
 	if sess.status != sshConnected {
-		d.app.ssh.termView = box(r.Left+px(8), r.Top+px(10), r.Right-r.Left-px(16), r.Bottom-r.Top-px(20))
-		d.hits.addFocus(d.app.ssh.termView, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
+		view := box(r.Left+px(8), r.Top+px(10), r.Right-r.Left-px(16), r.Bottom-r.Top-px(20))
+		if pane >= 0 {
+			if pane < len(s.splitViews) {
+				s.splitViews[pane] = view
+			}
+			if focused {
+				s.termView = view
+			}
+		} else {
+			s.termView = view
+		}
+		d.hits.addFocus(view, act("ssh-term-focus", "", hitPane), "终端（点击后直接输入）")
 		d.paintSSHTermDisconnected(dc, r, sess, c, font)
 		return
 	}
@@ -387,9 +482,23 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	cols, rows := metrics.cols, metrics.rows
 	textX, termTop, charW, lineH := metrics.textX, metrics.textY, metrics.charW, metrics.lineH
 	textW, termBottom := int32(cols)*charW, termTop+int32(rows)*lineH
-	d.app.ssh.termMetrics = metrics
-	d.app.ssh.termView = box(textX, termTop, textW, termBottom-termTop)
-	d.hits.addFocus(r, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
+	view := box(textX, termTop, textW, termBottom-termTop)
+	if pane >= 0 {
+		if pane < len(s.splitMetrics) {
+			s.splitMetrics[pane] = metrics
+		}
+		if pane < len(s.splitViews) {
+			s.splitViews[pane] = view
+		}
+		if focused {
+			s.termMetrics = metrics
+			s.termView = view
+		}
+	} else {
+		s.termMetrics = metrics
+		s.termView = view
+	}
+	d.hits.addFocus(r, act("ssh-term-focus", "", hitPane), "终端（点击后直接输入）")
 
 	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
 	if sess.grid != nil {
@@ -425,11 +534,11 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	if len(vis) > 0 && start > 0 {
 		caretRow -= start
 	}
-	if caretRow >= 0 && caretRow < rows {
+	if focused && caretRow >= 0 && caretRow < rows {
 		cx := textX + int32(caretCol)*charW
 		cy := termTop + int32(caretRow)*lineH
 		if cx < textX+textW {
-			d.app.ssh.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
+			s.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
 		}
 	}
 }

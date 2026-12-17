@@ -281,7 +281,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			cur.autoReconnectTries = 0
 			cur.userDisconnected = false
 			cur.lines = append(cur.lines, sshLine{"已连接 " + host.user + "@" + host.host + ":" + host.port + "。", "good"})
-			if b.d.textTargetKind != "ssh-host-filter" {
+			if b.d.textTargetKind != "ssh-host-filter" && b.d.sshShouldAutoFocusOnConnect(cur) {
 				b.d.sshTermFocusViewport(cur)
 			}
 			b.d.invalidateSSHOutput()
@@ -637,6 +637,7 @@ func (d *nativeWindow) initializeSSHHosts(dir string) {
 	d.app.ssh.hostSel = -1
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
+	d.app.ssh.clearSplit()
 	d.sshPendingToken = map[int]string{}
 }
 

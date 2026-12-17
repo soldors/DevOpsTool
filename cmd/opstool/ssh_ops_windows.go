@@ -115,7 +115,7 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 			cur.status = sshConnected
 			d.sshConnectionReady(cur, hostSnapshot)
 			cur.lines = append(cur.lines, sshLine{fmt.Sprintf("已连接 %s（%s）。", sshDisplayAddress(hostSnapshot), sshAlg(&hostSnapshot)), "good"})
-			if d.textTargetKind != "ssh-host-filter" {
+			if d.textTargetKind != "ssh-host-filter" && d.sshShouldAutoFocusOnConnect(cur) {
 				d.sshTermFocusViewport(cur)
 			}
 			d.invalidate()
@@ -292,6 +292,10 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	sshTermGridInit(sess)
 	s.sessions = append(s.sessions, sess)
 	s.active = len(s.sessions) - 1
+	// 新会话成为激活标签：结束分屏回到单窗（分屏创建路径会自行恢复窗格）。
+	if s.splitActive() {
+		s.clearSplit()
+	}
 	d.invalidate()
 }
 
@@ -320,6 +324,12 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		s.active--
 	} else if s.active >= len(s.sessions) {
 		s.active = len(s.sessions) - 1
+	}
+	if len(s.sessions) == 0 {
+		s.clearSplit()
+		d.sshBroadcastDisable()
+	} else {
+		d.sshPruneSplit()
 	}
 	d.invalidate()
 }
@@ -501,6 +511,7 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 	keep := d.app.ssh.sessions[index]
 	d.app.ssh.sessions = []*sshSession{keep}
 	d.app.ssh.active = 0
+	d.app.ssh.clearSplit()
 	d.invalidate()
 }
 
@@ -512,6 +523,8 @@ func (d *nativeWindow) closeSSHAllSessions() {
 	}
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
+	d.app.ssh.clearSplit()
+	d.sshBroadcastDisable()
 	d.sshTermBlurViewport()
 	d.invalidate()
 }
@@ -535,14 +548,85 @@ func (d *nativeWindow) openSSHSessionTabMenu(x, y int32) bool {
 	return true
 }
 
-// sshSessionTabItems 返回会话标签右键菜单项。
+// sshSessionTabItems 返回会话标签右键菜单项（复制/重命名/分屏/关闭）。
 func (d *nativeWindow) sshSessionTabItems() []toolPopupItem {
-	return []toolPopupItem{
+	s := &d.app.ssh
+	items := []toolPopupItem{
 		{title: "复制会话", sub: "同主机再开一个独立终端", value: "duplicate"},
-		{separator: true},
-		{title: "关闭当前标签", value: "close"},
-		{title: "关闭其他标签", value: "close-others"},
-		{title: "关闭全部标签", value: "close-all"},
+		{title: "重命名标签", sub: "仅修改标签名，不改变主机", value: "rename"},
+	}
+	items = append(items,
+		toolPopupItem{separator: true},
+		toolPopupItem{title: "向右分屏", sub: "新建同主机会话并左右分屏", value: "split-right"},
+		toolPopupItem{title: "向下分屏", sub: "新建同主机会话并上下分屏", value: "split-down"},
+	)
+	if s.splitActive() {
+		items = append(items, toolPopupItem{title: "取消分屏", sub: "返回单窗，不断开会话", value: "unsplit"})
+	}
+	items = append(items,
+		toolPopupItem{separator: true},
+		toolPopupItem{title: "关闭当前标签", value: "close"},
+		toolPopupItem{title: "关闭其他标签", value: "close-others"},
+		toolPopupItem{title: "关闭右侧标签", value: "close-right",
+			disabled: d.sshTabCtx < 0 || d.sshTabCtx >= len(s.sessions)-1},
+		toolPopupItem{title: "关闭全部标签", value: "close-all"},
+	)
+	return items
+}
+
+// sshTabRenamePromptHook 测试注入：替代重命名输入弹窗。
+var sshTabRenamePromptHook func(d *nativeWindow, index int) bool
+
+// sshRenameSession 只修改标签标题，不改 hostID/连接/终端内容。
+func (d *nativeWindow) sshRenameSession(id int, title string) bool {
+	name := trimSpace(title)
+	if name == "" {
+		return false
+	}
+	sess := d.sshSessionByID(id)
+	if sess == nil {
+		return false
+	}
+	sess.title = name
+	d.invalidate()
+	return true
+}
+
+// sshPromptRenameTab 打开统一输入弹窗重命名标签。
+func (d *nativeWindow) sshPromptRenameTab(index int) bool {
+	s := &d.app.ssh
+	if index < 0 || index >= len(s.sessions) {
+		return false
+	}
+	if sshTabRenamePromptHook != nil {
+		return sshTabRenamePromptHook(d, index)
+	}
+	sess := s.sessions[index]
+	id := sess.id
+	current := sess.title
+	d.showModalValidated(modalInput, "重命名标签", "仅修改标签名称，不改变主机或连接。", current, "", false, "", "", "保存",
+		func(value string) string {
+			if trimSpace(value) == "" {
+				return "标签名不能为空"
+			}
+			return ""
+		},
+		func(value string, _ bool) {
+			if !d.sshRenameSession(id, value) {
+				d.setToast("标签名不能为空")
+			}
+		})
+	return d.modal.open
+}
+
+// closeSSHSessionsAfter 关闭某标签右侧的全部会话（逐个清理后收缩）。
+func (d *nativeWindow) closeSSHSessionsAfter(index int) {
+	s := &d.app.ssh
+	if index < 0 || index >= len(s.sessions) {
+		return
+	}
+	for i := len(s.sessions) - 1; i > index; i-- {
+		d.closeSSHSession(i)
 	}
 }
 

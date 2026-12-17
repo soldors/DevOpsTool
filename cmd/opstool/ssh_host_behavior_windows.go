@@ -30,6 +30,8 @@ func (d *nativeWindow) sshActivateHostSession(hostID string) *sshSession {
 		return nil
 	}
 	s.active = selected
+	// 分屏态直接切到其他标签时折叠分屏；选中窗格内会话则同步焦点窗格。
+	d.sshSyncSplitWithActive()
 	return s.sessions[selected]
 }
 

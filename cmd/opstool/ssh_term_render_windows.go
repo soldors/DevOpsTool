@@ -149,6 +149,12 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 	wp := d.ws()
 	dark := d.app.theme.dark
 	sums, start := sshTermViewRows(sess, rows)
+	tag := d.app.ssh.paintPaneTag
+	focused := tag == 0 || tag-1 == d.app.ssh.splitFocus
+	var sel *sshTermSelection
+	if focused {
+		sel = &d.app.ssh.termSel
+	}
 
 	for i := 0; i < rows && i < len(sums); i++ {
 		row := sums[i]
@@ -166,7 +172,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 				c++
 				continue
 			}
-			st := termStyleOf(cell, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark)
+			st := termStyleOf(cell, sess, sel, row.row, c, wp, tok, dark)
 			key := st.key()
 			start := c
 			text := make([]rune, 0, 16)
@@ -179,7 +185,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 					c++
 					continue
 				}
-				nst := termStyleOf(nx, sess, &d.app.ssh.termSel, row.row, c, wp, tok, dark)
+				nst := termStyleOf(nx, sess, sel, row.row, c, wp, tok, dark)
 				if !nx.widthEqual(key, nst) {
 					break
 				}
@@ -205,7 +211,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 	}
 
 	// Text and caret share the absolute index of the first displayed row.
-	if sess.cursorVisible && sess.scrollBack == 0 {
+	if focused && sess.cursorVisible && sess.scrollBack == 0 {
 		row := len(sess.scrollback) + sess.grid.curRow - start
 		col := sess.grid.curCol
 		if row >= 0 && row < rows && col >= 0 && col < cols {

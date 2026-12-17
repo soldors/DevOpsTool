@@ -66,6 +66,9 @@ func (d *nativeWindow) sshSftpWidthFromCursor(x int32) int32 {
 // sshTerminalBody is the section below the SSH tabs and toolbar.
 func (d *nativeWindow) sshTerminalBody(main wapi.RECT) wapi.RECT {
 	top := main.Top + d.px(sessionBarHeight) + d.px(44)
+	if d.sshBroadcastBarVisible() {
+		top += d.px(sshBroadcastBarHeight)
+	}
 	return box(main.Left, top, main.Right-main.Left, main.Bottom-top)
 }
 
@@ -102,15 +105,51 @@ func (d *nativeWindow) sshViewportMetrics(dc uintptr, viewport wapi.RECT, font u
 	}
 }
 
+// sshTestResizeHook 测试注入：记录每个窗格会话的 PTY resize 调用。
+var sshTestResizeHook func(sessionID, cols, rows int)
+
 // syncSSHActivePTY uses the same rectangle and measured font as the painter.
+// 分屏时逐窗格同步各自会话；单窗时沿用原路径。
 func (d *nativeWindow) syncSSHActivePTY() {
-	sess := d.app.ssh.activeSession()
-	if d.app.module != moduleSSH || sess == nil || d.app.ssh.downloadsOpen || blockedRect(d.layout.workArea) {
+	s := &d.app.ssh
+	if d.app.module != moduleSSH || s.downloadsOpen || blockedRect(d.layout.workArea) {
+		return
+	}
+	term := d.sshTerminalRectForPanel()
+	type target struct {
+		sess *sshSession
+		rect wapi.RECT
+	}
+	var targets []target
+	if s.splitActive() {
+		sessions := d.sshSplitCurrentPaneSessions()
+		rects := d.sshSplitRects(term)
+		for i, sess := range sessions {
+			if i >= len(rects) {
+				break
+			}
+			rectsPane := d.sshPaneViewport(rects[i], sess, i)
+			targets = append(targets, target{sess: sess, rect: rectsPane})
+		}
+	} else {
+		sess := s.activeSession()
+		if sess == nil {
+			return
+		}
+		targets = append(targets, target{sess: sess, rect: d.sshTerminalViewport(term, sess)})
+	}
+	if len(targets) == 0 {
 		return
 	}
 	dc := acquireDC(d.hwnd)
 	defer freeDC(d.hwnd, dc)
-	d.applySSHViewportSize(sess, d.sshViewportMetrics(dc, d.sshTerminalViewport(d.sshTerminalRectForPanel(), sess), d.sshTerminalFont()))
+	font := d.sshTerminalFont()
+	for _, t := range targets {
+		if t.sess == nil {
+			continue
+		}
+		d.applySSHViewportSize(t.sess, d.sshViewportMetrics(dc, t.rect, font))
+	}
 }
 
 func (d *nativeWindow) applySSHViewportSize(sess *sshSession, metrics sshTermMetrics) {
@@ -122,8 +161,12 @@ func (d *nativeWindow) applySSHViewportSize(sess *sshSession, metrics sshTermMet
 	if sess.grid != nil && (sess.grid.cols != metrics.cols || sess.grid.rows != metrics.rows) {
 		sshTermGridResize(sess, metrics.cols, metrics.rows)
 	}
-	if changed && sess.status == sshConnected && d.sshLive != nil {
-		d.sshLive.resize(sess.id, sess.cols, sess.rows)
+	if changed && sess.status == sshConnected {
+		if sshTestResizeHook != nil {
+			sshTestResizeHook(sess.id, sess.cols, sess.rows)
+		} else if d.sshLive != nil {
+			d.sshLive.resize(sess.id, sess.cols, sess.rows)
+		}
 	}
 }
 

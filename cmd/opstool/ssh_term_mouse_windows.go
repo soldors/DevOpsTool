@@ -11,14 +11,14 @@ import (
 
 // sshTermMouseEnabled 报告远端是否要求鼠标上报。
 func (d *nativeWindow) sshTermMouseEnabled() bool {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	return sess != nil && (sess.mouseClick || sess.mouseDrag)
 }
 
 // sshTermMouseReport 把一次鼠标事件编码并写入 PTY。
 // btn: 0=左,1=中,2=右,32+..=拖动,64/65=滚轮上下。release 表示抬起（SGR 用 'm'）。
 func (d *nativeWindow) sshTermMouseReport(btn, col, row int, release bool) bool {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	if sess == nil || sess.status != sshConnected || !d.sshTermMouseEnabled() {
 		return false
 	}
@@ -40,7 +40,13 @@ func (d *nativeWindow) sshTermMouseReport(btn, col, row int, release bool) bool 
 
 // sshTermMouseBegin 处理终端按下：上报或本地选区（Shift 强制本地）。
 func (d *nativeWindow) sshTermMouseBegin(x, y int32, shift bool, button int) bool {
-	sess := d.app.ssh.activeSession()
+	s := &d.app.ssh
+	if s.splitActive() {
+		if pane := d.sshSplitPaneAt(x, y); pane >= 0 && pane != s.splitFocusSafe() {
+			d.sshFocusPane(pane)
+		}
+	}
+	sess := d.sshFocusedPaneSession()
 	if sess == nil || sess.status != sshConnected {
 		return false
 	}
@@ -57,7 +63,7 @@ func (d *nativeWindow) sshTermMouseBegin(x, y int32, shift bool, button int) boo
 
 // sshTermMouseDragHandler 拖动：上报移动或扩展本地选区。
 func (d *nativeWindow) sshTermMouseDragHandler(x, y int32, shift bool) bool {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	if sess == nil {
 		return false
 	}
@@ -73,7 +79,7 @@ func (d *nativeWindow) sshTermMouseDragHandler(x, y int32, shift bool) bool {
 
 // sshTermMouseEnd 抬起：上报释放或结束本地选区。
 func (d *nativeWindow) sshTermMouseEnd(x, y int32, button int) bool {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	if d.app.ssh.mouseReporting {
 		d.app.ssh.mouseReporting = false
 		if sess != nil && d.sshTermMouseEnabled() {
@@ -90,14 +96,31 @@ func (d *nativeWindow) sshTermMouseEnd(x, y int32, button int) bool {
 
 // sshTermMouseWheel 滚轮：远端上报优先，否则回看滚动历史。
 func (d *nativeWindow) sshTermMouseWheel(x, y int32, delta int16, shift bool) bool {
-	sess := d.app.ssh.activeSession()
+	s := &d.app.ssh
+	pane := -1
+	sess := s.activeSession()
+	view := s.termView
+	if s.splitActive() {
+		pane = d.sshSplitPaneAt(x, y)
+		if pane >= 0 && pane < len(s.splitPanes) {
+			sess = d.sshSessionByID(s.splitPanes[pane])
+			if pane < len(s.splitViews) {
+				view = s.splitViews[pane]
+			}
+		} else {
+			sess = nil
+		}
+	}
 	if sess == nil || sess.status != sshConnected {
 		return false
 	}
-	if !inside(d.app.ssh.termView, x, y) {
+	if !inside(view, x, y) {
 		return false
 	}
-	if d.sshTermMouseEnabled() && !shift {
+	if (sess.mouseClick || sess.mouseDrag) && !shift {
+		if s.splitActive() && pane >= 0 && pane != s.splitFocusSafe() {
+			d.sshFocusPane(pane)
+		}
 		btn := 64
 		if delta < 0 {
 			btn = 65
@@ -131,7 +154,7 @@ func absInt(v int) int {
 
 // sshTermSnapToBottom 新输出/按键时贴底（清掉历史回看偏移）。
 func (d *nativeWindow) sshTermSnapToBottom() {
-	if sess := d.app.ssh.activeSession(); sess != nil && sess.scrollBack != 0 {
+	if sess := d.sshFocusedPaneSession(); sess != nil && sess.scrollBack != 0 {
 		sess.scrollBack = 0
 	}
 }

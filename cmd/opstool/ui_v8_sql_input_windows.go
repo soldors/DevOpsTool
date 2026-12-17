@@ -14,7 +14,7 @@ func (d *nativeWindow) inputTarget() composeTarget {
 	switch m {
 	case moduleSSH:
 		if d.sshTermFocused() {
-			s := d.app.ssh.activeSession()
+			s := d.sshFocusedPaneSession()
 			return composeTarget{module: m, field: act("ssh-term-focus", "", 0), sshID: s.id, sshGeneration: s.gen}
 		}
 	case moduleAPI:

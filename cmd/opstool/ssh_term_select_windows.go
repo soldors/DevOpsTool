@@ -19,7 +19,20 @@ type sshTermMetrics struct {
 
 // sshTermCellAt 把客户区坐标映射为缓冲行列（行号为 sess.lines 下标）。
 func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int, ok bool) {
-	m := d.app.ssh.termMetrics
+	if sess == nil {
+		return 0, 0, false
+	}
+	s := &d.app.ssh
+	m := s.termMetrics
+	if s.splitActive() {
+		pane := s.splitPaneIndexOfSession(sess.id)
+		if pane < 0 {
+			pane = d.sshSplitPaneAt(x, y)
+		}
+		if pane >= 0 && pane < len(s.splitMetrics) {
+			m = s.splitMetrics[pane]
+		}
+	}
 	if sess == nil || m.charW <= 0 || m.lineH <= 0 || m.cols <= 0 {
 		return 0, 0, false
 	}
@@ -33,7 +46,7 @@ func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int
 			col = m.cols
 		}
 		// vis 行 → 缓冲行：软换行会把一行折成多段，这里按累计宽度反查。
-		bufRow, okRow := d.sshTermVisToBufferRow(sess, m.start+visRow)
+		bufRow, okRow := sshTermVisToBufferRowCols(sess, m.start+visRow, m.cols)
 		if !okRow {
 			return 0, 0, false
 		}
@@ -44,10 +57,14 @@ func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int
 
 // sshTermVisToBufferRow 把「软换行后的可视行下标」映射回缓冲行下标。
 func (d *nativeWindow) sshTermVisToBufferRow(sess *sshSession, visIndex int) (int, bool) {
+	return sshTermVisToBufferRowCols(sess, visIndex, d.app.ssh.termMetrics.cols)
+}
+
+// sshTermVisToBufferRowCols 按给定列宽把可视行下标映射回缓冲行下标。
+func sshTermVisToBufferRowCols(sess *sshSession, visIndex, cols int) (int, bool) {
 	if sess == nil || visIndex < 0 {
 		return 0, false
 	}
-	cols := d.app.ssh.termMetrics.cols
 	if cols <= 0 {
 		return 0, false
 	}
@@ -67,7 +84,13 @@ func (d *nativeWindow) sshTermVisToBufferRow(sess *sshSession, visIndex int) (in
 
 // sshTermSelBegin 终端正文按下：开始选区并聚焦终端。
 func (d *nativeWindow) sshTermSelBegin(x, y int32) bool {
-	sess := d.app.ssh.activeSession()
+	s := &d.app.ssh
+	if s.splitActive() {
+		if pane := d.sshSplitPaneAt(x, y); pane >= 0 && pane != s.splitFocusSafe() {
+			d.sshFocusPane(pane)
+		}
+	}
+	sess := d.sshFocusedPaneSession()
 	if sess == nil || sess.status != sshConnected {
 		return false
 	}
@@ -89,7 +112,7 @@ func (d *nativeWindow) sshTermSelDrag(x, y int32) bool {
 	if !d.app.ssh.selDragging {
 		return false
 	}
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	row, col, ok := d.sshTermCellAt(x, y, sess)
 	if !ok {
 		return false
@@ -112,7 +135,7 @@ func (d *nativeWindow) sshTermSelEnd() bool {
 
 // sshTermSelectedText 返回当前选区文本（供 Ctrl+C 复制）。
 func (d *nativeWindow) sshTermSelectedText() string {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
 	return sshTermSelText(sess, d.app.ssh.termSel)
 }
 
@@ -125,7 +148,12 @@ func (d *nativeWindow) sshTermClearSelection() {
 
 // sshTermRightClick 终端右键：有选区复制，否则粘贴。
 func (d *nativeWindow) sshTermRightClick(x, y int32) bool {
-	sess := d.app.ssh.activeSession()
+	if s := &d.app.ssh; s.splitActive() {
+		if pane := d.sshSplitPaneAt(x, y); pane >= 0 && pane != s.splitFocusSafe() {
+			d.sshFocusPane(pane)
+		}
+	}
+	sess := d.sshFocusedPaneSession()
 	if sess == nil {
 		return false
 	}

@@ -131,6 +131,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return items
 	case "ssh-sess-ctx":
 		return d.sshSessionTabItems()
+	case "ssh-broadcast-targets":
+		return d.sshBroadcastTargetItems()
 	case "api-curl-menu":
 		return []toolPopupItem{
 			{title: "复制 cURL", sub: "不含受保护头与凭据", value: "copy"},
@@ -460,6 +462,18 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return // 分隔线不可点击
 	}
 	kind := tp.kind
+	// 广播目标多选：逐项切换并保持浮层打开，便于连续勾选多个目标。
+	if kind == "ssh-broadcast-targets" {
+		if id, err := strconv.Atoi(item.value); err == nil {
+			d.sshBroadcastToggleTarget(id)
+		}
+		d.toolPopup.items = d.toolPopupItems(kind)
+		if d.toolPopup.hwnd != 0 {
+			invalidatePopup(d.toolPopup.hwnd, nil)
+		}
+		d.invalidate()
+		return
+	}
 	if kind == "db" && item.loadSchemas {
 		if s := d.activeSQLTab(); d.oracleTab(s) {
 			if root := s.explorer.nodes[explorerRootID(s.assetID)]; root != nil && root.load == "" {
@@ -528,10 +542,20 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		switch item.value {
 		case "duplicate":
 			d.sshDuplicateSession(d.sshTabCtx)
+		case "rename":
+			d.sshPromptRenameTab(d.sshTabCtx)
+		case "split-right":
+			d.sshSplitFromSession(d.sshTabCtx, sshSplitRight)
+		case "split-down":
+			d.sshSplitFromSession(d.sshTabCtx, sshSplitDown)
+		case "unsplit":
+			d.sshUnsplit()
 		case "close":
 			d.closeSSHSession(d.sshTabCtx)
 		case "close-others":
 			d.closeSSHOtherSessions(d.sshTabCtx)
+		case "close-right":
+			d.closeSSHSessionsAfter(d.sshTabCtx)
 		case "close-all":
 			d.closeSSHAllSessions()
 		}

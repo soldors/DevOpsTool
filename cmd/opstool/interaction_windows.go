@@ -222,9 +222,11 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	switch {
 	case d.dragSplit || d.app.tracer.splitDrag || resizeHit.action.kind == "tracer-split":
 		cursorID = 32645 // IDC_SIZENS
+	case d.explorerResizeKind == sshSplitDragY || resizeHit.action.kind == sshSplitResizeY:
+		cursorID = 32645 // IDC_SIZENS（水平分割线）
 	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
 		resizeHit.action.kind == "inv-sidebar-resize" || resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
-		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize":
+		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize" || resizeHit.action.kind == sshSplitResizeX:
 		cursorID = 32644 // IDC_SIZEWE
 	case resizeHit.action.kind == "splitter":
 		cursorID = 32645
@@ -287,6 +289,10 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if d.explorerDragging {
+		if d.explorerResizeKind == sshSplitDragX || d.explorerResizeKind == sshSplitDragY {
+			d.sshSplitDrag(x, y)
+			return
+		}
 		width := d.unpx(x + d.explorerDragInset)
 		if d.explorerResizeKind == "trace-side" {
 			d.app.tracer.sideW = max(sshSideMin, min(sshSideMax, width))
@@ -436,6 +442,18 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.explorerResizeKind = "ssh-sftp"
 		sftp := d.sshSFTPRect(d.sshTerminalRectForPanel())
 		d.explorerDragInset = sftp.Left - x
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
+	// 分屏分割线拖动（左右/上下比例）；只调整窗格布局，不改变会话。
+	if ok && (r.action.kind == sshSplitResizeX || r.action.kind == sshSplitResizeY) &&
+		d.app.module == moduleSSH && d.app.ssh.splitActive() {
+		d.explorerResizeKind = sshSplitDragX
+		if r.action.kind == sshSplitResizeY {
+			d.explorerResizeKind = sshSplitDragY
+		}
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
 		d.invalidate()
@@ -890,6 +908,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			return true
 		}
 	}
+	// Ctrl+Alt+方向键：在 SSH 分屏窗格间移动焦点（键盘始终写入焦点窗格）。
+	if d.app.module == moduleSSH && d.app.ssh.splitActive() && ctrlDown() && keyDownAsync(0x12) && !shiftDown() {
+		switch wParam {
+		case vkLeft, vkRight, vkUp, vkDown:
+			if d.sshMoveSplitFocus(wParam) {
+				return true
+			}
+		}
+	}
 	if d.sshSidebarKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) {
 		return true
 	}
@@ -1107,6 +1134,14 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 						d.dispatch(r.action)
 						return true
 					}
+				}
+			case "ssh-broadcast-toggle", "ssh-broadcast-send", "ssh-broadcast-send-enter", "ssh-broadcast-livekeys",
+				"ssh-broadcast-targets", "ssh-broadcast-targets-panes", "ssh-broadcast-targets-all", "ssh-broadcast-targets-clear",
+				"ssh-broadcast-compose", "ssh-unsplit":
+				if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open &&
+					(d.live == nil || d.sshLive != nil) {
+					d.dispatch(r.action)
+					return true
 				}
 			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
@@ -2361,6 +2396,28 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-tab-all":
 		d.app.ssh.tabScroll = 0
 		d.invalidate()
+	case "ssh-broadcast-toggle":
+		d.toggleSSHBroadcast()
+	case "ssh-broadcast-send":
+		d.sshBroadcastSend(false)
+	case "ssh-broadcast-send-enter":
+		d.sshBroadcastSend(true)
+	case "ssh-broadcast-livekeys":
+		d.toggleSSHBroadcastLiveKeys()
+	case "ssh-broadcast-targets":
+		d.openSSHBroadcastTargets()
+	case "ssh-broadcast-targets-panes":
+		d.sshBroadcastSelectPanes()
+	case "ssh-broadcast-targets-all":
+		d.sshBroadcastSelectAllConnected()
+	case "ssh-broadcast-targets-clear":
+		d.sshBroadcastClearTargets()
+	case "ssh-broadcast-compose":
+		d.focusSSHBroadcastCompose()
+	case "ssh-pane-focus":
+		d.sshFocusPane(a.n)
+	case "ssh-unsplit":
+		d.sshUnsplit()
 	case "ssh-reconnect", "ssh-reconnect-card":
 		d.reconnectSSH()
 	case "ssh-clear":
@@ -2394,14 +2451,27 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-host-new":
 		d.openSSHHostForm()
 	case "ssh-term-focus":
-		d.sshTermFocusViewport(d.app.ssh.activeSession())
+		d.sshFocusTerminalPaneByHit(a.n)
 	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
 		d.refreshSSHHosts()
 	case "ssh-sess":
-		d.app.ssh.active = a.n
-		d.sshTermFocusViewport(d.app.ssh.activeSession())
+		s := &d.app.ssh
+		if a.n >= 0 && a.n < len(s.sessions) {
+			if s.splitActive() {
+				if idx := s.splitPaneIndexOfSession(s.sessions[a.n].id); idx >= 0 {
+					d.sshFocusPane(idx)
+				} else {
+					s.active = a.n
+					d.sshUnsplit()
+					d.sshTermFocusViewport(s.activeSession())
+				}
+			} else {
+				s.active = a.n
+				d.sshTermFocusViewport(s.activeSession())
+			}
+		}
 		d.invalidate()
 	case "ssh-sess-close":
 		d.closeSSHSession(a.n)

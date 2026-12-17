@@ -34,21 +34,35 @@ func (d *nativeWindow) sshTermFocused() bool {
 		d.modal.open || d.settingsDlg.open || d.toolPopup.open || s.prompt.open || s.hostForm.open {
 		return false
 	}
-	sess := s.activeSession()
+	sess := d.sshFocusedPaneSession()
 	return sess != nil && sess.id == s.termFocus && sess.status == sshConnected
 }
 
 // sshTermFocusViewport 点击终端正文：把焦点切到终端直连模式。
 func (d *nativeWindow) sshTermFocusViewport(sess *sshSession) bool {
-	if d.app.module != moduleSSH || sess == nil || sess != d.app.ssh.activeSession() ||
-		sess.status != sshConnected || d.app.ssh.downloadsOpen || d.modal.open || d.settingsDlg.open {
+	s := &d.app.ssh
+	if d.app.module != moduleSSH || sess == nil || sess.status != sshConnected ||
+		s.downloadsOpen || d.modal.open || d.settingsDlg.open {
 		return false
 	}
-	if d.app.ssh.termFocus != sess.id {
+	if s.splitActive() {
+		if idx := s.splitPaneIndexOfSession(sess.id); idx >= 0 {
+			s.splitFocus = idx
+			if si := d.sshSessionIndexByID(sess.id); si >= 0 {
+				s.active = si
+			}
+		} else if sess != s.activeSession() {
+			return false
+		}
+	} else if sess != s.activeSession() {
+		return false
+	}
+	if s.termFocus != sess.id {
 		d.cancelInputComposition()
 		d.stopSSHCursorBlink()
+		d.sshTermClearSelection()
 	}
-	d.app.ssh.termFocus = sess.id
+	s.termFocus = sess.id
 	d.textTargetKind = ""
 	if d.ready {
 		if d.hwnd != 0 && d.active {
@@ -73,17 +87,35 @@ func (d *nativeWindow) sshTermBlurViewport() {
 // sshTestWriteHook 测试注入：替代真实 PTY 写入。
 var sshTestWriteHook func(data []byte) bool
 
+// sshTestWriteSessionHook 测试注入：按目标会话 ID 替代真实 PTY 写入（广播/分屏用）。
+var sshTestWriteSessionHook func(sessionID int, data []byte) bool
+
 func (d *nativeWindow) sshWriteTermBytes(data []byte) bool {
-	sess := d.app.ssh.activeSession()
+	sess := d.sshFocusedPaneSession()
+	if sess == nil || sess.status != sshConnected || len(data) == 0 {
+		return false
+	}
+	ok := d.sshWriteToSession(sess, data)
+	if ok {
+		d.sshBroadcastMirrorKeys(sess, data)
+	}
+	return ok
+}
+
+// sshWriteToSession 向指定会话写入（分屏/广播复用；单次只影响该会话）。
+func (d *nativeWindow) sshWriteToSession(sess *sshSession, data []byte) bool {
 	if sess == nil || sess.status != sshConnected || len(data) == 0 {
 		return false
 	}
 	if sess.scrollBack != 0 {
 		sess.scrollBack = 0
 	}
-	if d.sshTermFocused() {
+	if d.sshTermFocused() && d.app.ssh.termFocus == sess.id {
 		d.resetSSHCursorBlink()
 		d.invalidate()
+	}
+	if sshTestWriteSessionHook != nil {
+		return sshTestWriteSessionHook(sess.id, data)
 	}
 	if sshTestWriteHook != nil {
 		return sshTestWriteHook(data)

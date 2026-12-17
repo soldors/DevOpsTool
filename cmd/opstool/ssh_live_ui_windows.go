@@ -32,6 +32,8 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	}
 	if d.app.ssh.activeSession() == sess {
 		d.resetSSHCursorBlink()
+	}
+	if d.sshSessionVisibleInPanes(sess) {
 		d.invalidateSSHOutput()
 	}
 }
