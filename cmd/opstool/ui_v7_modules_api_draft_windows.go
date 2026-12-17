@@ -15,6 +15,7 @@ package main
 
 // apiWorkingDraft 是一个请求的内存工作稿（含编辑位置）。
 type apiWorkingDraft struct {
+	paused          []apiPausedParam
 	spec            apiRequestSpec
 	editField       string
 	editHeader      int
@@ -42,7 +43,7 @@ func (a *apiState) stashWorkingDraft() {
 	if a.draftsByID == nil {
 		a.draftsByID = map[string]*apiWorkingDraft{}
 	}
-	a.draftsByID[spec.id] = &apiWorkingDraft{
+	a.draftsByID[spec.id] = &apiWorkingDraft{paused: append([]apiPausedParam(nil), a.pausedParams...),
 		spec: apiRequestSpec{
 			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
 			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, credRef: a.credRef,
@@ -57,7 +58,10 @@ func (a *apiState) stashWorkingDraft() {
 
 // loadWorkingDraft 按 ID 恢复工作稿到当前编辑字段（无工作稿时回落已保存请求）。
 func (a *apiState) loadWorkingDraft(id string) {
+	a.pausedParams = nil
+	a.bodyEditor = apiBodyEditor{}
 	if dr := a.draftsByID[id]; dr != nil {
+		a.pausedParams = append([]apiPausedParam(nil), dr.paused...)
 		a.method, a.url, a.body = dr.spec.method, dr.spec.url, dr.spec.body
 		a.bodyType = dr.spec.bodyType
 		a.headers = append([]apiHeader(nil), dr.spec.headers...)
@@ -78,6 +82,8 @@ func (a *apiState) loadWorkingDraft(id string) {
 
 // resetWorkingFields initializes an empty request view without consuming orphanDraft.
 func (a *apiState) resetWorkingFields() {
+	a.pausedParams = nil
+	a.bodyEditor = apiBodyEditor{}
 	a.bodyType = ""
 	a.method, a.url, a.body, a.authStyle, a.credRef = "GET", "", "", "none", ""
 	a.headers, a.editField, a.editHeader = nil, "", -1

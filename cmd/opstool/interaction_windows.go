@@ -185,7 +185,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if d.app.api.apiScrollDrag == 3 {
-		delta := (y - d.app.api.apiScrollStart) / max(1, d.px(18))
+		delta := int64(y-d.app.api.apiScrollStart) * int64(d.app.api.respScrollLimit) / int64(max(1, d.app.api.respTravel))
 		d.app.api.respScroll = max(0, min(d.app.api.respScrollLimit, int(d.app.api.apiScrollBase)+int(delta)))
 		d.invalidate()
 		return
@@ -687,6 +687,8 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		if d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-url" {
 			d.apiURLEditAt(x, y)
+		} else if r.action.kind == "api-body" {
+			d.bodyClick(x, y)
 		} else if r.action.kind != "explorer-hist" {
 			d.dispatch(r.action)
 		}
@@ -790,6 +792,11 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		_, sidebar, _, _ := d.apiLayout(d.layout.workArea)
 		if inside(sidebar, d.windowHover.x, d.windowHover.y) {
 			api := &d.app.api
+			if api.sidebarTab == 2 {
+				api.envFirst = max(0, api.envFirst-int(delta)*3/120)
+				d.invalidate()
+				return
+			}
 			next := max(0, min(api.sidebarScrollLimit, api.sidebarScroll-int32(delta)*d.px(60)/120))
 			if next != api.sidebarScroll {
 				api.sidebarScroll = next
@@ -797,10 +804,23 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 			}
 			return
 		}
-		_, _, _, resp := d.apiLayoutWithSplit(d.layout.workArea)
+		_, req, _, resp := d.apiLayoutWithSplit(d.layout.workArea)
+		if inside(req, d.windowHover.x, d.windowHover.y) {
+			a := &d.app.api
+			if a.tab == 2 {
+				e := a.editor()
+				e.top = max(0, min(e.limit, e.top-int(delta)*3/120))
+				d.invalidate()
+			}
+			if a.tab == 0 || a.tab == 1 {
+				a.requestRowFirst[a.tab] = max(0, a.requestRowFirst[a.tab]-int(delta)*3/120)
+				d.invalidate()
+			}
+			return
+		}
 		if inside(resp, d.windowHover.x, d.windowHover.y) {
 			api := &d.app.api
-			next := max(0, min(api.respScrollLimit, api.respScroll-int(delta)*int(d.px(54))/120))
+			next := max(0, min(api.respScrollLimit, api.respScroll-int(delta)*3/120))
 			if next != api.respScroll {
 				api.respScroll = next
 				invalidateRegion(d.hwnd, &resp)
@@ -1037,6 +1057,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	case vkLeft, vkRight, vkHome, vkEnd, vkTabKey, vkEscape:
 		d.app.api.inputEdit.selected = false
 	}
+	if d.bodyKey(wParam) {
+		return true
+	}
 	if d.apiURLKeyDown(wParam) {
 		return true
 	}
@@ -1125,7 +1148,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
+			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -2076,9 +2099,12 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-new-menu":
 		d.openAPINewMenu()
+	case "api-env-edit":
+		d.environmentDialog(a.a, a.n)
 	case "api-env-pick":
 		if a.n >= 0 && a.n < len(d.app.api.environments) {
 			d.app.api.activeEnv = a.n
+			d.app.api.envFirst = 0
 			d.invalidate()
 		}
 	case "api-body-type":
@@ -2107,6 +2133,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.openToolPopup("api-curl-menu", an)
 		d.invalidate()
+	case "api-resp-tree":
+		d.setResponseMode("树形")
+	case "api-tree-fold", "api-tree-copy":
+		d.apiTreeAction(a.n, a.kind == "api-tree-copy")
 	case "api-resp-original":
 		d.setResponseMode("")
 	case "api-resp-mode":
@@ -2143,6 +2173,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-body":
 		d.app.api.editField = "body"
 		d.invalidate()
+	case "api-body-check":
+		d.validateBody()
 	case "api-body-format":
 		d.formatAPIRequestBody()
 	case "api-body-minify":
@@ -2186,6 +2218,18 @@ func (d *nativeWindow) dispatch(a action) {
 		d.apiHeaderDeleteAt(a.n)
 	case "api-pkey", "api-pval":
 		d.apiParamEditBegin(strings.TrimPrefix(a.kind, "api-"), a.n)
+	case "api-param-paste":
+		if !d.app.api.appendParams(clipboardTextReader(d.hwnd)) {
+			d.setToast("请粘贴每行一组的 键=值 或制表符分隔的两列，最多 1000 行")
+		} else {
+			d.setToast("参数已追加到 URL")
+			d.invalidate()
+		}
+	case "api-ptoggle":
+		api := &d.app.api
+		api.toggleParam(a.n)
+		d.setToast("仅启用的参数写入 URL 并随请求保存")
+		d.invalidate()
 	case "api-pdel":
 		d.apiParamDeleteAt(a.n)
 	case "api-padd":

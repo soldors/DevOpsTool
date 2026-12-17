@@ -35,6 +35,9 @@ func (d *nativeWindow) apiFindOpen() {
 	if a.authModal {
 		return
 	}
+	if a.respMode == "树形" {
+		d.setResponseMode("")
+	}
 	a.respFindOpen = true
 	d.apiFindRefresh()
 	a.respFindReveal = true

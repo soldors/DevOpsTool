@@ -93,6 +93,10 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 				*v = e.before
 			}
 			switch t.field.kind {
+			case "api-body":
+				ed := a.editor()
+				ed.pos = int(e.caret)
+				ed.reveal = true
 			case "api-url", "api-pkey", "api-pval":
 				a.urlCaret = e.caret
 				clampCaretAfterURLRewrite(a)
@@ -127,6 +131,11 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 	}
 	e := a.inputEdit
 	replace := e.selected && e.target == t && (protected || e.after == *v)
+	if t.field.kind == "api-body" {
+		a.editBody(text, back, replace)
+		d.invalidate()
+		return true
+	}
 	before, caret := *v, a.urlCaret
 	if replace {
 		switch t.field.kind {

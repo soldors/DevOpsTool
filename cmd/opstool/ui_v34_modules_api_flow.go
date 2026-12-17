@@ -73,6 +73,11 @@ func (d *nativeWindow) reconcileAPISelection() int {
 // apiSetSearch 更新检索词并收敛选择；返回可见请求数。
 func (d *nativeWindow) setAPISearch(query string) int {
 	a := &d.app.api
+	if a.sidebarTab == 2 {
+		a.sidebarSearch = query
+		a.envFirst = 0
+		return len(a.apiEnvFiltered())
+	}
 	if a.sidebarSearch == "" && strings.TrimSpace(query) != "" {
 		for i, coll := range a.collections {
 			if _, ok := a.expandedCollections[coll.id]; !ok {

@@ -138,7 +138,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		}
 	case "api-resp-mode":
 		a := &d.app.api
-		return []toolPopupItem{{title: "原文", value: "api-resp-original", checked: a.respMode == ""}, {title: "格式化", value: "api-resp-format", checked: a.respMode == "格式化"}, {title: "压缩", value: "api-resp-minify", checked: a.respMode == "压缩"}}
+		return []toolPopupItem{{title: "原文", value: "api-resp-original", checked: a.respMode == ""}, {title: "格式化", value: "api-resp-format", checked: a.respMode == "格式化"}, {title: "压缩", value: "api-resp-minify", checked: a.respMode == "压缩"}, {title: "树形", value: "api-resp-tree", checked: a.respMode == "树形"}}
 	case "api-resp-overflow":
 		items = append(items, d.app.api.respHidden...)
 		return append(items, toolPopupItem{title: "清空响应", value: "api-response-clear", disabled: d.app.api.response == nil || d.app.api.pending})

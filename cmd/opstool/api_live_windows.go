@@ -69,10 +69,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	}
 	a.environments = nil
 	for _, e := range b.store.ListEnvironments() {
-		ae := apiEnvironment{id: e.ID, name: e.Name}
-		for _, v := range e.Variables {
-			ae.vars = append(ae.vars, apiVar{key: v.Key, value: v.Value, secret: v.Secret, credRef: string(v.CredentialRef)})
-		}
+		ae := environmentView(e)
 		a.environments = append(a.environments, ae)
 	}
 	if len(a.collections) > 0 {
@@ -80,6 +77,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 		if len(a.collections[0].reqs) > 0 {
 			a.activeReq = 0
 			spec := a.collections[0].reqs[0]
+			a.bodyType = spec.bodyType
 			a.method, a.url, a.body = spec.method, spec.url, spec.body
 			a.headers = append([]apiHeader(nil), spec.headers...)
 			a.authStyle, a.credRef = spec.auth, spec.credRef

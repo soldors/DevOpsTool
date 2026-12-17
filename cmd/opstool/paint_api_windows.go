@@ -179,30 +179,39 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, pal.Border)
 	bar := box(r.Left+px(14), r.Top+(headerH-px(11))/2, px(3), px(11))
 	aaFillRoundRect(dc, p, bar, px(2), pal.Accent)
-	d.v4TextLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(124), headerH), p.panelTitle, pal.Text2, "API 集合")
+	title := "API 集合"
+	if api.sidebarTab == 2 {
+		title = "环境管理"
+	}
+	d.v4TextLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(124), headerH), p.panelTitle, pal.Text2, title)
 	addR := box(r.Right-px(10)-px(24), r.Top+(headerH-px(24))/2, px(24), px(24))
 	refR := box(addR.Left-px(6)-px(24), addR.Top, px(24), px(24))
-	v4IconButton(d, dc, refR, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
-	v4IconButton(d, dc, addR, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
-	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
-	api.newAnchor = addR
-	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
-	// 集合顺序批量执行入口：与刷新/＋同一右侧操作组，轻量无底框（仅悬停显浅底），
-	// 不再使用紧贴标题的灰底药丸，避免与「API 集合」标题粘连。
-	res := &d.app.api
-	batchLbl := "批量"
-	batchKind := "api-batch-start"
-	if res.batch.active {
-		batchLbl = "取消"
-		batchKind = "api-batch-cancel"
+	if api.sidebarTab == 2 {
+		v4IconButton(d, dc, addR, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
+		d.hits.addFocus(addR, act("api-env-edit", "new", 0), "新建环境")
+	} else {
+		v4IconButton(d, dc, refR, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
+		v4IconButton(d, dc, addR, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
+		d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
+		api.newAnchor = addR
+		d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
+		// 集合顺序批量执行入口：与刷新/＋同一右侧操作组，轻量无底框（仅悬停显浅底），
+		// 不再使用紧贴标题的灰底药丸，避免与「API 集合」标题粘连。
+		res := &d.app.api
+		batchLbl := "批量"
+		batchKind := "api-batch-start"
+		if res.batch.active {
+			batchLbl = "取消"
+			batchKind = "api-batch-cancel"
+		}
+		bw := max(px(38), textWidth(dc, p.status, batchLbl)+px(12))
+		batchR := box(refR.Left-px(8)-bw, addR.Top, bw, px(24))
+		d.drawAPIGhostButton(dc, batchR, batchLbl, apiGhostButtonStyle{
+			hover:  d.hoverIn(batchR),
+			active: res.batch.active,
+		})
+		d.hits.addFocus(batchR, act(batchKind, "", 0), map[bool]string{true: "取消批量执行", false: "顺序执行当前集合"}[res.batch.active])
 	}
-	bw := max(px(38), textWidth(dc, p.status, batchLbl)+px(12))
-	batchR := box(refR.Left-px(8)-bw, addR.Top, bw, px(24))
-	d.drawAPIGhostButton(dc, batchR, batchLbl, apiGhostButtonStyle{
-		hover:  d.hoverIn(batchR),
-		active: res.batch.active,
-	})
-	d.hits.addFocus(batchR, act(batchKind, "", 0), map[bool]string{true: "取消批量执行", false: "顺序执行当前集合"}[res.batch.active])
 
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
@@ -475,72 +484,6 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 	_ = visible
 }
 
-// paintAPIEnvTab 绘制「环境」页签：环境列表 + 当前环境的变量表。
-// 变量视图来自 buildEnvVarViews（公开可预览、受保护遮蔽、缺失标记）。
-func (d *nativeWindow) paintAPIEnvTab(dc uintptr, content wapi.RECT, pal v4Palette) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	api := &d.app.api
-	y := content.Top
-	rowH := px(v4ItemRowH)
-	envOrder := api.apiEnvFiltered()
-	if len(api.environments) > 0 && len(envOrder) == 0 {
-		drawEmptyState(dc, p, c, content, "无匹配环境变量", "按 Esc 或点击 × 清空筛选。")
-		return
-	}
-	for _, i := range envOrder {
-		env := api.environments[i]
-		row := box(content.Left, y, content.Right-content.Left, rowH)
-		if i == api.activeEnv {
-			aaFillRoundRect(dc, p, row, px(6), pal.AccentSoft)
-		} else if d.hoverIn(row) {
-			aaFillRoundRect(dc, p, row, px(6), pal.Surface3)
-		}
-		iconR := box(row.Left+px(9), row.Top+(rowH-px(13))/2, px(13), px(13))
-		v4DatabaseIcon(dc, iconR, pal.Text3)
-		d.v4TextLeft(dc, box(iconR.Right+px(6), row.Top, row.Right-iconR.Right-px(34), rowH), p.status, pal.Text, env.name)
-		v4CountPillAt(d, dc, row, row.Top+(rowH-px(16))/2, int64(len(env.vars)), pal)
-		d.hits.addFocus(row, act("api-env-pick", "", i), "切换环境 "+env.name)
-		y += rowH
-	}
-	env := api.activeEnvironment()
-	if env == nil {
-		return
-	}
-	y += px(6)
-	p.hLine(dc, content.Left, y, content.Right-content.Left, pal.Border)
-	y += px(6)
-	_, missing := api.resolveAPIVars(api.url)
-	views := buildEnvVarViews(env, missing)
-	if len(views) == 0 {
-		p.textLeft(dc, box(content.Left+px(8), y, content.Right-content.Left-px(16), px(22)), p.status, pal.Text3, "该环境暂无变量")
-		return
-	}
-	keyW := (content.Right - content.Left) * 2 / 5
-	for _, v := range views {
-		if y+px(22) > content.Bottom {
-			break
-		}
-		keyR := box(content.Left+px(8), y, keyW-px(12), px(22))
-		d.v4TextLeft(dc, keyR, p.code, pal.Text2, v.key)
-		valR := box(content.Left+keyW, y, content.Right-content.Left-keyW-px(8), px(22))
-		ink := pal.Text
-		if v.secret {
-			ink = pal.Orange
-		} else if v.missing {
-			ink = c.Danger
-		}
-		d.v4TextLeft(dc, valR, p.code, ink, v.shown)
-		if v.missing {
-			badge := box(valR.Right-px(40), y+px(2), px(40), px(18))
-			drawMiniBadge(dc, p, c, badge, "缺失", c.Danger)
-		} else if v.secret {
-			badge := box(valR.Right-px(52), y+px(2), px(52), px(18))
-			drawMiniBadge(dc, p, c, badge, "受保护", c.Warning)
-		}
-		y += px(22)
-	}
-}
-
 func apiMethodColor(c colorToken, m string) uint32 {
 	switch strings.ToUpper(m) {
 	case "GET":
@@ -652,10 +595,17 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		// G85 · 参数：键/值两列表格（与请求头同构），长值省略，行距 30。
 		headerH := px(26)
 		p.fillRect(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, headerH), c.Raised)
-		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left)/2, headerH), p.tableHead, c.Muted, "键")
-		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left)/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left-px(64))/2, headerH), p.tableHead, c.Muted, "键")
+		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left-px(64))/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
 		yy := bodyR.Top + headerH
 		params := apiParseParams(api.url)
+		enabled := len(params)
+		if len(api.pausedParams) > 0 && api.pausedParams[0].base != apiParamBase(api.url) {
+			api.pausedParams = nil
+		}
+		for _, v := range api.pausedParams {
+			params = append(params, v.row)
+		}
 		first, last := d.apiEditWindow(bodyR, len(params), 0)
 		if len(params) == 0 {
 			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
@@ -695,12 +645,24 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			if vShown == "" {
 				vShown = "值"
 			}
+			if pi >= enabled {
+				kInk, vInk = c.Muted, c.Muted
+			}
 			p.textLeft(dc, kR, p.code, kInk, kShown)
 			p.textLeft(dc, vR, p.code, vInk, vShown)
-			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
-			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
-			delR := box(bodyR.Right-px(58), yy+px(3), px(26), px(24))
-			d.toolbarAction(dc, delR, "删", true, d.hoverIn(delR))
+			if pi < enabled {
+				d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
+				d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
+			}
+			toggle := box(bodyR.Right-px(62), yy+px(3), px(34), px(24))
+			label := "停用"
+			if pi >= enabled {
+				label = "启用"
+			}
+			p.textCenter(dc, toggle, p.status, condU32(pi >= enabled || d.hoverIn(toggle), c.Accent, c.Muted), label)
+			d.hits.addFocus(toggle, act("api-ptoggle", "", pi), label+"参数")
+			delR := box(bodyR.Right-px(27), yy+px(3), px(26), px(24))
+			p.textCenter(dc, delR, p.status, condU32(d.hoverIn(delR), c.Danger, c.Muted), "删")
 			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv.key)
 			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
 			yy += px(30)
@@ -716,28 +678,41 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		}
 		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
-		toolH := px(26)
 		innerBody := inset(bodyR, px(10), px(8))
-		// 体类型下拉（无/JSON/Raw/表单/multipart）。
-		typeW := px(92)
-		typeR := box(innerBody.Left, innerBody.Top, typeW, px(22))
+		typeR := box(innerBody.Left, innerBody.Top, px(90), px(24))
 		api.bodyTypeAnchor = typeR
 		drawSelect(dc, p, c, typeR, apiBodyKindLabel(normalizeAPIBodyKind(api.bodyType)), api.pending, d.hoverIn(typeR))
 		d.hits.addFocus(typeR, act("api-body-type", "", 0), "请求体类型")
-		formatR := box(typeR.Right+px(6), innerBody.Top, px(64), px(22))
-		d.toolbarAction(dc, formatR, "格式化", true, d.hoverIn(formatR))
-		d.hits.addFocus(formatR, act("api-body-format", "", 0), "格式化请求体 JSON")
-		minR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
-		d.toolbarAction(dc, minR, "压缩", true, d.hoverIn(minR))
-		d.hits.addFocus(minR, act("api-body-minify", "", 0), "压缩请求体 JSON")
-		lineR := box(minR.Right+px(6), innerBody.Top, px(52), px(22))
-		d.toolbarAction(dc, lineR, "行号", api.bodyLineNo, d.hoverIn(lineR))
-		d.hits.addFocus(lineR, act("api-body-lineno", "", 0), "请求体行号")
-		wrapR := box(lineR.Right+px(6), innerBody.Top, px(52), px(22))
-		d.toolbarAction(dc, wrapR, "换行", api.bodyWrap, d.hoverIn(wrapR))
-		d.hits.addFocus(wrapR, act("api-body-wrap", "", 0), "请求体自动换行")
-		codeR := box(innerBody.Left, innerBody.Top+toolH, innerBody.Right-innerBody.Left, innerBody.Bottom-innerBody.Top-toolH)
-		drawAPIJSONCodeBlock(d, dc, p, c, codeR, api.body, 0, api.bodyLineNo, api.bodyWrap)
+		x, y := typeR.Right+px(4), typeR.Top
+		for _, it := range []struct {
+			label, kind string
+			w           int32
+			active      bool
+		}{
+			{"校验", "check", 42, true}, {"格式化", "format", 54, true}, {"压缩", "minify", 42, true}, {"行号", "lineno", 42, api.bodyLineNo}, {"换行", "wrap", 42, api.bodyWrap}} {
+			if x+px(it.w) > innerBody.Right {
+				x = innerBody.Left
+				y += px(26)
+			}
+			b := box(x, y, px(it.w), px(24))
+			d.drawAPIGhostButton(dc, b, it.label, apiGhostButtonStyle{hover: d.hoverIn(b), active: it.active && (it.kind == "lineno" || it.kind == "wrap")})
+			d.hits.addFocus(b, act("api-body-"+it.kind, "", 0), it.label+"请求体")
+			x = b.Right + px(2)
+		}
+		y += px(28)
+		if msg := api.editor().diagnostic; msg != "" {
+			ink := c.Danger
+			if msg == "JSON 格式正确" {
+				ink = c.Success
+			}
+			p.textLeft(dc, box(innerBody.Left, y, innerBody.Right-innerBody.Left, px(20)), p.status, ink, msg)
+			y += px(22)
+		}
+		if y >= innerBody.Bottom {
+			return
+		}
+		codeR := box(innerBody.Left, y, innerBody.Right-innerBody.Left, innerBody.Bottom-y)
+		d.paintBodyEditor(dc, codeR)
 		d.hits.addFocus(codeR, act("api-body", "", 0), "请求体")
 	case 3:
 		d.paintAPIAsserts(dc, bodyR)
@@ -821,6 +796,19 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 	add := box(r.Left, y, width, px(26))
 	d.toolbarAction(dc, add, label, true, d.hoverIn(add))
 	d.hits.addFocus(add, act(kind, "", 0), label)
+	if !headers {
+		available := r.Right - add.Right
+		if first > 0 {
+			available -= px(102)
+		} else if last < count {
+			available -= px(50)
+		}
+		if available >= px(68) {
+			b := box(add.Right, y, px(68), px(26))
+			d.toolbarAction(dc, b, "批量粘贴", true, d.hoverIn(b))
+			d.hits.addFocus(b, act("api-param-paste", "", 0), "追加多行 键=值 或双列表格")
+		}
+	}
 	pageSize := max(1, last-first)
 	for _, button := range []struct {
 		label   string
@@ -897,6 +885,8 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		drawEmptyState(dc, p, c, bodyR, "请求失败", resp.err)
 	case api.respTab == 1:
 		d.paintResponseHeaders(dc, bodyR, resp)
+	case api.respMode == "树形":
+		d.paintAPIJSONTree(dc, bodyR)
 	default:
 		codeR := inset(bodyR, px(8), px(8))
 		resp.lineIndex.prepare(d, dc, p, codeR, resp.body, api.respWrap)
@@ -919,15 +909,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		}
 		drawAPIJSONCodeRows(d, dc, p, c, codeR, resp.body, resp.lineIndex.window(api.respScroll, visible+1), 0, api.respScroll, api.respLineNo,
 			func(start, end int) []apiCodeRange { return apiFindRowRanges(api, start, end) })
-		if api.respScrollLimit > 0 {
-			track := box(bodyR.Right-px(8), bodyR.Top+px(4), px(6), bodyR.Bottom-bodyR.Top-px(8))
-			aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
-			thumbH := max(px(24), int32(int64(track.Bottom-track.Top)*int64(visible)/int64(lines)))
-			thumbY := track.Top + int32(int64(track.Bottom-track.Top-thumbH)*int64(api.respScroll)/int64(api.respScrollLimit))
-			v4pal := d.v4Panel()
-			aaFillRoundRect(dc, p, box(track.Left, thumbY, px(6), thumbH), px(3), v4SlimThumbColor(v4pal, d.app.theme.dark, false, d.hoverIn(track)))
-			d.hits.addFocus(track, act("api-resp-sb-v", "", 0), "响应正文滚动")
-		}
+		d.paintResponseScroll(dc, bodyR, visible, lines)
 		if resp.truncate {
 			note := box(bodyR.Right-px(180), bodyR.Bottom-px(22), px(170), px(18))
 			p.roundRect(dc, note, px(9), c.WarningBg)
@@ -1217,4 +1199,21 @@ func apiToolbarRects(r, authR wapi.RECT, timeoutText string, measure func(string
 		return timeoutR, wapi.RECT{}
 	}
 	return timeoutR, candidate
+}
+
+func (d *nativeWindow) paintResponseScroll(dc uintptr, bodyR wapi.RECT, visible, lines int) {
+	p, px, pal, api := d.painter, d.px, d.ws(), &d.app.api
+	if bodyR.Bottom-bodyR.Top < px(34) {
+		return
+	}
+	if api.respScrollLimit > 0 {
+		track := box(bodyR.Right-px(8), bodyR.Top+px(4), px(6), bodyR.Bottom-bodyR.Top-px(8))
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
+		thumbH := max(px(24), int32(int64(track.Bottom-track.Top)*int64(visible)/int64(lines)))
+		thumbY := track.Top + int32(int64(track.Bottom-track.Top-thumbH)*int64(api.respScroll)/int64(api.respScrollLimit))
+		v4pal := d.v4Panel()
+		aaFillRoundRect(dc, p, box(track.Left, thumbY, px(6), thumbH), px(3), v4SlimThumbColor(v4pal, d.app.theme.dark, false, d.hoverIn(track)))
+		api.respTravel = max(1, track.Bottom-track.Top-thumbH)
+		d.hits.addFocus(track, act("api-resp-sb-v", "", 0), "响应正文滚动")
+	}
 }

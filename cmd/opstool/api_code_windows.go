@@ -364,6 +364,7 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 			for _, seg := range apiCodeSplitSpan(span, off, ranges) {
 				w := textWidth(dc, p.code, seg.text)
 				if x+w > r.Right {
+					p.textLeft(dc, box(x, y, max(0, r.Right-x), lineH), p.code, apiJSONColor(c, seg.kind), seg.text)
 					clipped = true
 					break
 				}
@@ -392,11 +393,11 @@ func (d *nativeWindow) formatAPIRequestBody() bool {
 	a := &d.app.api
 	out, ok := apiJSONPretty(a.body)
 	if !ok {
-		d.setToast("请求体不是合法 JSON，已保留原文")
+		d.validateBody()
 		return false
 	}
 	if out != a.body {
-		a.body = out
+		a.replaceBody(0, len(a.body), out)
 	}
 	d.setToast("已格式化请求体 JSON")
 	d.invalidate()
@@ -407,10 +408,10 @@ func (d *nativeWindow) minifyAPIRequestBody() bool {
 	a := &d.app.api
 	out, ok := apiJSONMinify(a.body)
 	if !ok {
-		d.setToast("请求体不是合法 JSON，已保留原文")
+		d.validateBody()
 		return false
 	}
-	a.body = out
+	a.replaceBody(0, len(a.body), out)
 	d.setToast("已压缩请求体 JSON")
 	d.invalidate()
 	return true
@@ -434,6 +435,19 @@ func (d *nativeWindow) setResponseMode(mode string) bool {
 	}
 	out, ok := raw, true
 	switch mode {
+	case "树形":
+		if a.response.truncate {
+			d.setToast("响应已截断，无法构建完整 JSON 树")
+			return false
+		}
+		nodes, err := parseAPIJSONTree(raw)
+		if err != nil {
+			d.setToast(err.Error())
+			return false
+		}
+		a.response.tree = nodes
+		a.respFindOpen = false
+		a.respTab = 0
 	case "格式化":
 		out, ok = apiJSONPretty(raw)
 	case "压缩":
@@ -450,6 +464,9 @@ func (d *nativeWindow) setResponseMode(mode string) bool {
 		a.respRawBody = ""
 	} else {
 		a.respRawBody = raw
+	}
+	if mode != "树形" {
+		a.response.tree = nil
 	}
 	a.respMode, a.response.body, a.respScroll = mode, out, 0
 	a.response.lineIndex = apiLineIndex{}

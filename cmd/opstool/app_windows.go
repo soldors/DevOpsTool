@@ -537,6 +537,11 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
+	respTravel   int32
+	bodyEditor   apiBodyEditor
+	pausedParams []apiPausedParam
+	envFirst     int
+
 	method       string
 	url          string
 	tab          int // 0 参数, 1 请求头, 2 请求体
@@ -718,6 +723,7 @@ type apiVar struct {
 }
 
 type apiResponse struct {
+	tree      []apiJSONNode
 	lineIndex apiLineIndex
 	status    string
 	code      int

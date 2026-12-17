@@ -173,6 +173,23 @@ func (d *nativeWindow) apiParamEditBegin(kind string, i int) {
 // apiParamDeleteAt 删除第 i 个查询参数并校正编辑位（V602/G267）。
 func (d *nativeWindow) apiParamDeleteAt(i int) {
 	a := &d.app.api
+	n := len(apiParseParams(a.url))
+	if i >= n {
+		k := i - n
+		if k < len(a.pausedParams) {
+			a.pausedParams = append(a.pausedParams[:k], a.pausedParams[k+1:]...)
+			for j := k; j < len(a.pausedParams); j++ {
+				a.pausedParams[j].slot--
+			}
+		}
+		d.invalidate()
+		return
+	}
+	for j := range a.pausedParams {
+		if a.pausedParams[j].slot-j > i {
+			a.pausedParams[j].slot--
+		}
+	}
 	a.url = apiParamDelete(a.url, i)
 	clampCaretAfterURLRewrite(a)
 	rows := apiParseParams(a.url)
