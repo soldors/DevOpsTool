@@ -837,228 +837,19 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 	}
 }
 
-// paintAPIResponse 绘制右侧响应分栏（位于统一工作区卡内，不再自绘卡片与「响应」标题行）。
-// 首行与左侧请求子标签行严格同基线：正文|响应头 + 元数据 + 响应工具栏。
+// The header owns its status budget. Content always keeps the original pane width.
 func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	pal := d.ws()
 	api := &d.app.api
-	inner := r
 	resp := api.response
-	// 响应子标签 / 元数据 / 工具栏同一行，与左侧请求子标签行同基线。
-	ty := r.Top + px(8)
-	// 元数据（状态码胶囊 + 耗时 + 体积）靠右，位于工具栏左侧。
-	if resp != nil && api.sent && !api.pending {
-		if resp.err != "" {
-			w := min(px(140), max(px(60), inner.Right-inner.Left-px(200)))
-			drawMiniBadge(dc, p, c, box(inner.Right-w, ty+px(5), w, px(20)), errBadgeLabel(resp), c.Danger)
-		} else {
-			badgeW := px(64)
-			paneW := r.Right - r.Left
-			if paneW >= px(520) {
-				// 宽裕：状态码 + 耗时 + 体积 一并显示。
-				meta := fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes()))
-				metaW := textWidth(dc, p.status, meta)
-				metaR := box(inner.Right-metaW, ty+px(4), metaW, px(22))
-				p.textLeft(dc, metaR, p.status, pal.Text2, meta)
-				badgeR := box(metaR.Left-px(8)-badgeW, ty+px(5), badgeW, px(20))
-				drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
-				inner.Right = badgeR.Left - px(8)
-			} else {
-				// 紧张：仅状态码胶囊，把宽度让给响应工具栏（核心操作不被折叠）。
-				badgeR := box(inner.Right-badgeW, ty+px(5), badgeW, px(20))
-				drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
-				inner.Right = badgeR.Left - px(8)
-			}
-		}
-	}
-	detLabel := "详情"
-	detFocus := "响应详情"
-	if api.detailsOpen {
-		detLabel = "收起"
-		detFocus = "收起响应详情"
-	}
-	respButtons := []struct {
-		label  string
-		kind   string
-		focus  string
-		active bool
-	}{
-		{detLabel, "api-details", detFocus, api.detailsOpen},
-		{"导出", "api-resp-export", "导出响应正文", false},
-		{"复制", "api-resp-copy", "复制响应正文", false},
-		{"压缩", "api-resp-minify", "压缩响应 JSON", false},
-		{"换行", "api-resp-wrap", "响应自动换行", api.respWrap},
-		{"行号", "api-resp-lineno", "响应行号", api.respLineNo},
-		{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
-		{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
-	}
-	initialCount := len(respButtons) // 满集数量：任何裁剪都必须可从 ··· 再次触达
-	if r.Right-r.Left < px(520) {
-		// 窄响应区优先收纳低频的换行/行号，保证正文页签与工具条不重叠。
-		respButtons = []struct {
-			label  string
-			kind   string
-			focus  string
-			active bool
-		}{
-			{detLabel, "api-details", detFocus, api.detailsOpen},
-			{"导出", "api-resp-export", "导出响应正文", false},
-			{"复制", "api-resp-copy", "复制响应正文", false},
-			{"压缩", "api-resp-minify", "压缩响应 JSON", false},
-			{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
-			{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
-		}
-	}
-	// 响应工具栏：轻量文字按钮 + 竖线分组，替代 8 个等权灰底方块。
-	// 分组：查找 / 复制 / 导出 | 格式化 / 压缩 | 行号 / 换行 / 详情。
-	groupOf := map[string]int{
-		"api-resp-find-open": 0, "api-resp-copy": 0, "api-resp-export": 0,
-		"api-resp-format": 1, "api-resp-minify": 1,
-		"api-resp-lineno": 2, "api-resp-wrap": 2, "api-details": 2,
-	}
-	hasResp := resp != nil && api.sent && !api.pending
-	sepW := px(9)
-	measureSet := func(set []struct {
-		label  string
-		kind   string
-		focus  string
-		active bool
-	}) (need int32, groups int) {
-		for _, btn := range set {
-			need += max(px(30), textWidth(dc, p.status, btn.label)+px(10))
-		}
-		for i := 1; i < len(set); i++ {
-			if groupOf[set[i].kind] != groupOf[set[i-1].kind] {
-				groups++
-			}
-		}
-		return
-	}
-	avail := inner.Right - inner.Left - px(120)
-	needW, groups := measureSet(respButtons)
-	showSeparators := true
-	if needW+int32(groups)*sepW > avail {
-		// 空间不足：先放弃分组竖线（分组语义仍由顺序体现），不删任何操作入口。
-		showSeparators = false
-	}
-	if needW > avail {
-		// 仍然放不下：退到窄窗安全子集（保留查找/复制/导出/格式化/压缩/详情，
-		// 仅收缩低频开关行号与换行），绝不丢失「复制」等核心操作。
-		safe := respButtons[:0:0]
-		for _, btn := range respButtons {
-			switch btn.kind {
-			case "api-resp-lineno", "api-resp-wrap":
-				continue
-			default:
-				safe = append(safe, btn)
-			}
-		}
-		respButtons = safe
-		needW, groups = measureSet(respButtons)
-	}
-	// 详情抽屉展开致响应区变窄：优先完整保留 查找/复制/详情 三个核心按钮，
-	// 其余折叠为溢出菜单 ···，确保最右「详情」完整可见不被裁切。
-	showOverflow := false
-	if needW > avail || r.Right-r.Left < px(360) {
-		keep := map[string]bool{"api-resp-find-open": true, "api-resp-copy": true, "api-details": true}
-		core := respButtons[:0:0]
-		extraCount := 0
-		for _, btn := range respButtons {
-			if keep[btn.kind] {
-				core = append(core, btn)
-			} else {
-				extraCount++
-			}
-		}
-		if extraCount > 0 {
-			respButtons = core
-			showOverflow = true
-			needW, groups = measureSet(respButtons)
-			needW += px(30) // 溢出菜单占位
-		}
-	}
-	// 任何因空间不足被裁剪的按钮都必须可从 ··· 溢出菜单再次触达。
-	if len(respButtons) < initialCount {
-		showOverflow = true
-	}
-	sepTotal := int32(0)
-	if showSeparators {
-		sepTotal = int32(groups) * sepW
-	}
-	btnW := min(px(52), max(px(26), (avail-sepTotal)/int32(len(respButtons))))
-	// 自然从左到右分组顺序：查找 · 复制 · 导出 | 格式化 · 压缩 | 行号 · 换行 · 详情。
-	// 先按顺序累计总宽，再从右端起点开始正向摆放，保证 X 坐标严格递增。
-	order := []int{}
-	for _, want := range []string{"api-resp-find-open", "api-resp-copy", "api-resp-export",
-		"api-resp-format", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
-		for i, btn := range respButtons {
-			if btn.kind == want {
-				order = append(order, i)
-			}
-		}
-	}
-	totalW := int32(0)
-	for k := range order {
-		totalW += btnW
-		if k > 0 && groupOf[respButtons[order[k]].kind] != groupOf[respButtons[order[k-1]].kind] && showSeparators {
-			totalW += sepW
-		}
-	}
-	btnX := max(inner.Right, inner.Left+totalW) - totalW
-	var detHit wapi.RECT
-	for k, idx := range order {
-		btn := respButtons[idx]
-		if k > 0 && showSeparators && groupOf[btn.kind] != groupOf[respButtons[order[k-1]].kind] {
-			d.drawAPIToolbarSeparator(dc, btnX+sepW/2, ty, ty+px(26))
-			btnX += sepW
-		}
-		rr := box(btnX, ty, btnW, px(26))
-		disabled := !hasResp && btn.kind != "api-resp-find-open"
-		d.drawAPIGhostButton(dc, rr, btn.label, apiGhostButtonStyle{
-			hover:    d.hoverIn(rr),
-			active:   btn.active,
-			disabled: disabled,
-		})
-		if btn.kind == "api-details" {
-			detHit = rr
-		} else if !disabled {
-			d.hits.addFocus(rr, act(btn.kind, "", 0), btn.focus)
-		}
-		btnX += btnW
-	}
-	// 溢出菜单 ···：详情抽屉展开空间不足时，收起导出/格式化/压缩到此菜单。
-	if showOverflow {
-		btnX += px(4)
-		ovR := box(btnX, ty, px(26), px(26))
-		api.respOverflowAnchor = ovR
-		// ASCII 三点更紧凑，避免全角「·」被拉成「· · ·」误读为分隔符。
-		d.drawAPIGhostButton(dc, ovR, "...", apiGhostButtonStyle{hover: d.hoverIn(ovR), disabled: !hasResp})
-		d.hits.addFocus(ovR, act("api-resp-overflow", "", 0), "更多响应操作")
-		btnX += px(26)
-	}
-	tabsRight := btnX + btnW - px(2)
-	tx := inner.Left
-	for i, name := range []string{"正文", "响应头"} {
-		remaining := int32(2 - i)
-		w := max(px(40), min(textWidth(dc, p.body, name)+px(26), (tabsRight-tx-px(4)*remaining)/remaining))
-		tr := box(tx, ty, w, px(26))
-		if i == api.respTab {
-			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), pal.Accent)
-			p.textCenter(dc, tr, p.bodyStrong, pal.Accent, name)
-		} else {
-			p.textCenter(dc, tr, p.body, pal.Text2, name)
-		}
-		d.hits.addFocus(tr, act("api-resptab", "", i), name)
-		tx = tr.Right + px(4)
-	}
-	bodyTop := ty + px(30)
-	if resp != nil && !api.pending && inner.Right-inner.Left >= px(72) && inner.Bottom-bodyTop >= px(26) {
-		clearR := box(inner.Right-px(64), bodyTop, px(64), px(24))
-		d.toolbarAction(dc, clearR, "清空", true, d.hoverIn(clearR))
-		d.hits.addFocus(clearR, act("api-response-clear", "", 0), "清空响应")
-		p.textLeft(dc, box(inner.Left, bodyTop, clearR.Left-inner.Left-px(6), px(24)), p.status, pal.Text2, api.visibleAPIComparison())
-		bodyTop += px(26)
+	inner := r
+	detHit, detFocus := d.paintResponseTools(dc, r)
+	bodyTop := r.Top + px(64)
+	if summary := api.visibleAPIComparison(); summary != "" && resp != nil && inner.Bottom-bodyTop >= px(90) {
+		inner.Bottom -= px(24)
+		p.hLine(dc, r.Left, inner.Bottom, r.Right-r.Left, c.Border)
+		p.textLeft(dc, inset(box(r.Left, inner.Bottom, r.Right-r.Left, px(24)), px(7), 0), p.status, pal.Text2, summary)
 	}
 	if api.respFindOpen && resp != nil && !api.pending && inner.Bottom-bodyTop >= px(30) {
 		findR := box(inner.Left, bodyTop, inner.Right-inner.Left, px(28))
@@ -1089,9 +880,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	case api.respTab == 1:
 		d.paintResponseHeaders(dc, bodyR, resp)
 	default:
-		p.roundRect(dc, bodyR, px(radiusControl), pal.Surface)
-		p.roundFrame(dc, bodyR, px(radiusControl), pal.Border, 1)
-		codeR := inset(bodyR, px(10), px(8))
+		codeR := inset(bodyR, px(8), px(8))
 		resp.lineIndex.prepare(d, dc, p, codeR, resp.body, api.respWrap)
 		lines := len(resp.lineIndex.starts)
 		visible := max(1, int((bodyR.Bottom-bodyR.Top-px(16))/px(18)))
@@ -1142,6 +931,12 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 	api := &d.app.api
 	btnW := px(44)
 	gap := px(5)
+	prev, next, closeLabel := "上一个", "下一个", "关闭"
+	if r.Right-r.Left < px(305) {
+		btnW = px(24)
+		gap = px(2)
+		prev, next, closeLabel = "↑", "↓", "×"
+	}
 	// 右侧自右向左排：关闭 / 下一个 / 上一个 / Aa / 计数。
 	closeR := box(r.Right-btnW, r.Top, btnW, r.Bottom-r.Top)
 	x := closeR.Left - gap
@@ -1153,7 +948,7 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 	caseR := box(x-caseW, r.Top, caseW, r.Bottom-r.Top)
 	x = caseR.Left - gap
 	status := apiFindStatus(api)
-	statusW := px(52)
+	statusW := min(px(52), max(0, x-r.Left-gap-px(54)))
 	statusR := box(x-statusW, r.Top, statusW, r.Bottom-r.Top)
 	field := box(r.Left, r.Top, max(px(40), statusR.Left-gap-r.Left), r.Bottom-r.Top)
 
@@ -1184,11 +979,11 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 		p.roundFrame(dc, caseR, px(radiusControl), d.painter.col().Accent, 1)
 	}
 	d.hits.addFocus(caseR, act("api-resp-find-case", "", 0), "切换大小写敏感")
-	d.toolbarAction(dc, prevR, "上一个", has, d.hoverIn(prevR))
+	d.toolbarAction(dc, prevR, prev, has, d.hoverIn(prevR))
 	d.hits.addFocus(prevR, act("api-resp-find-prev", "", 0), "上一个匹配")
-	d.toolbarAction(dc, nextR, "下一个", has, d.hoverIn(nextR))
+	d.toolbarAction(dc, nextR, next, has, d.hoverIn(nextR))
 	d.hits.addFocus(nextR, act("api-resp-find-next", "", 0), "下一个匹配")
-	d.toolbarAction(dc, closeR, "关闭", true, d.hoverIn(closeR))
+	d.toolbarAction(dc, closeR, closeLabel, true, d.hoverIn(closeR))
 	d.hits.addFocus(closeR, act("api-resp-find-close", "", 0), "关闭查找")
 }
 

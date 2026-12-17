@@ -96,8 +96,14 @@ func TestV34APIComparisonFollowsSentEnvironmentAndClear(t *testing.T) {
 	a.body = "unsaved draft"
 	d.hits.reset()
 	d.paintAPIResponse(0, box(0, 0, 320, 500))
-	focusV34APIAction(t, d, "api-response-clear")
-	if !d.onKeyDown(vkReturn) || !apiResponseReleased(a) || a.lastResponse.RequestKey != "" || a.body != "unsaved draft" {
+	focusV34APIAction(t, d, "api-resp-overflow")
+	items := d.toolPopupItems("api-resp-overflow")
+	if len(items) == 0 || items[len(items)-1].value != "api-response-clear" {
+		t.Fatal("missing clear action")
+	}
+	d.toolPopup = toolPopup{kind: "api-resp-overflow", items: items}
+	d.toolPopupChoose(len(items) - 1)
+	if !apiResponseReleased(a) || a.lastResponse.RequestKey != "" || a.body != "unsaved draft" {
 		t.Fatal("clear failed to release response state or modified the draft")
 	}
 }

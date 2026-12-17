@@ -7,6 +7,7 @@ package main
 // 只使用允许字段，正文与认证不进入摘要。
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -35,9 +36,10 @@ func apiSummarizeResponse(requestKey string, r *apiResponse) apiResponseSummary 
 
 // apiResponseDiff 是两次响应的对照结果；仅列出发生变化的维度。
 type apiResponseDiff struct {
-	Comparable bool
-	Why        string
-	Changes    []string
+	Comparable    bool
+	Why           string
+	Changes       []string
+	Before, After apiResponseSummary
 }
 
 // apiCompareResponses 比较同一请求键的两次响应；不同请求键或环境不同时不可比。
@@ -48,7 +50,7 @@ func apiCompareResponses(a, b apiResponseSummary) apiResponseDiff {
 	if a.RequestKey != b.RequestKey {
 		return apiResponseDiff{Why: "不同请求会话不可比"}
 	}
-	diff := apiResponseDiff{Comparable: true}
+	diff := apiResponseDiff{Comparable: true, Before: a, After: b}
 	if a.Status != b.Status {
 		diff.Changes = append(diff.Changes, "status")
 	}
@@ -81,13 +83,36 @@ func apiCompareLine(d apiResponseDiff) string {
 	if len(d.Changes) == 0 {
 		return "与上次响应摘要一致"
 	}
-	labels := map[string]string{
-		"status": "状态", "code": "状态码", "size": "大小", "elapsed": "耗时",
-		"headers": "响应头数量", "truncated": "截断", "errKind": "错误分类",
-	}
-	changes := make([]string, 0, len(d.Changes))
+	a, b := d.Before, d.After
+	changes := []string{}
 	for _, key := range d.Changes {
-		changes = append(changes, labels[key])
+		switch key {
+		case "code":
+			changes = append(changes, fmt.Sprintf("状态码 %d→%d", a.Code, b.Code))
+		case "status":
+			if a.Code == b.Code {
+				changes = append(changes, "状态变化")
+			}
+		case "size":
+			changes = append(changes, fmt.Sprintf("大小 %+d B", b.Size-a.Size))
+		case "elapsed":
+			ms := b.Elapsed.Milliseconds() - a.Elapsed.Milliseconds()
+			if ms != 0 {
+				changes = append(changes, fmt.Sprintf("耗时 %+d ms", ms))
+			} else {
+				changes = append(changes, "耗时变化不足 1 ms")
+			}
+		case "headers":
+			changes = append(changes, fmt.Sprintf("响应头数量 %+d", b.Headers-a.Headers))
+		case "truncated":
+			if b.Truncated {
+				changes = append(changes, "已截断")
+			} else {
+				changes = append(changes, "不再截断")
+			}
+		case "errKind":
+			changes = append(changes, "错误分类变化")
+		}
 	}
 	return "与上次相比 " + strings.Join(changes, "、")
 }
@@ -101,6 +126,7 @@ func apiCompareScope(reqID, envID string) string {
 }
 
 func (a *apiState) acceptAPIResponse(resp *apiResponse) {
+	a.respMode, a.respRawBody = "", ""
 	a.response, a.sent = resp, true
 	current := apiSummarizeResponse(a.sendScope, resp)
 	diff := apiCompareResponses(a.lastResponse, current)
@@ -125,7 +151,7 @@ func (a *apiState) releaseResponseBody() {
 	a.response = nil
 	a.sent = false
 	a.respScroll, a.respScrollLimit = 0, 0
-	a.respPretty = false
+	a.respMode = ""
 	a.respRawBody = ""
 	a.respFindMatches = nil
 	a.respFindDoc = ""

@@ -74,8 +74,7 @@ func TestV41CursorMappingAndResponseToolbar(t *testing.T) {
 	d := apiUXWindow(t)
 	d.app.api.response = &apiResponse{status: "200 OK", code: 200, body: `{"ok":true}`}
 	d.app.api.sent = true
-	// 统一工作区后，元数据与工具栏同处响应 Tab 行：常规宽度（1200）按核心优先 +
-	// ··· 溢出，宽窗口（1600）展示全部 7 项。
+	// 两行工具栏保留核心操作。
 	area := v5WorkArea(1200, 800)
 	d.hits.reset()
 	d.paintAPI(0, area)
@@ -97,7 +96,7 @@ func TestV41CursorMappingAndResponseToolbar(t *testing.T) {
 	d.hits.reset()
 	d.paintAPI(0, wideArea)
 	wideHits := nightHits(d)
-	for _, want := range []string{"api-resp-format", "api-resp-copy", "api-resp-export", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
+	for _, want := range []string{"api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-lineno", "api-resp-wrap", "api-details"} {
 		if len(wideHits[want]) != 1 {
 			t.Fatalf("宽窗口 response toolbar hit %s=%d", want, len(wideHits[want]))
 		}
@@ -195,7 +194,7 @@ func TestV41RightSideSpacing(t *testing.T) {
 			if h.action.n == 0 {
 				tab = h.rect
 			}
-		case "api-resp-format":
+		case "api-resp-mode":
 			format = h.rect
 		}
 	}
@@ -205,11 +204,8 @@ func TestV41RightSideSpacing(t *testing.T) {
 	if tab.Right <= tab.Left || format.Right <= format.Left {
 		t.Fatalf("response tab/toolbar missing: tab=%+v format=%+v", tab, format)
 	}
-	if tab.Top != format.Top || tab.Bottom != format.Bottom {
-		t.Fatalf("response toolbar not on tab row: tab=%+v format=%+v", tab, format)
-	}
-	if tab.Right > format.Left {
-		t.Fatalf("response tab overlaps toolbar: tab=%+v format=%+v", tab, format)
+	if tab.Bottom > format.Top || format.Bottom <= format.Top {
+		t.Fatalf("response toolbar must follow tabs: %+v %+v", tab, format)
 	}
 }
 

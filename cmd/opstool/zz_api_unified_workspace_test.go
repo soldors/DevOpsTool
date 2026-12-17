@@ -265,12 +265,12 @@ func TestAPIUnifiedResponseToolbarOrder(t *testing.T) {
 		}
 		switch h.action.kind {
 		case "api-resp-find-open", "api-resp-copy", "api-resp-export",
-			"api-resp-format", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details":
+			"api-resp-mode", "api-resp-lineno", "api-resp-wrap", "api-details":
 			find[h.action.kind] = h.rect.Left
 		}
 	}
 	order := []string{"api-resp-find-open", "api-resp-copy", "api-resp-export",
-		"api-resp-format", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"}
+		"api-resp-mode", "api-resp-lineno", "api-resp-wrap", "api-details"}
 	prev := int32(-1)
 	for _, kind := range order {
 		x, ok := find[kind]

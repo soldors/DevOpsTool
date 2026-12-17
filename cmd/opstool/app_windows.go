@@ -634,7 +634,9 @@ type apiState struct {
 	sendRunID           uint64
 	respWrap            bool
 	respLineNo          bool
-	respPretty          bool
+	respMode            string
+	respModeAnchor      wapi.RECT
+	respHidden          []toolPopupItem
 	respRawBody         string
 	bodyWrap            bool
 	bodyLineNo          bool

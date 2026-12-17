@@ -415,51 +415,44 @@ func (d *nativeWindow) minifyAPIRequestBody() bool {
 	return true
 }
 
-// formatAPIResponseJSON 在原始/美化视图之间切换响应正文。
-func (d *nativeWindow) formatAPIResponseJSON() bool {
-	a := &d.app.api
-	if a.response == nil || a.response.body == "" {
-		d.setToast("暂无可格式化的响应正文")
-		return false
-	}
-	if !a.respPretty {
-		out, ok := apiJSONPretty(a.response.body)
-		if !ok {
-			d.setToast("响应不是合法 JSON，已保留原文")
-			return false
-		}
-		a.respRawBody = a.response.body
-		a.response.body = out
-		a.respPretty = true
-		d.setToast("已格式化响应 JSON")
-	} else {
-		if a.respRawBody != "" {
-			a.response.body = a.respRawBody
-		} else if out, ok := apiJSONMinify(a.response.body); ok {
-			a.response.body = out
-		}
-		a.respPretty = false
-		d.setToast("已恢复原始响应")
-	}
-	d.invalidate()
-	return true
-}
+func (d *nativeWindow) formatAPIResponseJSON() bool { return d.setResponseMode("格式化") }
+func (d *nativeWindow) minifyAPIResponseJSON() bool { return d.setResponseMode("压缩") }
 
-func (d *nativeWindow) minifyAPIResponseJSON() bool {
+// Keep exactly one original regardless of how many view changes are made.
+func (d *nativeWindow) setResponseMode(mode string) bool {
 	a := &d.app.api
-	if a.response == nil || a.response.body == "" {
-		d.setToast("暂无可压缩的响应正文")
+	if a.pending || a.response == nil || a.response.body == "" {
 		return false
 	}
-	out, ok := apiJSONMinify(a.response.body)
+	if a.respMode == mode {
+		return true
+	}
+	raw := a.response.body
+	if a.respMode != "" {
+		raw = a.respRawBody
+	}
+	out, ok := raw, true
+	switch mode {
+	case "格式化":
+		out, ok = apiJSONPretty(raw)
+	case "压缩":
+		out, ok = apiJSONMinify(raw)
+	case "":
+	default:
+		return false
+	}
 	if !ok {
-		d.setToast("响应不是合法 JSON，已保留原文")
+		d.setToast("响应不是合法 JSON，已保留当前视图")
 		return false
 	}
-	a.respRawBody = a.response.body
-	a.response.body = out
-	a.respPretty = false
-	d.setToast("已压缩响应 JSON")
+	if mode == "" {
+		a.respRawBody = ""
+	} else {
+		a.respRawBody = raw
+	}
+	a.respMode, a.response.body, a.respScroll = mode, out, 0
+	a.response.lineIndex = apiLineIndex{}
+	d.apiFindRefresh()
 	d.invalidate()
 	return true
 }

@@ -57,7 +57,7 @@ func TestMemoryBoundedAPI(t *testing.T) {
 		a.respScrollLimit = 100
 	}
 	verify := func() {
-		if a.response != nil || a.respFindDoc != "" || a.respFindMatches != nil || a.respFindCurrent != -1 || a.respFindReveal || a.respRawBody != "" || a.respPretty || a.respScrollLimit != 0 || a.respFindQuery != "123" {
+		if a.response != nil || a.respFindDoc != "" || a.respFindMatches != nil || a.respFindCurrent != -1 || a.respFindReveal || a.respRawBody != "" || a.respMode != "" || a.respScrollLimit != 0 || a.respFindQuery != "123" {
 			t.Fatal("response not released or query lost")
 		}
 	}

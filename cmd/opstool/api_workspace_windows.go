@@ -313,7 +313,7 @@ func apiCursorID(kind string) uintptr {
 	case "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
 		"api-req-save", "api-coll", "api-coll-toggle", "api-coll-more", "api-req-more", "api-req", "api-request-tab", "api-request-tab-close",
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
-		"api-resp-format", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",
+		"api-resp-mode", "api-resp-overflow", "api-resptab", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",
 		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap",
 		"api-curl-copy", "api-timeout", "api-history-pick",
 		"api-resp-find-open", "api-resp-find-close", "api-resp-find-next", "api-resp-find-prev",

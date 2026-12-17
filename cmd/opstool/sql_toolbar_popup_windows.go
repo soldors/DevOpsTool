@@ -136,19 +136,12 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			{title: "复制 cURL", sub: "不含受保护头与凭据", value: "copy"},
 			{title: "导入 cURL…", sub: "粘贴命令生成草稿，不自动发送", value: "import"},
 		}
+	case "api-resp-mode":
+		a := &d.app.api
+		return []toolPopupItem{{title: "原文", value: "api-resp-original", checked: a.respMode == ""}, {title: "格式化", value: "api-resp-format", checked: a.respMode == "格式化"}, {title: "压缩", value: "api-resp-minify", checked: a.respMode == "压缩"}}
 	case "api-resp-overflow":
-		hasResp := d.app.api.response != nil && d.app.api.sent && !d.app.api.pending
-		for _, it := range []struct{ title, focus, kind string }{
-			{"导出", "导出响应正文", "api-resp-export"},
-			{"格式化", "格式化响应 JSON", "api-resp-format"},
-			{"压缩", "压缩响应 JSON", "api-resp-minify"},
-			{"行号", "响应行号", "api-resp-lineno"},
-			{"换行", "响应自动换行", "api-resp-wrap"},
-		} {
-			items = append(items, toolPopupItem{title: it.title, value: it.kind})
-		}
-		_ = hasResp
-		return items
+		items = append(items, d.app.api.respHidden...)
+		return append(items, toolPopupItem{title: "清空响应", value: "api-response-clear", disabled: d.app.api.response == nil || d.app.api.pending})
 	case "api-tabs-all":
 		for i, tab := range d.app.api.openTabs {
 			items = append(items, toolPopupItem{title: d.apiTabTitle(tab), value: itoa(i), checked: i == d.app.api.activeTabIndex})
@@ -503,7 +496,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 		return
 	}
-	if kind == "api-resp-overflow" {
+	if kind == "api-resp-overflow" || kind == "api-resp-mode" {
 		d.dispatch(act(item.value, "", 0))
 		return
 	}

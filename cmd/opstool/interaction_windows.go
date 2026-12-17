@@ -1117,7 +1117,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					return true
 				}
 			case "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
-				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear":
+				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
 					return true
@@ -2113,6 +2113,12 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.openToolPopup("api-curl-menu", an)
 		d.invalidate()
+	case "api-resp-original":
+		d.setResponseMode("")
+	case "api-resp-mode":
+		if d.app.api.response != nil && !d.app.api.pending {
+			d.openToolPopup("api-resp-mode", d.app.api.respModeAnchor)
+		}
 	case "api-resp-overflow":
 		// 打开响应工具栏溢出菜单（详情抽屉展开时收纳的次要操作）。
 		an := d.app.api.respOverflowAnchor
