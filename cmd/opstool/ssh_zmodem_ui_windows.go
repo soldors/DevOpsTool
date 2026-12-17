@@ -51,17 +51,18 @@ type sshZmodemSession struct {
 }
 
 type sshZmodemTransfer struct {
-	mu        sync.Mutex
-	direction ssh.ZmodemDirection
-	fileName  string
-	total     int64
-	bytes     int64
-	started   time.Time
-	cancel    context.CancelFunc
-	canceling bool
-	done      chan struct{}
-	doneOnce  sync.Once
-	pipe      *sshZmodemPipe
+	mu             sync.Mutex
+	direction      ssh.ZmodemDirection
+	fileName       string
+	total          int64
+	bytes          int64
+	started        time.Time
+	cancel         context.CancelFunc
+	canceling      bool
+	payloadTracked bool
+	done           chan struct{}
+	doneOnce       sync.Once
+	pipe           *sshZmodemPipe
 }
 
 func (t *sshZmodemTransfer) addBytes(n int) {
@@ -69,8 +70,35 @@ func (t *sshZmodemTransfer) addBytes(n int) {
 		return
 	}
 	t.mu.Lock()
-	t.bytes += int64(n)
+	if !t.payloadTracked {
+		t.bytes += int64(n)
+	}
 	t.mu.Unlock()
+}
+
+func (t *sshZmodemTransfer) setProgress(p ssh.ZmodemProgress) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.payloadTracked = true
+	if p.FileName != "" {
+		t.fileName = p.FileName
+	}
+	if p.Total > 0 {
+		t.total = p.Total
+	}
+	if p.Bytes >= 0 {
+		t.bytes = p.Bytes
+	}
+	t.mu.Unlock()
+}
+
+func (d *nativeWindow) sshZmodemProgress(sess *sshSession, p ssh.ZmodemProgress) {
+	if sess == nil || sess.zmodem == nil || sess.zmodem.transfer == nil {
+		return
+	}
+	sess.zmodem.transfer.setProgress(p)
 }
 
 func (t *sshZmodemTransfer) closeDone() {
@@ -337,7 +365,8 @@ func (d *nativeWindow) sshZmodemStart(sess *sshSession, st *sshZmodemSession, di
 		file := ssh.ZmodemFile{Path: path, Name: filepath.Base(path)}
 		run := func(ctx context.Context, rw io.ReadWriter) ([]string, error) {
 			err := ssh.SendZmodem(ctx, rw, []ssh.ZmodemFile{file}, ssh.ZmodemSendOptions{
-				Audit: func(rec ssh.ZmodemAuditRecord) { d.sshZmodemAudit(sess, hostCopy, rec) },
+				Audit:    func(rec ssh.ZmodemAuditRecord) { d.sshZmodemAudit(sess, hostCopy, rec) },
+				Progress: func(p ssh.ZmodemProgress) { d.sshZmodemProgress(sess, p) },
 			})
 			return []string{file.Name}, err
 		}
@@ -417,7 +446,8 @@ func (d *nativeWindow) sshZmodemReceiveOptions(sess *sshSession, ctx context.Con
 			}
 			return d.sshZmodemConfirmOverwrite(ctx, name, existing)
 		},
-		Audit: func(rec ssh.ZmodemAuditRecord) { d.sshZmodemAudit(sess, host, rec) },
+		Audit:    func(rec ssh.ZmodemAuditRecord) { d.sshZmodemAudit(sess, host, rec) },
+		Progress: func(p ssh.ZmodemProgress) { d.sshZmodemProgress(sess, p) },
 	}
 }
 

@@ -165,6 +165,15 @@ type ZmodemAuditRecord struct {
 	FinishedAt time.Time
 }
 
+// ZmodemProgress is delivered repeatedly while a file is transferred. Total is
+// the advertised size when known (0 if the peer did not advertise one).
+type ZmodemProgress struct {
+	Direction ZmodemDirection
+	FileName  string
+	Bytes     int64
+	Total     int64
+}
+
 // ReceivedFile describes a file that was committed by ReceiveZmodem.
 type ReceivedFile struct {
 	Name    string
@@ -210,6 +219,9 @@ type ZmodemReceiveOptions struct {
 	BufferSize int
 	// Audit, when set, is called once per file with the final state.
 	Audit func(record ZmodemAuditRecord)
+	// Progress, when set, is called during transfer with byte progress. Calls
+	// happen on the transfer goroutine; UI callers must marshal to their thread.
+	Progress func(progress ZmodemProgress)
 }
 
 // ZmodemSendOptions controls SendZmodem.
@@ -225,6 +237,9 @@ type ZmodemSendOptions struct {
 	BlockSize int
 	// Audit, when set, is called once per file with the final state.
 	Audit func(record ZmodemAuditRecord)
+	// Progress, when set, is called during transfer with byte progress. Calls
+	// happen on the transfer goroutine; UI callers must marshal to their thread.
+	Progress func(progress ZmodemProgress)
 }
 
 // zmodemCRC16 computes the ZMODEM CRC-16 (CRC-16/XMODEM, initial value 0) over
@@ -1477,6 +1492,12 @@ func (z *zmodemConn) receiveFile(h zmodemHeader, opts ZmodemReceiveOptions, dirA
 	}
 	temp = tf
 	tempPath = tf.Name()
+	emitProgress := func(n int64) {
+		if opts.Progress != nil {
+			opts.Progress(ZmodemProgress{Direction: ZmodemDownload, FileName: name, Bytes: n, Total: info.size})
+		}
+	}
+	emitProgress(0)
 
 	if werr := z.writeHeader(zmodemFormatHex, zmodemRPOS, zmodemPositionData(0)); werr != nil {
 		return nil, werr
@@ -1520,6 +1541,7 @@ func (z *zmodemConn) receiveFile(h zmodemHeader, opts ZmodemReceiveOptions, dirA
 						return nil, fmt.Errorf("zmodem: write temporary file: %w", werr)
 					}
 					bytesWritten += int64(len(chunk))
+					emitProgress(bytesWritten)
 				}
 				switch end {
 				case zmodemZCRCG:
@@ -1567,6 +1589,7 @@ func (z *zmodemConn) receiveFile(h zmodemHeader, opts ZmodemReceiveOptions, dirA
 			}
 			state = ZmodemStateCompleted
 			rec = &ReceivedFile{Name: name, Path: target, Size: bytesWritten, ModTime: modTime}
+			emitProgress(bytesWritten)
 			return rec, nil
 		case zmodemSKIP:
 			state = ZmodemStateSkipped
@@ -1956,6 +1979,13 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 	state := ZmodemStateFailed
 	auditErr := error(nil)
 	sent := int64(0)
+	total := int64(len(rf.data))
+	emitProgress := func(n int64) {
+		if opts.Progress != nil {
+			opts.Progress(ZmodemProgress{Direction: ZmodemUpload, FileName: rf.name, Bytes: n, Total: total})
+		}
+	}
+	emitProgress(0)
 	defer func() {
 		if state == ZmodemStateFailed && z.ctx.Err() != nil {
 			state = ZmodemStateCanceled
@@ -2022,7 +2052,8 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 		}
 		for {
 			sent = startPos
-			if derr := z.sendFileData(rf.data, startPos, crc32Mode, blockSize, &sent); derr != nil {
+			emitProgress(startPos)
+			if derr := z.sendFileData(rf.data, startPos, crc32Mode, blockSize, &sent, emitProgress); derr != nil {
 				if errors.Is(derr, errZmodemSkipped) {
 					state = ZmodemStateSkipped
 					return nil
@@ -2128,7 +2159,7 @@ func (z *zmodemConn) sendZEOF(pos uint32, crc32Mode bool) error {
 // non-final frame holds one ZCRCW subpacket and waits for ZACK; the final frame
 // holds one ZCRCE subpacket and is followed immediately by ZEOF. ZRPOS and ZNAK
 // cause retransmission from the requested position.
-func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, blockSize int, sent *int64) error {
+func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, blockSize int, sent *int64, progress func(int64)) error {
 	total := int64(len(data))
 	if start < 0 || start > total {
 		return fmt.Errorf("%w: start offset %d out of range", ErrZmodemProtocol, start)
@@ -2146,6 +2177,9 @@ func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, bloc
 		}
 		if sent != nil {
 			*sent = 0
+		}
+		if progress != nil {
+			progress(0)
 		}
 		return z.sendZEOF(0, crc32Mode)
 	}
@@ -2168,6 +2202,9 @@ func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, bloc
 		}
 		if sent != nil {
 			*sent = end
+		}
+		if progress != nil {
+			progress(end)
 		}
 		if final {
 			pos = end
