@@ -178,6 +178,12 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		drawn++
 		tr := d.workspaceTabRect(box(r.Left, r.Top, r.Right-r.Left, tabH), tx, w)
 		font, tc := d.paintWorkspaceTab(dc, tr, i == s.active)
+		// 会话标签环境色条（仅语义主题色）：生产 Danger / 测试 Accent / 开发 Success / 自定义 Muted。
+		if env, ok := d.sshEnvForHost(sess.hostID); ok {
+			if strip := box(tr.Left, tr.Top+px(7), px(3), tr.Bottom-tr.Top-px(14)); strip.Bottom > strip.Top {
+				aaFillRoundRect(dc, p, strip, px(2), envRiskColor(c, env))
+			}
+		}
 		dotColor := sshStatusColor(c, sess.status)
 		p.dot(dc, tr.Left+px(14), (tr.Top+tr.Bottom)/2, px(3), dotColor)
 		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), font, tc, sess.title)

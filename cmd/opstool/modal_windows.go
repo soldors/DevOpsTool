@@ -36,6 +36,7 @@ const (
 	modalTraceHost
 	modalTraceIP
 	modalTraceFilter
+	modalSSHConfigImport
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -169,17 +170,31 @@ type modalDialog struct {
 	connEditBrushDark bool
 
 	// modalSSHHost：新建/编辑 SSH 主机弹窗（复用新建数据库连接底座）。
-	sshEdits        []uintptr
-	sshEditRects    []wapi.RECT
-	sshFieldKeys    []string
-	sshFocusedKey   string
-	sshPwVisible    bool
-	sshEyeRect      wapi.RECT
-	sshFooterBtns   map[string]wapi.RECT
-	sshBodyRect     wapi.RECT
-	sshFeedbackRect wapi.RECT // 「测试连接」反馈条区域（与 EDIT 不重叠）
-	sshHeaderH      int32
-	sshFooterH      int32
+	sshEdits            []uintptr
+	sshEditRects        []wapi.RECT
+	sshFieldKeys        []string
+	sshFocusedKey       string
+	sshPwVisible        bool
+	sshEyeRect          wapi.RECT
+	sshFooterBtns       map[string]wapi.RECT
+	sshBodyRect         wapi.RECT
+	sshFeedbackRect     wapi.RECT // 「测试连接」反馈条区域（与 EDIT 不重叠）
+	sshHeaderH          int32
+	sshFooterH          int32
+	sshGroupEdit        uintptr
+	sshGroupPickRect    wapi.RECT
+	sshGroupPickerOpen  bool
+	sshGroupPickerRect  wapi.RECT
+	sshGroupChoices     []wapi.RECT
+	sshGroupChoiceNames []string
+
+	// modalSSHConfigImport：导入 SSH Config 预览弹窗。
+	configEdits      []uintptr
+	configFieldKeys  []string
+	configEditRects  []wapi.RECT
+	configFocusedKey string
+	configRows       []wapi.RECT
+	configHits       map[string]wapi.RECT
 
 	// modalProcDebug：执行存储过程调试弹窗。
 	proc        *procDebugState
@@ -274,6 +289,8 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.connModalClick(x, y)
 	case modalSSHHost:
 		return d.sshHostModalClick(x, y)
+	case modalSSHConfigImport:
+		return d.sshConfigModalClick(x, y)
 	case modalProcDebug:
 		return d.procModalClick(x, y)
 	case modalSafeUpdate:
@@ -523,6 +540,10 @@ func (d *nativeWindow) closeModal() {
 			d.sshHostDestroyEdits()
 			d.app.ssh.hostForm = sshHostForm{}
 		}
+		if d.modal.kind == modalSSHConfigImport {
+			d.sshConfigDestroyEdits()
+			d.app.ssh.configImport = sshConfigImportState{}
+		}
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
 		}
@@ -634,7 +655,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	r := box(0, 0, m.width, m.height)
 	p.fillRect(dc, r, pal.Surface)
 	radius := px(RadiusModal)
-	if m.kind == modalConn || m.kind == modalSSHHost {
+	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, pal.Surface)
@@ -669,6 +690,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalSSHHost:
 		d.paintSSHHostModal(dc, r)
+		return
+	case modalSSHConfigImport:
+		d.paintSSHConfigImportModal(dc, r)
 		return
 	case modalProcDebug:
 		d.paintProcDebug(dc, r)
@@ -837,7 +861,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate || m.kind == modalScopeFilter {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -955,6 +979,15 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 						}
 					}
 				}
+				if group == "" {
+					if rects, ok := d.modal.connSegRects["sshEnv"]; ok {
+						for i, r := range rects {
+							if inside(r, x, y) {
+								group, index = "sshEnv", i
+							}
+						}
+					}
+				}
 				if group != d.modal.connSegHoverGroup || index != d.modal.connSegHoverIndex {
 					d.modal.connSegHoverGroup, d.modal.connSegHoverIndex = group, index
 					invalidatePopup(hwnd, nil)
@@ -980,7 +1013,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost {
+			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
 				setCapture.Call(hwnd)
@@ -1213,6 +1246,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.procModalWheel(int32(int16(wParam >> 16)))
 			return 0
 		}
+		if d != nil && d.modal.open && d.modal.kind == modalSSHConfigImport {
+			d.sshConfigModalWheel(int32(int16(uint16(wParam >> 16))))
+			return 0
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalConn {
 			if d.modal.connScroll.Visible {
 				delta := int32(int16(uint16(wParam >> 16)))
@@ -1282,6 +1319,15 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					d.sshHostModalSave()
 				case 0x09:
 					d.sshHostCycleFocus(shiftDown())
+				}
+				return 0
+			}
+			if d.modal.kind == modalSSHConfigImport {
+				switch wParam {
+				case vkEscape:
+					d.closeModal()
+				case vkReturn:
+					d.sshConfigConfirmImport()
 				}
 				return 0
 			}

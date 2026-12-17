@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -587,15 +588,17 @@ func sshErrText(err error) string {
 
 // sshHostRecord 是真实主机持久化记录（不含秘密，只存凭据引用）。
 type sshHostRecord struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Host     string `json:"host"`
-	Port     string `json:"port"`
-	User     string `json:"user"`
-	CredRef  string `json:"credRef"`
-	AuthKind string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
-	KeyPath  string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
-	Env      string `json:"env"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Host       string `json:"host"`
+	Port       string `json:"port"`
+	User       string `json:"user"`
+	CredRef    string `json:"credRef"`
+	AuthKind   string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
+	KeyPath    string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
+	Env        string `json:"env"`
+	Group      string `json:"group,omitempty"`
+	JumpHostID string `json:"jumpHostId,omitempty"`
 }
 
 // loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
@@ -625,7 +628,8 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		}
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
-			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env), live: true,
+			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env),
+			Group: r.Group, JumpHostID: r.JumpHostID, live: true,
 		})
 	}
 }
@@ -681,20 +685,41 @@ func (d *nativeWindow) persistLiveSSHHosts() error {
 	if d.liveDataDir == "" {
 		return nil
 	}
-	recs := make([]sshHostRecord, 0, len(d.app.ssh.hosts))
-	for _, h := range d.app.ssh.hosts {
-		envKey := "test"
-		if h.env == envProd {
-			envKey = "prod"
-		}
-		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath, Env: envKey})
+	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), sshHostRecords(d.app.ssh.hosts))
+}
+
+// sshHostRecords 把内存主机清单转换成持久化记录（不含任何秘密）。
+func sshHostRecords(hosts []sshHost) []sshHostRecord {
+	recs := make([]sshHostRecord, 0, len(hosts))
+	for _, h := range hosts {
+		recs = append(recs, sshHostRecord{
+			ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user,
+			CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath,
+			Env: envCanonical(h.env), Group: h.Group, JumpHostID: h.JumpHostID,
+		})
 	}
-	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
+	return recs
+}
+
+// saveSSHHostList 原子保存给定的主机清单；失败时不改动调用方的内存状态。
+func (d *nativeWindow) saveSSHHostList(hosts []sshHost) error {
+	if d.sshHostsErr != nil {
+		return d.sshHostsErr
+	}
+	if d.liveDataDir == "" {
+		return nil
+	}
+	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), sshHostRecords(hosts))
 }
 
 func parseEnv(s string) environment {
-	if s == "prod" {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "prod", "production":
 		return envProd
+	case "dev", "development":
+		return envDev
+	case "custom":
+		return envCustom
 	}
 	return envTest
 }

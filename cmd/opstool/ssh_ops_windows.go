@@ -356,9 +356,17 @@ func trimSpace(s string) string {
 
 // openSSHHostForm 打开新建主机表单（D40）。打开不建立会话。
 func (d *nativeWindow) openSSHHostForm() {
+	d.openSSHHostFormInGroup("")
+}
+
+// openSSHHostFormInGroup 打开新建主机表单并预填分组（分组右键「新建该组主机」）。
+func (d *nativeWindow) openSSHHostFormInGroup(group string) {
 	// 复用「新建数据库连接」底座：遮罩 + 圆角卡片 + 原生 EDIT。
 	// 默认密码认证；端口 22；用户名留空（不再硬填 ops），凭据引用由字段派生。
-	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
+	d.app.ssh.hostForm = sshHostForm{
+		open: true, authMode: sshAuthPassword, port: "22",
+		group: group, env: envTest, envSet: true,
+	}
 	d.openSSHHostModal()
 	d.invalidate()
 }
@@ -398,7 +406,8 @@ func (d *nativeWindow) sshFormConnect() {
 	}
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user),
-		credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f), live: liveHost,
+		credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f),
+		Group: trimSpace(f.group), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。
 	if liveHost {
@@ -461,6 +470,9 @@ func (d *nativeWindow) sshFormBackspace() {
 
 // sshFormEnv 依据表单环境单选返回目标环境。
 func sshFormEnv(f *sshHostForm) environment {
+	if f.envSet {
+		return f.env
+	}
 	if f.envProd {
 		return envProd
 	}

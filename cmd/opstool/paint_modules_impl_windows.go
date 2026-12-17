@@ -282,8 +282,13 @@ func kindKey(m module) string {
 	return "sql"
 }
 func envKey(e environment) string {
-	if e == envProd {
+	switch e {
+	case envProd:
 		return "prod"
+	case envDev:
+		return "dev"
+	case envCustom:
+		return "custom"
 	}
 	return "test"
 }

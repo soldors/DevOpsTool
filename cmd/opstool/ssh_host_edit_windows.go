@@ -35,6 +35,9 @@ func (d *nativeWindow) openSSHHostEditForm(hostID string) bool {
 		keyPath:       h.keyPath,
 		credRef:       h.credRef,
 		envProd:       h.env == envProd,
+		group:         h.Group,
+		env:           h.env,
+		envSet:        true,
 		editingHostID: h.id,
 		origAuthMode:  authMode,
 		origKeyPath:   h.keyPath,
@@ -86,6 +89,7 @@ func (d *nativeWindow) sshHostUpdateExisting() bool {
 	h.user = strings.TrimSpace(f.user)
 	h.credRef = f.credRef
 	h.env = sshFormEnv(f)
+	h.Group = strings.TrimSpace(f.group)
 	h.authKind = f.authMode
 	if f.authMode == sshAuthKey {
 		if kp := strings.TrimSpace(f.keyPath); !strings.HasPrefix(kp, "cred://") {

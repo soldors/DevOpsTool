@@ -42,7 +42,7 @@ func (d *nativeWindow) onSSHHostDoubleClick(x, y int32) bool {
 		return false
 	}
 	switch hit.action.kind {
-	case "ssh-host-more", "ssh-snippet", "ssh-recent":
+	case "ssh-host-more", "ssh-snippet", "ssh-recent", "ssh-group":
 		return true // First release already handled the action.
 	case "ssh-history":
 		d.sshOpenRecent(hit.action.a)
