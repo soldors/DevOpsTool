@@ -13,6 +13,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -20,6 +21,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/pkg/sftp"
 
@@ -41,7 +43,9 @@ type SSHServer struct {
 	sftpRequests   atomic.Int32
 	initialPTY     atomic.Uint64
 	currentPTY     atomic.Uint64
-	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
+	authCounter    *int32       // 认证回调计数（G65 阶段边界验证）
+	keepaliveCount atomic.Int32 // keepalive@openssh.com 请求计数
+	stallKeepalive atomic.Bool  // true = 不回应心跳（超时/断连夹具）
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
@@ -133,8 +137,67 @@ func (s *SSHServer) handleConn(conn net.Conn) {
 			go s.handleSession(newChan)
 			continue
 		}
+		if newChan.ChannelType() == "direct-tcpip" {
+			go s.handleDirectTCPIP(newChan)
+			continue
+		}
 		newChan.Reject(gossh.UnknownChannelType, "unsupported")
 	}
+}
+
+// SetKeyboardInteractive 启用 keyboard-interactive 认证（必须在连接前调用）。
+// 服务端按给定问题/回显标记发起挑战，接受任意应答（测试自动密码回落/UI 回调）。
+func (s *SSHServer) SetKeyboardInteractive(questions []string, echos []bool) {
+	s.config.KeyboardInteractiveCallback = func(conn gossh.ConnMetadata, client gossh.KeyboardInteractiveChallenge) (*gossh.Permissions, error) {
+		if _, err := client(conn.User(), "", questions, echos); err != nil {
+			return nil, err
+		}
+		return &gossh.Permissions{}, nil
+	}
+}
+
+// handleDirectTCPIP 支持 ProxyJump/端口转发的 direct-tcpip 通道。
+func (s *SSHServer) handleDirectTCPIP(newChan gossh.NewChannel) {
+	payload := newChan.ExtraData()
+	readString := func() string {
+		if len(payload) < 4 {
+			return ""
+		}
+		n := int(binary.BigEndian.Uint32(payload[:4]))
+		payload = payload[4:]
+		if n < 0 || n > len(payload) {
+			return ""
+		}
+		v := string(payload[:n])
+		payload = payload[n:]
+		return v
+	}
+	host := readString()
+	if len(payload) < 4 {
+		newChan.Reject(gossh.ConnectionFailed, "bad payload")
+		return
+	}
+	port := int(binary.BigEndian.Uint32(payload[:4]))
+	payload = payload[4:]
+	_ = readString()
+	if len(payload) < 4 {
+		newChan.Reject(gossh.ConnectionFailed, "bad payload")
+		return
+	}
+	_ = binary.BigEndian.Uint32(payload[:4])
+	remote, err := net.DialTimeout("tcp", net.JoinHostPort(host, fmt.Sprintf("%d", port)), 5*time.Second)
+	if err != nil {
+		newChan.Reject(gossh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, reqs, err := newChan.Accept()
+	if err != nil {
+		remote.Close()
+		return
+	}
+	go gossh.DiscardRequests(reqs)
+	go func() { _, _ = io.Copy(ch, remote); ch.Close(); remote.Close() }()
+	go func() { _, _ = io.Copy(remote, ch); remote.Close(); ch.Close() }()
 }
 
 // discardRequests 消费全局请求（keepalive 等），并确认心跳。
@@ -211,6 +274,10 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 			}
 			req.Reply(true, nil)
 		case "keepalive@openssh.com":
+			s.keepaliveCount.Add(1)
+			if s.stallKeepalive.Load() {
+				continue // 不应答心跳：驱动客户端超时保护
+			}
 			req.Reply(true, nil)
 		case "subsystem":
 			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
@@ -283,6 +350,12 @@ func (s *SSHServer) GateSFTPOutput(bytes int, release <-chan struct{}) {
 
 // SetStallSFTP 开启握手后阻塞（子系统请求不应答）夹具（G69）。
 func (s *SSHServer) SetStallSFTP(stall bool) { s.stallSFTP.Store(stall) }
+
+// KeepaliveRequests counts observed keepalive@openssh.com requests.
+func (s *SSHServer) KeepaliveRequests() int32 { return s.keepaliveCount.Load() }
+
+// SetStallKeepalive 开启后不应答心跳请求（验证回复超时与断连保护）。
+func (s *SSHServer) SetStallKeepalive(stall bool) { s.stallKeepalive.Store(stall) }
 
 // SFTPRequests counts observed SFTP subsystem requests.
 func (s *SSHServer) SFTPRequests() int32 { return s.sftpRequests.Load() }

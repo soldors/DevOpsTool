@@ -23,6 +23,7 @@ const (
 type confirmPopup struct {
 	keyboardOK      bool
 	ownerWasEnabled bool
+	restoreHwnd     uintptr // 关闭后优先还原焦点的子窗（如远端编辑器）
 	hwnd            uintptr
 	backdrop        uintptr
 	open            bool
@@ -199,6 +200,7 @@ func (d *nativeWindow) closeConfirm() {
 		hwnd, backdrop := d.confirm.hwnd, d.confirm.backdrop
 		restoreFocus := d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly
 		ownerWasEnabled := d.confirm.ownerWasEnabled
+		restoreHwnd := d.confirm.restoreHwnd
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
@@ -211,7 +213,11 @@ func (d *nativeWindow) closeConfirm() {
 		if d.hwnd != 0 && ownerWasEnabled {
 			enableWindow.Call(d.hwnd, 1)
 			if restoreFocus {
-				d.restoreFocus()
+				if restoreHwnd != 0 && wapi.IsWindow(restoreHwnd) {
+					wapi.SetFocus(restoreHwnd)
+				} else {
+					d.restoreFocus()
+				}
 				d.invalidate()
 			}
 		}

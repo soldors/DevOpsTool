@@ -136,6 +136,7 @@ type nativeWindow struct {
 	ctCopySourceTable  string
 	ctEditBody         bool
 	sshPreferenceFont  uintptr
+	sftpEditor         *sftpEditorWindow
 	thread             uint32
 	instance           uintptr
 	painter            nativePainter
@@ -464,6 +465,7 @@ func (d *nativeWindow) create() error {
 	}
 	d.reclaim.enabled = true
 	applyDWMDecoration(d.hwnd)
+	enableWindowDropFiles(d.hwnd)
 	d.updateWindowShadow()
 	// 预先为初始会话创建 Scintilla 面板。
 	for _, s := range d.app.sessions {
@@ -1123,6 +1125,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)
 		return 0
+	case wmDropFiles: // WM_DROPFILES：SFTP 面板文件拖拽上传
+		d.handleDropFiles(wParam)
+		return 0
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)
 		return 0
@@ -1233,6 +1238,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 		if d.openSSHHostContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
+			return 0
+		}
+		if d.openSFTPContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
 			return 0
 		}
 		if d.onGridCellRightClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {

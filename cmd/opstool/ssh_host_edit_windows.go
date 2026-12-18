@@ -18,7 +18,7 @@ func (d *nativeWindow) openSSHHostEditForm(hostID string) bool {
 		return false
 	}
 	authMode := h.authKind
-	if authMode != sshAuthKey {
+	if authMode != sshAuthKey && authMode != sshAuthAgent {
 		authMode = sshAuthPassword
 	}
 	port := strings.TrimSpace(h.port)
@@ -39,8 +39,8 @@ func (d *nativeWindow) openSSHHostEditForm(hostID string) bool {
 		env:           h.env,
 		envSet:        true,
 		editingHostID: h.id,
-		origAuthMode:  authMode,
-		origKeyPath:   h.keyPath,
+		origAuthMode:  authMode, jumpHostID: h.JumpHostID,
+		origKeyPath: h.keyPath,
 	}
 	// 旧档只有 cred:// 引用时，把它回显到私钥路径，保持可编辑。
 	if authMode == sshAuthKey && strings.TrimSpace(d.app.ssh.hostForm.keyPath) == "" &&
@@ -91,6 +91,7 @@ func (d *nativeWindow) sshHostUpdateExisting() bool {
 	h.env = sshFormEnv(f)
 	h.Group = strings.TrimSpace(f.group)
 	h.authKind = f.authMode
+	h.JumpHostID = strings.TrimSpace(f.jumpHostID)
 	if f.authMode == sshAuthKey {
 		if kp := strings.TrimSpace(f.keyPath); !strings.HasPrefix(kp, "cred://") {
 			h.keyPath = kp

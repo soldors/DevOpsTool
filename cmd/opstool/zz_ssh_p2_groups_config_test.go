@@ -431,7 +431,10 @@ Host db
 	if plan2.imported != 4 || plan2.skipped != 1 {
 		t.Fatalf("overwrite plan imported/skipped=%d/%d want 4/1", plan2.imported, plan2.skipped)
 	}
-	if !d2.sshConfigConfirmImport() {
+	if d2.sshConfigApply(func(_, _, _ string) bool { return false }) || d2.sshHostByID("web").env != envProd {
+		t.Fatal("production change without approval")
+	}
+	if !d2.sshConfigApply(func(_, _, _ string) bool { return true }) {
 		t.Fatalf("overwrite confirm failed: %s", st2.err)
 	}
 	if got := len(d2.app.ssh.hosts); got != 4 {

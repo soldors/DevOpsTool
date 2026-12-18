@@ -74,6 +74,11 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 	if host == nil {
 		return
 	}
+	if d.sshLive != nil && host.live && host.credRef == "" && host.authKind != sshAuthAgent {
+		d.openSSHHostEditForm(host.id)
+		d.setToast("请先补充主机认证信息")
+		return
+	}
 	d.resetSSHSessionOutput(sess)
 	if d.sshLive != nil {
 		// D64：真实模式先探查主机指纹（用户动作触发），首次需确认，变更阻断。
@@ -142,6 +147,8 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 		sess.connectCancel = nil
 	}
 	sess.sftpGen++
+	d.cancelSFTPFollow(sess)
+	d.closeSFTPEditorsForSession(sess.id)
 	sess.terminalTail = nil
 	sess.termParser = sshTermParser{}
 	sess.sshID = ""
@@ -188,6 +195,11 @@ func (d *nativeWindow) reconnectSSH() {
 	if host == nil {
 		return
 	}
+	if d.sshLive != nil && host.live && host.credRef == "" && host.authKind != sshAuthAgent {
+		d.openSSHHostEditForm(host.id)
+		d.setToast("请先补充主机认证信息")
+		return
+	}
 	d.resetSSHSessionOutput(sess)
 	if d.sshLive != nil {
 		// 真实模式：先关闭旧连接，再按已信任流程重连（代次+1）。
@@ -218,6 +230,11 @@ func (d *nativeWindow) resetSSHSessionOutput(sess *sshSession) {
 	sess.curRow, sess.curCol, sess.scroll = 0, 0, 0
 	sess.terminalTail = nil
 	sess.termParser = sshTermParser{}
+	// 新连接代次：Bracketed Paste、滚动与路径编辑状态归零（旧远端模式不继承）。
+	sess.bracketedPaste = false
+	sess.sftpScroll = 0
+	sess.sftpPathEditing = false
+	d.destroySFTPPathEdit()
 	sshTermSyncLines(sess)
 	if sess == d.app.ssh.activeSession() {
 		d.sshTermClearSelection()
@@ -230,6 +247,8 @@ func (d *nativeWindow) clearSSHScreen(sess *sshSession) {
 	}
 	d.memoryDropped(sshDropSize(sess, false), false)
 	sess.scrollback = nil
+	sess.historyWrap = nil
+	sess.historyStart = 0
 	sess.scrollBack, sess.scroll = 0, 0
 	sess.curRow, sess.curCol = 0, 0
 	sess.lines = nil
@@ -302,6 +321,11 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	}
 	// P2-2：设置开启时新会话自动启用远程监控（连接成功后开始采样）。
 	sess.monitor.on = d.app.settings.SSHRemoteMonitor
+	sess.scrollbackMax = d.app.settings.SSHScrollbackLines
+	if sess.scrollbackMax <= 0 {
+		sess.scrollbackMax = 10000
+	}
+	sess.sftpFollow = true
 	if d.sshLive != nil {
 		sess.sftpPath = "."
 	}
@@ -438,7 +462,7 @@ func (d *nativeWindow) sshFormConnect() {
 	}
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user),
-		credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f),
+		JumpHostID: trimSpace(f.jumpHostID), credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f),
 		Group: trimSpace(f.group), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。

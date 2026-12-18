@@ -73,14 +73,58 @@ func BuildConnURL(t core.Target, s core.Secrets) (string, error) {
 }
 
 // openConn 建立一次性连接并初始化只读会话。
-func (a *Adapter) openConn(ctx context.Context, t core.Target, s core.Secrets, statementTimeoutMillis int) (*pgx.Conn, bool, error) {
-	dsn, err := BuildConnURL(t, s)
+// buildTunneledConfig 在目标配置 SSHTunnelHostID 时把连接主机改写为
+// 127.0.0.1 的临时隧道端口，同时把 TLS ServerName 固定为原始主机，
+// 保证 verify-full 仍按原主机名校验证书。返回的 release 由调用方在
+// 建立连接后释放（连接自身另持有引用，随 net.Conn Close 释放）。
+func buildTunneledConfig(ctx context.Context, t core.Target, s core.Secrets) (*pgx.ConnConfig, func(), error) {
+	resolved, release, err := core.ResolveSSHTunnel(ctx, t)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, err
+	}
+	dsn, err := BuildConnURL(resolved, s)
+	if err != nil {
+		if release != nil {
+			release()
+		}
+		return nil, nil, err
 	}
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
-		return nil, false, classify(err, "postgres.config", s)
+		if release != nil {
+			release()
+		}
+		return nil, nil, classify(err, "postgres.config", s)
+	}
+	if t.SSHTunnelHostID != "" {
+		applyTunnelServerName(cfg, t.Host)
+		cfg.DialFunc = core.SSHTunnelDialContext(t)
+	}
+	return cfg, release, nil
+}
+
+func applyTunnelServerName(cfg *pgx.ConnConfig, originalHost string) {
+	host := strings.Trim(originalHost, "[]")
+	if host == "" {
+		return
+	}
+	if cfg.TLSConfig != nil {
+		cfg.TLSConfig.ServerName = host
+	}
+	for _, fallback := range cfg.Fallbacks {
+		if fallback != nil && fallback.TLSConfig != nil {
+			fallback.TLSConfig.ServerName = host
+		}
+	}
+}
+
+func (a *Adapter) openConn(ctx context.Context, t core.Target, s core.Secrets, statementTimeoutMillis int) (*pgx.Conn, bool, error) {
+	cfg, release, err := buildTunneledConfig(ctx, t, s)
+	if err != nil {
+		return nil, false, err
+	}
+	if release != nil {
+		defer release()
 	}
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {

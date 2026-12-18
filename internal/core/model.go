@@ -45,7 +45,8 @@ type Target struct {
 	ConnectUser       string        `json:"connectUser"` // 显式用户名；为空时使用凭据中的 username 字段
 	OracleConnectMode string        `json:"oracleConnectMode,omitempty"`
 	OracleRole        string        `json:"oracleRole,omitempty"`
-	Schema            string        `json:"schema,omitempty"` // Oracle 当前 Schema / 浏览作用域
+	Schema            string        `json:"schema,omitempty"`          // Oracle 当前 Schema / 浏览作用域
+	SSHTunnelHostID   string        `json:"sshTunnelHostId,omitempty"` // 可选：经此 SSH 主机隧道拨号
 }
 
 // TLS 模式常量（G05 冻结取值；空串等价 TLSPrefer）。

@@ -81,6 +81,8 @@ type modalDialog struct {
 	onAlt              func(value string)
 	require            string
 	onOK               func(value string, checked bool)
+	challengeCancel    func()
+	challengeStop      func() bool
 	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
 	validateOK               func(value string) string
 	inlineErr                string
@@ -527,8 +529,24 @@ func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080
 func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 
 func (d *nativeWindow) closeModal() {
+	if d.modal.challengeStop != nil {
+		d.modal.challengeStop()
+		d.modal.challengeStop = nil
+	}
+	if d.modal.challengeCancel != nil {
+		cancel := d.modal.challengeCancel
+		d.modal.challengeCancel = nil
+		cancel()
+	}
 	if d.modal.hwnd != 0 {
 		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
+		if d.app != nil {
+			for _, s := range d.app.ssh.sessions {
+				if s != nil {
+					s.sftpPathEditing = false
+				}
+			}
+		}
 		if d.modal.kind == modalConn {
 			d.connDestroyModalEdits()
 			d.releaseConnEditBrush()
@@ -1564,6 +1582,7 @@ func (d *nativeWindow) modalAccept() {
 			return
 		}
 	}
+	d.modal.challengeCancel = nil
 	d.closeModal()
 	if m.onOK != nil {
 		m.onOK(value, m.checked)
@@ -1776,7 +1795,8 @@ func forceForegroundWindow(hwnd uintptr) {
 	curThread, _, _ := getCurrentThreadID.Call()
 	var fgThread uintptr
 	if fg != 0 {
-		if t, _, _ := getWindowThreadProcessID.Call(fg); t != 0 {
+		// 第二个参数是可空进程 ID 输出指针，386 调用必须显式传 NULL。
+		if t, _, _ := getWindowThreadProcessID.Call(fg, 0); t != 0 {
 			fgThread = t
 		}
 	}

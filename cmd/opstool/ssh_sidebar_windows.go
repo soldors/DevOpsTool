@@ -105,6 +105,7 @@ func (d *nativeWindow) updateSSHSidebar(next sshSidebarData) bool {
 }
 
 func (d *nativeWindow) sshConnectionReady(sess *sshSession, host sshHost) {
+	sess.connectedHost = host
 	next := d.app.ssh.sidebar.sshSidebarData
 	history := make([]sshRecentHost, 0, min(len(next.History)+1, 200))
 	history = append(history, sshRecentHost{host.id, host.name, sshDisplayAddress(host), time.Now()})

@@ -21,6 +21,7 @@ type FrozenRequest struct {
 	Headers         []Header           `json:"headers"`    // 已解析
 	Body            string             `json:"body"`       // 已解析
 	TimeoutSec      int                `json:"timeoutSec"` // 0 = 默认
+	SSHHostID       string             `json:"sshHostId,omitempty"`
 	CredentialRef   core.CredentialRef `json:"credentialRef,omitempty"`
 	AuthStyle       AuthStyle          `json:"authStyle,omitempty"`
 	EnvironmentID   string             `json:"environmentId,omitempty"`
@@ -154,6 +155,7 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		Method:          r.Method,
 		URL:             url,
 		TimeoutSec:      r.TimeoutSec,
+		SSHHostID:       r.SSHHostID,
 		CredentialRef:   r.CredentialRef,
 		AuthStyle:       r.AuthStyle,
 		EnvironmentID:   envIDOf(env),

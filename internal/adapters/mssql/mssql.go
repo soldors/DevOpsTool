@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"runtime"
 	"strings"
 	"time"
@@ -43,6 +44,7 @@ type connectionSpec struct {
 	encrypt, trust                   string
 	integrated                       bool
 	readOnly                         bool
+	tunnel                           string
 }
 
 func resolveConnectionSpec(t core.Target, s core.Secrets) (connectionSpec, error) {
@@ -81,7 +83,8 @@ func resolveConnectionSpec(t core.Target, s core.Secrets) (connectionSpec, error
 	}
 	encrypt, trust := tlsOptions(t.TLSMode)
 	return connectionSpec{server: server, database: database, user: user, password: password,
-		encrypt: encrypt, trust: trust, integrated: integrated, readOnly: t.ReadOnly}, nil
+		encrypt: encrypt, trust: trust, integrated: integrated, readOnly: t.ReadOnly,
+		tunnel: strings.TrimSpace(t.SSHTunnelHostID)}, nil
 }
 
 func (c connectionSpec) dsn() string {
@@ -133,7 +136,12 @@ func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open(driverName, dsn)
+	var db *sql.DB
+	if t.SSHTunnelHostID != "" {
+		db, err = openTunnelDB(t, dsn)
+	} else {
+		db, err = sql.Open(driverName, dsn)
+	}
 	if err != nil {
 		return nil, classify(err, "mssql.connect", s)
 	}
@@ -144,6 +152,23 @@ func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 		return nil, classify(err, "mssql.connect", s)
 	}
 	return db, nil
+}
+
+// tunnelDialer 把驱动的 TCP 拨号改道到 ResolveSSHTunnel 分配的本地端口；
+// 连接串仍保留原始主机名，TLS ServerName 与 Kerberos SPN 保持不变。
+type tunnelDialer struct{ target core.Target }
+
+func (d tunnelDialer) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	return core.SSHTunnelDialContext(d.target)(ctx, network, addr)
+}
+
+func openTunnelDB(t core.Target, dsn string) (*sql.DB, error) {
+	connector, err := msdriver.NewConnector(dsn)
+	if err != nil {
+		return nil, err
+	}
+	connector.Dialer = tunnelDialer{target: t}
+	return sql.OpenDB(connector), nil
 }
 
 // Ping 实现 core.Dialer：只读探测版本、当前库与服务器权限。

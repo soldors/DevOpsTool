@@ -549,13 +549,27 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			d.hits.addFocus(timeoutR, act("api-timeout", "", 0), "请求超时")
 		}
 	}
+	edge := authR.Left
+	if timeoutR.Right > timeoutR.Left {
+		edge = timeoutR.Left
+	}
+	if len(d.app.ssh.hosts) > 0 || api.sshRoute != "" {
+		w := min(px(112), max(px(44), edge-r.Left-px(240)))
+		route := box(edge-w-px(6), ty, w, px(30))
+		label := d.routeLabel(api.sshRoute)
+		if w < px(90) && api.sshRoute != "" {
+			label = "SSH"
+		}
+		p.textCenter(dc, route, p.status, pal.Accent, label+" ▾")
+		if !api.pending {
+			d.hits.addFocus(route, act("api-ssh-route", "", 0), "SSH 隧道 · "+d.routeLabel(api.sshRoute))
+		}
+		edge = route.Left
+	}
 	tx := r.Left
 	for i, name := range tabs {
 		remaining := int32(len(tabs) - i)
-		rightEdge := authR.Left - px(8)
-		if timeoutR.Right > timeoutR.Left {
-			rightEdge = timeoutR.Left - px(8)
-		}
+		rightEdge := edge - px(8)
 		avail := max(px(40), rightEdge-tx)
 		w := min(textWidth(dc, p.body, name)+px(26), avail/remaining)
 		tr := box(tx, ty, w, px(30))

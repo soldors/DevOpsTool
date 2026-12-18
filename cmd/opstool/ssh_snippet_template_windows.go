@@ -146,8 +146,7 @@ func (d *nativeWindow) sshSnippetSessionProd(sess *sshSession) bool {
 	if d == nil || sess == nil {
 		return false
 	}
-	host := d.sshHostByID(sess.hostID)
-	return host != nil && host.env == envProd
+	return d.sshBroadcastSessionIsProd(sess)
 }
 
 // sshSnippetSend 把展开后的命令发送到终端。execute=true 时追加回车并在
@@ -158,20 +157,25 @@ func (d *nativeWindow) sshSnippetSend(sess *sshSession, command string, execute 
 		d.sshCopy(command, "已复制命令片段")
 		return
 	}
+	pin := pinSSH(sess)
 	write := func() {
+		if pin.resolve(d) == nil {
+			d.setToast("原会话已改变，未发送")
+			return
+		}
 		d.sshTermFocusViewport(sess)
 		payload := command
 		if execute {
 			payload += "\r"
 		}
-		d.sshWriteTermBytes([]byte(payload))
+		d.sshWriteToSession(sess, []byte(payload))
 	}
-	if execute && d.sshSnippetSessionProd(sess) {
+	if (execute || strings.ContainsAny(command, "\r\n")) && d.sshSnippetSessionProd(sess) {
 		target := "目标主机"
 		if host := d.sshHostByID(sess.hostID); host != nil {
 			target = host.name + "（" + sshDisplayAddress(*host) + "）"
 		}
-		d.showConfirmWith("生产环境执行命令", target+"属于生产环境，确认要在此终端执行该命令吗？", "执行", write)
+		d.showConfirmWith("生产环境执行命令", target+"属于生产环境，确认执行？\n"+sshBroadcastPreview(command), "执行", write)
 		return
 	}
 	write()
@@ -191,17 +195,37 @@ func (d *nativeWindow) useSSHSnippetTemplate(item *sshSnippet) {
 	}
 	vars := sshSnippetParseTemplate(snippet.Command)
 	if len(vars) == 0 {
-		if snippet.AutoEnter {
-			d.sshSnippetSend(sess, snippet.Command, true)
-			return
-		}
-		if sess != nil {
-			d.sshTermFocusViewport(sess)
-			d.sshWriteTermBytes([]byte(snippet.Command))
-			return
-		}
-		d.sshCopy(snippet.Command, "已复制命令片段")
+		d.sshSnippetSend(sess, snippet.Command, snippet.AutoEnter)
 		return
 	}
 	d.openSSHSnippetVarsModal(snippet, sess)
+}
+
+// 确认前后必须是同一个终端连接，不能仅按活动页签或主机名重新定位。
+type sshTargetPin struct {
+	id, gen       int
+	host, backend string
+}
+
+func pinSSH(s *sshSession) sshTargetPin {
+	if s == nil {
+		return sshTargetPin{}
+	}
+	return sshTargetPin{s.id, s.gen, s.hostID, s.sshID}
+}
+func (p sshTargetPin) resolve(d *nativeWindow) *sshSession {
+	s := d.sshSessionByID(p.id)
+	if s == nil || s.status != sshConnected || pinSSH(s) != p || !d.sshTargetCurrent(s) {
+		return nil
+	}
+	return s
+}
+
+func (d *nativeWindow) sshTargetCurrent(s *sshSession) bool {
+	h := d.sshHostByID(s.hostID)
+	if h == nil {
+		return false
+	}
+	old := s.connectedHost
+	return old.id == "" || (old.id == h.id && old.host == h.host && old.port == h.port && old.user == h.user && old.JumpHostID == h.JumpHostID)
 }

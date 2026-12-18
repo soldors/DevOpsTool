@@ -121,7 +121,7 @@ func TestReclaimSignals(t *testing.T) {
 		t.Fatal("API")
 	}
 	before = r.dropped
-	d.app.ssh.sessions = []*sshSession{{id: 1, scrollback: []string{"abc"}}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, scrollback: []termHistoryLine{{text: "abc"}}}}
 	d.closeSSHSession(0)
 	if r.dropped != before+3 {
 		t.Fatal("SSH")

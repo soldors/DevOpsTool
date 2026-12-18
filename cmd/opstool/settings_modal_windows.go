@@ -135,6 +135,12 @@ func (d *nativeWindow) openSettings() {
 	d.closeToolPopup()
 	d.closeContextMenu()
 	d.closeConfirm()
+	// 打开设置前隐藏/销毁 SSH 查找与 SFTP 路径输入子窗，避免遮挡与残留。
+	if sess := d.app.ssh.activeSession(); sess != nil {
+		sess.sftpPathEditing = false
+	}
+	d.destroySSHTermFindEdit()
+	d.destroySFTPPathEdit()
 	initial := d.app.settings.normalized()
 	if d.live != nil {
 		initial.AllowMultipleInstances = loadSettingsFile(settingsPath()).AllowMultipleInstances
@@ -447,6 +453,18 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.SSHRemoteMonitorIntervalSec = atoiSmall(value, 3)
 	case "sshlogformat":
 		s.working.SSHLogRawANSI = value == "raw"
+	case "termtheme":
+		s.working.SSHTermTheme = value
+	case "termfont":
+		s.working.SSHTermFont = value
+	case "termsize":
+		s.working.SSHTermFontSize = atoiSmall(value, 13)
+	case "cursor":
+		s.working.SSHCursorStyle = value
+	case "scrollback":
+		s.working.SSHScrollbackLines = atoiSmall(value, 10000)
+	case "keepalive":
+		s.working.SSHKeepaliveSec = atoiSmall(value, sshKeepaliveDefaultSec)
 	default:
 		return
 	}
@@ -473,6 +491,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.SSHRemoteMonitor = !s.working.SSHRemoteMonitor
 	case "sshlogauto":
 		s.working.SSHLogAutoRecord = !s.working.SSHLogAutoRecord
+	case "sshhighlight":
+		s.working.SSHKeywordHighlight = !s.working.SSHKeywordHighlight
 	default:
 		return
 	}
@@ -721,6 +741,9 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
 		s.SSHRemoteMonitor, s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitor, def.SSHRemoteMonitorIntervalSec
 		s.SSHLogAutoRecord, s.SSHLogRawANSI, s.SSHLogDir = def.SSHLogAutoRecord, def.SSHLogRawANSI, def.SSHLogDir
+		s.SSHTermTheme, s.SSHTermFont, s.SSHTermFontSize = def.SSHTermTheme, def.SSHTermFont, def.SSHTermFontSize
+		s.SSHCursorStyle, s.SSHScrollbackLines, s.SSHKeywordHighlight = def.SSHCursorStyle, def.SSHScrollbackLines, def.SSHKeywordHighlight
+		s.SSHKeepaliveSec = def.SSHKeepaliveSec
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

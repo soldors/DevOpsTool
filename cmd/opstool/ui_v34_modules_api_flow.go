@@ -183,7 +183,7 @@ func apiRequestSummary(req apiRequestSpec) string {
 // apiSpecFromConfig 把磁盘配置转成 UI 请求规格（供重开恢复）。
 func apiSpecFromConfig(req apicfg.Request) apiRequestSpec {
 	spec := apiRequestSpec{id: req.ID, name: req.Name, method: string(req.Method), url: req.URL,
-		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), timeoutSec: req.TimeoutSec,
+		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), sshRoute: req.SSHHostID, timeoutSec: req.TimeoutSec,
 		bodyType: apiBodyKind(req.BodyType), asserts: decodeAPIAsserts(req.Asserts)}
 	for _, h := range req.Headers {
 		spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})
@@ -196,7 +196,7 @@ func apiConfigFromSpec(collID string, spec apiRequestSpec) apicfg.Request {
 	req := apicfg.Request{ID: spec.id, CollectionID: collID, Name: spec.name,
 		Method: apicfg.RequestMethod(spec.method), URL: spec.url, Body: spec.body, BodyType: string(spec.bodyType),
 		Asserts:       encodeAPIAsserts(spec.asserts),
-		CredentialRef: core.CredentialRef(spec.credRef), AuthStyle: apicfg.AuthStyle(spec.auth), TimeoutSec: spec.timeoutSec}
+		CredentialRef: core.CredentialRef(spec.credRef), AuthStyle: apicfg.AuthStyle(spec.auth), SSHHostID: spec.sshRoute, TimeoutSec: spec.timeoutSec}
 	for _, h := range spec.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
 	}

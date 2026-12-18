@@ -23,7 +23,7 @@ func (a *apiState) apiWorkingEqualSpec(spec apiRequestSpec) bool {
 		return false
 	}
 	// 认证基线归一：空字符串与 "none" 语义等价。
-	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.credRef != spec.credRef {
+	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.sshRoute != spec.sshRoute || a.credRef != spec.credRef {
 		return false
 	}
 	if normalizeAPIBodyKind(a.bodyType) != normalizeAPIBodyKind(spec.bodyType) {
@@ -177,7 +177,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 		id: core.NewID("apireq"), name: a.apiDefaultRequestName(),
 		method: snap.method, url: snap.url, body: snap.body, bodyType: snap.bodyType,
 		headers: append([]apiHeader(nil), snap.headers...),
-		auth:    snap.auth, credRef: snap.credRef, timeoutSec: snap.timeoutSec,
+		auth:    snap.auth, credRef: snap.credRef, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
 	}
 	// 收集断言（如活动请求已有断言则继承）。
 	if old := a.activeRequestSpec(); old != nil {

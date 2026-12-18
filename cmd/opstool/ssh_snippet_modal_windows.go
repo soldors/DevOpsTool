@@ -22,6 +22,7 @@ const (
 
 // sshSnippetVarsState 是变量填写弹窗打开期间的会话状态。
 type sshSnippetVarsState struct {
+	target    sshTargetPin
 	snippet   sshSnippet
 	sessionID int
 	vars      []sshSnippetVar
@@ -210,9 +211,14 @@ func (d *nativeWindow) openSSHSnippetVarsModal(snippet sshSnippet, sess *sshSess
 	}
 	width := d.px(580)
 	height := d.sshSnippetVarsModalHeight(len(vars))
-	state := &sshSnippetVarsState{snippet: snippet, sessionID: sessionID, vars: vars, edits: make([]uintptr, len(vars)), editRects: make([]wapi.RECT, len(vars))}
+	state := &sshSnippetVarsState{target: pinSSH(sess), snippet: snippet, sessionID: sessionID, vars: vars, edits: make([]uintptr, len(vars)), editRects: make([]wapi.RECT, len(vars))}
 	title := "填写命令片段变量"
 	subtitle := snippet.Name
+	if sess != nil {
+		if h := d.sshHostByID(sess.hostID); h != nil {
+			subtitle += " · " + h.name + " · " + sshDisplayAddress(*h) + " · " + h.env.riskLabel()
+		}
+	}
 	if strings.TrimSpace(snippet.Group) != "" {
 		subtitle += " · " + snippet.Group
 	}
@@ -352,15 +358,10 @@ func (d *nativeWindow) sshSnippetVarsAction(execute bool) {
 	expanded := d.sshSnippetVarsExpanded()
 	sessionID := st.sessionID
 	d.closeModal()
-	sess := d.sshSessionByID(sessionID)
-	if sess == nil || sess.status != sshConnected {
-		sess = d.app.ssh.activeSession()
-		if sess != nil && sess.status != sshConnected {
-			sess = nil
-		}
-	}
-	if sess != nil {
-		d.sshTermFocusViewport(sess)
+	sess := st.target.resolve(d)
+	if sessionID != 0 && (sess == nil || sess.id != sessionID) {
+		d.setToast("原目标已断开或重连，未发送")
+		return
 	}
 	d.sshSnippetSend(sess, expanded, execute)
 }

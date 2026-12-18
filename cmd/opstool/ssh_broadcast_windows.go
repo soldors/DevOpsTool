@@ -80,7 +80,7 @@ func (d *nativeWindow) toggleSSHBroadcastLiveKeys() {
 	}
 	s.broadcastLiveKeys = !s.broadcastLiveKeys
 	if s.broadcastLiveKeys {
-		d.setToast("实时按键同步：开")
+		d.setToast("实时按键同步：开（跳过生产主机）")
 	} else {
 		d.setToast("实时按键同步：关")
 	}
@@ -102,7 +102,7 @@ func (d *nativeWindow) sshBroadcastSessionIsProd(sess *sshSession) bool {
 		return false
 	}
 	h := d.sshHostByID(sess.hostID)
-	return h != nil && h.env == envProd
+	return h == nil || h.env == envProd || (sess.connectedHost.id != "" && sess.connectedHost.env == envProd)
 }
 
 // sshBroadcastAllConnected 返回全部已连接会话（按会话列表顺序）。
@@ -282,21 +282,33 @@ func (d *nativeWindow) sshBroadcastSend(execute bool) (int, int) {
 	}
 	prod := false
 	for _, sess := range targets {
+		if !d.sshTargetCurrent(sess) {
+			d.setToast("主机配置已改变，请重连后再广播")
+			return 0, 0
+		}
 		if d.sshBroadcastSessionIsProd(sess) {
 			prod = true
-			break
 		}
 	}
 	if prod && (strings.ContainsAny(cmd, "\r\n") || execute) {
 		title := "确认广播到生产环境"
 		message := d.sshBroadcastConfirmMessage(string(data), targets)
-		ids := make([]int, 0, len(targets))
-		for _, sess := range targets {
-			ids = append(ids, sess.id)
+		pins := make([]sshTargetPin, len(targets))
+		for i, t := range targets {
+			pins[i] = pinSSH(t)
 		}
 		var ok, fail int
 		onOK := func() {
-			ok, fail = d.sshBroadcastDispatchByIDs(data, ids)
+			checked := make([]*sshSession, 0, len(pins))
+			for _, pin := range pins {
+				cur := pin.resolve(d)
+				if cur == nil || !s.broadcastOn || !s.broadcastTargets[pin.id] {
+					d.setToast("广播目标已改变，未发送")
+					return
+				}
+				checked = append(checked, cur)
+			}
+			ok, fail = d.sshBroadcastDispatch(data, checked)
 		}
 		if sshBroadcastConfirmHook != nil {
 			if !sshBroadcastConfirmHook(d, title, message, "仍要发送", onOK) {
@@ -332,36 +344,13 @@ func (d *nativeWindow) sshBroadcastDispatch(data []byte, targets []*sshSession) 
 			wapi.SendMessageW(h, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
 		}
 	}
-	d.setToast(fmt.Sprintf("广播完成：成功 %d / 失败 %d", ok, fail))
+	if d.sshLive != nil {
+		d.setToast(fmt.Sprintf("广播已排队 %d / 失败 %d", ok, fail))
+	} else {
+		d.setToast(fmt.Sprintf("广播完成：成功 %d / 失败 %d", ok, fail))
+	}
 	d.invalidate()
 	return ok, fail
-}
-
-func (d *nativeWindow) sshBroadcastDispatchByIDs(data []byte, ids []int) (int, int) {
-	if len(ids) == 0 {
-		return 0, 0
-	}
-	targets := make([]*sshSession, 0, len(ids))
-	for _, id := range ids {
-		if sess := d.sshSessionByID(id); sess != nil && sess.status == sshConnected {
-			targets = append(targets, sess)
-		}
-	}
-	return d.sshBroadcastDispatch(data, targets)
-}
-
-// sshBroadcastWriteByIDs 仅写入（实时按键镜像用，不弹汇总提示、不清草稿）。
-func (d *nativeWindow) sshBroadcastWriteByIDs(data []byte, ids []int) (int, int) {
-	if len(ids) == 0 {
-		return 0, 0
-	}
-	targets := make([]*sshSession, 0, len(ids))
-	for _, id := range ids {
-		if sess := d.sshSessionByID(id); sess != nil && sess.status == sshConnected {
-			targets = append(targets, sess)
-		}
-	}
-	return d.sshBroadcastWriteRaw(data, targets)
 }
 
 // sshBroadcastWriteRaw 独立写入每个目标：单个失败不中断其他目标，不弹全局提示。
@@ -386,38 +375,17 @@ func (d *nativeWindow) sshBroadcastMirrorKeys(src *sshSession, data []byte) {
 	if !s.broadcastOn || !s.broadcastLiveKeys || src == nil || len(data) == 0 {
 		return
 	}
+	if d.sshBroadcastSessionIsProd(src) {
+		return
+	}
 	targets := d.sshBroadcastTargetSessions()
 	others := make([]*sshSession, 0, len(targets))
 	for _, sess := range targets {
-		if sess != nil && sess.id != src.id {
+		if sess != nil && sess.id != src.id && !d.sshBroadcastSessionIsProd(sess) && d.sshTargetCurrent(sess) {
 			others = append(others, sess)
 		}
 	}
 	if len(others) == 0 {
-		return
-	}
-	prod := false
-	for _, sess := range others {
-		if d.sshBroadcastSessionIsProd(sess) {
-			prod = true
-			break
-		}
-	}
-	if prod && strings.ContainsAny(string(data), "\r\n") {
-		ids := make([]int, 0, len(others))
-		for _, sess := range others {
-			ids = append(ids, sess.id)
-		}
-		message := d.sshBroadcastConfirmMessage(string(data), others)
-		onOK := func() { d.sshBroadcastWriteByIDs(data, ids) }
-		if sshBroadcastConfirmHook != nil {
-			sshBroadcastConfirmHook(d, "确认同步按键到生产环境", message, "仍要发送", onOK)
-			return
-		}
-		if d.hwnd == 0 || d.confirm.open || d.modal.open {
-			return
-		}
-		d.showConfirmWith("确认同步按键到生产环境", message, "仍要发送", onOK)
 		return
 	}
 	d.sshBroadcastWriteRaw(data, others)

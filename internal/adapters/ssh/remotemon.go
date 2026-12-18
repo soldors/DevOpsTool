@@ -236,14 +236,6 @@ func (m *RemoteMonitor) SampleOnce(ctx context.Context) (RemoteMetrics, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	flight := m.flightSemaphore()
-	select {
-	case flight <- struct{}{}:
-		defer func() { <-flight }()
-	case <-ctx.Done():
-		return RemoteMetrics{}, ctx.Err()
-	}
-
 	m.mu.Lock()
 	probe := m.probe
 	epoch := m.pauseEpoch
@@ -262,7 +254,34 @@ func (m *RemoteMonitor) SampleOnce(ctx context.Context) (RemoteMetrics, error) {
 		return RemoteMetrics{SampledAt: time.Now(), OSKind: remoteMonitorOSUnknown}, err
 	}
 
-	out, err := probe(sampleCtx)
+	// 通道打开本身不支持 context。直到它真正退出前保留单飞令牌。
+	flight := m.flightSemaphore()
+	select {
+	case flight <- struct{}{}:
+	case <-sampleCtx.Done():
+		return RemoteMetrics{SampledAt: time.Now()}, sampleCtx.Err()
+	}
+	type result struct {
+		out string
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		out, err := probe(sampleCtx)
+		<-flight
+		done <- result{out, err}
+	}()
+	var out string
+	var err error
+	select {
+	case r := <-done:
+		out, err = r.out, r.err
+	case <-sampleCtx.Done():
+		err = sampleCtx.Err()
+	}
+	if sampleCtx.Err() != nil {
+		err = sampleCtx.Err()
+	}
 	if err != nil {
 		if cerr := sampleCtx.Err(); cerr != nil {
 			m.clearPrevious()
@@ -389,6 +408,9 @@ func (m *RemoteMonitor) probeRemote(ctx context.Context) (string, error) {
 		return "", &remoteUnavailableError{reason: remoteMonitorReasonExecFailed + ": " + err.Error()}
 	}
 	defer func() { _ = sess.Close() }()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 
 	// 上下文取消/超时时关闭会话，使阻塞中的 Output 返回；等待回调退出后再关闭，
 	// 避免并发关闭会话。
@@ -397,7 +419,9 @@ func (m *RemoteMonitor) probeRemote(ctx context.Context) (string, error) {
 		_ = sess.Close()
 		close(closed)
 	})
-	out, err := sess.Output(remoteMonitorCommand)
+	var out monitorOutput
+	sess.Stdout = &out
+	err = sess.Run(remoteMonitorCommand)
 	if !stop() {
 		<-closed
 	}
@@ -407,7 +431,7 @@ func (m *RemoteMonitor) probeRemote(ctx context.Context) (string, error) {
 		}
 		return "", &remoteUnavailableError{reason: remoteMonitorReasonExecFailed + ": " + err.Error()}
 	}
-	return string(out), nil
+	return out.String(), nil
 }
 
 // flightSemaphore 返回单飞信号量（容量 1）。
@@ -762,4 +786,24 @@ func clampRemotePercent(v float64) float64 {
 		return 100
 	}
 	return v
+}
+
+// 保持排空 SSH 输出，但限制单次采样的内存占用。
+type monitorOutput struct {
+	b        strings.Builder
+	overflow bool
+}
+
+func (w *monitorOutput) Write(p []byte) (int, error) {
+	if w.overflow || len(p) > (256<<10)-w.b.Len() {
+		w.overflow = true
+		return len(p), nil
+	}
+	return w.b.Write(p)
+}
+func (w *monitorOutput) String() string {
+	if w.overflow {
+		return ""
+	}
+	return w.b.String()
 }

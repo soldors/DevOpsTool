@@ -22,6 +22,11 @@ func (d *nativeWindow) sshHostFormReusesStored() bool {
 	if strings.TrimSpace(f.editingHostID) == "" {
 		return false
 	}
+	old := d.sshHostByID(f.editingHostID)
+	// 手工编辑时私钥口令跟随本地密钥文件；远端密码绑定主机、账户及端口。
+	if f.authMode != sshAuthKey && (old == nil || old.user != strings.TrimSpace(f.user) || sshEndpointKey(old.user, old.host, old.port) != sshEndpointKey(f.user, f.host, f.port)) {
+		return false
+	}
 	if f.authMode != f.origAuthMode {
 		return false // 切换了认证方式：不沿用
 	}
@@ -65,6 +70,9 @@ func (d *nativeWindow) sshHostEffectiveSecrets() (sec core.Secrets, reused bool)
 	username := strings.TrimSpace(f.user)
 	if username == "" && stored != nil {
 		username = stored["username"]
+	}
+	if f.authMode == sshAuthAgent {
+		return core.Secrets{"username": username, "authMode": "agent"}, reuse
 	}
 	if f.authMode == sshAuthKey {
 		keyPath := strings.TrimSpace(f.keyPath)

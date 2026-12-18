@@ -93,7 +93,7 @@ func connIdentityParts(driver, host, port, database, tlsMode, credential, user s
 func targetIdentity(t core.Target) string {
 	return connIdentityParts(string(t.Driver), t.Host, strconv.Itoa(t.Port), t.Database,
 		t.TLSMode, string(t.CredentialRef), t.ConnectUser) + "\x1f" +
-		strings.TrimSpace(t.OracleConnectMode) + "\x1f" + strings.TrimSpace(t.OracleRole)
+		strings.TrimSpace(t.OracleConnectMode) + "\x1f" + strings.TrimSpace(t.OracleRole) + "\x1f" + t.SSHTunnelHostID
 }
 
 // assetIdentity 在无真实资产库时退回 UI 资产字段（无凭据/TLS 信息）。

@@ -154,8 +154,8 @@ func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool) {
 }
 func sshDropSize(s *sshSession, grids bool) uint64 {
 	var n uint64
-	for _, text := range s.scrollback {
-		n += uint64(len(text))
+	for _, line := range s.scrollback {
+		n += uint64(len(line.text)) + uint64(len(line.cells))*uint64(unsafe.Sizeof(termCell{}))
 	}
 	if grids {
 		for _, g := range []*termGrid{s.mainGrid, s.altGrid} {

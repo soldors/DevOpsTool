@@ -1441,9 +1441,9 @@ func (z *zmodemConn) receiveFile(h zmodemHeader, opts ZmodemReceiveOptions, dirA
 		return nil, nil
 	}
 
-	existing, statErr := os.Stat(target)
+	existing, statErr := os.Lstat(target)
 	if statErr == nil {
-		if existing.IsDir() {
+		if !existing.Mode().IsRegular() {
 			if werr := z.writeHeader(zmodemFormatHex, zmodemSKIP, [4]byte{}); werr != nil {
 				return nil, werr
 			}
@@ -1572,10 +1572,24 @@ func (z *zmodemConn) receiveFile(h zmodemHeader, opts ZmodemReceiveOptions, dirA
 			if cerr := temp.Close(); cerr != nil {
 				return nil, fmt.Errorf("zmodem: close temporary file: %w", cerr)
 			}
-			if rerr := os.Rename(tempPath, target); rerr != nil {
+			if err := z.ctx.Err(); err != nil {
+				return nil, err
+			}
+			commit := commitNewFile
+			if existing != nil {
+				current, e := os.Lstat(target)
+				if e != nil || !os.SameFile(existing, current) || existing.Size() != current.Size() || !existing.ModTime().Equal(current.ModTime()) || existing.Mode() != current.Mode() {
+					return nil, fmt.Errorf("zmodem: %q 已发生变化，请重新确认后再传输", name)
+				}
+				commit = os.Rename
+			}
+			if rerr := commit(tempPath, target); rerr != nil {
 				return nil, fmt.Errorf("zmodem: commit %q: %w", name, rerr)
 			}
 			committed = true
+			if existing == nil {
+				_ = os.Remove(tempPath)
+			}
 			modTime := time.Time{}
 			if info.modTime > 0 {
 				modTime = time.Unix(info.modTime, 0)
@@ -1787,10 +1801,12 @@ func (z *zmodemConn) consumeOverAndOut() {
 	}
 }
 
-// zmodemResolvedFile is the in-memory form used by the sender.
+// ReaderAt permits retries at ZRPOS without loading the file into memory.
 type zmodemResolvedFile struct {
 	name    string
-	data    []byte
+	source  io.ReaderAt
+	size    int64
+	file    *os.File
 	modTime time.Time
 	mode    os.FileMode
 }
@@ -1807,22 +1823,32 @@ func zmodemResolveFile(f ZmodemFile) (zmodemResolvedFile, error) {
 	if err != nil {
 		return zmodemResolvedFile{}, err
 	}
-	var data []byte
-	switch {
-	case f.Data != nil:
-		data = f.Data
-	case f.Path != "":
-		data, err = os.ReadFile(f.Path)
-		if err != nil {
-			return zmodemResolvedFile{}, err
+	rf := zmodemResolvedFile{name: name, source: bytes.NewReader(f.Data), size: int64(len(f.Data)), modTime: f.ModTime, mode: f.Mode}
+	if f.Data == nil && f.Path != "" {
+		file, e := os.Open(f.Path)
+		if e != nil {
+			return rf, e
 		}
-	default:
-		data = []byte{}
+		stat, e := file.Stat()
+		if e != nil {
+			file.Close()
+			return rf, e
+		}
+		if !stat.Mode().IsRegular() {
+			file.Close()
+			return rf, errors.New("zmodem: ordinary file required")
+		}
+		rf.file = file
+		rf.source = file
+		rf.size = stat.Size()
 	}
-	if int64(len(data)) > int64(^uint32(0)) {
-		return zmodemResolvedFile{}, fmt.Errorf("zmodem: file %q exceeds the 32-bit ZMODEM size limit", name)
+	if rf.size > int64(^uint32(0)) {
+		if rf.file != nil {
+			rf.file.Close()
+		}
+		return rf, fmt.Errorf("zmodem: file %q exceeds the 32-bit ZMODEM size limit", name)
 	}
-	return zmodemResolvedFile{name: name, data: data, modTime: f.ModTime, mode: f.Mode}, nil
+	return rf, nil
 }
 
 // SendZmodem sends one or more files to a remote receiver (rz). It announces
@@ -1932,7 +1958,11 @@ func SendZmodem(ctx context.Context, rw io.ReadWriter, Files []ZmodemFile, opts 
 			return fmt.Errorf("zmodem: prepare %q: %w", zmodemDisplayName(Files[i]), rerr)
 		}
 		nextAudit = i + 1
-		if uerr := z.uploadFile(rf, crc32Mode, blockSize, opts, len(Files)-i); uerr != nil {
+		uerr := z.uploadFile(rf, crc32Mode, blockSize, opts, len(Files)-i)
+		if rf.file != nil {
+			rf.file.Close()
+		}
+		if uerr != nil {
 			return uerr
 		}
 	}
@@ -1979,7 +2009,7 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 	state := ZmodemStateFailed
 	auditErr := error(nil)
 	sent := int64(0)
-	total := int64(len(rf.data))
+	total := rf.size
 	emitProgress := func(n int64) {
 		if opts.Progress != nil {
 			opts.Progress(ZmodemProgress{Direction: ZmodemUpload, FileName: rf.name, Bytes: n, Total: total})
@@ -2024,8 +2054,8 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 			switch h.typ {
 			case zmodemRPOS:
 				startPos = int64(h.position())
-				if startPos > int64(len(rf.data)) {
-					return fmt.Errorf("%w: ZRPOS %d beyond file size %d", ErrZmodemProtocol, startPos, len(rf.data))
+				if startPos > rf.size {
+					return fmt.Errorf("%w: ZRPOS %d beyond file size %d", ErrZmodemProtocol, startPos, rf.size)
 				}
 				hasRpos = true
 			case zmodemSKIP:
@@ -2053,7 +2083,7 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 		for {
 			sent = startPos
 			emitProgress(startPos)
-			if derr := z.sendFileData(rf.data, startPos, crc32Mode, blockSize, &sent, emitProgress); derr != nil {
+			if derr := z.sendFileData(rf, startPos, crc32Mode, blockSize, &sent, emitProgress); derr != nil {
 				if errors.Is(derr, errZmodemSkipped) {
 					state = ZmodemStateSkipped
 					return nil
@@ -2072,18 +2102,18 @@ func (z *zmodemConn) uploadFile(rf zmodemResolvedFile, crc32Mode bool, blockSize
 					return nil
 				case zmodemRPOS:
 					pos := int64(ah.position())
-					if pos > int64(len(rf.data)) {
-						return fmt.Errorf("%w: ZRPOS %d beyond file size %d", ErrZmodemProtocol, pos, len(rf.data))
+					if pos > rf.size {
+						return fmt.Errorf("%w: ZRPOS %d beyond file size %d", ErrZmodemProtocol, pos, rf.size)
 					}
 					startPos = pos
 					needResend = true
 				case zmodemACK:
 					// lrzsz repeats ZEOF when it sees a stale ZACK.
-					if werr := z.sendZEOF(uint32(len(rf.data)), crc32Mode); werr != nil {
+					if werr := z.sendZEOF(uint32(rf.size), crc32Mode); werr != nil {
 						return werr
 					}
 				case zmodemNAK:
-					if werr := z.sendZEOF(uint32(len(rf.data)), crc32Mode); werr != nil {
+					if werr := z.sendZEOF(uint32(rf.size), crc32Mode); werr != nil {
 						return werr
 					}
 				case zmodemSKIP:
@@ -2128,7 +2158,7 @@ func (z *zmodemConn) sendZFILE(rf zmodemResolvedFile, crc32Mode bool, overwrite 
 	info := make([]byte, 0, len(rf.name)+64)
 	info = append(info, rf.name...)
 	info = append(info, 0)
-	info = strconv.AppendInt(info, int64(len(rf.data)), 10)
+	info = strconv.AppendInt(info, rf.size, 10)
 	info = append(info, ' ')
 	mtime := int64(0)
 	if !rf.modTime.IsZero() {
@@ -2159,14 +2189,15 @@ func (z *zmodemConn) sendZEOF(pos uint32, crc32Mode bool) error {
 // non-final frame holds one ZCRCW subpacket and waits for ZACK; the final frame
 // holds one ZCRCE subpacket and is followed immediately by ZEOF. ZRPOS and ZNAK
 // cause retransmission from the requested position.
-func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, blockSize int, sent *int64, progress func(int64)) error {
-	total := int64(len(data))
+func (z *zmodemConn) sendFileData(rf zmodemResolvedFile, start int64, crc32Mode bool, blockSize int, sent *int64, progress func(int64)) error {
+	total := rf.size
 	if start < 0 || start > total {
 		return fmt.Errorf("%w: start offset %d out of range", ErrZmodemProtocol, start)
 	}
 	if blockSize <= 0 {
 		blockSize = zmodemDefaultBlockSize
 	}
+	buf := make([]byte, blockSize)
 	pos := start
 	if total == 0 {
 		if err := z.sendZDATA(0, crc32Mode); err != nil {
@@ -2197,7 +2228,11 @@ func (z *zmodemConn) sendFileData(data []byte, start int64, crc32Mode bool, bloc
 		if err := z.sendZDATA(uint32(pos), crc32Mode); err != nil {
 			return err
 		}
-		if err := z.sendDataSubpacket(data[pos:end], marker, crc32Mode); err != nil {
+		chunk := buf[:end-pos]
+		if _, err := rf.source.ReadAt(chunk, pos); err != nil {
+			return err
+		}
+		if err := z.sendDataSubpacket(chunk, marker, crc32Mode); err != nil {
 			return err
 		}
 		if sent != nil {

@@ -605,7 +605,8 @@ type apiState struct {
 	respScroll         int
 	respScrollLimit    int
 	respOverflowAnchor wapi.RECT
-	respTab            int    // 0 正文 1 响应头
+	respTab            int // 0 正文 1 响应头
+	sshRoute           string
 	authStyle          string // none/bearer/basic/apikey
 	credRef            string
 
@@ -708,6 +709,7 @@ type apiRequestSpec struct {
 	body       string
 	auth       string
 	credRef    string
+	sshRoute   string
 	timeoutSec int
 	bodyType   apiBodyKind
 	asserts    []apiAssert
@@ -861,41 +863,57 @@ type sshHost struct {
 
 // sshSession 是一个独立终端会话（D39/D42）。
 type sshSession struct {
-	id         int
-	hostID     string
-	title      string
-	status     sshSessionStatus
-	lines      []sshLine
-	input      string
-	scroll     int
-	gen        int    // 重连代次
-	sshID      string // 后端 SSHID（-live）
-	cols, rows int
+	connectedHost sshHost
+	id            int
+	hostID        string
+	title         string
+	status        sshSessionStatus
+	lines         []sshLine
+	input         string
+	scroll        int
+	gen           int    // 重连代次
+	sshID         string // 后端 SSHID（-live）
+	cols, rows    int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen       bool
-	sftpPath       string
-	sftpEntries    []sftpEntry
-	sftpTrans      *sftpTransfer
-	sftpGen        int
-	sftpCancel     context.CancelFunc
-	connectCancel  context.CancelFunc
-	terminalTail   []byte
-	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
-	curRow, curCol int           // 终端光标（行/列，网格镜像）
+	sftpOpen        bool
+	sftpPath        string
+	sftpEntries     []sftpEntry
+	sftpTrans       *sftpTransfer
+	sftpGen         int
+	sftpCancel      context.CancelFunc
+	connectCancel   context.CancelFunc
+	terminalTail    []byte
+	termParser      sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	termCWD         string        // OSC 7 报告的远端当前目录
+	sftpFollow      bool          // SFTP 跟随终端目录（默认开启）
+	sftpShowHidden  bool          // SFTP 抽屉显示隐藏文件
+	bracketedPaste  bool          // 正在编辑路径（改名/新建/权限弹窗）时暂停跟随
+	sftpManual      bool          // 手动浏览后暂停跟随，直到终端再次报告目录变化
+	sftpFollowSeq   int           // 跟随防抖代次：旧计时器回调据此丢弃
+	sftpFollowTimer *time.Timer   // 跟随终端目录的防抖计时器
+	curRow, curCol  int           // 终端光标（行/列，网格镜像）
+	sftpScroll      int           // 列表首行下标（滚轮/翻页/夹紧）
+	sftpPathEditing bool          // 路径栏处于原生 EDIT 编辑态
+	sftpPrevPath    string
+	sftpPrevEntries []sftpEntry
+	sftpHasPrev     bool // 等待路径跳转结果（失败时恢复上一目录）
+
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
 	altGrid        *termGrid // 备用屏网格（非 nil 表示处于备用屏）
 	sgr            termSGR   // 当前 SGR 状态
 	historyStart   int
-	scrollback     []string // 主屏滚动历史（文本）
-	scrollBack     int      // 历史回看偏移
-	cursorVisible  bool     // ?25h/l（远端 ESC[?25h/l）
-	cursorOn       bool     // 自绘光标闪烁相位（本地）
-	mouseClick     bool     // ?1000h/l
-	mouseDrag      bool     // ?1002h/l
-	mouseSGR       bool     // ?1006h/l
-	mouseReporting bool     // 正在向远端上报鼠标（拖动中）
+	scrollback     []termHistoryLine // 主屏滚动历史（保留 ANSI 单元格样式）
+	scrollbackMax  int               // 环形缓冲上限（0=默认）
+	scrollBack     int               // 历史回看偏移
+	cursorVisible  bool              // ?25h/l（远端 ESC[?25h/l）
+	cursorOn       bool              // 自绘光标闪烁相位（本地）
+	mouseClick     bool              // ?1000h/l
+	mouseDrag      bool              // ?1002h/l
+	mouseSGR       bool              // ?1006h/l
+	mouseReporting bool              // 正在向远端上报鼠标（拖动中）
+	historyWrap    []int
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc
@@ -955,6 +973,8 @@ type hostKeyPrompt struct {
 
 type sshState struct {
 	cursorOn bool // 自绘光标闪烁相位（本地）
+	// 终端查找条（Ctrl+Shift+F）：仅当前活动会话实时计算，切换模块安全隐藏。
+	find sshTermFindState
 	// 终端鼠标上报（拖动中标记；模式位在会话上）。
 	mouseReporting bool
 	hosts          []sshHost
@@ -968,6 +988,8 @@ type sshState struct {
 	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
 	sideW int32
 	sftpW int32
+	// SFTP 路径栏原生 EDIT 句柄（切换会话/收起面板/切模块/弹窗时销毁）。
+	sftpPathHwnd uintptr
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
 	sidebar      sshSidebarState
 	hostFilter   string
@@ -1018,7 +1040,7 @@ type sshState struct {
 // sshHostForm 是主机表单（D40）。
 type sshHostForm struct {
 	open          bool
-	authMode      string // "password"（默认）| "key"
+	authMode      string // "password"（默认）| "key" | "agent"
 	name          string
 	host          string
 	port          string
@@ -1035,6 +1057,7 @@ type sshHostForm struct {
 	env           environment // 分段选择的环境（生产/测试/开发/自定义）
 	envSet        bool        // 是否显式选择过环境（未选择时沿用旧 envProd 语义）
 	editing       string      // 兼容旧输入路由
+	jumpHostID    string
 	err           string
 	tested        string // 弹窗内「测试连接」反馈
 }
@@ -1042,21 +1065,29 @@ type sshHostForm struct {
 // backward-compat accessors used by legacy paint paths.
 
 type sftpEntry struct {
-	name  string
-	isDir bool
-	size  int64
+	name    string
+	isDir   bool
+	size    int64
+	mode    uint32 // 权限位（0644 等）
+	modTime time.Time
 }
 
 type sftpTransfer struct {
-	id        core.TransferID
-	name      string
-	progress  float64
-	pending   bool
-	canceling bool
-	canceled  bool
-	err       string
-	localPath string
-	taskID    string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
+	uploadHost sshHost
+	uploadGen  int
+	remaining  []string // 仅本次拖入的文件，目录取 remotePath 的父目录
+	id         core.TransferID
+	name       string
+	progress   float64
+	upload     bool // true = 上传方向
+	overwrite  bool // 本次上传已获得覆盖授权
+	remotePath string
+	pending    bool
+	canceling  bool
+	canceled   bool
+	err        string
+	localPath  string
+	taskID     string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
 }
 
 // activeSession 返回当前 SSH 会话。
@@ -1086,7 +1117,7 @@ func newMockSSHSession(id int, hostID string) *sshSession {
 			{"已通过 bastion-staging 连接 worker-staging-01。", "muted"},
 			{"输入 help 查看可用命令。", "muted"},
 		},
-		sftpPath: "/home/ops",
+		sftpPath: "/home/ops", sftpFollow: true,
 		sftpEntries: []sftpEntry{
 			{name: "logs", isDir: true},
 			{name: "deploy", isDir: true},

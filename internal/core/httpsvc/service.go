@@ -15,6 +15,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
@@ -92,6 +93,20 @@ type Service struct {
 	closed bool
 	// client 供测试注入（本地 TLS 服务用）；生产为共享默认客户端。
 	client *http.Client
+	// sshTunnels 是可选的 SSH 代理拨号器（生产为 *ssh.TunnelManager）。
+	sshTunnels SSHTunnelDialer
+}
+
+// SSHTunnelDialer 与 ssh.TunnelManager.DialContext 的签名一致，避免
+// httpsvc 反向依赖 SSH 适配器。nil 时保持现有直连行为。
+type SSHTunnelDialer interface {
+	DialContext(ctx context.Context, hostID string) (func(context.Context, string, string) (net.Conn, error), error)
+}
+
+// SetSSHTunnelDialer 注入 SSH 拨号器；请求冻结了 SSHHostID 时，Send 会
+// 为该请求构造经隧道的 Transport（TLS 校验、重定向策略与预览限制不变）。
+func (s *Service) SetSSHTunnelDialer(d SSHTunnelDialer) {
+	s.sshTunnels = d
 }
 
 // NewService 创建服务。
@@ -245,7 +260,12 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	started := time.Now()
 	stages := &stageCollector{started: started}
 	req = req.WithContext(withStageTrace(req.Context(), stages))
-	httpResp, doErr := s.client.Do(req)
+	client, cerr := s.requestClient(ctx, f)
+	if cerr != nil {
+		s.publish(id, "failed", nil, cerr, f.RequestID, attempt)
+		return nil, cerr
+	}
+	httpResp, doErr := client.Do(req)
 	if doErr != nil {
 		ce := classify("http.send", doErr, redact)
 		state := "failed"
@@ -319,6 +339,34 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
 	s.publish(id, "succeeded", eventResponse(resp), nil, f.RequestID, attempt)
 	return resp, nil
+}
+
+// requestClient 返回本次请求使用的客户端。未配置 SSHHostID 时复用共享
+// 客户端；配置后为该请求克隆 Transport 并接管 DialContext，其余
+// TLS 校验、重定向策略与响应处理保持原样。
+func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*http.Client, *core.Error) {
+	if strings.TrimSpace(f.SSHHostID) == "" {
+		return s.client, nil
+	}
+	if s.sshTunnels == nil {
+		return nil, core.NewError(core.ErrState, "http.send", "SSH 隧道管理器尚未就绪", nil)
+	}
+	dial, err := s.sshTunnels.DialContext(ctx, f.SSHHostID)
+	if err != nil {
+		return nil, classify("http.tunnel", err, nil)
+	}
+	base, ok := s.client.Transport.(*http.Transport)
+	if s.client.Transport == nil {
+		base, ok = http.DefaultTransport.(*http.Transport)
+	}
+	if !ok || base == nil {
+		base = http.DefaultTransport.(*http.Transport)
+	}
+	transport := base.Clone()
+	transport.DisableKeepAlives = true // Close the per-request SSH lease after the response.
+	transport.Proxy = nil              // 经 SSH 代理时不再叠加环境 HTTP 代理
+	transport.DialContext = dial
+	return &http.Client{Transport: transport, CheckRedirect: s.client.CheckRedirect}, nil
 }
 
 // safeTruncateUTF8 在多字节字符边界处截断（text 已不超过 max 字节）。

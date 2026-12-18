@@ -81,6 +81,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 			a.method, a.url, a.body = spec.method, spec.url, spec.body
 			a.headers = append([]apiHeader(nil), spec.headers...)
 			a.authStyle, a.credRef = spec.auth, spec.credRef
+			a.sshRoute = spec.sshRoute
 		}
 	}
 	if len(a.environments) > 0 {

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/pkg/sftp"
-	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sshcfg"
@@ -46,7 +45,7 @@ type dirLoad struct {
 	key        string // NormalizeHost(host,port)+"|"+path
 	generation uint64 // 本代次（创建时快照，G39）
 	cancel     context.CancelFunc
-	conn       *gossh.Client // 专用连接；取消时关闭以解除阻塞读
+	conn       *Conn // 专用连接；取消时关闭以解除阻塞读
 }
 
 // BrowseManager 编排目录浏览任务。
@@ -181,7 +180,7 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 	}
 	initCh := make(chan sftpInit, 1)
 	go func() {
-		c, e := sftp.NewClient(conn)
+		c, e := sftp.NewClient(conn.Client)
 		initCh <- sftpInit{c, e}
 	}()
 	var sftpClient *sftp.Client
@@ -245,6 +244,7 @@ func readDirBounded(ctx context.Context, client *sftp.Client, path string, load 
 				Name:    info.Name(),
 				Size:    info.Size(),
 				IsDir:   info.IsDir(),
+				Mode:    info.Mode(),
 				ModTime: info.ModTime(),
 			})
 		}

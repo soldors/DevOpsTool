@@ -59,9 +59,9 @@ func connModalRows(cd *connDialogState) []string {
 	rows := []string{"driver", "name", "host", "port", "db", "username", "password"}
 	if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
 		// Oracle 的 Prefer 实际发送 TCPS，协议首屏可见，切换驱动时保持密码框位置不变。
-		return append(rows, "tls", "oracleMode", "oracleRole", "readonly")
+		return append(rows, "tls", "oracleMode", "oracleRole", "readonly", "sshRoute")
 	}
-	rows = append(rows, "readonly", "tls")
+	rows = append(rows, "readonly", "tls", "sshRoute")
 	return rows
 }
 
@@ -267,7 +267,7 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 		// EDIT 矩形只由外壳矩形推导，绝不在这里再叠加 scrollY/Header 偏移。
 		inner := d.flatSingleLineRect(l.fields[i].shell, flatEditUI, trailing)
 		visible := inner.Right > inner.Left && inner.Bottom > inner.Top &&
-			intersectRect(inner, view) != (wapi.RECT{})
+			inner.Top >= view.Top && inner.Bottom <= view.Bottom
 		places = append(places, editPlacement{hwnd: e, rect: inner, visible: visible})
 	}
 	// 原子提交 + 按视口精裁 + 同步重绘（杜绝拖动过程中的白块穿行/闪烁）。
@@ -461,6 +461,20 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 				invalidatePopup(m.hwnd, nil)
 				return true
 			}
+		}
+	}
+	for _, r := range m.connSegRects["sshRoute"] {
+		if inside(r, x, y) {
+			d.chooseSSHRoute(func(id string) {
+				if d.modal.conn == cd {
+					d.cancelLiveConnTest()
+					cd.tested = ""
+					cd.sshRoute = id
+					cd.dirty = true
+					invalidatePopup(m.hwnd, nil)
+				}
+			})
+			return true
 		}
 	}
 	if rects, ok := m.connSegRects["tls"]; ok {
@@ -688,7 +702,7 @@ func (d *nativeWindow) connLayout() connModalLayout {
 		rowTop := contentTop + int32(i)*rowH
 		l.rowTops[key] = rowTop
 		switch key {
-		case "driver", "oracleMode", "oracleRole", "readonly", "tls":
+		case "driver", "oracleMode", "oracleRole", "readonly", "tls", "sshRoute":
 			l.segRows[key] = box(labelW, rowTop, m.width-labelW-ph(24), ph(28))
 		}
 		if !connFieldIsEdit(key) {
@@ -801,6 +815,8 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			// 单一真源：任何时刻有且仅有一个分段高亮。
 			d.paintConnSegmented(dc, "readonly", l.segRows["readonly"],
 				[]string{"默认可写", "默认只读", "强制锁定只读"}, connReadOnlySegmentIndex(cd), pal)
+		case "sshRoute":
+			d.paintConnSegmented(dc, key, l.segRows[key], []string{d.routeLabel(cd.sshRoute) + " ▾"}, -1, pal)
 		case "tls":
 			labels := []string{"Disable", "Prefer", "Require", "Verify-Full"}
 			if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
@@ -906,6 +922,8 @@ func connRowLabel(cd *connDialogState, key string) string {
 		return "连接角色"
 	case "readonly":
 		return "只读策略"
+	case "sshRoute":
+		return "SSH 隧道"
 	case "tls":
 		if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
 			return "协议 / TLS"

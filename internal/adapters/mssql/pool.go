@@ -22,7 +22,7 @@ const (
 
 type poolIdentity struct {
 	endpoint, database, tls, authMode, principal, credential string
-	intent                                                   string
+	intent, tunnel                                           string
 }
 
 type poolEntry struct {
@@ -58,7 +58,8 @@ func poolKey(t core.Target, s core.Secrets) (string, error) {
 func identityFor(spec connectionSpec) poolIdentity {
 	identity := poolIdentity{endpoint: strings.ToLower(spec.server), database: spec.database,
 		tls: spec.encrypt + "/" + spec.trust, authMode: "sql", principal: spec.user,
-		credential: hashParts("sql-password", spec.password), intent: spec.applicationIntent()}
+		credential: hashParts("sql-password", spec.password), intent: spec.applicationIntent(),
+		tunnel: spec.tunnel}
 	if spec.integrated {
 		identity.authMode = "windows-integrated"
 		identity.principal = windowsPrincipal()
@@ -79,7 +80,7 @@ func windowsPrincipal() string {
 }
 
 func identityKey(identity poolIdentity) string {
-	return hashParts(identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal, identity.credential, identity.intent)
+	return hashParts(identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal, identity.credential, identity.intent, identity.tunnel)
 }
 
 func hashParts(parts ...string) string {
@@ -93,11 +94,11 @@ func hashParts(parts ...string) string {
 
 func samePoolScope(a, b poolIdentity) bool {
 	return a.endpoint == b.endpoint && a.database == b.database && a.tls == b.tls &&
-		a.authMode == b.authMode && a.principal == b.principal
+		a.authMode == b.authMode && a.principal == b.principal && a.tunnel == b.tunnel
 }
 
 func poolScopeKey(identity poolIdentity) string {
-	return hashParts("pool-scope", identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal)
+	return hashParts("pool-scope", identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal, identity.tunnel)
 }
 
 func prunePoolScopeLocked(scope string, state *poolScopeState) {
@@ -137,7 +138,12 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 	generation := poolGeneration
 	poolMu.Unlock()
 
-	db, err := openPoolDB(spec.dsn())
+	var db *sql.DB
+	if spec.tunnel != "" {
+		db, err = openTunnelDB(t, spec.dsn())
+	} else {
+		db, err = openPoolDB(spec.dsn())
+	}
 	if err != nil {
 		poolMu.Lock()
 		state.pending--

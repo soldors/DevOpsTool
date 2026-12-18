@@ -7,6 +7,7 @@ package main
 // 锚定到终端光标，避免候选框飞到屏幕右下角。
 
 import (
+	"opstool/internal/core"
 	"unicode/utf16"
 	"unsafe"
 
@@ -130,7 +131,21 @@ func (d *nativeWindow) sshWriteToSession(sess *sshSession, data []byte) bool {
 		d.invalidate()
 		return true
 	}
-	if err := d.sshLive.writeInput(sess.id, data); err != nil {
+	backend, ok := d.sshLive.sessions.Get(core.SSHID(sess.sshID))
+	if !ok {
+		d.setToast("终端连接已失效")
+		return false
+	}
+	pin := pinSSH(sess)
+	if err := backend.QueueInput(data, func(err error) {
+		if err != nil {
+			d.postToUI(func() {
+				if pin.resolve(d) != nil {
+					d.setToast("终端写入失败：" + sshErrText(err))
+				}
+			})
+		}
+	}); err != nil {
 		d.setToast("终端写入失败：" + sshErrText(err))
 		return false
 	}
@@ -142,10 +157,11 @@ func (d *nativeWindow) sshHandleTermKey(vk uintptr, ctrl, shift, alt bool) bool 
 	if !d.sshTermFocused() {
 		return false
 	}
-	if ctrl && shift && vk == 'V' { // Ctrl+Shift+V：粘贴
-		if text := clipboardTextReader(d.hwnd); text != "" {
-			d.sshWriteTermBytes([]byte(text))
-		}
+	if ctrl && shift && vk == 'F' { // Ctrl+Shift+F：打开终端内容查找
+		return d.sshTermFindOpen()
+	}
+	if ctrl && shift && vk == 'V' { // Ctrl+Shift+V：安全粘贴管线（多行确认 + Bracketed Paste）
+		d.sshTermPasteClipboard()
 		return true
 	}
 	if ctrl && !shift && vk == 'C' { // 有选区复制，否则发送 SIGINT

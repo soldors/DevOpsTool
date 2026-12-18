@@ -29,7 +29,7 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	c := &connDialogState{
 		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
 		name: rec.Name, driver: driver, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
-		envProd: rec.Environment == core.EnvProduction, readOnly: rec.ReadOnly, tlsMode: core.NormalTLSMode(rec.TLSMode),
+		envProd: rec.Environment == core.EnvProduction, readOnly: rec.ReadOnly, sshRoute: rec.SSHTunnelHostID, tlsMode: core.NormalTLSMode(rec.TLSMode),
 		oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 	}
 	if c.envProd {
@@ -62,7 +62,7 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	rec := assets.Record{
 		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
 		Host: host, Port: port, Database: database,
-		Environment: core.EnvTesting, ReadOnly: c.readOnly, CredentialRef: c.ref, TLSMode: c.tlsMode,
+		Environment: core.EnvTesting, ReadOnly: c.readOnly, CredentialRef: c.ref, TLSMode: c.tlsMode, SSHTunnelHostID: c.sshRoute,
 		OracleConnectMode: c.oracleMode, OracleRole: c.oracleRole,
 	}
 	if c.envProd {

@@ -161,6 +161,9 @@ func (d *nativeWindow) applySSHViewportSize(sess *sshSession, metrics sshTermMet
 	sess.cols, sess.rows = metrics.cols, metrics.rows
 	if sess.grid != nil && (sess.grid.cols != metrics.cols || sess.grid.rows != metrics.rows) {
 		sshTermGridResize(sess, metrics.cols, metrics.rows)
+		if d.app.ssh.find.open {
+			d.app.ssh.find.dirty = true
+		}
 	}
 	if changed && sess.status == sshConnected {
 		if sshTestResizeHook != nil {

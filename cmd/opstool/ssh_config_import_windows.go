@@ -277,7 +277,7 @@ func (d *nativeWindow) sshConfigPlan() sshConfigPlanResult {
 			if row.conflict == "name" {
 				next.name = row.name
 			}
-			if old.authKind == row.authKind && old.keyPath == row.keyPath {
+			if old.user == row.user && sshEndpointKey(old.user, old.host, old.port) == sshEndpointKey(row.user, row.hostName, row.port) && old.authKind == row.authKind && old.keyPath == row.keyPath {
 				next.credRef = old.credRef
 			}
 			res.hosts[target] = next
@@ -726,6 +726,27 @@ func (d *nativeWindow) paintSSHConfigImportModal(dc uintptr, r wapi.RECT) {
 			status, statusInk = "跳过", pal.Text3
 		} else if row.conflict != "" {
 			status, statusInk = "已存在", c.Warning
+			if st.overwrite && row.conflict == "name" {
+				if idx := sshConfigExistingNameIndex(d.app.ssh.hosts, row.name); idx >= 0 {
+					old := d.app.ssh.hosts[idx]
+					var changes []string
+					if old.host != row.hostName {
+						changes = append(changes, "地址")
+					}
+					if old.user != row.user {
+						changes = append(changes, "用户")
+					}
+					if old.port != row.port {
+						changes = append(changes, "端口")
+					}
+					if old.env != st.env {
+						changes = append(changes, "环境")
+					}
+					if len(changes) > 0 {
+						status = "改" + strings.Join(changes, "/")
+					}
+				}
+			}
 		}
 		values := []string{row.name, row.hostName, row.user, row.port, auth, row.keyPath, row.proxyJump, status}
 		cx := rect.Left
@@ -884,7 +905,8 @@ func (d *nativeWindow) sshConfigBrowse() {
 }
 
 // sshConfigConfirmImport 确认导入：一次性原子写回 ssh_hosts.json，失败保留原文件。
-func (d *nativeWindow) sshConfigConfirmImport() bool {
+func (d *nativeWindow) sshConfigConfirmImport() bool { return d.sshConfigApply(d.confirmAction) }
+func (d *nativeWindow) sshConfigApply(confirm func(string, string, string) bool) bool {
 	st := &d.app.ssh.configImport
 	if !st.open {
 		return false
@@ -903,12 +925,52 @@ func (d *nativeWindow) sshConfigConfirmImport() bool {
 		d.invalidateSSHConfigModal()
 		return false
 	}
+	var prod []string
+	for i, idx := range plan.rowHost {
+		next := plan.hosts[idx]
+		pj := strings.TrimSpace(st.rows[i].proxyJump)
+		if pj != "" && !strings.EqualFold(pj, "none") {
+			if next.JumpHostID == "" || strings.Contains(pj, ",") {
+				st.err = "无法解析跳板机：" + pj
+				d.invalidateSSHConfigModal()
+				return false
+			}
+			for _, hop := range plan.hosts {
+				if hop.id != next.JumpHostID {
+					continue
+				}
+				alias := sshConfigJumpAlias(pj)
+				if pj != alias && pj != hop.user+"@"+alias && pj != alias+":"+hop.port && pj != hop.user+"@"+alias+":"+hop.port {
+					st.err = "跳板机用户或端口不匹配：" + pj
+					d.invalidateSSHConfigModal()
+					return false
+				}
+			}
+		}
+		if err := sshJumpChainValid(plan.hosts, next.id, next.JumpHostID); err != nil {
+			st.err = err.Error()
+			d.invalidateSSHConfigModal()
+			return false
+		}
+		if idx < len(d.app.ssh.hosts) {
+			old := d.app.ssh.hosts[idx]
+			if old.env == envProd {
+				prod = append(prod, old.name+" · "+sshDisplayAddress(old)+" → "+sshDisplayAddress(next)+" · "+next.env.riskLabel())
+			}
+		}
+	}
+	if len(prod) > 0 && !confirm("覆盖生产主机", "以下生产资产将被修改，地址或用户改变后需重新配置凭据。\n"+strings.Join(prod, "\n"), "确认覆盖") {
+		return false
+	}
 	if err := d.saveSSHHostList(plan.hosts); err != nil {
 		st.err = "无法保存 SSH 主机，原有配置已保留"
 		d.invalidateSSHConfigModal()
 		return false
 	}
 	d.app.ssh.hosts = plan.hosts
+	if d.sshLive != nil {
+		d.sshLive.refreshHosts()
+	}
 	if d.app.ssh.hostSel < 0 && len(plan.hosts) > 0 {
 		d.app.ssh.hostSel = 0
 	}

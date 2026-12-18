@@ -33,6 +33,7 @@ func TestSSHTermCursorPaintsOnlyVerticalStroke(t *testing.T) {
 	for _, dpi := range []int32{96, 120} {
 		d, sess := gridWindow(t)
 		d.dpi = dpi
+		d.app.settings.SSHCursorStyle = "bar"
 		t.Cleanup(d.painter.release)
 		if !d.sshTermFocusViewport(sess) {
 			t.Fatal("terminal never received focus")

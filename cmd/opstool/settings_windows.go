@@ -73,9 +73,29 @@ type AppSettings struct {
 	SSHLogAutoRecord            bool              `json:"sshLogAutoRecord"`
 	SSHLogRawANSI               bool              `json:"sshLogRawANSI"`
 	SSHLogDir                   string            `json:"sshLogDir,omitempty"`
+	SSHTermTheme                string            `json:"sshTermTheme,omitempty"`
+	SSHTermFont                 string            `json:"sshTermFont,omitempty"`
+	SSHTermFontSize             int               `json:"sshTermFontSize,omitempty"`
+	SSHCursorStyle              string            `json:"sshCursorStyle,omitempty"`
+	SSHScrollbackLines          int               `json:"sshScrollbackLines,omitempty"`
+	SSHKeywordHighlight         bool              `json:"sshKeywordHighlight,omitempty"`
+	// SSHKeepaliveSec 是 SSH 心跳保活间隔（秒）：0=关闭，15/30/60/120；缺省 30。
+	SSHKeepaliveSec int `json:"sshKeepaliveSec"`
 }
 
-const settingsVersion = 3
+const (
+	settingsVersion        = 3
+	sshKeepaliveDefaultSec = 30
+)
+
+// sshKeepaliveAllowed 报告秒数是否属于合法心跳间隔选项。
+func sshKeepaliveAllowed(sec int) bool {
+	switch sec {
+	case 0, 15, 30, 60, 120:
+		return true
+	}
+	return false
+}
 
 // defaultSSHLogDir 返回 SSH 会话日志默认目录：与工作区数据目录同源的
 // %LOCALAPPDATA%\OpsTool\workbench\ssh_logs（无法读取时退回配置目录）。
@@ -100,22 +120,30 @@ func defaultSettings() AppSettings {
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
-		SSHAutoReconnect: true, SSHRemoteMonitorIntervalSec: 3, SSHLogDir: defaultSSHLogDir(),
+		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
+		SSHCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
+		SSHKeepaliveSec:             sshKeepaliveDefaultSec,
+		SSHRemoteMonitorIntervalSec: 3, SSHLogDir: defaultSSHLogDir(),
 	}
 }
 
 func (s AppSettings) normalized() AppSettings {
 	def := defaultSettings()
-	if s.Version < 2 {
+	oldVersion := s.Version
+	if oldVersion < 2 {
 		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
 		s.SSHAutoReconnect = true
 	}
-	if s.Version < 3 {
-		// v3 新增会话录制设置：默认不录制、纯文本日志，目录沿用默认值。
+	if oldVersion < 3 {
+		// v2 及更旧配置没有 sshKeepaliveSec 字段：缺省迁移为 30 秒（显式 0 仍可关闭）。
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
 		s.SSHLogAutoRecord = false
 		s.SSHLogRawANSI = false
 	}
 	s.Version = settingsVersion
+	if !sshKeepaliveAllowed(s.SSHKeepaliveSec) {
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
+	}
 	if s.Theme != "dark" {
 		s.Theme = "light"
 	}
@@ -181,6 +209,24 @@ func (s AppSettings) normalized() AppSettings {
 	} else {
 		s.SSHLogDir = filepath.Clean(strings.TrimSpace(s.SSHLogDir))
 	}
+	switch s.SSHTermTheme {
+	case "follow", "one-dark", "dracula", "tokyo-night", "solarized-dark", "light-classic":
+	default:
+		s.SSHTermTheme = def.SSHTermTheme
+	}
+	if s.SSHTermFontSize < 11 || s.SSHTermFontSize > 20 {
+		s.SSHTermFontSize = def.SSHTermFontSize
+	}
+	switch s.SSHCursorStyle {
+	case "block", "bar", "underline":
+	default:
+		s.SSHCursorStyle = def.SSHCursorStyle
+	}
+	switch s.SSHScrollbackLines {
+	case 5000, 10000, 20000, 50000:
+	default:
+		s.SSHScrollbackLines = def.SSHScrollbackLines
+	}
 	return s
 }
 
@@ -210,7 +256,14 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.SSHRemoteMonitorIntervalSec != snapshot.SSHRemoteMonitorIntervalSec ||
 		draft.SSHLogAutoRecord != snapshot.SSHLogAutoRecord ||
 		draft.SSHLogRawANSI != snapshot.SSHLogRawANSI ||
-		draft.SSHLogDir != snapshot.SSHLogDir
+		draft.SSHLogDir != snapshot.SSHLogDir ||
+		draft.SSHTermTheme != snapshot.SSHTermTheme ||
+		draft.SSHTermFont != snapshot.SSHTermFont ||
+		draft.SSHTermFontSize != snapshot.SSHTermFontSize ||
+		draft.SSHCursorStyle != snapshot.SSHCursorStyle ||
+		draft.SSHScrollbackLines != snapshot.SSHScrollbackLines ||
+		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight ||
+		draft.SSHKeepaliveSec != snapshot.SSHKeepaliveSec
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。
@@ -240,7 +293,7 @@ func loadSettingsFile(path string) AppSettings {
 	if err != nil {
 		return def
 	}
-	var s AppSettings
+	s := AppSettings{SSHKeepaliveSec: sshKeepaliveDefaultSec}
 	if json.Unmarshal(raw, &s) != nil {
 		return def
 	}
@@ -403,6 +456,9 @@ func themeModeForSettings(s AppSettings) ThemeMode {
 
 // loadSettings 只读取配置；运行时应用在 painter/编辑器就绪后执行。
 func (d *nativeWindow) loadSettings(s AppSettings) {
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage
@@ -452,6 +508,9 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	}
 	s = s.normalized()
 	changedAppearance := d.app.theme.dark != (s.Theme == "dark") || d.app.theme.accent != s.Accent
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage

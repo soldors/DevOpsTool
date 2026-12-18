@@ -126,13 +126,13 @@ func (d *nativeWindow) retryTaskFromCenter() {
 		d.invalidate()
 		return
 	}
-	secrets, err := d.sshLive.creds.Resolve(d.sshLive.ctx, core.CredentialRef(host.credRef))
+	ctx, secrets, err := d.sshLive.transferAuth(d.sshLive.ctx, *host)
 	if err != nil {
 		d.setToast("凭据不可用，已阻止重试：" + sshErrText(err))
 		d.invalidate()
 		return
 	}
-	id, err := d.sshLive.transfer.RetryTask(d.sshLive.ctx, v.TaskID, secrets, nil)
+	id, err := d.sshLive.transfer.RetryTask(ctx, v.TaskID, secrets, nil)
 	if err != nil {
 		d.setToast("无法重试：" + sshErrText(err))
 		d.invalidate()

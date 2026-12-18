@@ -82,10 +82,13 @@ func (t *sshZmodemTransfer) setProgress(p ssh.ZmodemProgress) {
 	}
 	t.mu.Lock()
 	t.payloadTracked = true
+	if p.FileName != "" && p.FileName != t.fileName {
+		t.started = time.Now()
+	}
 	if p.FileName != "" {
 		t.fileName = p.FileName
 	}
-	if p.Total > 0 {
+	if p.Total >= 0 {
 		t.total = p.Total
 	}
 	if p.Bytes >= 0 {
@@ -136,20 +139,22 @@ func (t *sshZmodemTransfer) info() sshZmodemLiveInfo {
 // sshZmodemPipe 是 zmodem 引擎的 io.ReadWriter：Read 从 UI 注入的远端字节
 // 队列读取，Write 走远端 PTY；实现 SetReadDeadline 以支持引擎的取消/超时。
 type sshZmodemPipe struct {
-	mu            sync.Mutex
-	buf           []byte
-	closed        bool
-	closeErr      error
-	notify        chan struct{}
-	readDeadline  time.Time
-	writeDeadline time.Time
-	writeRaw      func([]byte) (int, error)
-	onReadBytes   func(int)
-	onWriteBytes  func(int)
+	mu              sync.Mutex
+	buf             []byte
+	closed          bool
+	closeErr        error
+	notify          chan struct{}
+	readDeadline    time.Time
+	writeDeadline   time.Time
+	backend         *ssh.Session
+	deadlineChanged chan struct{}
+	writeRaw        func([]byte) (int, error)
+	onReadBytes     func(int)
+	onWriteBytes    func(int)
 }
 
 func newSSHZmodemPipe(writeRaw func([]byte) (int, error), onRead, onWrite func(int)) *sshZmodemPipe {
-	return &sshZmodemPipe{notify: make(chan struct{}), writeRaw: writeRaw, onReadBytes: onRead, onWriteBytes: onWrite}
+	return &sshZmodemPipe{deadlineChanged: make(chan struct{}, 1), notify: make(chan struct{}), writeRaw: writeRaw, onReadBytes: onRead, onWriteBytes: onWrite}
 }
 
 func (p *sshZmodemPipe) signalLocked() {
@@ -164,7 +169,12 @@ func (p *sshZmodemPipe) Feed(data []byte) {
 	}
 	p.mu.Lock()
 	if !p.closed {
-		p.buf = append(p.buf, data...)
+		if len(data) > (8<<20)-len(p.buf) {
+			p.closed = true
+			p.closeErr = errors.New("Zmodem 接收缓冲区已满")
+		} else {
+			p.buf = append(p.buf, data...)
+		}
 		p.signalLocked()
 	}
 	p.mu.Unlock()
@@ -244,7 +254,51 @@ func (p *sshZmodemPipe) Write(b []byte) (int, error) {
 	if p.writeRaw == nil {
 		return 0, errors.New("zmodem: no terminal writer")
 	}
-	n, err := p.writeRaw(b)
+	var n int
+	var err error
+	if p.backend != nil {
+		done := make(chan error, 1)
+		if err = p.backend.QueueInput(b, func(e error) { done <- e }); err != nil {
+			return 0, err
+		}
+		for {
+			p.mu.Lock()
+			deadline = p.writeDeadline
+			p.mu.Unlock()
+			var timer *time.Timer
+			var timeout <-chan time.Time
+			if !deadline.IsZero() {
+				timer = time.NewTimer(time.Until(deadline))
+				timeout = timer.C
+			}
+			select {
+			case <-p.deadlineChanged:
+				if timer != nil {
+					timer.Stop()
+				}
+				continue
+			case <-timeout:
+				p.backend.AbortTransport()
+				return 0, os.ErrDeadlineExceeded
+			case <-p.backend.Done():
+				if timer != nil {
+					timer.Stop()
+				}
+				return 0, io.ErrClosedPipe
+			case err = <-done:
+				if timer != nil {
+					timer.Stop()
+				}
+				if err != nil {
+					return 0, err
+				}
+				n = len(b)
+			}
+			break
+		}
+	} else {
+		n, err = p.writeRaw(b)
+	}
 	if n > 0 && p.onWriteBytes != nil {
 		p.onWriteBytes(n)
 	}
@@ -262,6 +316,10 @@ func (p *sshZmodemPipe) SetReadDeadline(t time.Time) error {
 func (p *sshZmodemPipe) SetWriteDeadline(t time.Time) error {
 	p.mu.Lock()
 	p.writeDeadline = t
+	select {
+	case p.deadlineChanged <- struct{}{}:
+	default:
+	}
 	p.mu.Unlock()
 	return nil
 }
@@ -373,8 +431,9 @@ func (d *nativeWindow) sshZmodemStart(sess *sshSession, st *sshZmodemSession, di
 		d.sshZmodemLaunch(sess, st, dir, proto, file.Name, info.Size(), run)
 		return
 	}
+	dirPath := d.settingsDownloadDir()
 	run := func(ctx context.Context, rw io.ReadWriter) ([]string, error) {
-		opts := d.sshZmodemReceiveOptions(sess, ctx, hostCopy)
+		opts := d.zmodemReceiveAt(sess, ctx, hostCopy, dirPath)
 		files, err := ssh.ReceiveZmodem(ctx, rw, opts)
 		names := make([]string, 0, len(files))
 		for _, f := range files {
@@ -399,11 +458,20 @@ func (d *nativeWindow) sshZmodemLaunch(sess *sshSession, st *sshZmodemSession, d
 		func(n int) { trans.addBytes(n) },
 		func(n int) { trans.addBytes(n) },
 	)
+	if d.sshLive != nil && sess.zmodemRawWrite == nil && sshZmodemRawWriteHook == nil {
+		backend, ok := d.sshLive.sessions.Get(core.SSHID(sess.sshID))
+		if !ok {
+			cancel()
+			return false
+		}
+		pipe.backend = backend
+	}
 	trans.pipe = pipe
 	st.transfer = trans
 	pipe.Feed(proto)
 
 	go func() {
+		defer cancel()
 		names, err := run(ctx, pipe)
 		trans.closeDone()
 		d.postToUI(func() { d.sshZmodemFinish(sess, st, trans, names, err, dir) })
@@ -437,8 +505,11 @@ func (d *nativeWindow) sshZmodemStartWith(sess *sshSession, dir ssh.ZmodemDirect
 // sshZmodemReceiveOptions 组装下载参数：目标目录=SFTP 下载目录设置；覆盖
 // 已存在文件时走统一确认框（默认取消）；每个文件终态写审计。
 func (d *nativeWindow) sshZmodemReceiveOptions(sess *sshSession, ctx context.Context, host *sshHost) ssh.ZmodemReceiveOptions {
+	return d.zmodemReceiveAt(sess, ctx, host, d.settingsDownloadDir())
+}
+func (d *nativeWindow) zmodemReceiveAt(sess *sshSession, ctx context.Context, host *sshHost, dir string) ssh.ZmodemReceiveOptions {
 	return ssh.ZmodemReceiveOptions{
-		Dir:       d.settingsDownloadDir(),
+		Dir:       dir,
 		Overwrite: false,
 		ConfirmOverwrite: func(name string, existing os.FileInfo) (bool, error) {
 			if sshZmodemOverwriteConfirmHook != nil {

@@ -284,7 +284,7 @@ func (d *nativeWindow) apiCopyRequestCurl(collID, reqID string) {
 	// 用临时快照生成命令，避免复用当前编辑态（可能属于其它请求）。
 	tmp := apiState{
 		method: spec.method, url: spec.url, body: spec.body,
-		headers: append([]apiHeader(nil), spec.headers...), authStyle: spec.auth,
+		headers: append([]apiHeader(nil), spec.headers...), authStyle: spec.auth, sshRoute: spec.sshRoute,
 	}
 	cmd := apiCurlCommand(&tmp)
 	if strings.TrimSpace(cmd) == "" {
@@ -311,17 +311,17 @@ func (d *nativeWindow) apiDuplicateRequestNode(collID, reqID string) {
 	coll := &a.collections[ci]
 	src := coll.reqs[ri]
 	dup := apiRequestSpec{
-		id:         apiNextRequestID(a),
-		name:       apiUniqueRequestName(coll, src.name),
-		method:     src.method,
-		url:        src.url,
-		body:       src.body,
-		bodyType:   src.bodyType,
-		auth:       src.auth,
-		credRef:    src.credRef,
-		timeoutSec: src.timeoutSec,
-		headers:    append([]apiHeader(nil), src.headers...),
-		asserts:    append([]apiAssert(nil), src.asserts...),
+		id:       apiNextRequestID(a),
+		name:     apiUniqueRequestName(coll, src.name),
+		method:   src.method,
+		url:      src.url,
+		body:     src.body,
+		bodyType: src.bodyType,
+		auth:     src.auth,
+		credRef:  src.credRef,
+		sshRoute: src.sshRoute, timeoutSec: src.timeoutSec,
+		headers: append([]apiHeader(nil), src.headers...),
+		asserts: append([]apiAssert(nil), src.asserts...),
 	}
 	coll.reqs = append(coll.reqs, dup)
 	if d.live != nil && a.liveMode {

@@ -48,7 +48,7 @@ func TestSSHHostModalOpenState(t *testing.T) {
 		t.Fatalf("不应预填凭据引用，实为 %q", f.credRef)
 	}
 	// 字段顺序与内容：认证方式 / 名称 / 主机 / 端口 / 用户名 / 密码
-	want := []string{"auth", "name", "host", "port", "user", "password"}
+	want := []string{"auth", "jump", "name", "host", "port", "user", "password"}
 	got := sshHostModalRows(f)
 	if len(got) != len(want) {
 		t.Fatalf("字段数=%d want %d (%v)", len(got), len(want), got)

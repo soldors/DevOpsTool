@@ -46,14 +46,15 @@ var (
 func New() *Adapter { return &Adapter{pool: dbpool.New()} }
 
 func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
-	dsn, err := BuildDSN(t, s)
+	cfg, err := buildRuntimeConfig(t, s)
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open(driverName, dsn)
+	connector, err := mysql.NewConnector(cfg)
 	if err != nil {
 		return nil, classify(err, "mysql.open", s)
 	}
+	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(3 * time.Minute)
@@ -86,9 +87,17 @@ func dsnHash(dsn string) string {
 
 // BuildDSN builds a mysql.Config DSN; password escaping is delegated to the driver.
 func BuildDSN(t core.Target, s core.Secrets) (string, error) {
+	cfg, err := buildConfig(t, s)
+	if err != nil {
+		return "", err
+	}
+	return cfg.FormatDSN(), nil
+}
+
+func buildConfig(t core.Target, s core.Secrets) (*mysql.Config, error) {
 	host := strings.TrimSpace(t.Host)
 	if host == "" {
-		return "", core.NewError(core.ErrInvalid, "mysql.config", "主机地址不能为空", nil)
+		return nil, core.NewError(core.ErrInvalid, "mysql.config", "主机地址不能为空", nil)
 	}
 	port := t.Port
 	if port <= 0 {
@@ -99,7 +108,7 @@ func BuildDSN(t core.Target, s core.Secrets) (string, error) {
 		user = strings.TrimSpace(s["username"])
 	}
 	if user == "" {
-		return "", core.NewError(core.ErrInvalid, "mysql.config", "缺少 MySQL 用户名", nil)
+		return nil, core.NewError(core.ErrInvalid, "mysql.config", "缺少 MySQL 用户名", nil)
 	}
 	cfg := mysql.NewConfig()
 	cfg.User = user
@@ -124,25 +133,53 @@ func BuildDSN(t core.Target, s core.Secrets) (string, error) {
 	default:
 		cfg.TLSConfig = "preferred"
 	}
-	return cfg.FormatDSN(), nil
+	return cfg, nil
+}
+
+// buildRuntimeConfig 为实际拨号构造配置：配置了 SSHTunnelHostID 时
+// 保持原始 Addr（TLS ServerName/连接属性不变），仅替换 DialFunc 走隧道。
+func buildRuntimeConfig(t core.Target, s core.Secrets) (*mysql.Config, error) {
+	cfg, err := buildConfig(t, s)
+	if err != nil {
+		return nil, err
+	}
+	if t.SSHTunnelHostID != "" {
+		cfg.DialFunc = core.SSHTunnelDialContext(t)
+	}
+	return cfg, nil
 }
 
 func (a *Adapter) db(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	if a.openDB != nil {
 		return a.openDB(ctx, t, s)
 	}
-	dsn, err := BuildDSN(t, s)
+	cfg, err := buildRuntimeConfig(t, s)
 	if err != nil {
 		return nil, err
 	}
+	dsn := cfg.FormatDSN()
+	tunneled := t.SSHTunnelHostID != ""
 	if a.pool == nil {
 		a.pool = dbpool.New()
 	}
 	key := string(t.AssetID) + "\x1f" + strings.TrimSpace(t.Database) + "\x1f" + dsnHash(dsn)
+	if tunneled {
+		key += "\x1fssh:" + t.SSHTunnelHostID
+	}
 	return a.pool.DB(key, string(t.AssetID), func() (*sql.DB, error) {
-		db, err := sql.Open(driverName, dsn)
-		if err != nil {
-			return nil, classify(err, "mysql.open", s)
+		var db *sql.DB
+		if tunneled {
+			connector, cerr := mysql.NewConnector(cfg)
+			if cerr != nil {
+				return nil, classify(cerr, "mysql.open", s)
+			}
+			db = sql.OpenDB(connector)
+		} else {
+			var oerr error
+			db, oerr = sql.Open(driverName, dsn)
+			if oerr != nil {
+				return nil, classify(oerr, "mysql.open", s)
+			}
 		}
 		db.SetMaxOpenConns(8)
 		db.SetMaxIdleConns(2)
