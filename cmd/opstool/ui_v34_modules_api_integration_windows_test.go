@@ -118,6 +118,7 @@ func TestV34APISaveKeepsConfiguredTimeout(t *testing.T) {
 	d := &nativeWindow{app: newAppState(), live: &liveWorkbench{api: bridge}}
 	d.app.module = moduleAPI
 	bridge.loadIntoUI(&d.app.api)
+	d.selectAPIRequest("c1", "test-r")
 	d.app.api.body = "new body"
 	d.dispatch(act("api-req-save", "", 0))
 	store, err := apicfg.Open(path)

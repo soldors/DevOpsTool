@@ -83,7 +83,7 @@ func (d *nativeWindow) startAPIBatch(rootCollID string) {
 		return
 	}
 	if rootCollID == "" {
-		rootCollID = a.activeCollectionID()
+		rootCollID = a.selectedAPICollectionID()
 	}
 	if rootCollID == "" {
 		d.setToast("请先选择一个集合")

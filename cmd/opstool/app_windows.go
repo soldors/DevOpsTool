@@ -547,6 +547,7 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
+	sidebarCollID       string // 浏览集合不改变编辑器所属请求
 	lastReport          apiRunReport
 	diagPage            int
 	diagWindow          apiTimeWindow

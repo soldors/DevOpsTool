@@ -262,7 +262,7 @@ func TestV41CollectionClickSelectsOnlyAndArrowGeometry(t *testing.T) {
 			break
 		}
 	}
-	if d.app.api.activeColl != 1 || d.app.api.activeReq != -1 {
+	if d.app.api.sidebarCollID != "c2" || d.app.api.activeColl != 0 || d.app.api.activeReq != 0 {
 		t.Fatalf("single click selection=%d/%d", d.app.api.activeColl, d.app.api.activeReq)
 	}
 	if d.app.api.collectionExpanded(1) {

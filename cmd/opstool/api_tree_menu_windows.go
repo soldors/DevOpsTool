@@ -84,7 +84,7 @@ func (d *nativeWindow) openAPIContextMenuEx(x, y int32) bool {
 		if t.reqID != "" {
 			d.selectAPIRequest(t.collID, t.reqID)
 		} else if ci := d.app.api.findCollectionIndex(t.collID); ci >= 0 {
-			d.selectEmptyAPICollection(ci)
+			d.browseAPICollection(ci)
 		}
 		d.invalidate()
 	}
@@ -399,6 +399,9 @@ func (d *nativeWindow) confirmDeleteAPICollectionNode(collID string) {
 	if count > 0 {
 		msg += "该集合含 " + itoa(count) + " 个请求，将一并删除。"
 	}
+	if a.apiFolderHasChildren(collID) {
+		msg += "子文件夹将保留并移至顶层。"
+	}
 	onOK := func() { d.deleteAPICollectionNode(collID) }
 	if apiTreeConfirmHook != nil && apiTreeConfirmHook(d, "删除集合", msg, onOK) {
 		return
@@ -445,6 +448,7 @@ func (d *nativeWindow) deleteAPICollectionNode(collID string) bool {
 		}
 	}
 	a.collections = append(a.collections[:ci], a.collections[ci+1:]...)
+	a.restoreAPIRoots()
 	if a.activeColl == ci {
 		a.activeColl, a.activeReq = -1, -1
 		a.resetWorkingFields()
@@ -572,7 +576,7 @@ func (d *nativeWindow) openAPITreeMoreMenu(collID, reqID string) {
 		if ci < 0 {
 			return
 		}
-		d.selectEmptyAPICollection(ci)
+		d.browseAPICollection(ci)
 		d.invalidate()
 	} else {
 		d.selectAPIRequestOnly(collID, reqID)

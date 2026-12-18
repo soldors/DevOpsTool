@@ -60,7 +60,7 @@ func (b *apiLive) close() {
 
 // loadIntoUI 把 apicfg 的集合/环境/请求灌入 UI 视图状态。
 func (b *apiLive) loadIntoUI(a *apiState) {
-	*a = apiState{liveMode: true, method: "GET", authStyle: "none", activeColl: -1, activeReq: -1, activeEnv: -1}
+	*a = apiState{liveMode: true, method: "GET", authStyle: "none", activeColl: -1, activeReq: -1, activeEnv: -1, activeTabIndex: -1, historySel: -1}
 	for _, c := range b.store.ListCollections() {
 		ac := apiCollection{id: c.ID, name: c.Name, parentID: c.ParentID}
 		for _, r := range b.store.ListRequests(c.ID) {
@@ -73,19 +73,8 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 		ae := environmentView(e)
 		a.environments = append(a.environments, ae)
 	}
-	if len(a.collections) > 0 {
-		a.activeColl = 0
-		if len(a.collections[0].reqs) > 0 {
-			a.activeReq = 0
-			spec := a.collections[0].reqs[0]
-			a.bodyType = spec.bodyType
-			a.method, a.url, a.body = spec.method, spec.url, spec.body
-			a.headers = append([]apiHeader(nil), spec.headers...)
-			a.authStyle, a.credRef = spec.auth, spec.credRef
-			a.flow = spec.flow
-			a.sshRoute = spec.sshRoute
-		}
-	}
+	// 启动只恢复目录和历史列表。用户打开请求后才填充编辑器。
+	a.restoreAPIRoots()
 	if len(a.environments) > 0 {
 		a.activeEnv = 0
 	}

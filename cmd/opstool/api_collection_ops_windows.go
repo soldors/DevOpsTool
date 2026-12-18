@@ -176,6 +176,7 @@ func (d *nativeWindow) deleteAPICollection(collID string) bool {
 		}
 	}
 	a.collections = append(a.collections[:ci], a.collections[ci+1:]...)
+	a.restoreAPIRoots()
 	if a.activeColl == ci {
 		a.activeColl, a.activeReq = -1, -1
 		a.resetWorkingFields()

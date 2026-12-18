@@ -99,7 +99,7 @@ func (d *nativeWindow) toggleAPICollection(collID string) {
 	if !a.toggleCollection(collID) {
 		return
 	}
-	if a.activeRequestSpec() != nil {
+	if len(a.openTabs) == 0 && !a.pending && a.response == nil && a.activeRequestSpec() != nil {
 		d.reconcileAPISelection()
 	}
 	d.invalidate()

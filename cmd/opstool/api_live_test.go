@@ -211,7 +211,7 @@ func TestD33APIConfigPersistsAcrossReopen(t *testing.T) {
 	}
 	a := &apiState{}
 	b2.loadIntoUI(a)
-	if len(a.collections) == 0 || a.activeReq < 0 {
+	if len(a.collections) == 0 || len(a.collections[0].reqs) != len(reqs) || a.activeReq != -1 || a.url != "" {
 		t.Fatal("loadIntoUI did not restore collections/requests")
 	}
 }

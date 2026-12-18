@@ -105,3 +105,20 @@ func (a *apiState) apiTreeNodes() []apiTreeNode {
 func (a *apiState) collectionIndexByID(id string) int { return a.findCollectionIndex(id) }
 
 var _ = strings.TrimSpace
+
+// 旧版删除集合后可能留下悬空目录。仅修复内存树，不改写用户配置。
+func (a *apiState) restoreAPIRoots() {
+	ids := make(map[string]bool, len(a.collections))
+	for _, c := range a.collections {
+		ids[c.id] = true
+	}
+	for i := range a.collections {
+		c := &a.collections[i]
+		if c.parentID != "" && (!ids[c.parentID] || c.parentID == c.id) {
+			c.parentID = ""
+		}
+	}
+	if !ids[a.sidebarCollID] {
+		a.sidebarCollID = ""
+	}
+}

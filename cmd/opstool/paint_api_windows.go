@@ -33,7 +33,7 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	d.idePaneFill(dc, work, pal, false)
 	d.paintAPISidebar(dc, side)
 
-	if len(api.openTabs) == 0 && !api.pending && api.response == nil && api.activeRequestSpec() == nil {
+	if api.showAPIWelcome() {
 		d.paintAPIEmpty(dc, work)
 	} else {
 		// 标签、地址及下方左右分栏共用工作区。
@@ -349,7 +349,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			coll := api.collections[api.findCollectionIndex(node.collID)]
 			req := coll.reqs[node.reqIdx]
 			rr := box(content.Left+px(v4IndentBase)+indent, y, content.Right-content.Left-px(v4IndentBase)-indent, px(v4ItemRowH))
-			sel := api.activeColl == api.findCollectionIndex(node.collID) && api.activeReq == node.reqIdx
+			sel := api.sidebarCollID == "" && api.activeColl == api.findCollectionIndex(node.collID) && api.activeReq == node.reqIdx
 			if sel {
 				aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
 			} else if d.hoverIn(rr) {
@@ -388,7 +388,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		collR := box(content.Left+indent, y, content.Right-content.Left-indent, rowH)
 		fill := pal.Surface
 		hovered := d.hoverIn(collR)
-		if ci == api.activeColl && api.activeReq < 0 {
+		if api.sidebarCollID == coll.id || (api.sidebarCollID == "" && ci == api.activeColl && api.activeReq < 0) {
 			fill = pal.AccentSoft
 		} else if hovered {
 			fill = pal.Surface3

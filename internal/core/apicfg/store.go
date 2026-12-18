@@ -383,7 +383,21 @@ func (s *Store) DeleteCollection(id string) error {
 	}
 	next := s.snapshotEnv()
 	next.Collections = removeFrom(next.Collections, func(x Collection) bool { return x.ID == id })
-	return s.writeAll(next, func() { delete(s.colls, id) })
+	// 删除父节点时保留子目录，和目录删除一起原子提交。
+	var promoted []Collection
+	for i, c := range next.Collections {
+		if c.ParentID == id {
+			c.ParentID = ""
+			next.Collections[i] = c
+			promoted = append(promoted, c)
+		}
+	}
+	return s.writeAll(next, func() {
+		delete(s.colls, id)
+		for _, c := range promoted {
+			s.colls[c.ID] = c
+		}
+	})
 }
 
 // SaveEnvironment 新建或更新环境；名称唯一，变量键唯一且非空。

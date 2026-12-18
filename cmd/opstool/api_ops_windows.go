@@ -248,7 +248,12 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 		}
 		for ri := range a.collections[ci].reqs {
 			if a.collections[ci].reqs[ri].id == reqID {
+				a.sidebarCollID = ""
 				if ci == a.activeColl && ri == a.activeReq {
+					if openTab {
+						d.apiEnsureOpenTab(collID, reqID)
+						d.invalidate()
+					}
 					return
 				}
 				a.stashWorkingDraft()
@@ -278,7 +283,33 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 	}
 }
 
+func (a *apiState) showAPIWelcome() bool {
+	return len(a.openTabs) == 0 && !a.pending && a.response == nil && a.activeRequestSpec() == nil && !a.apiHasDraftSaveable()
+}
+func (a *apiState) selectedAPICollectionID() string {
+	return firstNonEmptyString(a.sidebarCollID, a.activeCollectionID())
+}
+
+// 集合单击、右键和更多菜单只改变新建及批量操作的目标，不卸载已打开的请求。
+func (d *nativeWindow) browseAPICollection(index int) {
+	a := &d.app.api
+	if index < 0 || index >= len(a.collections) {
+		return
+	}
+	if a.showAPIWelcome() {
+		expanded := a.collectionExpanded(index)
+		d.selectEmptyAPICollection(index)
+		if a.expandedCollections == nil {
+			a.expandedCollections = map[string]bool{}
+		}
+		a.expandedCollections[a.collections[index].id] = expanded
+	} else {
+		a.sidebarCollID = a.collections[index].id
+		d.invalidate()
+	}
+}
 func (d *nativeWindow) selectEmptyAPICollection(index int) {
+	d.app.api.sidebarCollID = ""
 	a := &d.app.api
 	if a.activeColl == index && a.activeReq == -1 {
 		return
@@ -313,6 +344,7 @@ func (d *nativeWindow) addAPICollection() {
 	}
 	a.rememberAPIDraft()
 	a.collections = append(a.collections, coll)
+	a.sidebarCollID = ""
 	a.activeColl, a.activeReq = len(a.collections)-1, -1
 	a.resetWorkingFields()
 	d.addAPIRequest()
@@ -320,17 +352,35 @@ func (d *nativeWindow) addAPICollection() {
 
 func (d *nativeWindow) addAPIRequest() {
 	a := &d.app.api
+	if ci := a.findCollectionIndex(a.sidebarCollID); a.sidebarCollID != "" && ci >= 0 {
+		d.selectEmptyAPICollection(ci)
+	}
+
 	// 未显式选中集合时，回落到当前展开/首个可用集合；0 集合则自动建默认集合。
 	// 此前直接报「请先新建或选择集合」，导致已有集合时 + 新建请求 被误拦截。
 	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
 		if len(a.collections) == 0 {
-			a.collections = append(a.collections, apiCollection{id: core.NewID("apicoll"), name: "集合 1"})
+			id := core.NewID("apicoll")
+			if d.live != nil && a.liveMode {
+				if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: id, Name: "集合 1"}); err != nil {
+					d.setToast(err.Error())
+					return
+				}
+			}
+			a.collections = append(a.collections, apiCollection{id: id, name: "集合 1"})
 		}
-		a.activeColl = 0 // 优先首个顶层集合（子文件夹不作为默认归属）
+		a.activeColl = 0
+		if roots := a.apiChildCollections(""); len(roots) > 0 {
+			a.activeColl = roots[0]
+		}
 	}
 	// V702/G419：先把当前编辑归档（无选中请求 → orphan），随后继承一次。
 	a.stashWorkingDraft()
 	coll := &a.collections[a.activeColl]
+	if a.expandedCollections == nil {
+		a.expandedCollections = map[string]bool{}
+	}
+	a.expandedCollections[coll.id] = true
 	req := apiRequestSpec{id: core.NewID("apireq"), name: apiNextRequestName(coll.reqs), method: "GET", auth: "none"}
 	// V602/G263：新建请求继承未挂靠草稿（此前被静默丢弃的编辑）。
 	if a.orphanDraft != nil {

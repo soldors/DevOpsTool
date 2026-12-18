@@ -2351,7 +2351,7 @@ func (d *nativeWindow) dispatch(a action) {
 			return
 		}
 		// 单击集合仅选中，不展开、不打开请求。
-		d.selectEmptyAPICollection(a.n)
+		d.browseAPICollection(a.n)
 	case "api-req":
 		// 单击仅选中高亮（对齐 SQL/SSH），不打开新标签；双击走 api-req-open。
 		d.selectAPIRequestOnly(a.a, a.b)

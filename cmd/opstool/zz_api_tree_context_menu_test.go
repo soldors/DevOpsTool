@@ -76,8 +76,8 @@ func TestAPITreeContextMenuCollection(t *testing.T) {
 		t.Fatal("集合右键未命中")
 	}
 	// 命中节点后自动切换选中态。
-	if d.app.api.activeCollectionID() != "c2" {
-		t.Fatalf("右键未切换选中集合：%q", d.app.api.activeCollectionID())
+	if d.app.api.selectedAPICollectionID() != "c2" || d.app.api.activeCollectionID() != "c1" {
+		t.Fatalf("右键集合目标或编辑器归属错误：%q / %q", d.app.api.selectedAPICollectionID(), d.app.api.activeCollectionID())
 	}
 
 	items := checkAPIMenu(t, d, "用户服务")
