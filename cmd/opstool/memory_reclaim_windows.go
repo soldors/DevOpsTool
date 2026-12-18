@@ -143,7 +143,7 @@ func sqlDropSize(res *resultSnapshot) uint64 {
 func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool) {
 	n := uint64(len(a.respRawBody)) + uint64(cap(a.respFindMatches))*uint64(unsafe.Sizeof([]int{})) + uint64(len(a.respFindMatches))*2*uint64(unsafe.Sizeof(int(0)))
 	if a.response != nil {
-		n += uint64(len(a.response.body)) + uint64(cap(a.response.lineIndex.starts))*uint64(unsafe.Sizeof(int(0)))
+		n += uint64(cap(a.response.tree))*uint64(unsafe.Sizeof(apiJSONNode{})) + uint64(len(a.response.body)) + uint64(cap(a.response.lineIndex.starts))*uint64(unsafe.Sizeof(int(0)))
 	}
 	if resetSession {
 		apiClearResponseSession(a)

@@ -209,6 +209,11 @@ func (d *nativeWindow) closeSettings() {
 	d.invalidate()
 }
 
+const settingsBufferTimer = 0x5342
+
+var settingsSetTimer = user32.NewProc("SetTimer")
+var settingsKillTimer = user32.NewProc("KillTimer")
+
 func (d *nativeWindow) settingsModalRender() {
 	s := &d.settingsDlg
 	if !s.open || s.hwnd == 0 || s.width <= 0 || s.height <= 0 {
@@ -226,6 +231,11 @@ func (d *nativeWindow) settingsModalRender() {
 	blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
 	settingsUpdateULW.Call(s.hwnd, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 		buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+	// Reuse the DIB during rapid hover changes. Windows retains the last
+	// submitted frame, so idle settings dialogs need no backing store.
+	if id, _, _ := settingsSetTimer.Call(s.hwnd, settingsBufferTimer, 750, 0); id == 0 {
+		releasePopupBuffer(s.hwnd)
+	}
 }
 
 func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32) {
@@ -238,9 +248,11 @@ func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32)
 	}
 	radius := int32(10 * max(1, w) / 760)
 	DrawSoftShadow(pixels, w, h, card, radius, gDPI, dark)
-	for i := range pixels[:int(w)*int(h)] {
-		if insideRoundRect(card, int32(i)%w, int32(i)/w, radius) {
-			pixels[i] |= 0xFF000000
+	for y := max(0, card.Top); y < min(h, card.Bottom); y++ {
+		for x := max(0, card.Left); x < min(w, card.Right); x++ {
+			if insideRoundRect(card, x, y, radius) {
+				pixels[y*w+x] |= 0xFF000000
+			}
 		}
 	}
 }
@@ -771,6 +783,12 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
+	case 0x0113: // WM_TIMER
+		if wParam == settingsBufferTimer {
+			settingsKillTimer.Call(hwnd, settingsBufferTimer)
+			releasePopupBuffer(hwnd)
+			return 0
+		}
 	case 0x0014: // WM_ERASEBKGND
 		return 1
 	case 0x000F: // WM_PAINT：分层窗口内容由 UpdateLayeredWindow 提交

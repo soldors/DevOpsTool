@@ -38,6 +38,14 @@ func TestFormModalCorners(t *testing.T) {
 						if !ok || !m.open {
 							t.Fatal("missing first frame")
 						}
+						bg, found := popupBuffers.Load(m.backdrop)
+						if !found {
+							t.Fatal("missing corner buffer")
+						}
+						corners := bg.(*popupBuffer)
+						if want := 2 * d.px(RadiusModal); corners.w != want || corners.h != want {
+							t.Fatalf("corner bitmap %dx%d, want %dx%d", corners.w, corners.h, want, want)
+						}
 						if shape, _, _ := getRegion.Call(m.hwnd, rgn); shape != 0 {
 							t.Fatalf("form %d still has a window clip region", m.kind)
 						}

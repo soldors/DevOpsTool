@@ -98,7 +98,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
-		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
@@ -136,7 +136,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 }
 
 // paintModalBackdrop 复用统一遮罩 + 3-Pass 投影缓存；供打开与高度重排共享。
-func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT, cw, ch int32) {
+func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT, cw, ch int32, keepCorners bool) {
 	if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
 		pixels := popupPixels(buf)
 		DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
@@ -156,6 +156,11 @@ func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT,
 		blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
 		settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 			buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+		if keepCorners {
+			retainFormCorners(backdrop, buf, cardLocal, d.px(RadiusModal))
+		} else {
+			releasePopupBuffer(backdrop)
+		}
 	}
 }
 

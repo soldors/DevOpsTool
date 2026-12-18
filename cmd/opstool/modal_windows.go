@@ -442,7 +442,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
 			// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
-			if kind != modalConn && kind != modalSSHHost && kind != modalSSHConfigImport {
+			if kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport {
+				retainFormCorners(backdrop, buf, cardLocal, d.px(RadiusModal))
+			} else {
 				releasePopupBuffer(backdrop)
 			}
 		}
@@ -451,6 +453,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
+			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 		}
@@ -673,18 +676,26 @@ func (d *nativeWindow) paintFormCorners(dc uintptr, radius int32) {
 	}
 	bg := v.(*popupBuffer)
 	left, top := (bg.w-m.width)/2, (bg.h-m.height)/2
+	packed := bg.cornerCard != (wapi.RECT{})
+	if packed {
+		left, top = bg.cornerCard.Left, bg.cornerCard.Top
+	}
 	size := uintptr(radius)
-	for _, y := range []int32{0, m.height - radius} {
-		for _, x := range []int32{0, m.width - radius} {
+	for iy, y := range []int32{0, m.height - radius} {
+		for ix, x := range []int32{0, m.width - radius} {
 			sx, sy := left+x, top+y
-			if sx < 0 || sy < 0 || sx+radius > bg.w || sy+radius > bg.h {
+			tx, ty := sx, sy
+			if packed {
+				tx, ty = int32(ix)*radius, int32(iy)*radius
+			}
+			if tx < 0 || ty < 0 || tx+radius > bg.w || ty+radius > bg.h {
 				continue
 			}
 			b := &d.windowBuffer
 			if b.dc != 0 && sx+radius <= b.width && sy+radius <= b.height {
 				bitBlt.Call(dc, uintptr(x), uintptr(y), size, size, b.dc, uintptr(sx), uintptr(sy), sourceCopy)
 			}
-			blendIconDIB.Call(dc, uintptr(x), uintptr(y), size, size, bg.mem, uintptr(sx), uintptr(sy), size, size, iconBlendMode)
+			blendIconDIB.Call(dc, uintptr(x), uintptr(y), size, size, bg.mem, uintptr(tx), uintptr(ty), size, size, iconBlendMode)
 		}
 	}
 }

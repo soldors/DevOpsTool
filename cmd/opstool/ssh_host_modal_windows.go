@@ -558,7 +558,7 @@ func (d *nativeWindow) openSSHHostModal() {
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
-		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
@@ -1169,7 +1169,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
-		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, h, d.modalOwnerHWND(), 0, d.instance, 0)

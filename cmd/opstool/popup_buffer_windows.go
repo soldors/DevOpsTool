@@ -13,11 +13,12 @@ import (
 )
 
 type popupBuffer struct {
-	mem  uintptr
-	bmp  uintptr
-	bits unsafe.Pointer
-	old  uintptr
-	w, h int32
+	mem        uintptr
+	bmp        uintptr
+	bits       unsafe.Pointer
+	old        uintptr
+	w, h       int32
+	cornerCard wapi.RECT // original client coordinates of a packed corner bitmap
 }
 
 var (
@@ -90,6 +91,14 @@ func popupBackBuffer(hwnd uintptr, w, h int32) *popupBuffer {
 		}
 		releasePopupBuffer(hwnd)
 	}
+	buf := allocatePopupBuffer(w, h)
+	if buf != nil {
+		popupBuffers.Store(hwnd, buf)
+	}
+	return buf
+}
+
+func allocatePopupBuffer(w, h int32) *popupBuffer {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
@@ -124,7 +133,6 @@ func popupBackBuffer(hwnd uintptr, w, h int32) *popupBuffer {
 	for i := range pixels {
 		pixels[i] = 0
 	}
-	popupBuffers.Store(hwnd, buf)
 	return buf
 }
 
@@ -136,6 +144,10 @@ func releasePopupBuffer(hwnd uintptr) {
 	}
 	buf := v.(*popupBuffer)
 	popupBuffers.Delete(hwnd)
+	buf.release()
+}
+
+func (buf *popupBuffer) release() {
 	if buf.old != 0 {
 		popupSelectObj.Call(buf.mem, buf.old)
 	}
@@ -145,6 +157,33 @@ func releasePopupBuffer(hwnd uintptr) {
 	if buf.mem != 0 {
 		popupDeleteDC.Call(buf.mem)
 	}
+}
+
+// The layered window owns the submitted image. Only four alpha tiles are
+// needed for later form repaints. Keep the full image on allocation failure.
+func retainFormCorners(hwnd uintptr, src *popupBuffer, card wapi.RECT, r int32) {
+	if r <= 0 || card.Left < 0 || card.Top < 0 || card.Right > src.w || card.Bottom > src.h ||
+		card.Right-card.Left < 2*r || card.Bottom-card.Top < 2*r {
+		return
+	}
+	dst := allocatePopupBuffer(2*r, 2*r)
+	if dst == nil {
+		return
+	}
+	dst.cornerCard = card
+	flushIconGDI.Call()
+	from, to := popupPixels(src), popupPixels(dst)
+	for y := int32(0); y < 2*r; y++ {
+		sy := card.Top + y
+		if y >= r {
+			sy = card.Bottom - 2*r + y
+		}
+		row := from[sy*src.w : (sy+1)*src.w]
+		copy(to[y*dst.w:], row[card.Left:card.Left+r])
+		copy(to[y*dst.w+r:], row[card.Right-r:card.Right])
+	}
+	popupBuffers.Store(hwnd, dst)
+	src.release()
 }
 
 // popupPaintBuffered 在内存 DC 绘制后一次性 BitBlt 到窗口 DC。

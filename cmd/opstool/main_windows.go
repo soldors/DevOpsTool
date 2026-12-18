@@ -10,7 +10,7 @@ import (
 
 const (
 	windowTitle     = "OpsTool"
-	appVersion      = "0.5.6"
+	appVersion      = "0.5.7"
 	appVersionLabel = windowTitle + " v" + appVersion
 )
 

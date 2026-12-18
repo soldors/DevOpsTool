@@ -261,6 +261,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
 			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+			releasePopupBuffer(backdrop)
 		}
 	}
 	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",

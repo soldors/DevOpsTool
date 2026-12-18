@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -121,6 +122,7 @@ func (d *nativeWindow) apiPruneTabs() {
 			kept = append(kept, t)
 		}
 	}
+	clear(a.openTabs[len(kept):])
 	a.openTabs = kept
 	if active >= 0 {
 		a.activeTabIndex = active
@@ -202,7 +204,7 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 		}
 		a.forgetHistoryDraft(closing.history)
 	}
-	a.openTabs = append(a.openTabs[:index], a.openTabs[index+1:]...)
+	a.openTabs = slices.Delete(a.openTabs, index, index+1)
 	if len(a.openTabs) == 0 {
 		// 关闭最后一个标签：进入 0 标签空态欢迎页（隐藏标签条、不回弹旧标签）。
 		a.activeTabIndex = -1
@@ -210,7 +212,7 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 		a.viewID++
 		a.resetWorkingFields()
 		a.method = "GET"
-		apiClearResponseSession(a)
+		d.dropAPIResponse(a, true)
 		d.invalidate()
 		return
 	}
