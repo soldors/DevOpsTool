@@ -74,9 +74,23 @@ type AppSettings struct {
 	SSHCursorStyle         string            `json:"sshCursorStyle,omitempty"`
 	SSHScrollbackLines     int               `json:"sshScrollbackLines,omitempty"`
 	SSHKeywordHighlight    bool              `json:"sshKeywordHighlight,omitempty"`
+	// SSHKeepaliveSec 是 SSH 心跳保活间隔（秒）：0=关闭，15/30/60/120；缺省 30。
+	SSHKeepaliveSec int `json:"sshKeepaliveSec"`
 }
 
-const settingsVersion = 2
+const (
+	settingsVersion        = 3
+	sshKeepaliveDefaultSec = 30
+)
+
+// sshKeepaliveAllowed 报告秒数是否属于合法心跳间隔选项。
+func sshKeepaliveAllowed(sec int) bool {
+	switch sec {
+	case 0, 15, 30, 60, 120:
+		return true
+	}
+	return false
+}
 
 func defaultSettings() AppSettings {
 	downloads := ""
@@ -91,16 +105,25 @@ func defaultSettings() AppSettings {
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
 		SSHCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
+		SSHKeepaliveSec: sshKeepaliveDefaultSec,
 	}
 }
 
 func (s AppSettings) normalized() AppSettings {
 	def := defaultSettings()
-	if s.Version < 2 {
+	oldVersion := s.Version
+	if oldVersion < 2 {
 		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
 		s.SSHAutoReconnect = true
 	}
+	if oldVersion < 3 {
+		// v2 及更旧配置没有 sshKeepaliveSec 字段：缺省迁移为 30 秒（显式 0 仍可关闭）。
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
+	}
 	s.Version = settingsVersion
+	if !sshKeepaliveAllowed(s.SSHKeepaliveSec) {
+		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
+	}
 	if s.Theme != "dark" {
 		s.Theme = "light"
 	}
@@ -203,7 +226,8 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.SSHTermFontSize != snapshot.SSHTermFontSize ||
 		draft.SSHCursorStyle != snapshot.SSHCursorStyle ||
 		draft.SSHScrollbackLines != snapshot.SSHScrollbackLines ||
-		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight
+		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight ||
+		draft.SSHKeepaliveSec != snapshot.SSHKeepaliveSec
 }
 
 // ResolveWorkbenchDir 返回设置页显示的工作区目录。
@@ -233,7 +257,7 @@ func loadSettingsFile(path string) AppSettings {
 	if err != nil {
 		return def
 	}
-	var s AppSettings
+	s := AppSettings{SSHKeepaliveSec: sshKeepaliveDefaultSec}
 	if json.Unmarshal(raw, &s) != nil {
 		return def
 	}
@@ -396,6 +420,9 @@ func themeModeForSettings(s AppSettings) ThemeMode {
 
 // loadSettings 只读取配置；运行时应用在 painter/编辑器就绪后执行。
 func (d *nativeWindow) loadSettings(s AppSettings) {
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage
@@ -445,6 +472,9 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	}
 	s = s.normalized()
 	changedAppearance := d.app.theme.dark != (s.Theme == "dark") || d.app.theme.accent != s.Accent
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage

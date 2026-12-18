@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"path/filepath"
+
 	"strconv"
 	"strings"
 	"time"
@@ -628,54 +628,9 @@ func (d *nativeWindow) sftpPromptUpload(sess *sshSession, dirPath string) {
 		d.invalidate()
 		return
 	}
-	for _, local := range files {
-		name := filepath.Base(local)
-		if err := validSFTPEntryName(name); err != nil {
-			d.setToast(err.Error())
-			continue
-		}
-		if sess.sftpEntryByName(name) != nil {
-			remote := sftpJoinPath(dirPath, name)
-			localSnap := local
-			d.showConfirmWith("覆盖远端文件", "远端已存在 "+remote+"，是否覆盖？", "覆盖", func() {
-				d.sftpUploadFile(sess, dirPath, localSnap)
-			})
-			continue
-		}
-		d.sftpUploadFile(sess, dirPath, local)
+	if len(files) > 0 && sess.sftpPath == dirPath && d.startSFTPUpload(sess, files[0], false) {
+		sess.sftpTrans.remaining = files[1:]
 	}
-}
-
-func (d *nativeWindow) sftpUploadFile(sess *sshSession, dirPath, localPath string) {
-	if sess == nil {
-		return
-	}
-	name := filepath.Base(localPath)
-	remote := sftpJoinPath(dirPath, name)
-	if d.sshLive == nil {
-		var size int64
-		var mode uint32 = 0o644
-		if info, err := os.Stat(localPath); err == nil {
-			size, mode = info.Size(), uint32(info.Mode().Perm())
-		}
-		if e := sess.sftpEntryByName(name); e != nil {
-			e.size, e.mode, e.modTime = size, mode, time.Now()
-		} else {
-			sess.sftpEntries = append(sess.sftpEntries, sftpEntry{name: name, size: size, mode: mode, modTime: time.Now()})
-		}
-		sess.sftpGen++
-		d.setToast("已上传 " + name)
-		d.invalidate()
-		return
-	}
-	host, ok := d.sftpLiveReady(sess, "上传")
-	if !ok {
-		return
-	}
-	sess.sftpGen++
-	d.runSFTPManage(sess, host, "上传失败：", func(ctx context.Context, sc *ssh.SFTPClient) error {
-		return sc.UploadFile(ctx, localPath, remote, 0)
-	})
 }
 
 // ---------- 跟随终端目录 ----------

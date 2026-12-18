@@ -730,7 +730,7 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termtheme",
 		[]settingsOption{{"跟随", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo", "tokyo-night"}, {"Solarized", "solarized-dark"}, {"浅色", "light-classic"}},
 		working.SSHTermTheme, pal)
-	y += px(58)
+	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "终端字体（空=跟随编辑器字体）", pal)
 	fontOpts := []settingsOption{{"跟随编辑器", ""}}
 	for _, f := range editorFontCandidates(working.SSHTermFont) {
@@ -740,24 +740,31 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 		fontOpts = append(fontOpts, settingsOption{f, f})
 	}
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termfont", fontOpts, working.SSHTermFont, pal)
-	y += px(56)
+	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "终端字号（11–20）", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termsize",
 		[]settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}},
 		itoaSmall(working.SSHTermFontSize), pal)
-	y += px(56)
+	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "光标样式", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "cursor",
 		[]settingsOption{{"块状", "block"}, {"竖线", "bar"}, {"下划线", "underline"}},
 		working.SSHCursorStyle, pal)
-	y += px(56)
+	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "回滚历史行数（保留 ANSI 颜色）", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "scrollback",
 		[]settingsOption{{"5,000", "5000"}, {"10,000", "10000"}, {"20,000", "20000"}, {"50,000", "50000"}},
 		itoaSmall(working.SSHScrollbackLines), pal)
-	y += px(56)
+	y += px(48)
 	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshhighlight", "运维关键词高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight, pal)
 	y += px(42)
+	// SSH 心跳保活（keepalive@openssh.com）：默认 30 秒，0 关闭。
+	d.settingsLabel(dc, content.Left, y, w, "心跳保活间隔", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "keepalive",
+		[]settingsOption{{"关闭", "0"}, {"15 秒", "15"}, {"30 秒", "30"}, {"60 秒", "60"}, {"120 秒", "120"}},
+		itoaSmall(d.settingsDlg.working.SSHKeepaliveSec), pal)
+	y += px(48)
+
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
 	y += px(78)

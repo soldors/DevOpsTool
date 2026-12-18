@@ -761,6 +761,21 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		d.invalidate()
 		return
 	}
+	// SFTP 列表滚轮（仅当指针位于 SFTP 面板内）。
+	if d.app.module == moduleSSH && d.windowHover.active && !d.app.ssh.downloadsOpen {
+		sess := d.app.ssh.activeSession()
+		if sess != nil && sess.sftpOpen && sess.status == sshConnected {
+			term := d.sshTerminalRectForPanel()
+			sftpRect := d.sshSFTPRect(term)
+			if inside(sftpRect, d.windowHover.x, d.windowHover.y) {
+				delta := int16(wParam >> 16)
+				if d.sftpScrollBy(sess, int32(delta)) {
+					d.invalidate()
+				}
+				return
+			}
+		}
+	}
 	// G-TC-M2：下载任务中心滚动（指针在详情列→详情；否则→列表行）。
 	if d.app.module == moduleSSH && d.app.ssh.downloadsOpen && d.windowHover.active {
 		s := &d.app.ssh
@@ -880,6 +895,13 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	// 追踪模块快捷键：F5 开始/暂停、Ctrl+L 清屏、Ctrl+E 在 SQL 编辑器打开、Ctrl+B 切换左栏。
 	if d.app.module == moduleTrace && d.tracerShortcut(wParam, ctrlDown(), shiftDown()) {
 		return true
+	}
+	// SSH 终端查找：Ctrl+Shift+F（终端或主窗聚焦均可打开并聚焦查找输入框）。
+	if d.app.module == moduleSSH && ctrlDown() && shiftDown() && (wParam == 'F' || wParam == 'f') &&
+		!d.modal.open && !d.settingsDlg.open && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open && !d.app.ssh.downloadsOpen {
+		if d.sshTermFindOpen() {
+			return true
+		}
 	}
 	// Ctrl+Shift+Enter：在选中主机上强制新建独立会话（多开）。
 	if d.app.module == moduleSSH && ctrlDown() && shiftDown() && wParam == vkReturn &&
@@ -1095,7 +1117,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-toggle", "sftp-toggle", "sftp-follow", "sftp-download", "taskcenter-toggle", "ssh-tunnel-menu", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
+			case "ssh-toggle", "sftp-follow", "ssh-tunnel-menu", "sftp-toggle", "sftp-download", "sftp-upload", "sftp-hidden", "sftp-path", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm", "ssh-find-prev", "ssh-find-next", "ssh-find-close":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -2418,9 +2440,14 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sshFormCancel()
 	case "sftp-toggle":
 		if sess := d.app.ssh.activeSession(); sess != nil {
+			if sess.sftpPathEditing {
+				sess.sftpPathEditing = false
+				d.destroySFTPPathEdit()
+			}
 			sess.sftpOpen = !sess.sftpOpen
 			sess.sftpGen++
 			if sess.sftpOpen {
+				sess.sftpScroll = 0
 				d.refreshSFTPDir(sess)
 			} else if sess.sftpCancel != nil {
 				sess.sftpCancel()
@@ -2446,6 +2473,28 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "sftp-file":
 		d.invalidate()
+	case "sftp-upload":
+		d.sftpPickAndUpload()
+	case "sftp-hidden":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpShowHidden = !sess.sftpShowHidden
+			sess.sftpScroll = 0
+		}
+		d.invalidate()
+	case "sftp-path":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			d.beginSFTPPathEdit(sess)
+		}
+	case "ssh-find-prev":
+		d.sshTermFindMove(-1)
+	case "ssh-find-next":
+		d.sshTermFindMove(1)
+	case "ssh-find-close":
+		d.sshTermFindClose()
+	case "ssh-find-input":
+		if f := &d.app.ssh.find; f.open && f.hwnd != 0 {
+			wapi.SetFocus(f.hwnd)
+		}
 	case "taskcenter-toggle":
 		// G-TC-M2：下载任务中心开合（只读、零拨号）。
 		s := &d.app.ssh
@@ -2478,6 +2527,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.reconfirmTaskFromCenter()
 	case "sftp-up":
 		if sess := d.app.ssh.activeSession(); sess != nil {
+			if sess.sftpPathEditing {
+				sess.sftpPathEditing = false
+				d.destroySFTPPathEdit()
+			}
 			if i := lastSlash(sess.sftpPath); i > 0 {
 				sess.sftpPath = sess.sftpPath[:i]
 			} else {
@@ -2485,6 +2538,7 @@ func (d *nativeWindow) dispatch(a action) {
 			}
 			sess.sftpManual = true
 			d.cancelSFTPFollow(sess)
+			sess.sftpScroll = 0
 			sess.sftpGen++
 			d.refreshSFTPDir(sess)
 		}
@@ -2493,6 +2547,7 @@ func (d *nativeWindow) dispatch(a action) {
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpManual = true
 			d.cancelSFTPFollow(sess)
+			sess.sftpScroll = 0
 			sess.sftpGen++
 			d.refreshSFTPDir(sess)
 		}
@@ -2507,6 +2562,7 @@ func (d *nativeWindow) dispatch(a action) {
 			sess.sftpPath = p + a.a
 			sess.sftpManual = true
 			d.cancelSFTPFollow(sess)
+			sess.sftpScroll = 0
 			sess.sftpGen++
 			if d.sshLive != nil {
 				d.refreshSFTPDir(sess)

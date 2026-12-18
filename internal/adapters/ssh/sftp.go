@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -68,96 +69,6 @@ func (sc *SFTPClient) ListDir(path string) ([]FileEntry, error) {
 	return out, nil
 }
 
-// UploadFile 把本地文件写入远端路径：先落同目录临时文件，再原子替换目标。
-// 目标已存在时由调用方负责覆盖确认；内容传输期间尊重 ctx 取消。
-func (sc *SFTPClient) UploadFile(ctx context.Context, localPath, remotePath string, mode os.FileMode) error {
-	if err := ctx.Err(); err != nil {
-		return core.NewError(core.ErrCanceled, "sftp.upload", "操作已取消", err)
-	}
-	if dangerousRemotePath(remotePath) {
-		err := core.NewError(core.ErrInvalid, "sftp.upload", "上传路径无效", nil)
-		sc.auditOp("upload", remotePath, err)
-		return err
-	}
-	local, err := os.Open(localPath)
-	if err != nil {
-		sc.auditOp("upload", remotePath, err)
-		return err
-	}
-	defer local.Close()
-	if mode == 0 {
-		if info, statErr := local.Stat(); statErr == nil {
-			mode = info.Mode().Perm()
-		}
-	}
-	tmp := path.Join(path.Dir(remotePath),
-		".opstool-upload-"+strings.TrimPrefix(core.NewID("tmp"), "tmp-")+".tmp")
-	out, err := sc.client.Create(tmp)
-	if err != nil {
-		err = classifySFTP("sftp.upload", err, nil)
-		sc.auditOp("upload", remotePath, err)
-		return err
-	}
-	cleanup := func() { _ = sc.client.Remove(tmp) }
-	buf := make([]byte, 64*1024)
-	for {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			out.Close()
-			cleanup()
-			err := core.NewError(core.ErrCanceled, "sftp.upload", "操作已取消", ctxErr)
-			sc.auditOp("upload", remotePath, err)
-			return err
-		}
-		n, readErr := local.Read(buf)
-		if n > 0 {
-			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
-				out.Close()
-				cleanup()
-				err := classifySFTP("sftp.upload", writeErr, nil)
-				sc.auditOp("upload", remotePath, err)
-				return err
-			}
-		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			out.Close()
-			cleanup()
-			err := classifySFTP("sftp.upload", readErr, nil)
-			sc.auditOp("upload", remotePath, err)
-			return err
-		}
-	}
-	if err := out.Close(); err != nil {
-		cleanup()
-		err = classifySFTP("sftp.upload", err, nil)
-		sc.auditOp("upload", remotePath, err)
-		return err
-	}
-	if mode != 0 {
-		if err := sc.client.Chmod(tmp, mode.Perm()); err != nil {
-			cleanup()
-			err = classifySFTP("sftp.upload", err, nil)
-			sc.auditOp("upload", remotePath, err)
-			return err
-		}
-	}
-	if err := sc.client.PosixRename(tmp, remotePath); err != nil {
-		if rerr := sc.client.Remove(remotePath); rerr == nil {
-			err = sc.client.Rename(tmp, remotePath)
-		}
-		if err != nil {
-			cleanup()
-			err = classifySFTP("sftp.upload", err, nil)
-			sc.auditOp("upload", remotePath, err)
-			return err
-		}
-	}
-	sc.auditOp("upload", remotePath, nil)
-	return nil
-}
-
 // Close 释放 SFTP 会话与底层连接。
 func (sc *SFTPClient) Close() {
 	if sc.client != nil {
@@ -181,16 +92,195 @@ func (sc *SFTPClient) StatFile(ctx context.Context, p string) (time.Time, os.Fil
 }
 
 // TransferProgress 是下载进行中事件的载荷。
+// UploadOpts 是 SFTP 上传策略。
+type UploadOpts struct {
+	// Overwrite：true = 允许以远端临时文件重命名替换已存在目标；
+	// false（默认）= 目标已存在时返回可识别错误（IsUploadTargetExists），
+	// 由界面确认覆盖后以 Overwrite: true 重新上传。
+	Overwrite bool
+}
+
+// UploadProgress 是上传进度事件载荷。
+type UploadProgress struct {
+	TransferID core.TransferID
+	RemotePath string
+	LocalPath  string
+	Bytes      int64
+	Total      int64
+	Upload     bool
+}
+
+// opUploadTargetExists 是「远端目标已存在」的可识别操作名。
+const opUploadTargetExists = "sftp.upload.exists"
+
+// IsUploadTargetExists 报告错误是否表示远端目标已存在（需要用户确认覆盖）。
+func IsUploadTargetExists(err error) bool {
+	var ce *core.Error
+	if errors.As(err, &ce) {
+		return ce.Op == opUploadTargetExists
+	}
+	return false
+}
+
+// sftpNotExist 判断 SFTP 侧 Lstat 的错误是否表示目标不存在。
+func sftpNotExist(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	var statusErr *sftp.StatusError
+	if errors.As(err, &statusErr) {
+		return uint32(statusErr.Code) == uint32(sftp.ErrSshFxNoSuchFile)
+	}
+	return false
+}
+
+// Upload 流式上传本地文件到远端。
+//
+// 安全策略：先写入远端同目录临时文件，成功后重命名替换目标；取消/失败时
+// 尽力删除临时文件，不破坏远端已有文件。默认 Overwrite=false 时若目标
+// 已存在立即返回 IsUploadTargetExists 可识别错误，界面确认后再传 true。
+// ctx 取消会让当前读写退出并清理临时文件。进度通过 onProgress 回调。
+func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, opts UploadOpts, onProgress func(UploadProgress)) (int64, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if sc == nil || sc.client == nil {
+		return 0, core.NewError(core.ErrState, "sftp.upload", "SFTP 会话未打开", nil)
+	}
+	if strings.TrimSpace(localPath) == "" || strings.TrimSpace(remotePath) == "" {
+		return 0, core.NewError(core.ErrInvalid, "sftp.upload", "缺少本地或远端路径", nil)
+	}
+	local, err := os.Open(localPath)
+	if err != nil {
+		return 0, core.NewError(core.ErrStorage, "sftp.upload", "无法读取本地文件", err)
+	}
+	defer local.Close()
+	info, err := local.Stat()
+	if err != nil {
+		return 0, core.NewError(core.ErrStorage, "sftp.upload", "无法读取本地文件信息", err)
+	}
+	if !info.Mode().IsRegular() {
+		return 0, core.NewError(core.ErrInvalid, "sftp.upload", "暂仅支持上传文件，不支持目录", nil)
+	}
+	// 目标存在检测（默认拒绝覆盖）。
+	if existing, lerr := sc.client.Lstat(remotePath); lerr == nil {
+		if !existing.Mode().IsRegular() {
+			return 0, core.NewError(core.ErrInvalid, "sftp.upload", "目标不是普通文件，无法覆盖", nil)
+		}
+		if !opts.Overwrite {
+			return 0, core.NewError(core.ErrState, opUploadTargetExists, "远端目标已存在", nil)
+		}
+	} else if !sftpNotExist(lerr) {
+		return 0, classifySFTP("sftp.upload", lerr, nil)
+	}
+	// 临时文件落在远端同目录，保证重命名原子性。
+	dir := path.Dir(remotePath)
+	if dir == "" {
+		dir = "."
+	}
+	temp := path.Join(dir, fmt.Sprintf(".%s.%s.tmp", path.Base(remotePath), core.NewID("up")))
+	remote, err := sc.client.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+	if err != nil {
+		return 0, classifySFTP("sftp.upload", err, nil)
+	}
+	cleanup := func() {
+		_ = remote.Close()
+		_ = sc.client.Remove(temp)
+	}
+	total := info.Size()
+	var written int64
+	if onProgress != nil {
+		onProgress(UploadProgress{RemotePath: remotePath, LocalPath: localPath, Bytes: 0, Total: total, Upload: true})
+	}
+	buf := make([]byte, 32*1024)
+	for {
+		if cerr := ctx.Err(); cerr != nil {
+			cleanup()
+			return written, classifySFTP("sftp.upload", context.Canceled, nil)
+		}
+		n, rerr := local.Read(buf)
+		if n > 0 {
+			if cerr := ctx.Err(); cerr != nil {
+				cleanup()
+				return written, classifySFTP("sftp.upload", context.Canceled, nil)
+			}
+			wn, werr := remote.Write(buf[:n])
+			written += int64(wn)
+			if werr != nil {
+				cleanup()
+				return written, classifySFTP("sftp.write", werr, nil)
+			}
+			if wn != n {
+				cleanup()
+				return written, core.NewError(core.ErrStorage, "sftp.upload", "远端写入不完整", io.ErrShortWrite)
+			}
+			if onProgress != nil {
+				onProgress(UploadProgress{RemotePath: remotePath, LocalPath: localPath, Bytes: written, Total: total, Upload: true})
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			cleanup()
+			return written, core.NewError(core.ErrStorage, "sftp.upload", "读取本地文件失败", rerr)
+		}
+	}
+	if cerr := ctx.Err(); cerr != nil {
+		cleanup()
+		return written, classifySFTP("sftp.upload", context.Canceled, nil)
+	}
+	if err := remote.Close(); err != nil {
+		_ = sc.client.Remove(temp)
+		return written, classifySFTP("sftp.upload", err, nil)
+	}
+	// 提交：非覆盖模式下先复核目标仍不存在，避免临时文件覆盖他人文件。
+	if !opts.Overwrite {
+		if _, lerr := sc.client.Lstat(remotePath); lerr == nil {
+			_ = sc.client.Remove(temp)
+			return written, core.NewError(core.ErrState, opUploadTargetExists, "远端目标已存在", nil)
+		} else if !sftpNotExist(lerr) {
+			_ = sc.client.Remove(temp)
+			return written, classifySFTP("sftp.upload", lerr, nil)
+		}
+	}
+	// SFTP v3 Rename 拒绝已存在目标。只有明确授权时才允许原子替换。
+	if ctx.Err() != nil {
+		_ = sc.client.Remove(temp)
+		return written, classifySFTP("sftp.upload", context.Canceled, nil)
+	}
+	if opts.Overwrite {
+		err = sc.client.PosixRename(temp, remotePath)
+	} else {
+		err = sc.client.Rename(temp, remotePath)
+	}
+	if err != nil {
+		_ = sc.client.Remove(temp)
+		if !opts.Overwrite {
+			if _, statErr := sc.client.Lstat(remotePath); statErr == nil {
+				return written, core.NewError(core.ErrState, opUploadTargetExists, "远端目标已存在", nil)
+			}
+		}
+		return written, classifySFTP("sftp.rename", err, nil)
+	}
+	return written, nil
+}
+
+// TransferProgress 是下载/上传进行中事件的载荷。
 type TransferProgress struct {
 	TransferID   core.TransferID `json:"transferId"`
 	RemotePath   string          `json:"remotePath"`
 	Bytes        int64           `json:"bytes"`
 	Total        int64           `json:"total"`
+	Upload       bool            `json:"upload,omitempty"`       // true = 上传方向
 	TaskID       string          `json:"taskId,omitempty"`       // 任务恢复链：逻辑任务身份
 	AttemptIndex int             `json:"attemptIndex,omitempty"` // 任务恢复链：尝试序号（1 起）
 }
 
-// TransferOutcome 是下载终态事件的载荷（成功时）。
+// TransferOutcome 是下载/上传终态事件的载荷（成功时）。
 type TransferOutcome struct {
 	TransferID   core.TransferID `json:"transferId"`
 	RemotePath   string          `json:"remotePath"`
@@ -198,8 +288,17 @@ type TransferOutcome struct {
 	Bytes        int64           `json:"bytes"`
 	Elapsed      time.Duration   `json:"elapsedNanos"`
 	CompletedAt  time.Time       `json:"completedAt"`
+	Upload       bool            `json:"upload,omitempty"`       // true = 上传方向
 	TaskID       string          `json:"taskId,omitempty"`       // 任务恢复链：逻辑任务身份
 	AttemptIndex int             `json:"attemptIndex,omitempty"` // 任务恢复链：尝试序号（1 起）
+}
+
+// AuditDirection 声明传输方向：upload / download（审计按方向区分 Action）。
+func (o *TransferOutcome) AuditDirection() string {
+	if o.Upload {
+		return "upload"
+	}
+	return "download"
 }
 
 // AuditStats 供审计服务解耦读取计数与耗时。
@@ -573,6 +672,115 @@ func (m *TransferManager) DownloadOpts(parent context.Context, t core.Target, s 
 	return id, nil
 }
 
+// Upload 异步上传本地文件到远端。
+//
+// 事件：running → succeeded/failed/canceled（EventSFTP；Payload 的
+// *TransferOutcome/TransferProgress 带 Upload=true，审计据此写 sftp-upload）。
+// 默认 Overwrite=false，目标已存在时终态事件以 IsUploadTargetExists 可识别
+// 错误结束，供界面确认后以 Overwrite=true 重新发起。
+func (m *TransferManager) Upload(parent context.Context, t core.Target, s core.Secrets,
+	localPath, remotePath string, opts UploadOpts, onProgress func(TransferProgress)) (core.TransferID, error) {
+	if strings.TrimSpace(localPath) == "" || strings.TrimSpace(remotePath) == "" {
+		return "", core.NewError(core.ErrInvalid, "sftp.upload", "缺少本地或远端路径", nil)
+	}
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.upload", "管理器已关闭", nil)
+	}
+	if err := parent.Err(); err != nil {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrCanceled, "sftp.upload", "上传已取消", err)
+	}
+	id := core.NewTransferID()
+	ctx, cancel := context.WithCancel(parent)
+	m.tasks[id] = &transferTask{id: id, cancel: cancel}
+	m.wg.Add(1)
+	m.mu.Unlock()
+	go func() {
+		defer m.wg.Done()
+		m.executeUpload(ctx, id, t, s, localPath, remotePath, opts, onProgress)
+		m.mu.Lock()
+		delete(m.tasks, id)
+		m.mu.Unlock()
+		cancel()
+	}()
+	return id, nil
+}
+
+// executeUpload 在独立连接上执行流式上传并发布进度/终态事件。
+func (m *TransferManager) executeUpload(ctx context.Context, id core.TransferID, t core.Target,
+	s core.Secrets, localPath, remotePath string, opts UploadOpts, onProgress func(TransferProgress)) {
+	m.publish(id, "running", remotePath, nil, nil, "", 0)
+	started := time.Now()
+	var written int64
+	terminalErr := func(err *core.Error) {
+		state := "failed"
+		if ctx.Err() != nil || core.IsKind(err, core.ErrCanceled) {
+			state = "canceled"
+			err = core.NewError(core.ErrCanceled, "sftp.upload", "上传已取消", ctx.Err())
+		}
+		out := &TransferOutcome{TransferID: id, RemotePath: remotePath, LocalPath: localPath,
+			Bytes: written, Upload: true, Elapsed: time.Since(started), CompletedAt: time.Now()}
+		m.publish(id, state, remotePath, out, err, "", 0)
+	}
+	client := New(m.trust)
+	conn, _, dialErr := client.dialWithAuth(ctx, t, s)
+	if dialErr != nil {
+		var ce *core.Error
+		if errors.As(dialErr, &ce) {
+			terminalErr(ce)
+		} else {
+			terminalErr(classifyDial(dialErr))
+		}
+		return
+	}
+	defer conn.Close()
+	// 给正常取消留出清理时间；服务器卡住时中断专属连接，包括子系统握手和 Close。
+	done := make(chan struct{})
+	defer close(done)
+	stop := context.AfterFunc(ctx, func() {
+		timer := time.NewTimer(2 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-done:
+		case <-timer.C:
+			_ = conn.Close()
+		}
+	})
+	defer stop()
+	sftpClient, err := sftp.NewClient(conn.Client)
+	if err != nil {
+		terminalErr(core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err))
+		return
+	}
+	sc := &SFTPClient{conn: conn, client: sftpClient}
+	defer sc.Close()
+	progress := func(p UploadProgress) {
+		tp := TransferProgress{TransferID: id, RemotePath: remotePath, Bytes: p.Bytes, Total: p.Total, Upload: true}
+		if onProgress != nil {
+			onProgress(tp)
+		}
+		if p.Bytes%m.progressEvery == 0 {
+			cp := tp
+			m.publish(id, "running", remotePath, &cp, nil, "", 0)
+		}
+	}
+	written, upErr := sc.Upload(ctx, localPath, remotePath, opts, progress)
+	if upErr != nil {
+		var ce *core.Error
+		if errors.As(upErr, &ce) {
+			terminalErr(ce)
+		} else {
+			terminalErr(classifySFTP("sftp.upload", upErr, s))
+		}
+		return
+	}
+	out := &TransferOutcome{TransferID: id, RemotePath: remotePath, LocalPath: localPath,
+		Bytes: written, Elapsed: time.Since(started), CompletedAt: time.Now(), Upload: true}
+	m.publish(id, "succeeded", remotePath, out, nil, "", 0)
+}
+
 // attemptMeta 携带任务恢复链元数据（独立下载为零值）。
 type attemptMeta struct {
 	taskID            string
@@ -896,7 +1104,7 @@ func (m *TransferManager) publish(id core.TransferID, state, remotePath string, 
 	})
 }
 
-// Cancel 取消下载。
+// Cancel 取消下载或上传。
 func (m *TransferManager) Cancel(id core.TransferID) {
 	m.mu.Lock()
 	task, ok := m.tasks[id]

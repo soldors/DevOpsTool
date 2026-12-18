@@ -313,6 +313,12 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			cur.sshID = string(id)
 			cur.status = sshConnected
 			b.d.sshConnectionReady(cur, host)
+			// 真实会话建立后按设置挂载心跳保活（重连后的新代次同样走这里）。
+			if sec := b.d.app.settings.SSHKeepaliveSec; sec > 0 {
+				if liveSess, ok := b.sessions.Get(id); ok {
+					liveSess.StartKeepalive(time.Duration(sec)*time.Second, nil)
+				}
+			}
 			if cur.cols != size.Cols || cur.rows != size.Rows {
 				b.resize(cur.id, cur.cols, cur.rows)
 			}
@@ -475,6 +481,25 @@ func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPat
 }
 
 func (b *sshLive) cancelTransfer(id core.TransferID) { b.transfer.Cancel(id) }
+
+// upload 发起真实 SFTP 上传（流式、进度与审计事件经 EventSFTP 回投）。
+func (b *sshLive) upload(sess *sshSession, host *sshHost, localPath, remotePath string, overwrite bool) (core.TransferID, error) {
+	port, _ := strconv.Atoi(host.port)
+	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
+	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
+	if err != nil {
+		return "", err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	id, err := b.transfer.Upload(b.ctx, target, secrets, localPath, remotePath,
+		ssh.UploadOpts{Overwrite: overwrite}, nil)
+	if err != nil {
+		return "", err
+	}
+	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now()}
+	return id, nil
+}
 
 // downloadTask 以持久任务发起下载（G-TC-M1）：冻结资产/远端/目标/覆盖
 // 授权登记任务（TaskID 落盘），启动第 1 次尝试。持久化失败返回明确错
@@ -744,4 +769,17 @@ func intMax(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func (b *sshLive) updateKeepalive(seconds int) {
+	if b.sessions == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, id := range b.uiToSSH {
+		if sess, ok := b.sessions.Get(id); ok {
+			sess.StartKeepalive(time.Duration(seconds)*time.Second, nil)
+		}
+	}
 }

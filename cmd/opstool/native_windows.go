@@ -465,6 +465,7 @@ func (d *nativeWindow) create() error {
 	}
 	d.reclaim.enabled = true
 	applyDWMDecoration(d.hwnd)
+	enableWindowDropFiles(d.hwnd)
 	d.updateWindowShadow()
 	// 预先为初始会话创建 Scintilla 面板。
 	for _, s := range d.app.sessions {
@@ -1123,6 +1124,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		editor.HandleCompletionNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)
+		return 0
+	case wmDropFiles: // WM_DROPFILES：SFTP 面板文件拖拽上传
+		d.handleDropFiles(wParam)
 		return 0
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)

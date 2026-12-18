@@ -206,6 +206,11 @@ func (d *nativeWindow) resetSSHSessionOutput(sess *sshSession) {
 	sess.curRow, sess.curCol, sess.scroll = 0, 0, 0
 	sess.terminalTail = nil
 	sess.termParser = sshTermParser{}
+	// 新连接代次：Bracketed Paste、滚动与路径编辑状态归零（旧远端模式不继承）。
+	sess.bracketedPaste = false
+	sess.sftpScroll = 0
+	sess.sftpPathEditing = false
+	d.destroySFTPPathEdit()
 	sshTermSyncLines(sess)
 	if sess == d.app.ssh.activeSession() {
 		d.sshTermClearSelection()

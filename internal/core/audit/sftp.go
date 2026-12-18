@@ -17,10 +17,14 @@ func RecordForSFTP(ev core.Event, target string, started time.Time) (Record, boo
 	default:
 		return Record{}, false // 非终态不记录
 	}
+	action := "sftp-download"
+	if dir, ok := ev.Payload.(interface{ AuditDirection() string }); ok && dir.AuditDirection() == "upload" {
+		action = "sftp-upload"
+	}
 	rec := Record{
 		ID:         core.NewID("audit"),
 		Module:     ModuleSFTP,
-		Action:     "sftp-download",
+		Action:     action,
 		RefID:      ev.ID,
 		Target:     target,
 		State:      ev.State,

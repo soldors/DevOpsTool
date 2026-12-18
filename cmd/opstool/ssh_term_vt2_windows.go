@@ -36,6 +36,7 @@ func sshTermGridInit(sess *sshSession) {
 	sess.altGrid = nil
 	clear(sess.scrollback)
 	sess.scrollback = sess.scrollback[:0]
+	sess.historyWrap = nil
 	sess.historyStart = 0
 	sess.scrollBack = 0
 	sess.cursorVisible = true
@@ -48,7 +49,7 @@ func sshTermGridResize(sess *sshSession, cols, rows int) {
 	}
 	if main := sess.mainGrid; main != nil {
 		for i := 0; i < main.curRow-rows+1; i++ {
-			sshTermAppendHistoryCells(sess, main.cells[i], main.rowText(i))
+			sshTermAppendHistoryCells(sess, main.cells[i], main.rowText(i), main.wrapCols[i])
 		}
 		if main != sess.grid {
 			main.resize(rows, cols, sess.sgr)
@@ -101,11 +102,13 @@ func sshTermGridPut(sess *sshSession, r rune) {
 	g := sess.grid
 	w := max(1, sshTermRuneWidth(r))
 	if g.wrapNext {
+		g.wrapCols[g.curRow] = g.cols
 		g.curCol = 0
 		g.wrapNext = false
 		sshTermGridLineFeed(sess)
 	}
 	if g.curCol+w > g.cols {
+		g.wrapCols[g.curRow] = g.curCol
 		g.curCol = 0
 		sshTermGridLineFeed(sess)
 	}
@@ -140,7 +143,7 @@ func sshTermCaptureScrollLine(sess *sshSession, row int) {
 	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid {
 		return
 	}
-	sshTermAppendHistoryCells(sess, sess.grid.cells[row], sess.grid.rowText(row))
+	sshTermAppendHistoryCells(sess, sess.grid.cells[row], sess.grid.rowText(row), sess.grid.wrapCols[row])
 }
 
 func sshTermAppendHistory(sess *sshSession, text string) {
@@ -153,9 +156,13 @@ func sshTermAppendHistory(sess *sshSession, text string) {
 }
 
 // sshTermAppendHistoryCells 入队时裁剪行尾默认属性空格，控制滚动历史内存。
-func sshTermAppendHistoryCells(sess *sshSession, cells []termCell, text string) {
+func sshTermAppendHistoryCells(sess *sshSession, cells []termCell, text string, widths ...int) {
 	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
 		return
+	}
+	wrap := 0
+	if len(widths) > 0 {
+		wrap = widths[0]
 	}
 	trim := len(cells)
 	for trim > 0 {
@@ -178,10 +185,12 @@ func sshTermAppendHistoryCells(sess *sshSession, cells []termCell, text string) 
 		limit = sshTermScrollbackMax
 	}
 	if len(sess.scrollback) < limit {
+		sess.historyWrap = append(sess.historyWrap, wrap)
 		sess.scrollback = append(sess.scrollback, line)
 		sess.historyStart = 0
 		return
 	}
+	sess.historyWrap[sess.historyStart] = wrap
 	sess.scrollback[sess.historyStart] = line
 	sess.historyStart = (sess.historyStart + 1) % len(sess.scrollback)
 }
@@ -390,7 +399,8 @@ func sshTermPrivateMode(sess *sshSession, params string, final byte) {
 		case 1006:
 			sess.mouseSGR = set
 		case 2004:
-			// Bracketed paste：已由解析层吞掉，无副作用。
+			// Bracketed Paste：记录远端开关状态，供粘贴管线包裹 200~/201~。
+			sess.bracketedPaste = set
 		}
 	}
 	sshTermSyncLines(sess)
@@ -459,7 +469,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	for i := 0; i < visibleRows; i++ {
 		abs := start + i
 		if abs < len(sess.scrollback) {
-			rows = append(rows, termCellRow{text: sess.historyLine(abs), cells: sess.historyCells(abs), history: true})
+			rows = append(rows, termCellRow{text: sess.historyLine(abs), cells: sess.historyCells(abs), history: true, abs: abs})
 			continue
 		}
 		gr := abs - len(sess.scrollback)
@@ -467,7 +477,7 @@ func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 			rows = append(rows, termCellRow{})
 			continue
 		}
-		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr})
+		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr, abs: abs})
 	}
 	return rows, start
 }
@@ -478,6 +488,7 @@ type termCellRow struct {
 	cells   []termCell
 	row     int
 	history bool
+	abs     int // 逻辑绝对行号（历史行 0 起；备用屏时仅 grid 行）
 }
 
 // sshTermAdoptCursor 兼容旧调用：外部直接写 sess.curRow/curCol 时采纳到网格。

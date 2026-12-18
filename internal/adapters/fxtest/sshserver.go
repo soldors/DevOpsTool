@@ -43,7 +43,9 @@ type SSHServer struct {
 	sftpRequests   atomic.Int32
 	initialPTY     atomic.Uint64
 	currentPTY     atomic.Uint64
-	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
+	authCounter    *int32       // 认证回调计数（G65 阶段边界验证）
+	keepaliveCount atomic.Int32 // keepalive@openssh.com 请求计数
+	stallKeepalive atomic.Bool  // true = 不回应心跳（超时/断连夹具）
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
@@ -272,6 +274,10 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 			}
 			req.Reply(true, nil)
 		case "keepalive@openssh.com":
+			s.keepaliveCount.Add(1)
+			if s.stallKeepalive.Load() {
+				continue // 不应答心跳：驱动客户端超时保护
+			}
 			req.Reply(true, nil)
 		case "subsystem":
 			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
@@ -344,6 +350,12 @@ func (s *SSHServer) GateSFTPOutput(bytes int, release <-chan struct{}) {
 
 // SetStallSFTP 开启握手后阻塞（子系统请求不应答）夹具（G69）。
 func (s *SSHServer) SetStallSFTP(stall bool) { s.stallSFTP.Store(stall) }
+
+// KeepaliveRequests counts observed keepalive@openssh.com requests.
+func (s *SSHServer) KeepaliveRequests() int32 { return s.keepaliveCount.Load() }
+
+// SetStallKeepalive 开启后不应答心跳请求（验证回复超时与断连保护）。
+func (s *SSHServer) SetStallKeepalive(stall bool) { s.stallKeepalive.Store(stall) }
 
 // SFTPRequests counts observed SFTP subsystem requests.
 func (s *SSHServer) SFTPRequests() int32 { return s.sftpRequests.Load() }
