@@ -441,6 +441,10 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
 			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+			// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
+			if kind != modalConn && kind != modalSSHHost && kind != modalSSHConfigImport {
+				releasePopupBuffer(backdrop)
+			}
 		}
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),

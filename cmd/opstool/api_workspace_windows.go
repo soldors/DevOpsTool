@@ -154,24 +154,39 @@ func (d *nativeWindow) apiCloseTab(index int) {
 	if index < 0 || index >= len(a.openTabs) {
 		return
 	}
-	if a.openTabs[index].history != nil && a.apiTabDirty(a.openTabs[index]) && a.activeHistory != a.openTabs[index].history {
+	if index != a.activeTabIndex && a.apiTabDirty(a.openTabs[index]) {
 		d.activateAPITab(index)
 	}
 	if index == a.activeTabIndex && a.apiTabDirty(a.openTabs[index]) {
 		tab := a.openTabs[index]
 		d.showConfirmThird("关闭标签", "「"+d.apiTabTitle(tab)+"」有未保存的修改，关闭前要保存吗？",
 			"保存并关闭", "不保存",
-			func() { // 保存并关闭
-				d.saveAPIRequest()
-				if tab.history != nil && a.activeHistory == tab.history {
+			func() { d.saveAndCloseAPITab(index, tab) },
+			func() {
+				if current, ok := d.apiActiveTab(); !ok || current != tab || a.activeTabIndex != index {
 					return
 				}
+				if !tab.isDraft() {
+					delete(a.draftsByID, tab.reqID)
+					delete(a.fileDrafts, tab.reqID)
+					delete(a.fileScopes, tab.reqID)
+					a.activeReq = -1
+					a.resetWorkingFields()
+				}
 				d.apiCloseTabAt(index)
-			},
-			func() { d.apiCloseTabAt(index) }) // 不保存
+			}) // 不保存
 		return
 	}
 	d.apiCloseTabAt(index)
+}
+
+func (d *nativeWindow) saveAndCloseAPITab(index int, tab apiRequestTab) {
+	if current, ok := d.apiActiveTab(); !ok || current != tab || d.app.api.activeTabIndex != index {
+		return
+	}
+	if d.saveAPIRequest() {
+		d.apiCloseTabAt(index)
+	}
 }
 
 // apiCloseTabAt 执行实际关闭（不询问），供确认回调与未修改标签复用。

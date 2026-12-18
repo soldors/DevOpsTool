@@ -3,7 +3,7 @@ package main
 // settings_shadow_windows.go · 设置卡片的 3-Pass Box Blur 双层阴影。
 //
 // 阴影只依赖卡片尺寸、DPI、主题；页签/悬停重绘直接复用缓存 overlay。
-// overlay 是预乘 Alpha 的整窗像素，卡片区域留 0，由不透明卡片覆盖。
+// 缓存只保留卡片及边缘的单通道阴影，255 标记由卡片覆盖的区域。
 
 import (
 	"sync"
@@ -18,10 +18,12 @@ type settingsShadowKey struct {
 }
 
 var (
-	settingsShadowMu         sync.Mutex
-	settingsShadowLastKey    settingsShadowKey
-	settingsShadowLastPixels []uint32
-	settingsShadowBuilds     int
+	settingsShadowMu             sync.Mutex
+	settingsShadowLastKey        settingsShadowKey
+	settingsShadowLastPixels     []uint8
+	settingsShadowPreviousKey    settingsShadowKey
+	settingsShadowPreviousPixels []uint8
+	settingsShadowBuilds         int
 )
 
 func settingsScale(v, dpi int32) int32 {
@@ -31,8 +33,8 @@ func settingsScale(v, dpi int32) int32 {
 	return (v*dpi + 48) / 96
 }
 
-// settingsShadowOverlay 返回整窗预乘 PARGB；卡片内部为 0。
-func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) []uint32 {
+// settingsShadowOverlay 返回局部阴影强度。最近两种尺寸共享不超过 4 MiB 的缓存。
+func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) []uint8 {
 	key := settingsShadowKey{w: w, h: h, left: card.Left, top: card.Top, right: card.Right,
 		bottom: card.Bottom, radius: radius, dpi: dpi, dark: dark}
 	settingsShadowMu.Lock()
@@ -41,18 +43,20 @@ func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) [
 		return settingsShadowLastPixels
 	}
 
-	baseA := 56 // rgba(15,23,42,0.22)
-	color := themeSlate900
-	if dark {
-		baseA = 128 // rgba(0,0,0,0.50)
-		color = themeShadow
+	if settingsShadowPreviousPixels != nil && settingsShadowPreviousKey == key {
+		settingsShadowLastKey, settingsShadowPreviousKey = settingsShadowPreviousKey, settingsShadowLastKey
+		settingsShadowLastPixels, settingsShadowPreviousPixels = settingsShadowPreviousPixels, settingsShadowLastPixels
+		return settingsShadowLastPixels
 	}
-	red, green, blue := int(color>>16&0xff), int(color>>8&0xff), int(color&0xff)
 	shadow, sw, sh, pad := settingsShadowBitmap(card.Right-card.Left, card.Bottom-card.Top, radius, dpi, dark)
-	pixels := make([]uint32, int(w*h))
+	pixels := shadow
+	if w != sw || h != sh || card.Left != pad || card.Top != pad {
+		pixels = make([]uint8, int(w*h))
+	}
 	for y := int32(0); y < h; y++ {
 		for x := int32(0); x < w; x++ {
 			if insideRoundRect(card, x, y, radius) {
+				pixels[y*w+x] = 255
 				continue
 			}
 			sa := 0
@@ -60,18 +64,13 @@ func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) [
 			if sx >= 0 && sx < sw && sy >= 0 && sy < sh {
 				sa = int(shadow[sy*sw+sx])
 			}
-			outA := sa + baseA*(255-sa)/255
-			if outA <= 0 {
-				continue
-			}
-			// 预乘 RGB：阴影 + 遮罩底色。
-			r := red * outA / 255
-			g := green * outA / 255
-			b := blue * outA / 255
-			pixels[y*w+x] = uint32(outA)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+			pixels[y*w+x] = uint8(sa)
 		}
 	}
-	settingsShadowLastKey, settingsShadowLastPixels = key, pixels
+	if len(pixels) <= 2<<20 {
+		settingsShadowPreviousKey, settingsShadowPreviousPixels = settingsShadowLastKey, settingsShadowLastPixels
+		settingsShadowLastKey, settingsShadowLastPixels = key, pixels
+	}
 	settingsShadowBuilds++
 	return pixels
 }
@@ -83,7 +82,7 @@ func settingsShadowBitmap(cardW, cardH, radius, dpi int32, dark bool) ([]uint8, 
 	farBlur := max32(1, settingsScale(24, dpi))
 	nearOff := settingsScale(2, dpi)
 	farOff := settingsScale(10, dpi)
-	pad := farBlur*3 + farOff + 2 // 3 轮 box blur 的支持半径为 3*farBlur
+	pad := shadowPadding(dpi) // 3 轮 box blur 的支持半径为 3*farBlur
 	sw, sh := cardW+pad*2, cardH+pad*2
 	mask := make([]uint8, int(sw*sh))
 	card := wapi.RECT{Left: pad, Top: pad, Right: pad + cardW, Bottom: pad + cardH}
@@ -99,7 +98,7 @@ func settingsShadowBitmap(cardW, cardH, radius, dpi int32, dark bool) ([]uint8, 
 	if dark {
 		peakNear, peakFar = 46, 102 // 18% / 40%
 	}
-	out := make([]uint8, int(sw*sh))
+	out := mask // 模糊结束后复用原始掩码。
 	for y := int32(0); y < sh; y++ {
 		ny, fy := y-nearOff, y-farOff
 		for x := int32(0); x < sw; x++ {
@@ -121,16 +120,18 @@ func boxBlur3Alpha(src []uint8, w, h int32, radius int) []uint8 {
 	if radius < 1 {
 		radius = 1
 	}
-	cur := append([]uint8(nil), src...)
+	cur := src
+	tmp := make([]uint8, len(src))
+	dst := make([]uint8, len(src))
 	for pass := 0; pass < 3; pass++ {
-		cur = boxBlurH(cur, w, h, radius)
-		cur = boxBlurV(cur, w, h, radius)
+		boxBlurH(cur, tmp, w, h, radius)
+		boxBlurV(tmp, dst, w, h, radius)
+		cur = dst
 	}
 	return cur
 }
 
-func boxBlurH(src []uint8, w, h int32, radius int) []uint8 {
-	dst := make([]uint8, len(src))
+func boxBlurH(src, dst []uint8, w, h int32, radius int) {
 	div := int32(radius*2 + 1)
 	for y := int32(0); y < h; y++ {
 		row := int(y * w)
@@ -150,11 +151,9 @@ func boxBlurH(src []uint8, w, h int32, radius int) []uint8 {
 			}
 		}
 	}
-	return dst
 }
 
-func boxBlurV(src []uint8, w, h int32, radius int) []uint8 {
-	dst := make([]uint8, len(src))
+func boxBlurV(src, dst []uint8, w, h int32, radius int) {
 	div := int32(radius*2 + 1)
 	for x := int32(0); x < w; x++ {
 		sum := int32(0)
@@ -173,5 +172,26 @@ func boxBlurV(src []uint8, w, h int32, radius int) []uint8 {
 			}
 		}
 	}
-	return dst
+}
+
+// shadowPalette 将阴影强度映射为遮罩与阴影合成后的预乘颜色。
+func shadowPalette(dark bool) [256]uint32 {
+	baseA := 56 // rgba(15,23,42,0.22)
+	color := themeSlate900
+	if dark {
+		baseA = 128 // rgba(0,0,0,0.50)
+		color = themeShadow
+	}
+	red, green, blue := int(color>>16&0xff), int(color>>8&0xff), int(color&0xff)
+
+	var colors [256]uint32
+	for sa := range colors {
+		alpha := sa + baseA*(255-sa)/255
+		colors[sa] = uint32(alpha)<<24 | uint32(red*alpha/255)<<16 | uint32(green*alpha/255)<<8 | uint32(blue*alpha/255)
+	}
+	return colors
+}
+
+func shadowPadding(dpi int32) int32 {
+	return max32(1, settingsScale(24, dpi))*3 + settingsScale(10, dpi) + 2
 }

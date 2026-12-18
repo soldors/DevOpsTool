@@ -396,17 +396,16 @@ func (d *nativeWindow) addAPIRequest() {
 	a.editField = "url"
 }
 
-func (d *nativeWindow) saveAPIRequest() {
+func (d *nativeWindow) saveAPIRequest() bool {
 	a := &d.app.api
 	if a.unavailable != "" {
-		return
+		return false
 	}
 	// 未归属集合/请求（草稿或新建未保存）：保存时默认归入当前集合，
 	// 若当前无集合则自动建立一个默认集合，避免「侧栏生成了请求项但保存按钮长期灰置」。
 	spec := a.activeRequestSpec()
 	if spec == nil {
-		d.saveAPIDraftAsRequest()
-		return
+		return d.saveAPIDraftAsRequest()
 	}
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
@@ -416,17 +415,17 @@ func (d *nativeWindow) saveAPIRequest() {
 	for _, h := range snap.headers {
 		if isProtectedAPIHeader(h) {
 			d.setToast("敏感请求头请使用受保护凭据配置")
-			return
+			return false
 		}
 	}
 	if u, err := url.Parse(req.URL); err == nil && u.User != nil {
 		d.setToast("地址不能包含用户名或密码")
-		return
+		return false
 	}
 	if d.live != nil && a.liveMode {
 		if err := d.live.api.store.SaveRequest(req); err != nil {
 			d.setToast(err.Error())
-			return
+			return false
 		}
 		d.setToast("请求已保存")
 	} else {
@@ -438,6 +437,7 @@ func (d *nativeWindow) saveAPIRequest() {
 	if a.draftsByID != nil {
 		delete(a.draftsByID, spec.id)
 	}
+	return true
 }
 
 func (d *nativeWindow) duplicateAPIRequest(collID, reqID string) {

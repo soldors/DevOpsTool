@@ -559,9 +559,36 @@ func DrawSoftShadow(pixels []uint32, w, h int32, card wapi.RECT, radius, dpi int
 	if w <= 0 || h <= 0 || len(pixels) < int(w)*int(h) || blockedRect(card) {
 		return
 	}
-	for i, shadow := range settingsShadowOverlay(card, w, h, radius, dpi, dark) {
-		if shadow != 0 {
-			pixels[i] = shadow
+	// 只缓存卡片及模糊边缘，外围的纯色遮罩直接写入目标 DIB。
+	pad := shadowPadding(dpi)
+	left, top := max(0, card.Left-pad), max(0, card.Top-pad)
+	right, bottom := min(w, card.Right+pad), min(h, card.Bottom+pad)
+	palette := shadowPalette(dark)
+	base := palette[0]
+	var tile []uint8
+	if right > left && bottom > top {
+		local := box(card.Left-left, card.Top-top, card.Right-card.Left, card.Bottom-card.Top)
+		tile = settingsShadowOverlay(local, right-left, bottom-top, radius, dpi, dark)
+	}
+	for y := int32(0); y < h; y++ {
+		row := pixels[y*w : (y+1)*w]
+		if tile == nil || y < top || y >= bottom {
+			for x := range row {
+				row[x] = base
+			}
+			continue
+		}
+		for x := range row[:left] {
+			row[x] = base
+		}
+		for x := right; x < w; x++ {
+			row[x] = base
+		}
+		start := (y - top) * (right - left)
+		for x, v := range tile[start : start+right-left] {
+			if v != 255 {
+				row[int(left)+x] = palette[v]
+			}
 		}
 	}
 }

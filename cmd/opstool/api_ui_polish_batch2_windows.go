@@ -157,11 +157,11 @@ func (d *nativeWindow) apiDraftTitle(tab apiRequestTab) string {
 
 // saveAPIDraftAsRequest 把当前草稿保存为归属集合中的一条真实请求，并切换为可继续编辑的活动请求。
 // 无集合时自动建立一个默认集合；保存成功后刷新基准快照并清除脏标记。
-func (d *nativeWindow) saveAPIDraftAsRequest() {
+func (d *nativeWindow) saveAPIDraftAsRequest() bool {
 	a := &d.app.api
 	if strings.TrimSpace(a.url) == "" && strings.TrimSpace(a.body) == "" {
 		d.setToast("没有可保存的内容")
-		return
+		return false
 	}
 	// 确保存在集合。
 	if len(a.collections) == 0 {
@@ -169,7 +169,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 		if d.live != nil && a.liveMode {
 			if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: id, Name: "默认集合"}); err != nil {
 				d.setToast(err.Error())
-				return
+				return false
 			}
 		}
 		a.collections = append(a.collections, apiCollection{id: id, name: "默认集合"})
@@ -196,7 +196,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 			// 写库失败：回滚内存，保持原状态，报告原因。
 			coll.reqs = coll.reqs[:len(coll.reqs)-1]
 			d.setToast("保存失败：" + err.Error())
-			return
+			return false
 		}
 	}
 	// 切换活动请求为该新请求（基准快照即为刚保存内容 → 脏标记清除）。
@@ -212,6 +212,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 	d.apiEnsureOpenTab(coll.id, req.id)
 	d.setToast("请求已保存")
 	d.invalidate()
+	return true
 }
 
 // apiMethodMenuColor 返回 HTTP 方法在方法下拉中的语义色（深浅主题均清晰）。

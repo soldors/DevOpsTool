@@ -50,6 +50,7 @@ func TestSettingsShadowBuffersAreNotHardCut(t *testing.T) {
 func TestSettingsShadowCacheReuse(t *testing.T) {
 	settingsShadowMu.Lock()
 	settingsShadowLastPixels = nil
+	settingsShadowPreviousPixels = nil
 	settingsShadowBuilds = 0
 	settingsShadowMu.Unlock()
 	card := wapi.RECT{Left: 40, Top: 40, Right: 460, Bottom: 360}
@@ -224,5 +225,33 @@ func TestSettingsSSHReconnectTogglePersists(t *testing.T) {
 	}
 	if got := loadSettingsFile(settingsPath()); got.SSHAutoReconnect {
 		t.Fatal("SSH reconnect toggle was not persisted")
+	}
+}
+
+func TestShadowTwoSizesAndClipping(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		for _, card := range []wapi.RECT{box(150, 160, 130, 90), box(-3, 2, 110, 80)} {
+			const w, h = 480, 390
+			pixels := make([]uint32, w*h)
+			for i := range pixels {
+				pixels[i] = 123
+			}
+			DrawSoftShadow(pixels, w, h, card, 10, 96, dark)
+			alpha, sw, sh, pad := settingsShadowBitmap(card.Right-card.Left, card.Bottom-card.Top, 10, 96, dark)
+			colors := shadowPalette(dark)
+			for i, got := range pixels {
+				x, y := int32(i%w), int32(i/w)
+				sx, sy := x-card.Left+pad, y-card.Top+pad
+				want := colors[0]
+				if insideRoundRect(card, x, y, 10) {
+					want = 123
+				} else if sx >= 0 && sx < sw && sy >= 0 && sy < sh {
+					want = colors[alpha[sy*sw+sx]]
+				}
+				if got != want {
+					t.Fatalf("shadow at %d,%d got %x want %x", x, y, got, want)
+				}
+			}
+		}
 	}
 }

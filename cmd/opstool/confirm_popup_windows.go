@@ -162,6 +162,8 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
 			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+			// 分层窗口持有已提交画面，普通弹窗无需保留源位图。
+			releasePopupBuffer(backdrop)
 		}
 		showWindowNative.Call(backdrop, 4)
 	}
@@ -300,9 +302,17 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 		}
 		aaStrokeRoundRect(dc, p, no, px(7), frame, 1)
 		p.textCenter(dc, no, p.bodyStrong, pal.Text2, "取消")
+		if cp.thirdLabel != "" {
+			third := box(px(20), no.Top, min(px(88), no.Left-px(28)), px(34))
+			cp.thirdRect = third
+			if cp.hover == 2 {
+				aaFillRoundRect(dc, p, third, px(7), pal.Surface2)
+			}
+			p.textCenter(dc, third, p.bodyStrong, pal.RedHard, cp.thirdLabel)
+		}
 	}
 	okColor := pal.Accent
-	if cp.kind == confirmDefaultCancel {
+	if cp.kind == confirmDefaultCancel && cp.thirdLabel == "" {
 		okColor = pal.RedHard
 	}
 	if cp.hover == 1 || cp.keyboardOK {
@@ -361,6 +371,8 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				hover = 3
 			} else if inside(d.confirm.okRect, x, y) {
 				hover = 1
+			} else if d.confirm.thirdLabel != "" && inside(d.confirm.thirdRect, x, y) {
+				hover = 2
 			} else if inside(d.confirm.noRect, x, y) {
 				hover = 0
 			}
@@ -396,6 +408,8 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				switch {
 				case inside(d.confirm.okRect, x, y):
 					d.confirmAccepted()
+				case d.confirm.thirdLabel != "" && inside(d.confirm.thirdRect, x, y):
+					d.confirmThirdAccepted()
 				case inside(d.confirm.noRect, x, y), inside(d.confirm.closeRect, x, y):
 					d.closeConfirm()
 				}
