@@ -638,6 +638,7 @@ type apiState struct {
 	respFindAnchor  wapi.RECT
 
 	// V41：请求标签、请求/响应分栏、侧栏页签与横向滚动。
+	activeHistory       *apiRequestSpec
 	openTabs            []apiRequestTab
 	activeTabIndex      int
 	apiTabScroll        int // 标签溢出时的首个可见标签索引
@@ -816,8 +817,9 @@ func newAPIState() apiState {
 
 // apiRequestTab 是一个打开中的请求标签（只保存稳定身份，不复制草稿）。
 type apiRequestTab struct {
-	collID string
-	reqID  string
+	history *apiRequestSpec // 独立历史标签的只读基线
+	collID  string
+	reqID   string
 }
 
 // activeRequestSpec 返回当前选中集合/请求的规格（无选中时返回 nil）。

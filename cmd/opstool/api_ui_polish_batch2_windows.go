@@ -202,7 +202,13 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 	// 切换活动请求为该新请求（基准快照即为刚保存内容 → 脏标记清除）。
 	a.activeColl = a.findCollectionIndex(coll.id)
 	a.activeReq = len(coll.reqs) - 1
-	a.moveOrphanFiles(req.id)
+	if base := a.activeHistory; base != nil {
+		a.moveDraftFiles(base.id, req.id)
+		a.openTabs[a.activeTabIndex] = apiRequestTab{collID: coll.id, reqID: req.id}
+		a.forgetHistoryDraft(base)
+	} else {
+		a.moveOrphanFiles(req.id)
+	}
 	d.apiEnsureOpenTab(coll.id, req.id)
 	d.setToast("请求已保存")
 	d.invalidate()

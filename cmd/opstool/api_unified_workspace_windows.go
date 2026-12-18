@@ -206,7 +206,7 @@ func (d *nativeWindow) paintAPIAddressBar(dc uintptr, row2 wapi.RECT) {
 	// cURL ▾ 轻量下拉（合并导入/复制，释放下排宽度）
 	api.curlAnchor = curlR
 	label := "联调"
-	if api.flow != (apiFlow{}) || len(api.fileDrafts[api.activeRequestID()]) > 0 {
+	if api.flow != (apiFlow{}) || len(api.fileDrafts[api.fileDraftKey()]) > 0 {
 		label = "联调 •"
 	}
 	if api.pending && api.transferStatus != "" {

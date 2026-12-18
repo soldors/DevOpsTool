@@ -113,7 +113,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 	}
 	env := b.storeEnvFor(snap.envID)
 	if len(snap.files) > 0 {
-		expected, ok := d.app.api.fileScopes[d.app.api.activeRequestID()]
+		expected, ok := d.app.api.fileScopes[d.app.api.fileDraftKey()]
 		actual, _, urlErr := apiFlowURL(snap, env)
 		if !ok || urlErr != nil || actual != expected {
 			d.rejectAPISend(sendID, "附件目标已改变，请清空后重新添加")

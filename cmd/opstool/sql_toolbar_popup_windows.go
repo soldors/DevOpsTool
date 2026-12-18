@@ -148,7 +148,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			{title: "关联 Bearer Token…", value: "token", sub: firstNonEmptyString(a.flow.Bearer, "使用上一步提取的变量")},
 			{title: "Cookie 与会话 ›", value: "api-cookies", sub: "管理当前环境和站点的会话"},
 			{separator: true},
-			{title: "上传文件 ›", value: "api-uploads", sub: "multipart · 已选 " + itoa(len(a.fileDrafts[a.activeRequestID()])) + " 个"},
+			{title: "上传文件 ›", value: "api-uploads", sub: "multipart · 已选 " + itoa(len(a.fileDrafts[a.fileDraftKey()])) + " 个"},
 			{title: "发送并下载…", value: "download", sub: "发送当前请求，保存完整响应"},
 			{separator: true},
 			{title: "导入集合…", value: "collection", sub: "Postman / OpenAPI · JSON"},

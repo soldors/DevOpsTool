@@ -15,6 +15,7 @@ package main
 
 // apiWorkingDraft 是一个请求的内存工作稿（含编辑位置）。
 type apiWorkingDraft struct {
+	historyDirty    bool
 	paused          []apiPausedParam
 	spec            apiRequestSpec
 	editField       string
@@ -27,6 +28,9 @@ type apiWorkingDraft struct {
 // stashWorkingDraft 把当前编辑保存到对应请求 ID 的工作稿（切换时调用）。
 func (a *apiState) stashWorkingDraft() {
 	spec := a.activeRequestSpec()
+	if a.activeHistory != nil {
+		spec = a.activeHistory
+	}
 	if spec == nil {
 		// 未挂靠：沿用 orphanDraft（新建请求时继承一次）。
 		if (a.method != "" && a.method != "GET") || a.url != "" || a.body != "" || len(a.headers) > 0 || a.credRef != "" {
@@ -45,7 +49,9 @@ func (a *apiState) stashWorkingDraft() {
 	if a.draftsByID == nil {
 		a.draftsByID = map[string]*apiWorkingDraft{}
 	}
-	a.draftsByID[spec.id] = &apiWorkingDraft{paused: append([]apiPausedParam(nil), a.pausedParams...),
+	a.draftsByID[spec.id] = &apiWorkingDraft{
+		historyDirty: a.activeHistory != nil && (!a.apiWorkingEqualSpec(*spec) || len(a.fileDrafts[spec.id]) > 0),
+		paused:       append([]apiPausedParam(nil), a.pausedParams...),
 		spec: apiRequestSpec{
 			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
 			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef,
@@ -86,6 +92,7 @@ func (a *apiState) loadWorkingDraft(id string) {
 
 // resetWorkingFields initializes an empty request view without consuming orphanDraft.
 func (a *apiState) resetWorkingFields() {
+	a.activeHistory = nil
 	delete(a.fileDrafts, "")
 	delete(a.fileScopes, "")
 	a.flow = apiFlow{}
@@ -105,6 +112,11 @@ func (a *apiState) purgeDrafts() {
 		return
 	}
 	live := map[string]bool{}
+	for _, tab := range a.openTabs {
+		if tab.history != nil {
+			live[tab.history.id] = true
+		}
+	}
 	for ci := range a.collections {
 		for ri := range a.collections[ci].reqs {
 			live[a.collections[ci].reqs[ri].id] = true

@@ -9,6 +9,7 @@ package main
 // 历史本身只含脱敏摘要，本文件不写入正文、头值或凭据。
 
 import (
+	"opstool/internal/core"
 	"strings"
 )
 
@@ -54,15 +55,10 @@ func (d *nativeWindow) openAPIHistoryDraft(index int) {
 		return
 	}
 	// 原请求已删除：建立独立未挂靠草稿，不落库、不影响任何已保存请求。
-	a.stashWorkingDraft()
-	a.activeColl, a.activeReq = -1, -1
-	a.method, a.url = e.method, e.url
-	a.body = ""
-	a.headers = nil
-	a.authStyle, a.credRef = "none", ""
-	a.resetWorkingFieldsKeepMethodURL(e.method, e.url)
-	a.viewID++
-	d.dropAPIResponse(a, true)
+	base := &apiRequestSpec{id: core.NewID("history"), name: "历史 · " + firstNonEmptyString(e.label, e.method), method: e.method, url: e.url, auth: "none"}
+	d.apiPruneTabs()
+	a.openTabs = append(a.openTabs, apiRequestTab{history: base})
+	d.activateCurrentAPITab(len(a.openTabs) - 1)
 	if !envOK {
 		d.setToast("已打开历史草稿：原请求与环境均已删除，仅回填方法与地址")
 	} else {
@@ -89,4 +85,20 @@ func (a *apiState) resetWorkingFieldsKeepMethodURL(method, url string) {
 		a.method = "GET"
 	}
 	a.url = url
+}
+
+func (a *apiState) fileDraftKey() string {
+	if a.activeHistory != nil {
+		return a.activeHistory.id
+	}
+	return a.activeRequestID()
+}
+
+func (a *apiState) forgetHistoryDraft(base *apiRequestSpec) {
+	delete(a.draftsByID, base.id)
+	delete(a.fileDrafts, base.id)
+	delete(a.fileScopes, base.id)
+	if a.activeHistory == base {
+		a.activeHistory = nil
+	}
 }

@@ -25,7 +25,7 @@ func (d *nativeWindow) currentAPISession() (*apiSession, *url.URL, error) {
 func (d *nativeWindow) apiSessionMenu(kind string) []toolPopupItem {
 	a := &d.app.api
 	if kind == "api-uploads" {
-		files := a.fileDrafts[a.activeRequestID()]
+		files := a.fileDrafts[a.fileDraftKey()]
 		items := []toolPopupItem{{title: "添加文件…", sub: "可重复添加，文本字段每行 key=value", value: "attach", disabled: len(files) >= 32},
 			{title: "清空附件", value: "clear-files", disabled: len(files) == 0}}
 		start := min(a.flowPage*6, max(0, (len(files)-1)/6)*6)
@@ -68,10 +68,10 @@ func (d *nativeWindow) apiFlowAction(op string) {
 	if a.pending || a.batch.active {
 		return
 	}
-	id := a.activeRequestID()
+	id := a.fileDraftKey()
 	prompt := func(title, hint, initial string, apply func(string) error) {
 		d.showModal(modalInput, title, hint, initial, "", false, "", "", "确定", func(value string, _ bool) {
-			if a.activeRequestID() != id || a.pending {
+			if a.fileDraftKey() != id || a.pending {
 				return
 			}
 			if err := apply(strings.TrimSpace(value)); err != nil {
@@ -316,12 +316,15 @@ func (d *nativeWindow) applyAPIImport(plan apicfg.ImportPlan) error {
 }
 
 func (a *apiState) moveOrphanFiles(id string) {
-	if files := a.fileDrafts[""]; len(files) > 0 {
+	a.moveDraftFiles("", id)
+}
+func (a *apiState) moveDraftFiles(from, id string) {
+	if files := a.fileDrafts[from]; len(files) > 0 {
 		a.fileDrafts[id] = files
 		if a.fileScopes != nil {
-			a.fileScopes[id] = a.fileScopes[""]
-			delete(a.fileScopes, "")
+			a.fileScopes[id] = a.fileScopes[from]
+			delete(a.fileScopes, from)
 		}
-		delete(a.fileDrafts, "")
+		delete(a.fileDrafts, from)
 	}
 }

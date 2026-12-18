@@ -154,12 +154,18 @@ func (d *nativeWindow) apiCloseTab(index int) {
 	if index < 0 || index >= len(a.openTabs) {
 		return
 	}
+	if a.openTabs[index].history != nil && a.apiTabDirty(a.openTabs[index]) && a.activeHistory != a.openTabs[index].history {
+		d.activateAPITab(index)
+	}
 	if index == a.activeTabIndex && a.apiTabDirty(a.openTabs[index]) {
 		tab := a.openTabs[index]
 		d.showConfirmThird("关闭标签", "「"+d.apiTabTitle(tab)+"」有未保存的修改，关闭前要保存吗？",
 			"保存并关闭", "不保存",
 			func() { // 保存并关闭
 				d.saveAPIRequest()
+				if tab.history != nil && a.activeHistory == tab.history {
+					return
+				}
 				d.apiCloseTabAt(index)
 			},
 			func() { d.apiCloseTabAt(index) }) // 不保存
@@ -173,6 +179,13 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 	a := &d.app.api
 	if index < 0 || index >= len(a.openTabs) {
 		return
+	}
+	closing := a.openTabs[index]
+	if closing.history != nil {
+		if closing.history == a.activeHistory {
+			a.resetWorkingFields()
+		}
+		a.forgetHistoryDraft(closing.history)
 	}
 	a.openTabs = append(a.openTabs[:index], a.openTabs[index+1:]...)
 	if len(a.openTabs) == 0 {
@@ -191,8 +204,7 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 	} else if a.activeTabIndex == index {
 		a.activeTabIndex = min(index, len(a.openTabs)-1)
 	}
-	tab := a.openTabs[a.activeTabIndex]
-	d.selectAPIRequest(tab.collID, tab.reqID)
+	d.activateAPITab(a.activeTabIndex)
 }
 
 func (d *nativeWindow) apiActiveTab() (apiRequestTab, bool) {
@@ -205,6 +217,15 @@ func (d *nativeWindow) apiActiveTab() (apiRequestTab, bool) {
 
 // apiTabDirty 判断打开标签是否有未保存编辑；只比较稳定字段。
 func (a *apiState) apiTabDirty(tab apiRequestTab) bool {
+	if base := tab.history; base != nil {
+		if base == a.activeHistory {
+			return !a.apiWorkingEqualSpec(*base) || len(a.fileDrafts[base.id]) > 0
+		}
+		if draft := a.draftsByID[base.id]; draft != nil {
+			return draft.historyDirty
+		}
+		return false
+	}
 	if tab.isDraft() {
 		return false // 草稿标签没有已保存基线，不显示脏点
 	}
@@ -243,6 +264,9 @@ func headersDiffer(a, b []apiHeader) bool {
 }
 
 func (d *nativeWindow) apiTabTitle(tab apiRequestTab) string {
+	if tab.history != nil {
+		return tab.history.name
+	}
 	if tab.isDraft() {
 		// 草稿标签使用「请求 N」命名（默认第一个为「请求 1」，与 + 新建请求 的 请求 2/3 连贯）。
 		idx := 0
@@ -394,6 +418,10 @@ func (d *nativeWindow) setAPIMethod(m string) {
 // activateAPITab 切换请求标签；不复制草稿，按稳定 ID 重新载入。
 func (d *nativeWindow) activateAPITab(index int) {
 	d.apiPruneTabs()
+	d.activateCurrentAPITab(index)
+}
+
+func (d *nativeWindow) activateCurrentAPITab(index int) {
 	a := &d.app.api
 	if index < 0 || index >= len(a.openTabs) {
 		return
@@ -401,10 +429,21 @@ func (d *nativeWindow) activateAPITab(index int) {
 	a.activeTabIndex = index
 	tab := a.openTabs[index]
 	if tab.isDraft() {
+		if tab.history != nil && tab.history == a.activeHistory {
+			d.invalidate()
+			return
+		}
+		a.stashWorkingDraft()
+		a.sidebarCollID = ""
 		a.activeColl, a.activeReq = -1, -1
 		a.viewID++
 		a.resetWorkingFields()
 		a.method = "GET"
+		if base := tab.history; base != nil {
+			a.activeHistory = base
+			a.method, a.url = base.method, base.url
+			a.loadWorkingDraft(base.id)
+		}
 		d.dropAPIResponse(a, true)
 		d.invalidate()
 		return

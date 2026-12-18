@@ -89,3 +89,40 @@ func TestAPIHistoryDraftTwoTabsIsolated(t *testing.T) {
 		t.Fatalf("orphan draft must reset headers/auth: %+v %s", d.app.api.headers, d.app.api.authStyle)
 	}
 }
+
+func TestAPIHistoryIndependentTabs(t *testing.T) {
+	d := apiHistoryWindow(t)
+	a := &d.app.api
+	a.openTabs = nil
+	a.activeTabIndex = -1
+	d.openAPIHistoryDraft(0)
+	if len(a.openTabs) != 1 || a.apiTabDirty(a.openTabs[0]) {
+		t.Fatal("missing or dirty history tab")
+	}
+	a.body = "edited"
+	d.dispatch(act("api-request-tab-new", "", 0))
+	if len(a.openTabs) != 2 || a.url != "" || a.body != "" {
+		t.Fatal("history leaked into new request")
+	}
+	a.url = "https://example.test/new"
+	d.dispatch(act("api-request-tab", "", 0))
+	if a.body != "edited" || a.url != "http://127.0.0.1/gone" {
+		t.Fatal("lost history edit")
+	}
+	d.openAPIHistoryDraft(0)
+	if len(a.openTabs) != 3 || a.body != "" {
+		t.Fatal("shared history draft")
+	}
+	d.dispatch(act("api-request-tab-close", "", 2))
+	if len(a.openTabs) != 2 || a.url != "https://example.test/new" {
+		t.Fatal("lost new request")
+	}
+	d.apiCloseTabAt(1)
+	if a.body != "edited" {
+		t.Fatal("failed to restore history")
+	}
+	d.saveAPIRequest()
+	if len(a.openTabs) != 1 || a.activeHistory != nil || a.activeRequestID() == "" {
+		t.Fatal("save should convert history tab in place")
+	}
+}

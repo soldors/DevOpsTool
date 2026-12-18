@@ -228,7 +228,9 @@ func (d *nativeWindow) finishAPIRequestDeletion(removed map[string]bool, editorR
 	if editorRemoved && len(kept) > 0 {
 		a.activeTabIndex = max(0, a.activeTabIndex)
 		tab := kept[a.activeTabIndex]
-		if !tab.isDraft() {
+		if tab.history != nil {
+			d.activateAPITab(a.activeTabIndex)
+		} else if !tab.isDraft() {
 			d.selectAPIRequest(tab.collID, tab.reqID)
 		}
 	}

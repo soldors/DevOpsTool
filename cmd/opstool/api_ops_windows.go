@@ -50,7 +50,7 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 		timeoutSec = spec.timeoutSec
 	}
 	return apiSendSnapshot{
-		files: append([]apiFile(nil), a.fileDrafts[a.activeRequestID()]...), download: a.downloadNext, sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
+		files: append([]apiFile(nil), a.fileDrafts[a.fileDraftKey()]...), download: a.downloadNext, sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
 		envID: envID, auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
 	}
 }
@@ -257,6 +257,7 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 					return
 				}
 				a.stashWorkingDraft()
+				a.activeHistory = nil
 				a.activeColl = ci
 				a.activeReq = ri
 				spec := a.collections[ci].reqs[ri]
