@@ -7,10 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/sqlident"
 	"opstool/internal/sqlstore"
@@ -345,20 +343,11 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 
 func sendSnippetSaveShortcut(t *testing.T, edit uintptr) {
 	t.Helper()
-	// 键盘状态是线程局部：锁定 OS 线程，避免调度迁移丢失 Ctrl 状态（并发负载下偶发）。
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	user32 := windows.NewLazySystemDLL("user32.dll")
-	getKeys, setKeys := user32.NewProc("GetKeyboardState"), user32.NewProc("SetKeyboardState")
-	var original [256]byte
-	if ok, _, err := getKeys.Call(uintptr(unsafe.Pointer(&original[0]))); ok == 0 {
-		t.Fatal(err)
-	}
-	keys := original
-	keys[vkControlKey] |= 0x80
-	if ok, _, err := setKeys.Call(uintptr(unsafe.Pointer(&keys[0]))); ok == 0 {
-		t.Fatal(err)
-	}
-	defer setKeys.Call(uintptr(unsafe.Pointer(&original[0])))
+	// ctrlDown 使用异步键态，SetKeyboardState 无法可靠模拟。仅注入修饰键，
+	// 仍通过实际 EDIT 子类处理 Enter、保存和校验。
+	old := ctrlDownOverride
+	pressed := true
+	ctrlDownOverride = &pressed
+	defer func() { ctrlDownOverride = old }()
 	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkReturn, 1)
 }
