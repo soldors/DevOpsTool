@@ -315,7 +315,7 @@ func apiCursorID(kind string) uintptr {
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
 		"api-resp-mode", "api-resp-overflow", "api-resptab", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",
 		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap",
-		"api-curl-copy", "api-timeout", "api-history-pick",
+		"api-curl-copy", "api-ssh-route", "api-timeout", "api-history-pick",
 		"api-resp-find-open", "api-resp-find-close", "api-resp-find-next", "api-resp-find-prev",
 		"api-resp-find-case":
 		return 32649 // IDC_HAND

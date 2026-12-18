@@ -44,36 +44,38 @@ const (
 const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
-	localHint     string
-	hwnd          uintptr
-	backdrop      uintptr
-	edit          uintptr
-	snippetEdit   uintptr
-	snippetRect   wapi.RECT
-	editRect      wapi.RECT
-	editFocused   bool
-	width, height int32
-	closeRect     wapi.RECT
-	pressed       int
-	validateIdent bool
-	open          bool
-	kind          modalKind
-	title         string
-	subtitle      string
-	checkLabel    string
-	checked       bool
-	preview       string
-	dangerHint    string
-	okLabel       string
-	okRect        wapi.RECT
-	noRect        wapi.RECT
-	checkRect     wapi.RECT
-	hover         int
-	altLabel      string
-	altRect       wapi.RECT
-	onAlt         func(value string)
-	require       string
-	onOK          func(value string, checked bool)
+	challengeCancel func()
+	challengeStop   func() bool
+	localHint       string
+	hwnd            uintptr
+	backdrop        uintptr
+	edit            uintptr
+	snippetEdit     uintptr
+	snippetRect     wapi.RECT
+	editRect        wapi.RECT
+	editFocused     bool
+	width, height   int32
+	closeRect       wapi.RECT
+	pressed         int
+	validateIdent   bool
+	open            bool
+	kind            modalKind
+	title           string
+	subtitle        string
+	checkLabel      string
+	checked         bool
+	preview         string
+	dangerHint      string
+	okLabel         string
+	okRect          wapi.RECT
+	noRect          wapi.RECT
+	checkRect       wapi.RECT
+	hover           int
+	altLabel        string
+	altRect         wapi.RECT
+	onAlt           func(value string)
+	require         string
+	onOK            func(value string, checked bool)
 	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
 	validateOK               func(value string) string
 	inlineErr                string
@@ -500,6 +502,15 @@ func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080
 func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 
 func (d *nativeWindow) closeModal() {
+	if d.modal.challengeStop != nil {
+		d.modal.challengeStop()
+		d.modal.challengeStop = nil
+	}
+	if d.modal.challengeCancel != nil {
+		cancel := d.modal.challengeCancel
+		d.modal.challengeCancel = nil
+		cancel()
+	}
 	if d.modal.hwnd != 0 {
 		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
 		if d.app != nil {
@@ -1464,6 +1475,7 @@ func (d *nativeWindow) modalAccept() {
 			return
 		}
 	}
+	d.modal.challengeCancel = nil
 	d.closeModal()
 	if m.onOK != nil {
 		m.onOK(value, m.checked)

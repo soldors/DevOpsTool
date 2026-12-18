@@ -106,14 +106,12 @@ func portOrDefault(port int) int {
 // Ping 实现 core.Dialer（连接测试）：完整握手 + 密码认证。
 func (c *Client) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
 	started := time.Now()
-	// 1. 主机信任检查。
-	info, state, err := c.InspectHostKey(ctx, t.Host, t.Port)
-	if err != nil {
-		return core.ServerInfo{}, err
+	// 仅直连保留原有的预检和错误类型。代理连接必须由拨号链逐跳校验。
+	if len(dialOptionsFromContext(ctx).JumpHosts) == 0 {
+		if _, _, err := c.InspectHostKey(ctx, t.Host, t.Port); err != nil {
+			return core.ServerInfo{}, err
+		}
 	}
-	_ = info
-	_ = state
-	// 2. 认证连接。
 	conn, version, err := c.dialWithAuth(ctx, t, s)
 	if err != nil {
 		return core.ServerInfo{}, err

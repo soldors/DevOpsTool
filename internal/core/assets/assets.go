@@ -31,6 +31,7 @@ type Record struct {
 	Host              string             `json:"host"`
 	Port              int                `json:"port"`
 	Database          string             `json:"database"`
+	SSHTunnelHostID   string             `json:"sshTunnelHostId,omitempty"`
 	TLSMode           string             `json:"tlsMode,omitempty"`
 	OracleConnectMode string             `json:"oracle_connect_mode,omitempty"`
 	OracleRole        string             `json:"oracle_role,omitempty"`
@@ -43,14 +44,14 @@ type Record struct {
 // Target 把资产转成执行用的目标快照。
 func (r Record) Target() core.Target {
 	return core.Target{
-		AssetID:           r.ID,
-		AssetName:         r.Name,
-		Environment:       r.Environment,
-		Driver:            r.Driver,
-		Host:              r.Host,
-		Port:              r.Port,
-		Database:          r.Database,
-		TLSMode:           r.TLSMode,
+		AssetID:     r.ID,
+		AssetName:   r.Name,
+		Environment: r.Environment,
+		Driver:      r.Driver,
+		Host:        r.Host,
+		Port:        r.Port,
+		Database:    r.Database,
+		TLSMode:     r.TLSMode, SSHTunnelHostID: r.SSHTunnelHostID,
 		CredentialRef:     r.CredentialRef,
 		ReadOnly:          r.ReadOnly,
 		OracleConnectMode: r.OracleConnectMode,

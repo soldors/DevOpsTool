@@ -45,6 +45,9 @@ func tunnelListenLabel(st ssh.TunnelState) string {
 	if st.ListenAddr != "" {
 		return st.ListenAddr
 	}
+	if st.Spec.Mode == ssh.TunnelRemote {
+		return st.Spec.RemoteHost + ":" + strconv.Itoa(st.Spec.RemotePort)
+	}
 	bind := strings.TrimSpace(st.Spec.BindAddr)
 	if bind == "" {
 		bind = "127.0.0.1"
@@ -147,7 +150,10 @@ func (d *nativeWindow) handleSSHTunnelMenuChoice(kind string) {
 				}
 			}
 			d.showConfirmWith("删除隧道", "确认删除隧道「"+name+"」？运行中的隧道会先停止。", "删除", func() {
-				_ = d.sshLive.tunnels.Remove(id)
+				if err := d.sshLive.tunnels.Remove(id); err != nil {
+					d.setToast("删除隧道失败：" + sshErrText(err))
+					return
+				}
 				d.setToast("已删除隧道：" + name)
 				d.invalidate()
 			})
@@ -158,17 +164,28 @@ func (d *nativeWindow) handleSSHTunnelMenuChoice(kind string) {
 			if st.Spec.ID != id {
 				continue
 			}
-			if st.Status == ssh.TunnelRunning || st.Status == ssh.TunnelStarting {
-				if err := d.sshLive.tunnels.Stop(id); err != nil {
-					d.setToast("停止隧道失败：" + sshErrText(err))
+			stop := st.Status == ssh.TunnelRunning || st.Status == ssh.TunnelStarting
+			b := d.sshLive
+			b.wg.Add(1)
+			go func() {
+				defer b.wg.Done()
+				var err error
+				if stop {
+					err = b.tunnels.Stop(id)
 				} else {
-					d.setToast("已停止隧道：" + st.Spec.Name)
+					err = b.tunnels.Start(b.ctx, id)
 				}
-			} else if err := d.sshLive.tunnels.Start(d.sshLive.ctx, id); err != nil {
-				d.setToast("启动隧道失败：" + sshErrText(err))
-			} else {
-				d.setToast("已启动隧道：" + st.Spec.Name)
-			}
+				d.postToUI(func() {
+					if err != nil {
+						d.setToast("隧道操作失败：" + sshErrText(err))
+					} else if stop {
+						d.setToast("已停止隧道：" + st.Spec.Name)
+					} else {
+						d.setToast("已启动隧道：" + st.Spec.Name)
+					}
+					d.invalidate()
+				})
+			}()
 			d.invalidate()
 			return
 		}
@@ -212,56 +229,21 @@ func (d *nativeWindow) promptSSHTunnel(editID string, _ *ssh.TunnelSpec) {
 			}
 		}
 	}
-	hint := "格式：名称|模式(local/remote/dynamic)|主机ID|绑定地址|本地端口|远端主机|远端端口|自动启动(0/1)"
-	value := ""
-	if editID != "" {
-		value = current.Name + "|" + string(current.Mode) + "|" + current.HostID + "|" + current.BindAddr + "|" +
-			strconv.Itoa(current.LocalPort) + "|" + current.RemoteHost + "|" + strconv.Itoa(current.RemotePort) + "|" + boolDigit(current.AutoStart)
-	}
-	d.showModal(modalInput, firstNonEmptyString(map[bool]string{true: "编辑隧道", false: "新建隧道"}[editID != ""]), hint, value, "", false,
-		"支持 -L 本地转发、-R 远程转发、-D SOCKS5；绑定 0.0.0.0 会暴露到非本机地址，请谨慎。", "", "保存", func(text string, _ bool) {
-			parts := strings.Split(text, "|")
-			if len(parts) < 7 {
-				d.setToast("隧道格式无效，请填写至少 7 段")
-				return
-			}
-			mode := ssh.TunnelMode(strings.TrimSpace(parts[1]))
-			localPort, err1 := strconv.Atoi(strings.TrimSpace(parts[4]))
-			remotePort, err2 := strconv.Atoi(strings.TrimSpace(parts[6]))
-			if err1 != nil || err2 != nil {
-				d.setToast("端口必须是整数")
-				return
-			}
-			spec := ssh.TunnelSpec{
-				ID: firstNonEmptyString(editID, core.NewID("tunnel")), Name: strings.TrimSpace(parts[0]),
-				Mode: mode, HostID: strings.TrimSpace(parts[2]), BindAddr: strings.TrimSpace(parts[3]),
-				LocalPort: localPort, RemoteHost: strings.TrimSpace(parts[5]), RemotePort: remotePort,
-				AutoStart: len(parts) > 7 && strings.TrimSpace(parts[7]) == "1",
-			}
-			if spec.BindAddr == "" {
-				spec.BindAddr = "127.0.0.1"
-			}
-			if spec.Mode == ssh.TunnelRemote {
-				spec.LocalHost = "127.0.0.1"
-			}
-			if editID != "" {
-				_ = d.sshLive.tunnels.Stop(editID)
-				if err := d.sshLive.tunnels.Update(spec); err != nil {
-					d.setToast("更新隧道失败：" + sshErrText(err))
-					return
-				}
-			} else if err := d.sshLive.tunnels.Add(spec); err != nil {
-				d.setToast("新建隧道失败：" + sshErrText(err))
-				return
-			}
-			d.setToast("隧道已保存：" + spec.Name)
+	d.editTunnelForm(current, func(spec ssh.TunnelSpec) error {
+		if d.sshHostByID(spec.HostID) == nil {
+			return coreInvalidJump("请选择有效的 SSH 主机")
+		}
+		var err error
+		if editID == "" {
+			spec.ID = core.NewID("tunnel")
+			err = d.sshLive.tunnels.Add(spec)
+		} else {
+			spec.ID = editID
+			err = d.sshLive.tunnels.Update(spec)
+		}
+		if err == nil {
 			d.invalidate()
-		})
-}
-
-func boolDigit(v bool) string {
-	if v {
-		return "1"
-	}
-	return "0"
+		}
+		return err
+	})
 }

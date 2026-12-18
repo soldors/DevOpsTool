@@ -30,6 +30,7 @@ type apiSendSnapshot struct {
 	envID      string
 	auth       string
 	credRef    string
+	sshRoute   string
 	timeoutSec int
 	bodyType   apiBodyKind
 }
@@ -47,14 +48,14 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 	}
 	return apiSendSnapshot{
 		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
-		envID: envID, auth: a.authStyle, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
+		envID: envID, auth: a.authStyle, sshRoute: a.sshRoute, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
 	}
 }
 
 func (s apiSendSnapshot) request() apicfg.Request {
 	ct, body := prepareAPIBody(s.bodyType, s.body, s.headers)
 	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: body,
-		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), TimeoutSec: s.timeoutSec}
+		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), SSHHostID: s.sshRoute, TimeoutSec: s.timeoutSec}
 	for _, h := range s.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
 	}
@@ -256,6 +257,7 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 				a.body = spec.body
 				a.headers = append([]apiHeader(nil), spec.headers...)
 				a.authStyle, a.credRef = spec.auth, spec.credRef
+				a.sshRoute = spec.sshRoute
 				a.requestRowFirst = [2]int{}
 				a.loadWorkingDraft(reqID)
 				a.respTab = 0
@@ -331,6 +333,7 @@ func (d *nativeWindow) addAPIRequest() {
 		req.method, req.url, req.body = a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body
 		req.bodyType = a.orphanDraft.bodyType
 		req.headers = append([]apiHeader(nil), a.orphanDraft.headers...)
+		req.sshRoute = a.orphanDraft.sshRoute
 		req.auth, req.credRef = a.orphanDraft.auth, a.orphanDraft.credRef
 		a.orphanDraft = nil
 	}
@@ -356,7 +359,7 @@ func (d *nativeWindow) saveAPIRequest() {
 	}
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
-		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, timeoutSec: snap.timeoutSec,
+		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
 		bodyType: snap.bodyType, asserts: append([]apiAssert(nil), spec.asserts...)}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {

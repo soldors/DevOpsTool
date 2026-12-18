@@ -716,7 +716,7 @@ func (b *sshLive) withSFTP(ctx context.Context, host *sshHost, fn func(context.C
 	}
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	secrets, err := b.creds.Resolve(ctx, core.CredentialRef(host.credRef))
+	ctx, secrets, err := b.transferAuth(ctx, *host)
 	if err != nil {
 		return err
 	}
@@ -781,11 +781,11 @@ func (b *sshLive) sftpReadSmall(ctx context.Context, host *sshHost, remote strin
 
 // sftpWriteSmall 写回远端小文件并返回写后 stat；冲突返回 ssh.ErrSFTPConflict。
 func (b *sshLive) sftpWriteSmall(ctx context.Context, host *sshHost, remote string, data []byte,
-	origMode os.FileMode, expectedMod time.Time, force bool) (time.Time, os.FileMode, error) {
+	origMode os.FileMode, expectedMod time.Time, force bool, baseline [32]byte) (time.Time, os.FileMode, error) {
 	var newMod time.Time
 	var newMode os.FileMode
 	err := b.withSFTP(ctx, host, func(ctx context.Context, sc *ssh.SFTPClient) error {
-		if werr := sc.WriteSmallFile(ctx, remote, data, origMode, expectedMod, force); werr != nil {
+		if werr := sc.WriteSmallFile(ctx, remote, data, origMode, expectedMod, force, baseline); werr != nil {
 			return werr
 		}
 		if mod, mode, serr := sc.StatFile(ctx, remote); serr == nil {

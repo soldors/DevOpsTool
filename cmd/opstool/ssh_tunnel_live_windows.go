@@ -4,7 +4,7 @@ package main
 
 import (
 	"context"
-	"strconv"
+
 	"strings"
 
 	"opstool/internal/adapters/ssh"
@@ -14,7 +14,7 @@ import (
 func (b *sshLive) dialTunnelHost(ctx context.Context, hostID string) (*ssh.Conn, error) {
 	var host sshHost
 	found := false
-	for _, h := range b.d.app.ssh.hosts {
+	for _, h := range b.hostList() {
 		if h.id == hostID {
 			host, found = h, true
 			break
@@ -38,5 +38,3 @@ func (b *sshLive) dialTunnelHost(ctx context.Context, hostID string) (*ssh.Conn,
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
 	return b.client.Dial(ssh.WithDialOptions(ctx, opts), target, secrets)
 }
-
-var _ = strconv.Itoa

@@ -363,7 +363,8 @@ func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*h
 		base = http.DefaultTransport.(*http.Transport)
 	}
 	transport := base.Clone()
-	transport.Proxy = nil // 经 SSH 代理时不再叠加环境 HTTP 代理
+	transport.DisableKeepAlives = true // Close the per-request SSH lease after the response.
+	transport.Proxy = nil              // 经 SSH 代理时不再叠加环境 HTTP 代理
 	transport.DialContext = dial
 	return &http.Client{Transport: transport, CheckRedirect: s.client.CheckRedirect}, nil
 }

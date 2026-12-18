@@ -8,12 +8,14 @@ package ssh
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"os"
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"opstool/internal/core"
 )
@@ -196,11 +198,11 @@ func (sc *SFTPClient) ReadSmallFile(ctx context.Context, p string, maxBytes int6
 	if maxBytes <= 0 {
 		maxBytes = SFTPMaxSmallFileBytes
 	}
-	info, err := sc.client.Stat(p)
+	info, err := sc.client.Lstat(p)
 	if err != nil {
 		return nil, time.Time{}, 0, classifySFTP("sftp.read", err, nil)
 	}
-	if info.IsDir() {
+	if !info.Mode().IsRegular() {
 		return nil, time.Time{}, 0, core.NewError(core.ErrInvalid, "sftp.read", "不能在线编辑目录", nil)
 	}
 	if info.Size() > maxBytes {
@@ -220,10 +222,10 @@ func (sc *SFTPClient) ReadSmallFile(ctx context.Context, p string, maxBytes int6
 		return nil, info.ModTime(), info.Mode(), core.NewError(core.ErrInvalid, "sftp.read",
 			"远端文件超过文本编辑大小上限", ErrSFTPTooLarge)
 	}
-	probe := data
-	if len(probe) > sftpBinaryProbeBytes {
-		probe = probe[:sftpBinaryProbeBytes]
+	if !utf8.Valid(data) {
+		return nil, info.ModTime(), info.Mode(), core.NewError(core.ErrInvalid, "sftp.read", "仅支持 UTF-8 文本", ErrSFTPBinary)
 	}
+	probe := data
 	for _, b := range probe {
 		if b == 0 {
 			return nil, info.ModTime(), info.Mode(), core.NewError(core.ErrInvalid, "sftp.read",
@@ -237,7 +239,10 @@ func (sc *SFTPClient) ReadSmallFile(ctx context.Context, p string, maxBytes int6
 // WriteSmallFile 写回远端小文件；优先临时文件 + 原子替换并恢复权限。
 // expectedModTime 非零且与当前远端不一致且 !force 时返回 ErrSFTPConflict。
 func (sc *SFTPClient) WriteSmallFile(ctx context.Context, p string, data []byte, origMode os.FileMode,
-	expectedModTime time.Time, force bool) error {
+	expectedModTime time.Time, force bool, baseline ...[32]byte) error {
+	if len(data) > SFTPMaxSmallFileBytes {
+		return ErrSFTPTooLarge
+	}
 	if err := ctx.Err(); err != nil {
 		return core.NewError(core.ErrCanceled, "sftp.write", "操作已取消", err)
 	}
@@ -246,9 +251,12 @@ func (sc *SFTPClient) WriteSmallFile(ctx context.Context, p string, data []byte,
 		sc.auditOp("write", p, err)
 		return err
 	}
-	info, err := sc.client.Stat(p)
+	info, err := sc.client.Lstat(p)
 	if err != nil {
 		return classifySFTP("sftp.write", err, nil)
+	}
+	if !info.Mode().IsRegular() {
+		return core.NewError(core.ErrInvalid, "sftp.write", "仅允许编辑普通文件", nil)
 	}
 	if !force && !expectedModTime.IsZero() && !info.ModTime().Equal(expectedModTime) {
 		err := core.NewError(core.ErrState, "sftp.write",
@@ -258,7 +266,7 @@ func (sc *SFTPClient) WriteSmallFile(ctx context.Context, p string, data []byte,
 	}
 	dir := path.Dir(p)
 	tmp := path.Join(dir, ".opstool-edit-"+strings.TrimPrefix(core.NewID("tmp"), "tmp-")+".tmp")
-	f, err := sc.client.Create(tmp)
+	f, err := sc.client.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 	if err != nil {
 		return classifySFTP("sftp.write", err, nil)
 	}
@@ -283,20 +291,26 @@ func (sc *SFTPClient) WriteSmallFile(ctx context.Context, p string, data []byte,
 			return classifySFTP("sftp.write", err, nil)
 		}
 	}
-	if err := sc.client.PosixRename(tmp, p); err != nil {
-		// 部分服务器不支持 posix-rename：退化为删除后重命名。
-		if rerr := sc.client.Remove(p); rerr == nil {
-			err = sc.client.Rename(tmp, p)
-		}
-		if err != nil {
+	if !force && len(baseline) > 0 {
+		current, mtime, _, e := sc.ReadSmallFile(ctx, p, SFTPMaxSmallFileBytes)
+		if e != nil {
 			cleanup()
-			err = classifySFTP("sftp.write", err, nil)
-			sc.auditOp("write", p, err)
-			return err
+			return e
+		}
+		if sha256.Sum256(current) != baseline[0] || (!expectedModTime.IsZero() && !mtime.Equal(expectedModTime)) {
+			cleanup()
+			return ErrSFTPConflict
 		}
 	}
-	if mode != 0 {
-		_ = sc.client.Chmod(p, mode.Perm())
+	if ctx.Err() != nil {
+		cleanup()
+		return ctx.Err()
+	}
+	if err := sc.client.PosixRename(tmp, p); err != nil {
+		cleanup()
+		wrapped := core.NewError(core.ErrStorage, "sftp.write", "原子替换失败，未删除原文件", err)
+		sc.auditOp("write", p, wrapped)
+		return wrapped
 	}
 	sc.auditOp("write", p, nil)
 	return nil

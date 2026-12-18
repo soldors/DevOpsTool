@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"opstool/internal/adapters/ssh"
 	"strings"
 	"time"
 
@@ -37,7 +38,7 @@ func (a *sshState) sshFilteredHosts() []int {
 	return out
 }
 
-// probeSSHHost 测试连接：服务可达（InspectHostKey）→ 认证（Ping）。
+// probeSSHHost 测试连接：复用跳板链和认证配置。
 // st.hostID 指向要测的主机。结果写入 probeText 并刷新。
 func (d *nativeWindow) probeSSHHost(hostID string) {
 	a := &d.app.ssh
@@ -63,31 +64,23 @@ func (d *nativeWindow) probeSSHHost(hostID string) {
 	if p := atoiPos(host.port); p > 0 {
 		port = p
 	}
-	client := d.sshLive.client
-	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 8*time.Second)
+	b := d.sshLive
+	provider := d.authProv
+	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 90*time.Second)
 	go func() {
 		defer cancel()
-		// 1) 服务可达（零凭据）
-		_, state, ierr := client.InspectHostKey(ctx, host.host, port)
-		reachable := ierr == nil || core.IsKind(ierr, core.ErrHostKey)
-		if !reachable {
-			d.postToUI(func() {
-				a.probing = false
-				a.probeText = "服务不可达：" + probeErrSummary(ierr)
-				d.setToast(a.probeText)
-				d.invalidate()
-			})
-			return
-		}
-		// 2) 认证（需凭据）
-		secrets := core.Secrets{}
-		if d.authProv != nil && host.credRef != "" {
-			if s, err := d.authProv.Resolve(ctx, core.CredentialRef(host.credRef)); err == nil {
-				secrets = s
+		opts, perr := b.hostDialOptions(ctx, host)
+		var secrets core.Secrets
+		if perr == nil {
+			if host.authKind != sshAuthAgent && provider != nil {
+				secrets, perr = provider.Resolve(ctx, core.CredentialRef(host.credRef))
+			} else {
+				secrets, perr = b.hostSecrets(ctx, host)
 			}
 		}
-		target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-		_, perr := client.Ping(ctx, target, secrets)
+		if perr == nil {
+			_, perr = b.client.Ping(ssh.WithDialOptions(ctx, opts), core.Target{Host: host.host, Port: port, ConnectUser: host.user}, secrets)
+		}
 		d.postToUI(func() {
 			a.probing = false
 			switch {
@@ -95,10 +88,12 @@ func (d *nativeWindow) probeSSHHost(hostID string) {
 				a.probeText = host.name + "：服务可达，认证成功"
 			case core.IsKind(perr, core.ErrHostKey):
 				a.probeText = host.name + "：服务可达，需确认主机指纹"
+			case core.IsKind(perr, core.ErrAuth):
+				a.probeText = host.name + "：认证失败（" + probeErrSummary(perr) + "）"
 			default:
-				a.probeText = host.name + "：服务可达，但认证失败（" + probeErrSummary(perr) + "）"
+				a.probeText = host.name + "：连接测试失败（" + probeErrSummary(perr) + "）"
 			}
-			_ = state
+
 			d.setToast(a.probeText)
 			d.invalidate()
 		})

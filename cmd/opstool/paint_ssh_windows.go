@@ -524,6 +524,9 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(followR, act("sftp-follow", "", 0), label)
 	// 顶部工具栏：显示隐藏文件（.）切换 + 上传。
 	hiddenLabel := "显示隐藏文件"
+	if r.Right-r.Left < px(290) {
+		hiddenLabel = "隐藏项"
+	}
 	hiddenW := textWidth(dc, p.status, hiddenLabel) + px(14)
 	hiddenR := box(r.Right-px(14)-hiddenW, r.Top+px(8), hiddenW, px(22))
 	if sess.sftpShowHidden {

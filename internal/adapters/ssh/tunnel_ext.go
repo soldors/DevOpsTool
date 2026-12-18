@@ -5,6 +5,7 @@ package ssh
 
 import (
 	"context"
+	"net"
 
 	"opstool/internal/core"
 )
@@ -31,23 +32,8 @@ func (m *TunnelManager) Update(spec TunnelSpec) error {
 		m.mu.Unlock()
 		return core.NewError(core.ErrNotFound, "tunnel.update", "隧道不存在", nil)
 	}
-	running := rt.status == TunnelRunning || rt.status == TunnelStarting
+	m.tunnels[spec.ID] = &tunnelRuntime{spec: spec, status: TunnelStopped, conns: map[net.Conn]struct{}{}}
 	m.mu.Unlock()
-	if running {
-		if err := m.Stop(spec.ID); err != nil {
-			return err
-		}
-	}
-	m.mu.Lock()
-	rt = m.tunnels[spec.ID]
-	if rt == nil {
-		m.mu.Unlock()
-		return core.NewError(core.ErrNotFound, "tunnel.update", "隧道不存在", nil)
-	}
-	rt.spec = spec
-	rt.status = TunnelStopped
-	rt.listen = ""
-	rt.lastErr = ""
-	m.mu.Unlock()
+	m.stopRuntime(rt)
 	return m.Save()
 }

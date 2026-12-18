@@ -88,3 +88,28 @@ func sshJumpChainValid(hosts []sshHost, targetID, jumpID string) error {
 	}
 	return nil
 }
+
+func (d *nativeWindow) chooseSSHRoute(set func(string)) {
+	items := []explorerMenuEntry{{label: "直连", kind: "route:"}}
+	for _, h := range d.app.ssh.hosts {
+		items = append(items, explorerMenuEntry{label: h.name + " · " + h.host, kind: "route:" + h.id})
+	}
+	var pt wapi.POINT
+	if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok == 0 {
+		return
+	}
+	d.openContextMenu(items, pt.X, pt.Y, func(k string) {
+		if len(k) >= 6 && k[:6] == "route:" {
+			set(k[6:])
+		}
+	})
+}
+func (d *nativeWindow) routeLabel(id string) string {
+	if id == "" {
+		return "直连"
+	}
+	if h := d.sshHostByID(id); h != nil {
+		return "SSH · " + h.name
+	}
+	return "SSH 主机失效"
+}

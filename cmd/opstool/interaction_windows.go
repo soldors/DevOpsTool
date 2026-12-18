@@ -2269,6 +2269,13 @@ func (d *nativeWindow) dispatch(a action) {
 		d.cycleAPIEnv()
 	case "api-env-menu":
 		d.openAPIEnvPopup()
+	case "api-ssh-route":
+		d.chooseSSHRoute(func(id string) {
+			if !d.app.api.pending {
+				d.app.api.sshRoute = id
+				d.invalidate()
+			}
+		})
 	case "api-timeout":
 		if !d.app.api.pending && !d.app.api.authModal {
 			d.openToolPopup("api-timeout", d.app.api.timeoutAnchor)

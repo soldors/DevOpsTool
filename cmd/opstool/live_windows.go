@@ -213,6 +213,10 @@ func (d *nativeWindow) initLive(dir string) error {
 		d.sshLive = sl
 		d.app.ssh.liveMode = true
 		d.initializeSSHHosts(dir)
+		sl.startTunnels()
+		if b.api != nil && b.api.service != nil {
+			b.api.service.SetSSHTunnelDialer(sl.tunnels)
+		}
 	}
 	return nil
 }

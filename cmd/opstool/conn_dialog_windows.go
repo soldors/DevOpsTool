@@ -32,6 +32,7 @@ type connDialogState struct {
 	ref            core.CredentialRef
 	username       string
 	password       string
+	sshRoute       string
 	tlsMode        string
 	oracleMode     string
 	oracleRole     string

@@ -223,6 +223,8 @@ func (d *nativeWindow) clearSSHScreen(sess *sshSession) {
 	}
 	d.memoryDropped(sshDropSize(sess, false), false)
 	sess.scrollback = nil
+	sess.historyWrap = nil
+	sess.historyStart = 0
 	sess.scrollBack, sess.scroll = 0, 0
 	sess.curRow, sess.curCol = 0, 0
 	sess.lines = nil
@@ -410,7 +412,7 @@ func (d *nativeWindow) sshFormConnect() {
 	}
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user),
-		credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f), live: liveHost,
+		jumpHostID: trimSpace(f.jumpHostID), credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。
 	if liveHost {

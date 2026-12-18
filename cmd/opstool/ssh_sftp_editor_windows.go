@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -30,25 +31,28 @@ const (
 )
 
 type sftpEditorWindow struct {
-	hwnd       uintptr
-	owner      uintptr
-	prevFocus  uintptr
-	d          *nativeWindow
-	sessionID  int
-	hostID     string
-	hostName   string
-	remotePath string
-	pane       *editor.Pane
-	width      int32
-	height     int32
-	modTime    time.Time
-	mode       os.FileMode
-	dirty      bool
-	saving     bool
-	saveStatus string
-	line, col  int
-	closeRect  wapi.RECT
-	hoverClose bool
+	hwnd         uintptr
+	owner        uintptr
+	prevFocus    uintptr
+	d            *nativeWindow
+	baseline     [32]byte
+	originalHost sshHost
+	originalGen  int
+	sessionID    int
+	hostID       string
+	hostName     string
+	remotePath   string
+	pane         *editor.Pane
+	width        int32
+	height       int32
+	modTime      time.Time
+	mode         os.FileMode
+	dirty        bool
+	saving       bool
+	saveStatus   string
+	line, col    int
+	closeRect    wapi.RECT
+	hoverClose   bool
 }
 
 var (
@@ -145,7 +149,12 @@ func (d *nativeWindow) sftpBeginEdit(sess *sshSession, dirPath, name string) {
 				d.invalidate()
 				return
 			}
-			d.openSFTPEditorWindow(uiID, hostSnap.id, hostName, remote, data, mod, mode)
+			if d.openSFTPEditorWindow(uiID, hostSnap.id, hostName, remote, data, mod, mode) {
+				ed := d.sftpEditor
+				ed.baseline = sha256.Sum256(data)
+				ed.originalHost = hostSnap
+				ed.originalGen = gen
+			}
 		})
 	}()
 }
@@ -315,7 +324,8 @@ func (d *nativeWindow) sftpEditorSaveWith(force bool) {
 		return
 	}
 	host := d.sshHostByID(ed.hostID)
-	if host == nil || d.sshLive == nil {
+	cur := d.sshSessionByID(ed.sessionID)
+	if host == nil || *host != ed.originalHost || cur == nil || cur.gen != ed.originalGen || cur.status != sshConnected || cur.hostID != ed.hostID || d.sshLive == nil {
 		ed.saveStatus = "保存失败：会话不可用"
 		d.setToast(ed.saveStatus)
 		invalidate(ed.hwnd)
@@ -326,6 +336,7 @@ func (d *nativeWindow) sftpEditorSaveWith(force bool) {
 	invalidate(ed.hwnd)
 	hostSnap := *host
 	data := []byte(text)
+	baseline := ed.baseline
 	remote, mode, mod := ed.remotePath, ed.mode, ed.modTime
 	b := d.sshLive
 	b.wg.Add(1)
@@ -337,7 +348,7 @@ func (d *nativeWindow) sftpEditorSaveWith(force bool) {
 		}
 		ctx, cancel := context.WithTimeout(parent, sftpManageTimeout)
 		defer cancel()
-		newMod, newMode, err := b.sftpWriteSmall(ctx, &hostSnap, remote, data, mode, mod, force)
+		newMod, newMode, err := b.sftpWriteSmall(ctx, &hostSnap, remote, data, mode, mod, force, baseline)
 		d.postToUI(func() {
 			if d.sftpEditor != ed {
 				return
@@ -363,9 +374,16 @@ func (d *nativeWindow) sftpEditorSaveWith(force bool) {
 				invalidate(ed.hwnd)
 				return
 			}
+			ed.baseline = sha256.Sum256(data)
 			ed.modTime = newMod
 			if newMode != 0 {
 				ed.mode = newMode
+			}
+			if ed.pane.GetText() != text {
+				ed.dirty = true
+				ed.saveStatus = "已有新的未保存修改"
+				invalidate(ed.hwnd)
+				return
 			}
 			ed.dirty = false
 			ed.saveStatus = "已保存"

@@ -113,7 +113,9 @@ func (d *nativeWindow) sftpScrollBy(sess *sshSession, delta int32) bool {
 
 // SFTP 路径编辑输入框关联与子类。
 var sftpPathOwners sync.Map
-var sftpPathProcCB = syscall.NewCallback(sftpPathEditProc)
+var sftpPathProcCB uintptr
+
+func init() { sftpPathProcCB = syscall.NewCallback(sftpPathEditProc) }
 
 // destroySFTPPathEdit 销毁路径编辑子窗（不残留浮动子窗）。
 func (d *nativeWindow) destroySFTPPathEdit() {

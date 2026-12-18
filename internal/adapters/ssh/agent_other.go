@@ -5,6 +5,7 @@ package ssh
 // agent_other.go · 非 Windows 平台从 SSH_AUTH_SOCK 的 Unix socket 读取 agent。
 
 import (
+	"context"
 	"net"
 	"os"
 	"strings"
@@ -15,7 +16,7 @@ import (
 	"opstool/internal/core"
 )
 
-func agentSigners() ([]gossh.Signer, error) {
+func agentSigners(contexts ...context.Context) ([]gossh.Signer, error) {
 	path := strings.TrimSpace(os.Getenv("SSH_AUTH_SOCK"))
 	if path == "" {
 		return nil, core.NewError(core.ErrState, "ssh.agent", "未检测到 SSH Agent（SSH_AUTH_SOCK 未设置）", nil)
@@ -23,6 +24,9 @@ func agentSigners() ([]gossh.Signer, error) {
 	conn, err := net.Dial("unix", path)
 	if err != nil {
 		return nil, core.NewError(core.ErrState, "ssh.agent", "无法连接 SSH Agent", err)
+	}
+	if len(contexts) > 0 {
+		context.AfterFunc(contexts[0], func() { conn.Close() })
 	}
 	signers, err := agent.NewClient(conn).Signers()
 	if err != nil || len(signers) == 0 {
@@ -32,8 +36,8 @@ func agentSigners() ([]gossh.Signer, error) {
 	return signers, nil
 }
 
-func agentAuthMethod() (gossh.AuthMethod, error) {
-	signers, err := agentSigners()
+func agentAuthMethod(ctx context.Context) (gossh.AuthMethod, error) {
+	signers, err := agentSigners(ctx)
 	if err != nil {
 		return nil, err
 	}

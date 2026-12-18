@@ -345,6 +345,9 @@ func TestProxyJumpSingleDoubleAndUnknownFingerprint(t *testing.T) {
 		ID: "unknown-jump", Name: "u", Host: uHost, Port: uPort, User: "ops",
 		Secrets: core.Secrets{"username": "ops", "password": "pw-u"},
 	}}})
+	// 未信任的跳板应先于不可达目标报错，禁止先直探目标。
+	targetB.Host = "127.0.0.1"
+	targetB.Port = 65536
 	_, err := client.Ping(ctx, targetB, core.Secrets{"username": "ops", "password": "pw-b"})
 	var pe *HostKeyPromptError
 	if !errors.As(err, &pe) || pe.HostID != "unknown-jump" || pe.Host != uHost || pe.Fingerprint == "" {

@@ -68,14 +68,16 @@ type TunnelState struct {
 }
 
 type tunnelRuntime struct {
+	active   int64
+	bytesIn  int64
+	bytesOut int64
+
+	stopOnce sync.Once
 	spec     TunnelSpec
 	status   TunnelStatus
 	lastErr  string
 	started  time.Time
 	listen   string
-	active   int64
-	bytesIn  int64
-	bytesOut int64
 	cancel   context.CancelFunc
 	conns    map[net.Conn]struct{}
 	clients  []*Conn
@@ -86,6 +88,7 @@ type tunnelRuntime struct {
 
 // TunnelManager 管理全部隧道。
 type TunnelManager struct {
+	saveMu    sync.Mutex
 	mu        sync.Mutex
 	tunnels   map[string]*tunnelRuntime
 	order     []string
@@ -127,6 +130,8 @@ func (m *TunnelManager) load() {
 }
 
 func (m *TunnelManager) Save() error {
+	m.saveMu.Lock()
+	defer m.saveMu.Unlock()
 	if m.path == "" {
 		return nil
 	}
@@ -185,10 +190,12 @@ func (m *TunnelManager) Add(spec TunnelSpec) error {
 }
 
 func (m *TunnelManager) Remove(id string) error {
-	if err := m.Stop(id); err != nil {
-		return err
-	}
 	m.mu.Lock()
+	rt := m.tunnels[id]
+	if rt == nil || m.closed {
+		m.mu.Unlock()
+		return core.NewError(core.ErrState, "tunnel.remove", "隧道不存在或管理器已关闭", nil)
+	}
 	delete(m.tunnels, id)
 	for i, v := range m.order {
 		if v == id {
@@ -197,6 +204,7 @@ func (m *TunnelManager) Remove(id string) error {
 		}
 	}
 	m.mu.Unlock()
+	m.stopRuntime(rt)
 	return m.Save()
 }
 
@@ -262,6 +270,13 @@ func (m *TunnelManager) Start(ctx context.Context, id string) error {
 		m.mu.Unlock()
 		return core.NewError(core.ErrState, "tunnel.start", "隧道管理器已关闭", nil)
 	}
+	if rt.status == TunnelError && rt.listener != nil {
+		m.mu.Unlock()
+		return core.NewError(core.ErrState, "tunnel", "请先停止异常隧道再重启", nil)
+	}
+	attempt, abort := context.WithCancel(ctx)
+	defer abort()
+	rt.cancel = abort
 	rt.status = TunnelStarting
 	spec := rt.spec
 	m.mu.Unlock()
@@ -278,48 +293,37 @@ func (m *TunnelManager) Start(ctx context.Context, id string) error {
 	if m.dial == nil {
 		return fail(core.NewError(core.ErrState, "tunnel.start", "未配置 SSH 拨号器", nil))
 	}
-	client, err := m.dial(ctx, spec.HostID)
+	client, err := m.dial(attempt, spec.HostID)
 	if err != nil {
 		return fail(err)
 	}
+	stop := context.AfterFunc(attempt, func() { client.Close() })
+	var ln net.Listener
+	if spec.Mode == TunnelRemote {
+		ln, err = client.Listen("tcp", net.JoinHostPort(spec.RemoteHost, strconv.Itoa(spec.RemotePort)))
+	} else {
+		ln, err = net.Listen("tcp", net.JoinHostPort(tunnelBind(spec), strconv.Itoa(spec.LocalPort)))
+	}
+	stop()
+	if err != nil {
+		client.Close()
+		return fail(core.NewError(core.ErrAddress, "tunnel.start", "隧道监听失败", err))
+	}
+	m.mu.Lock()
+	if m.closed || m.tunnels[id] != rt || attempt.Err() != nil {
+		m.mu.Unlock()
+		client.Close()
+		ln.Close()
+		return fail(context.Canceled)
+	}
 	tctx, cancel := context.WithCancel(context.Background())
 	rt.cancel = cancel
-	switch spec.Mode {
-	case TunnelLocal, TunnelDynamic:
-		addr := net.JoinHostPort(tunnelBind(spec), strconv.Itoa(spec.LocalPort))
-		ln, lerr := net.Listen("tcp", addr)
-		if lerr != nil {
-			client.Close()
-			return fail(core.NewError(core.ErrAddress, "tunnel.start", "无法监听本地地址 "+addr, lerr))
-		}
-		rt.listener = ln
-		rt.listen = ln.Addr().String()
-		m.mu.Lock()
-		rt.clients = append(rt.clients, client)
-		rt.status = TunnelRunning
-		rt.started = time.Now()
-		rt.lastErr = ""
-		m.mu.Unlock()
-		rt.wg.Add(1)
-		go m.acceptLoop(tctx, rt, ln, client, spec)
-	case TunnelRemote:
-		remoteAddr := net.JoinHostPort(spec.RemoteHost, strconv.Itoa(spec.RemotePort))
-		ln, lerr := client.Listen("tcp", remoteAddr)
-		if lerr != nil {
-			client.Close()
-			return fail(core.NewError(core.ErrAddress, "tunnel.start", "远端监听失败："+remoteAddr, lerr))
-		}
-		rt.listener = ln
-		rt.listen = remoteAddr
-		m.mu.Lock()
-		rt.clients = append(rt.clients, client)
-		rt.status = TunnelRunning
-		rt.started = time.Now()
-		rt.lastErr = ""
-		m.mu.Unlock()
-		rt.wg.Add(1)
-		go m.acceptLoop(tctx, rt, ln, client, spec)
-	}
+	rt.listener, rt.listen = ln, ln.Addr().String()
+	rt.clients = []*Conn{client}
+	rt.status, rt.started, rt.lastErr = TunnelRunning, time.Now(), ""
+	rt.wg.Add(1)
+	m.mu.Unlock()
+	go m.acceptLoop(tctx, rt, ln, client, spec)
 	m.publish(id, "running", nil)
 	return nil
 }
@@ -352,6 +356,11 @@ func (m *TunnelManager) acceptLoop(ctx context.Context, rt *tunnelRuntime, ln ne
 
 func (m *TunnelManager) handleTunnelConn(ctx context.Context, rt *tunnelRuntime, local net.Conn, client *Conn, spec TunnelSpec) {
 	rt.mu.Lock()
+	if ctx.Err() != nil {
+		rt.mu.Unlock()
+		local.Close()
+		return
+	}
 	rt.conns[local] = struct{}{}
 	rt.mu.Unlock()
 	atomic.AddInt64(&rt.active, 1)
@@ -414,6 +423,8 @@ func (m *TunnelManager) Stop(id string) error {
 		m.mu.Unlock()
 		return core.NewError(core.ErrNotFound, "tunnel.stop", "隧道不存在", nil)
 	}
+	// 摘下旧代次。迟到的拨号必须通过身份检查才可发布监听。
+	m.tunnels[id] = &tunnelRuntime{spec: rt.spec, status: TunnelStopped, conns: map[net.Conn]struct{}{}}
 	m.mu.Unlock()
 	m.stopRuntime(rt)
 	m.publish(id, "stopped", nil)
@@ -421,33 +432,25 @@ func (m *TunnelManager) Stop(id string) error {
 }
 
 func (m *TunnelManager) stopRuntime(rt *tunnelRuntime) {
-	if rt.cancel != nil {
-		rt.cancel()
-	}
-	if rt.listener != nil {
-		_ = rt.listener.Close()
-	}
-	rt.mu.Lock()
-	for c := range rt.conns {
-		_ = c.Close()
-	}
-	rt.mu.Unlock()
-	rt.wg.Wait()
-	m.mu.Lock()
-	for _, cl := range rt.clients {
-		if cl != nil {
+	rt.stopOnce.Do(func() {
+		if rt.cancel != nil {
+			rt.cancel()
+		}
+		for _, cl := range rt.clients {
 			_ = cl.Close()
 		}
-	}
-	rt.clients = nil
-	rt.listener = nil
-	rt.listen = ""
-	rt.status = TunnelStopped
-	rt.lastErr = ""
-	m.mu.Unlock()
+		if rt.listener != nil {
+			_ = rt.listener.Close()
+		}
+		rt.mu.Lock()
+		for c := range rt.conns {
+			_ = c.Close()
+		}
+		rt.mu.Unlock()
+		rt.wg.Wait()
+	})
 }
 
-// Close 停止并释放全部隧道。
 func (m *TunnelManager) Close() error {
 	m.mu.Lock()
 	if m.closed {
@@ -455,13 +458,18 @@ func (m *TunnelManager) Close() error {
 		return nil
 	}
 	m.closed = true
-	rts := make([]*tunnelRuntime, 0, len(m.tunnels))
-	for _, id := range m.order {
-		rts = append(rts, m.tunnels[id])
+	var rts []*tunnelRuntime
+	for id, rt := range m.tunnels {
+		rts = append(rts, rt)
+		m.tunnels[id] = &tunnelRuntime{spec: rt.spec, status: TunnelStopped}
 	}
+	for _, e := range m.ephemeral {
+		rts = append(rts, e.rt)
+	}
+	m.ephemeral = nil
 	m.mu.Unlock()
-	for i := len(rts) - 1; i >= 0; i-- {
-		m.stopRuntime(rts[i])
+	for _, rt := range rts {
+		m.stopRuntime(rt)
 	}
 	return nil
 }
@@ -491,6 +499,10 @@ func (m *TunnelManager) EnsureEphemeralLocal(ctx context.Context, sshHostID, hos
 	}
 	key := sshHostID + "|" + net.JoinHostPort(host, strconv.Itoa(port))
 	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return 0, context.Canceled
+	}
 	if m.ephemeral == nil {
 		m.ephemeral = map[string]*ephemeralTunnel{}
 	}
@@ -512,12 +524,27 @@ func (m *TunnelManager) EnsureEphemeralLocal(ctx context.Context, sshHostID, hos
 		client.Close()
 		return 0, core.NewError(core.ErrAddress, "tunnel.ephemeral", "无法分配本地回环端口", err)
 	}
-	e := &ephemeralTunnel{key: key, listener: ln, client: client, port: ln.Addr().(*net.TCPAddr).Port, refs: 1,
-		host: host, remotePort: port, conns: map[net.Conn]struct{}{}}
 	m.mu.Lock()
+	if m.closed || ctx.Err() != nil {
+		m.mu.Unlock()
+		ln.Close()
+		client.Close()
+		return 0, context.Canceled
+	}
+	if other := m.ephemeral[key]; other != nil {
+		other.refs++
+		m.mu.Unlock()
+		ln.Close()
+		client.Close()
+		return other.port, nil
+	}
+	tctx, cancel := context.WithCancel(context.Background())
+	rt := &tunnelRuntime{cancel: cancel, listener: ln, clients: []*Conn{client}, conns: map[net.Conn]struct{}{}}
+	e := &ephemeralTunnel{rt: rt, port: ln.Addr().(*net.TCPAddr).Port, refs: 1}
 	m.ephemeral[key] = e
+	rt.wg.Add(1)
 	m.mu.Unlock()
-	go e.accept()
+	go m.acceptLoop(tctx, rt, ln, client, TunnelSpec{Mode: TunnelLocal, RemoteHost: host, RemotePort: port})
 	return e.port, nil
 }
 
@@ -536,7 +563,7 @@ func (m *TunnelManager) ReleaseEphemeralLocal(sshHostID, host string, port int) 
 	}
 	delete(m.ephemeral, key)
 	m.mu.Unlock()
-	e.close()
+	m.stopRuntime(e.rt)
 }
 
 // DialContext 返回经指定 SSH 主机的 net.Conn 拨号器，用于 httpsvc 的
@@ -545,83 +572,42 @@ func (m *TunnelManager) DialContext(ctx context.Context, hostID string) (func(co
 	if m.dial == nil {
 		return nil, core.NewError(core.ErrState, "tunnel.dial", "未配置 SSH 拨号器", nil)
 	}
-	client, err := m.dial(ctx, hostID)
-	if err != nil {
-		return nil, err
-	}
 	return func(dctx context.Context, network, addr string) (net.Conn, error) {
 		if network != "tcp" && network != "tcp4" && network != "tcp6" {
 			return nil, core.NewError(core.ErrInvalid, "tunnel.dial", "仅支持 TCP 隧道", nil)
 		}
-		type result struct {
-			c   net.Conn
-			err error
+		host, p, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
 		}
-		ch := make(chan result, 1)
-		go func() {
-			c, e := client.Dial("tcp", addr)
-			ch <- result{c, e}
-		}()
-		select {
-		case <-dctx.Done():
-			return nil, core.NewError(core.ErrCanceled, "tunnel.dial", "操作已取消", dctx.Err())
-		case r := <-ch:
-			return r.c, r.err
+		port, err := strconv.Atoi(p)
+		if err != nil {
+			return nil, err
 		}
+		local, err := m.EnsureEphemeralLocal(dctx, hostID, host, port)
+		if err != nil {
+			return nil, err
+		}
+		release := func() { m.ReleaseEphemeralLocal(hostID, host, port) }
+		c, err := (&net.Dialer{}).DialContext(dctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(local)))
+		if err != nil {
+			release()
+			return nil, err
+		}
+		return &apiLease{Conn: c, release: sync.OnceFunc(release)}, nil
 	}, nil
 }
 
+type apiLease struct {
+	net.Conn
+	release func()
+}
+
+func (c *apiLease) Close() error { err := c.Conn.Close(); c.release(); return err }
+
 type ephemeralTunnel struct {
-	key        string
-	listener   net.Listener
-	client     *Conn
-	port       int
-	refs       int
-	host       string
-	remotePort int
-	conns      map[net.Conn]struct{}
-	mu         sync.Mutex
-	once       sync.Once
-}
-
-func (e *ephemeralTunnel) accept() {
-	for {
-		c, err := e.listener.Accept()
-		if err != nil {
-			return
-		}
-		go func(local net.Conn) {
-			remote, derr := e.client.Dial("tcp", net.JoinHostPort(e.host, strconv.Itoa(e.remotePort)))
-			if derr != nil {
-				local.Close()
-				return
-			}
-			e.mu.Lock()
-			e.conns[local] = struct{}{}
-			e.conns[remote] = struct{}{}
-			e.mu.Unlock()
-			go func() { _, _ = io.Copy(remote, local); remote.Close() }()
-			go func() { _, _ = io.Copy(local, remote); local.Close() }()
-			e.mu.Lock()
-			delete(e.conns, local)
-			delete(e.conns, remote)
-			e.mu.Unlock()
-		}(c)
-	}
-}
-
-func (e *ephemeralTunnel) close() {
-	e.once.Do(func() {
-		_ = e.listener.Close()
-		e.mu.Lock()
-		for c := range e.conns {
-			_ = c.Close()
-		}
-		e.mu.Unlock()
-		if e.client != nil {
-			_ = e.client.Close()
-		}
-	})
+	rt         *tunnelRuntime
+	port, refs int
 }
 
 func (m *TunnelManager) publish(id, state string, err error) {

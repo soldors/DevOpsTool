@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	gossh "golang.org/x/crypto/ssh"
@@ -126,8 +127,9 @@ func ResolveJumpChain(target JumpHost, lookup func(id string) (JumpHost, bool)) 
 // Conn 是带级联清理的 SSH 客户端连接。Close 按内层到外层的逆序释放。
 type Conn struct {
 	*gossh.Client
-	cleanup []io.Closer // 创建顺序：外层→内层；关闭逆序
-	once    bool
+	cleanup  []io.Closer // 创建顺序：外层→内层；关闭逆序
+	once     sync.Once
+	closeErr error
 	// dialFn/listenFn 供测试注入转发目标；生产为 nil，走 gossh.Client。
 	dialFn   func(network, addr string) (net.Conn, error)
 	listenFn func(network, addr string) (net.Listener, error)
@@ -148,24 +150,26 @@ func (c *Conn) Listen(network, addr string) (net.Listener, error) {
 }
 
 func (c *Conn) Close() error {
-	if c == nil || c.once {
+	if c == nil {
 		return nil
 	}
-	c.once = true
-	var first error
-	if c.Client != nil {
-		if err := c.Client.Close(); err != nil {
-			first = err
+	c.once.Do(func() {
+		var first error
+		if c.Client != nil {
+			if err := c.Client.Close(); err != nil {
+				first = err
+			}
 		}
-	}
-	// 下层对象可能已被上层关闭连带关闭；清理错误不覆盖主关闭结果。
-	for i := len(c.cleanup) - 1; i >= 0; i-- {
-		if c.cleanup[i] == nil {
-			continue
+		// 下层对象可能已被上层关闭连带关闭；清理错误不覆盖主关闭结果。
+		for i := len(c.cleanup) - 1; i >= 0; i-- {
+			if c.cleanup[i] == nil {
+				continue
+			}
+			_ = c.cleanup[i].Close()
 		}
-		_ = c.cleanup[i].Close()
-	}
-	return first
+		c.closeErr = first
+	})
+	return c.closeErr
 }
 
 func hostKeyCallback(c *Client, hop JumpHost, host string, port int) gossh.HostKeyCallback {
@@ -190,8 +194,8 @@ func hostKeyCallback(c *Client, hop JumpHost, host string, port int) gossh.HostK
 }
 
 // dialHop 建立一跳 SSH 连接（已有 prev 时经其 Dial 转发）。
-func (c *Client) dialHop(ctx context.Context, hop JumpHost, target core.Target, targetSecrets core.Secrets,
-	opts DialOptions, prev *Conn, cleanup *[]io.Closer) (*Conn, error) {
+func (c *Client) dialHop(ctx context.Context, hop JumpHost,
+	opts DialOptions, prev *Conn) (*Conn, error) {
 	user := strings.TrimSpace(hop.Secrets["username"])
 	if user == "" {
 		user = strings.TrimSpace(hop.User)
@@ -199,7 +203,10 @@ func (c *Client) dialHop(ctx context.Context, hop JumpHost, target core.Target, 
 	if user == "" {
 		return nil, core.NewError(core.ErrInvalid, "ssh.jump", "缺少跳板机 SSH 用户名", nil)
 	}
-	methods, err := authMethodsForDial(ctx, hop.Secrets, opts.Challenge)
+	authCtx, endAuth := context.WithTimeout(ctx, 90*time.Second)
+	defer endAuth()
+	ctx = authCtx
+	methods, err := authMethodsForDial(authCtx, hop.Secrets, challengeAt(hop.Host, opts.Challenge))
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +223,7 @@ func (c *Client) dialHop(ctx context.Context, hop JumpHost, target core.Target, 
 		d := net.Dialer{}
 		raw, err = d.DialContext(ctx, "tcp", addr)
 		if err != nil {
-			return nil, classifyJumpDial(err, hop, targetSecrets)
+			return nil, classifyJumpDial(err, hop, hop.Secrets)
 		}
 	} else {
 		type dialResult struct {
@@ -234,20 +241,16 @@ func (c *Client) dialHop(ctx context.Context, hop JumpHost, target core.Target, 
 		case res := <-ch:
 			raw, err = res.conn, res.err
 			if err != nil {
-				return nil, classifyJumpDial(err, hop, targetSecrets)
+				return nil, classifyJumpDial(err, hop, hop.Secrets)
 			}
 		}
 	}
-	handshakeDone := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = raw.Close()
-		case <-handshakeDone:
-		}
-	}()
+	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
 	sconn, chans, reqs, err := gossh.NewClientConn(raw, addr, config)
-	close(handshakeDone)
+	if !stop() && err == nil {
+		_ = sconn.Close()
+		err = ctx.Err()
+	}
 	if err != nil {
 		_ = raw.Close()
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -256,12 +259,13 @@ func (c *Client) dialHop(ctx context.Context, hop JumpHost, target core.Target, 
 		if promptErr := asHostKeyPrompt(err); promptErr != nil {
 			return nil, promptErr
 		}
-		return nil, classifyJumpDial(err, hop, targetSecrets)
+		return nil, classifyJumpDial(err, hop, hop.Secrets)
 	}
 	client := gossh.NewClient(sconn, chans, reqs)
-	*cleanup = append(*cleanup, raw)
-	conn := &Conn{Client: client, cleanup: append([]io.Closer(nil), (*cleanup)...)}
-	// 保留原始连接清理链：每层 Conn 的 cleanup 包含全部已建立底层对象。
+	conn := &Conn{Client: client}
+	if prev != nil {
+		conn.cleanup = []io.Closer{prev}
+	}
 	return conn, nil
 }
 
@@ -294,24 +298,15 @@ func classifyJumpDial(err error, hop JumpHost, secrets core.Secrets) error {
 
 // dialChain 按已解析的跳板链建立目标连接；失败时清理已建立的所有层。
 func (c *Client) dialChain(ctx context.Context, t core.Target, s core.Secrets, opts DialOptions) (*Conn, string, error) {
-	var cleanup []io.Closer
 	var prev *Conn
-	var targetConn *Conn
-	var version string
 	fail := func(err error) (*Conn, string, error) {
-		if targetConn != nil {
-			_ = targetConn.Close()
-		} else if prev != nil {
+		if prev != nil {
 			_ = prev.Close()
-		} else {
-			for i := len(cleanup) - 1; i >= 0; i-- {
-				_ = cleanup[i].Close()
-			}
 		}
 		return nil, "", err
 	}
 	for _, hop := range opts.JumpHosts {
-		conn, err := c.dialHop(ctx, hop, t, s, opts, prev, &cleanup)
+		conn, err := c.dialHop(ctx, hop, opts, prev)
 		if err != nil {
 			return fail(err)
 		}
@@ -326,7 +321,10 @@ func (c *Client) dialChain(ctx context.Context, t core.Target, s core.Secrets, o
 	if user == "" {
 		return fail(core.NewError(core.ErrInvalid, "ssh.auth", "缺少 SSH 用户名", nil))
 	}
-	methods, aerr := authMethodsForDial(ctx, s, opts.Challenge)
+	authCtx, endAuth := context.WithTimeout(ctx, 90*time.Second)
+	defer endAuth()
+	ctx = authCtx
+	methods, aerr := authMethodsForDial(authCtx, s, challengeAt(t.Host, opts.Challenge))
 	if aerr != nil {
 		return fail(aerr)
 	}
@@ -363,16 +361,12 @@ func (c *Client) dialChain(ctx context.Context, t core.Target, s core.Secrets, o
 	if err != nil {
 		return fail(classifyDial(err))
 	}
-	handshakeDone := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = raw.Close()
-		case <-handshakeDone:
-		}
-	}()
+	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
 	sconn, chans, reqs, err := gossh.NewClientConn(raw, addr, config)
-	close(handshakeDone)
+	if !stop() && err == nil {
+		_ = sconn.Close()
+		err = ctx.Err()
+	}
 	if err != nil {
 		_ = raw.Close()
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -397,13 +391,25 @@ func (c *Client) dialChain(ctx context.Context, t core.Target, s core.Secrets, o
 		return fail(ce)
 	}
 	targetClient := gossh.NewClient(sconn, chans, reqs)
-	version = string(sconn.ServerVersion())
-	// 清理顺序：目标 Client 先关，然后内层→外层（raw 与跳板 Client）。
-	cleanup = append(cleanup, raw)
-	targetConn = &Conn{Client: targetClient, cleanup: cleanup}
-	// 把外层 Conn 也加入 cleanup（它们内部已含各自 raw）。
+	version := string(sconn.ServerVersion())
+	targetConn := &Conn{Client: targetClient}
 	if prev != nil {
 		targetConn.cleanup = append(targetConn.cleanup, prev)
 	}
 	return targetConn, version, nil
+}
+
+type challengePeerKey struct{}
+
+func ChallengePeer(ctx context.Context) string {
+	v, _ := ctx.Value(challengePeerKey{}).(string)
+	return v
+}
+func challengeAt(host string, handler ChallengeHandler) ChallengeHandler {
+	if handler == nil {
+		return nil
+	}
+	return func(ctx context.Context, name, instruction string, questions []string, echos []bool) ([]string, error) {
+		return handler(context.WithValue(ctx, challengePeerKey{}, host), name, instruction, questions, echos)
+	}
 }

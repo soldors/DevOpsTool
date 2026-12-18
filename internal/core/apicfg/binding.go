@@ -35,6 +35,9 @@ func (f FrozenRequest) Binding() string {
 	write("timeout", strconv.Itoa(f.TimeoutSec))
 	write("auth", string(f.AuthStyle), string(f.CredentialRef))
 	write("env", f.EnvironmentID)
+	if f.SSHHostID != "" {
+		write("sshHost", f.SSHHostID)
+	}
 	headers := make([]Header, len(f.Headers))
 	copy(headers, f.Headers)
 	slices.SortFunc(headers, func(a, b Header) int {

@@ -595,7 +595,8 @@ type apiState struct {
 	respScroll         int
 	respScrollLimit    int
 	respOverflowAnchor wapi.RECT
-	respTab            int    // 0 正文 1 响应头
+	respTab            int // 0 正文 1 响应头
+	sshRoute           string
 	authStyle          string // none/bearer/basic/apikey
 	credRef            string
 
@@ -698,6 +699,7 @@ type apiRequestSpec struct {
 	body       string
 	auth       string
 	credRef    string
+	sshRoute   string
 	timeoutSec int
 	bodyType   apiBodyKind
 	asserts    []apiAssert

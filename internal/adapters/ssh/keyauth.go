@@ -130,7 +130,7 @@ func containsChallengeWord(text string) bool {
 // authMethodsForDial 组装一次拨号的认证方法：agent / 私钥 / 密码+交互式挑战。
 func authMethodsForDial(ctx context.Context, s core.Secrets, handler ChallengeHandler) ([]gossh.AuthMethod, error) {
 	if AuthUsesAgent(s) {
-		method, err := agentAuthMethod()
+		method, err := agentAuthMethod(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func authMethodsForDial(ctx context.Context, s core.Secrets, handler ChallengeHa
 	}
 	password := s["password"]
 	methods := []gossh.AuthMethod{gossh.Password(password)}
-	methods = append(methods, gossh.KeyboardInteractive(keyboardInteractive(password, handler)))
+	methods = append(methods, gossh.KeyboardInteractive(challengeWithContext(ctx, password, handler)))
 	return methods, nil
 }
 
@@ -154,15 +154,21 @@ func authMethodsForDial(ctx context.Context, s core.Secrets, handler ChallengeHa
 //   - 其余（多题、回显、OTP/Token/验证码）交给 UI ChallengeHandler；
 //   - 最多 3 轮，防止恶意服务端死循环；错误统一脱敏。
 func keyboardInteractive(password string, handler ChallengeHandler) func(user, instruction string, questions []string, echos []bool) ([]string, error) {
+	return challengeWithContext(context.Background(), password, handler)
+}
+func challengeWithContext(ctx context.Context, password string, handler ChallengeHandler) gossh.KeyboardInteractiveChallenge {
 	rounds := 0
 	autoUsed := false
 	return func(user, instruction string, questions []string, echos []bool) ([]string, error) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		rounds++
 		if rounds > 3 {
 			return nil, core.NewError(core.ErrAuth, "ssh.challenge", "交互式认证轮次过多，连接已中止", nil)
 		}
 		if len(questions) == 1 && len(echos) == 1 && !echos[0] && !autoUsed &&
-			!containsChallengeWord(questions[0]) && !containsChallengeWord(instruction) {
+			isPasswordQuestion(questions[0]) && !containsChallengeWord(instruction) {
 			autoUsed = true
 			return []string{password}, nil
 		}
@@ -170,7 +176,7 @@ func keyboardInteractive(password string, handler ChallengeHandler) func(user, i
 			return nil, core.NewError(core.ErrAuth, "ssh.challenge",
 				"服务器要求交互式认证（验证码/多题），当前没有可用的输入界面", nil)
 		}
-		answers, err := handler(context.Background(), user, instruction, questions, echos)
+		answers, err := handler(ctx, user, instruction, questions, echos)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				return nil, core.NewError(core.ErrCanceled, "ssh.challenge", "交互式认证已取消", err)
@@ -185,3 +191,11 @@ func keyboardInteractive(password string, handler ChallengeHandler) func(user, i
 }
 
 var _ = fmt.Sprintf
+
+func isPasswordQuestion(q string) bool {
+	switch strings.ToLower(strings.TrimRight(strings.TrimSpace(q), ":：")) {
+	case "password", "密码", "请输入密码", "enter password", "login password":
+		return true
+	}
+	return false
+}

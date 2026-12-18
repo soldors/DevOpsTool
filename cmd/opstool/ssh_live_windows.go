@@ -32,6 +32,8 @@ import (
 
 // sshLive 是 -live 下的 SSH/SFTP 桥。
 type sshLive struct {
+	hostsMu  sync.RWMutex
+	hosts    []sshHost
 	ctx      context.Context
 	cancel   context.CancelFunc
 	trust    *sshcfg.Store
@@ -78,17 +80,6 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 	}
 	b.tunnels = ssh.NewTunnelManager(trust, disp, b.dialTunnelHost, filepath.Join(dir, "ssh_tunnels.json"))
 	core.RegisterSSHTunnelResolver(b.tunnels)
-	// 持久化隧道在启动时自动拉起（失败保留 error 状态，不阻塞 SSH 主流程）。
-	for _, st := range b.tunnels.Status() {
-		if st.Spec.AutoStart {
-			spec := st.Spec
-			b.wg.Add(1)
-			go func() {
-				defer b.wg.Done()
-				_ = b.tunnels.Start(b.ctx, spec.ID)
-			}()
-		}
-	}
 	// G-TC-M1：持久下载任务存储（应用数据目录下 sftp-downloads）。
 	// 初始化失败（含单写者冲突）不拖垮 SSH 终端与目录浏览——legacy
 	// DownloadOpts 直发保留；持久下载入口经 taskCenterErr 明确阻止。
@@ -144,7 +135,7 @@ func (b *sshLive) connectionAttempt(sess *sshSession) (context.Context, context.
 	if sess.connectCancel != nil {
 		sess.connectCancel()
 	}
-	ctx, cancel := context.WithTimeout(b.ctx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(b.ctx, 90*time.Second)
 	sess.connectCancel = cancel
 	return ctx, cancel
 }
@@ -153,6 +144,10 @@ func (b *sshLive) connectionAttempt(sess *sshSession) (context.Context, context.
 // 用户动作触发，不自动连接。返回提示状态。
 func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 	host := *selected
+	if host.jumpHostID != "" {
+		b.d.finishInspectConnect(sess, &host)
+		return
+	}
 	uiID, gen := sess.id, sess.gen
 	port, _ := strconv.Atoi(host.port)
 	ctx, cancel := b.connectionAttempt(sess)
@@ -305,6 +300,24 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 				return
 			}
 			if serr != nil {
+				var pe *ssh.HostKeyPromptError
+				if errors.As(serr, &pe) && !b.d.app.ssh.prompt.open {
+					pr := hostKeyPrompt{open: true, changed: pe.State == sshcfg.TrustChanged, hostID: host.id, session: cur.id, host: pe.Host, port: strconv.Itoa(pe.Port), algorithm: pe.Algorithm, fingerprint: pe.Fingerprint}
+					if !pr.changed {
+						pending, e := b.client.BeginHostKeyConfirmation(pe.Host, pe.Port, pe.HostKeyInfo)
+						if e != nil {
+							cur.status = sshFailed
+							b.d.setToast(sshErrText(e))
+							b.d.invalidate()
+							return
+						}
+						b.d.sshPendingToken[cur.id] = string(pending.Token)
+					}
+					b.d.app.ssh.prompt = pr
+					cur.status = sshAwaitTrust
+					b.d.invalidateSSHOutput()
+					return
+				}
 				cur.status = sshFailed
 				cur.lines = append(cur.lines, sshLine{"连接失败：" + sshErrText(serr), "danger"})
 				b.d.invalidateSSHOutput()
@@ -391,7 +404,7 @@ type transferOwner struct {
 func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	ref := core.CredentialRef(host.credRef)
+	snapshot := *host
 	owner := browseOwner{uiID: sess.id, generation: sess.sftpGen}
 	if sess.sftpCancel != nil {
 		sess.sftpCancel()
@@ -401,7 +414,7 @@ func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
-		secrets, err := b.creds.Resolve(ctx, ref)
+		ctx, secrets, err := b.transferAuth(ctx, snapshot)
 		if err == nil {
 			b.mu.Lock()
 			id, startErr := b.browse.ListDirWithScope(ctx, target, secrets, path, strconv.Itoa(owner.uiID))
@@ -465,13 +478,13 @@ func (b *sshLive) route(ev core.Event) {
 func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPath string, overwrite bool) (core.TransferID, error) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
+	ctx, secrets, err := b.transferAuth(b.ctx, *host)
 	if err != nil {
 		return "", err
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	id, err := b.transfer.DownloadOpts(b.ctx, target, secrets, remotePath, localPath, ssh.DownloadOptions{Overwrite: overwrite}, nil)
+	id, err := b.transfer.DownloadOpts(ctx, target, secrets, remotePath, localPath, ssh.DownloadOptions{Overwrite: overwrite}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -486,13 +499,13 @@ func (b *sshLive) cancelTransfer(id core.TransferID) { b.transfer.Cancel(id) }
 func (b *sshLive) upload(sess *sshSession, host *sshHost, localPath, remotePath string, overwrite bool) (core.TransferID, error) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
+	ctx, secrets, err := b.transferAuth(b.ctx, *host)
 	if err != nil {
 		return "", err
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	id, err := b.transfer.Upload(b.ctx, target, secrets, localPath, remotePath,
+	id, err := b.transfer.Upload(ctx, target, secrets, localPath, remotePath,
 		ssh.UploadOpts{Overwrite: overwrite}, nil)
 	if err != nil {
 		return "", err
@@ -519,7 +532,7 @@ func (b *sshLive) downloadTaskWithFingerprint(sess *sshSession, host *sshHost, r
 	}
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
+	ctx, secrets, err := b.transferAuth(b.ctx, *host)
 	if err != nil {
 		return "", "", err
 	}
@@ -529,7 +542,7 @@ func (b *sshLive) downloadTaskWithFingerprint(sess *sshSession, host *sshHost, r
 	// G-TC-FIX3：登记时冻结审计环境归属——即时审计与冷重开补写均依据
 	// 该归属，不依赖 UI 主机清单加载时机，也不随主机编辑改写历史。
 	spec.Environment = auditSSHEnv(*host)
-	id, err := b.transfer.DownloadTask(b.ctx, spec, secrets, nil)
+	id, err := b.transfer.DownloadTask(ctx, spec, secrets, nil)
 	if err != nil {
 		return "", spec.TaskID, err
 	}
@@ -680,6 +693,9 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		d.setToast("无法读取 SSH 主机文件")
 		return
 	}
+	if d.sshLive != nil {
+		defer d.sshLive.refreshHosts()
+	}
 	d.app.ssh.hosts = d.app.ssh.hosts[:0]
 	legacy := sshHostRecord{ID: "live-worker", Name: "worker-loopback", Host: "127.0.0.1",
 		Port: "2222", User: "ops", CredRef: "cred://ssh/worker", Env: "test"}
@@ -753,7 +769,11 @@ func (d *nativeWindow) persistLiveSSHHosts() error {
 		}
 		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath, JumpHostID: h.jumpHostID, Env: envKey})
 	}
-	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
+	err := saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
+	if err == nil && d.sshLive != nil {
+		d.sshLive.refreshHosts()
+	}
+	return err
 }
 
 func parseEnv(s string) environment {
@@ -782,4 +802,38 @@ func (b *sshLive) updateKeepalive(seconds int) {
 			sess.StartKeepalive(time.Duration(seconds)*time.Second, nil)
 		}
 	}
+}
+
+func (b *sshLive) startTunnels() {
+	b.refreshHosts()
+	// 持久化隧道在启动时自动拉起（失败保留 error 状态，不阻塞 SSH 主流程）。
+	for _, st := range b.tunnels.Status() {
+		if st.Spec.AutoStart {
+			spec := st.Spec
+			b.wg.Add(1)
+			go func() {
+				defer b.wg.Done()
+				_ = b.tunnels.Start(b.ctx, spec.ID)
+			}()
+		}
+	}
+
+}
+func (b *sshLive) refreshHosts() {
+	b.hostsMu.Lock()
+	b.hosts = append([]sshHost(nil), b.d.app.ssh.hosts...)
+	b.hostsMu.Unlock()
+}
+func (b *sshLive) hostList() []sshHost {
+	b.hostsMu.RLock()
+	defer b.hostsMu.RUnlock()
+	return b.hosts
+}
+func (b *sshLive) transferAuth(ctx context.Context, h sshHost) (context.Context, core.Secrets, error) {
+	opts, err := b.hostDialOptions(ctx, h)
+	if err != nil {
+		return ctx, nil, err
+	}
+	secrets, err := b.hostSecrets(ctx, h)
+	return ssh.WithDialOptions(ctx, opts), secrets, err
 }

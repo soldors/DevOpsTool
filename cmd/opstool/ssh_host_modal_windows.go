@@ -759,7 +759,12 @@ func (d *nativeWindow) sshHostModalTest() {
 			}
 			ctx = ssh.WithDialOptions(ctx, opts)
 		}
-		_, _, err := client.InspectHostKey(ctx, host, port)
+		var err error
+		if jumpHostID == "" {
+			_, _, err = client.InspectHostKey(ctx, host, port)
+		} else if secrets == nil {
+			err = core.NewError(core.ErrAuth, "ssh.test", "请先填写认证信息", nil)
+		}
 		msg := "服务可达"
 		if err != nil && !core.IsKind(err, core.ErrHostKey) {
 			msg = "服务不可达（" + probeErrSummary(err) + "）"
@@ -774,6 +779,8 @@ func (d *nativeWindow) sshHostModalTest() {
 				msg = "服务可达（主机指纹待确认）"
 			case core.IsKind(perr, core.ErrAuth):
 				msg = "服务可达，认证失败（" + probeErrSummary(perr) + "）"
+			default:
+				msg = "连接失败：" + sshErrText(perr)
 			}
 		}
 		d.postToUI(func() {
@@ -802,6 +809,11 @@ func (d *nativeWindow) sshHostModalSave() {
 
 	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）。
 	// 编辑态下密码/口令留空表示「沿用已存凭据」，绝不用空值覆盖。
+	if err := sshJumpChainValid(d.app.ssh.hosts, firstNonEmptyString(f.editingHostID, f.name), strings.TrimSpace(f.jumpHostID)); err != nil {
+		f.err = sshErrText(err)
+		d.invalidateSSHHostModal()
+		return
+	}
 	effective, reused := d.sshHostEffectiveSecrets()
 	if f.authMode == sshAuthKey {
 		keyPath := strings.TrimSpace(f.keyPath)
