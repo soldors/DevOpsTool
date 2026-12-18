@@ -82,6 +82,15 @@ func (d *nativeWindow) apiFlowAction(op string) {
 	}
 	defer d.invalidate()
 	switch op {
+	case "api-report", "api-sql-window", "api-ssh-link":
+		a.diagPage = 0
+		if op == "api-sql-window" {
+			if a.response == nil {
+				return
+			}
+			a.diagWindow = a.response.window
+		}
+		d.openToolPopup(op, a.curlAnchor)
 	case "next-files":
 		a.flowPage = (a.flowPage + 1) % max(1, (len(a.fileDrafts[id])+5)/6)
 		d.openToolPopup("api-uploads", a.curlAnchor)

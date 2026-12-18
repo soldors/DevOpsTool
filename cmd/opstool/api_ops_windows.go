@@ -425,6 +425,9 @@ func (d *nativeWindow) cancelAPI() {
 		d.cancelLiveAPI()
 		return
 	}
+	if a.batch.active {
+		a.batch.cancel = true
+	}
 	defer d.finishAPIBatch("已取消")
 	d.mock.CancelAPI(a.activeSendID)
 	a.pending = false
@@ -460,6 +463,11 @@ func (d *nativeWindow) sendAPI() {
 	a.downloadNext = ""
 	a.transferStatus = ""
 	a.flowRun = nil
+	a.sendWindow = apiTimeWindow{start: time.Now()}
+	a.sendHost, a.sendRoute = "", snap.sshRoute
+	if _, u, e := apiFlowURL(snap, a.flowEnvironment()); e == nil {
+		a.sendHost = u.Hostname()
+	}
 	a.sendScope = apiCompareScope(a.activeRequestID(), snap.envID)
 	a.compareLine = ""
 	a.reqID++
@@ -506,6 +514,7 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 		} else {
 			if e.resp != nil {
 				e.resp.reqID = sendID
+				a.linkDiagnostics(e.resp)
 				e.resp.assertResults = evaluateAPIAsserts(a.sendAsserts, e.resp)
 				a.acceptAPIResponse(e.resp)
 			}

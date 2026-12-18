@@ -69,6 +69,7 @@ type tracerTemplate struct {
 
 // tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
 type tracerSession struct {
+	apiWindow   apiTimeWindow
 	id          int
 	assetID     string
 	connName    string
@@ -588,7 +589,7 @@ func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceE
 	}
 	out := events[:0]
 	for _, ev := range events {
-		if tracerViewMatches(f, ev) {
+		if sess.apiWindow.matches(ev.At) && tracerViewMatches(f, ev) {
 			out = append(out, ev)
 		}
 	}

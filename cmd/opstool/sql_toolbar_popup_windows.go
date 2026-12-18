@@ -133,11 +133,17 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.sshSessionTabItems()
 	case "ssh-broadcast-targets":
 		return d.sshBroadcastTargetItems()
+	case "api-report", "api-sql-window", "api-ssh-link":
+		return d.apiDiagnosticItems(kind)
 	case "api-cookies", "api-uploads":
 		return d.apiSessionMenu(kind)
 	case "api-curl-menu":
 		a := &d.app.api
 		return []toolPopupItem{
+			{title: "批量报告 ›", value: "api-report", disabled: len(a.lastReport.rows) == 0, sub: "最近一次 · 明细与 CSV"},
+			{title: "SQL 追踪 ›", value: "api-sql-window", disabled: a.response == nil || !a.response.window.valid(), sub: "按请求时间筛选"},
+			{title: "SSH 终端 ›", value: "api-ssh-link", sub: "优先显示隧道和同名主机"},
+			{separator: true},
 			{title: "提取响应变量…", value: "extract", sub: firstNonEmptyString(a.flow.Extract, "JSON 路径或响应头")},
 			{title: "关联 Bearer Token…", value: "token", sub: firstNonEmptyString(a.flow.Bearer, "使用上一步提取的变量")},
 			{title: "Cookie 与会话 ›", value: "api-cookies", sub: "管理当前环境和站点的会话"},
@@ -512,6 +518,10 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	}
 	if kind == "api-tabs-all" {
 		d.activateAPITab(atoiSafe(item.value))
+		return
+	}
+	if kind == "api-report" || kind == "api-sql-window" || kind == "api-ssh-link" {
+		d.apiDiagnosticAction(kind, item.value)
 		return
 	}
 	if kind == "api-uploads" || kind == "api-cookies" || (kind == "api-curl-menu" && item.value != "copy" && item.value != "import") {

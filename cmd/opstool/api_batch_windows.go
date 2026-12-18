@@ -13,10 +13,12 @@ import (
 	"opstool/internal/core/apicfg"
 	"sort"
 	"strings"
+	"time"
 )
 
 // apiBatchState 是一次集合顺序执行的状态。
 type apiBatchState struct {
+	report    apiRunReport
 	failed    map[string]bool
 	active    bool
 	cancel    bool
@@ -101,6 +103,7 @@ func (d *nativeWindow) startAPIBatch(rootCollID string) {
 	a.inputEdit = apiInputEdit{}
 	a.batch = apiBatchState{failed: map[string]bool{}, active: true, order: items, envID: a.activeEnvironmentID(), scopeID: rootCollID,
 		label: a.collectionNameByID(rootCollID)}
+	a.batch.report = apiRunReport{start: time.Now(), label: a.batch.label}
 	d.setToast("开始顺序执行：" + a.batch.label + "（" + itoa(len(items)) + " 个请求）")
 	d.apiBatchRunNext()
 }
@@ -134,6 +137,7 @@ func (d *nativeWindow) apiBatchRunNext() {
 			}
 		}
 		if blocked {
+			b.record("跳过", "依赖未成功", nil)
 			b.failed[item.reqID] = true
 			b.failCount++
 			b.cursor++
@@ -148,6 +152,7 @@ func (d *nativeWindow) apiBatchRunNext() {
 				}
 			}
 		}
+		b.record("失败", "请求不可用或校验未通过", nil)
 		// 删除或同步校验失败时没有异步终态，直接推进，避免递归。
 		b.failed[item.reqID] = true
 		b.failCount++
@@ -178,8 +183,10 @@ func (d *nativeWindow) onAPIBatchResult(success bool) {
 		return
 	}
 	if success {
+		a.batch.record("成功", "", a.response)
 		a.batch.okCount++
 	} else {
+		a.batch.record("失败", "", a.response)
 		if a.batch.failed != nil && a.batch.cursor < len(a.batch.order) {
 			a.batch.failed[a.batch.order[a.batch.cursor].reqID] = true
 		}
@@ -211,10 +218,24 @@ func (d *nativeWindow) finishAPIBatch(reason string) {
 	if !a.batch.active {
 		return
 	}
-	label := a.batch.label
-	ok, fail := a.batch.okCount, a.batch.failCount
+	b := &a.batch
+	first := b.cursor
+	for b.cursor < len(b.order) {
+		status := "未执行"
+		if b.cursor == first && reason == "请求已切换，批量停止" {
+			status = "中断"
+		}
+		if b.cancel && b.cursor == first {
+			status = "取消"
+		}
+		b.record(status, reason, nil)
+		b.cursor++
+	}
+	b.report.end = time.Now()
+	b.report.reason = reason
+	a.lastReport = b.report
 	a.batch = apiBatchState{}
-	d.setToast(reason + "：" + label + " 成功 " + itoa(ok) + "、失败 " + itoa(fail))
+	d.setToast(reason + " · " + a.lastReport.summary() + "（联调 → 批量报告）")
 	d.invalidate()
 }
 

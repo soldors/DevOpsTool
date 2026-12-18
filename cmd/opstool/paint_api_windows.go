@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -131,11 +132,17 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	y := r.Top + px(44)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, pal.Border)
 	y += px(8)
+	w := r.Right - r.Left - px(24)
+	x := r.Left + px(12)
+	rowH := min(px(27), max(px(19), (r.Bottom-y-px(20))/15))
 	line := func(label, value string) {
-		w := r.Right - r.Left - px(28)
-		p.textLeft(dc, box(r.Left+px(14), y, w, px(26)), p.table, pal.Text2, label)
-		p.textRight(dc, box(r.Left+px(14), y, w, px(26)), p.tableMono, pal.Text, value)
-		y += px(26)
+		if y+rowH > r.Bottom {
+			return
+		}
+		left := min(w/2, textWidth(dc, p.status, label)+px(5))
+		p.textLeft(dc, box(x, y, left, rowH), p.status, pal.Text2, label)
+		p.textRight(dc, box(x+left, y, w-left, rowH), p.status, pal.Text, value)
+		y += rowH
 	}
 	api := &d.app.api
 	if env := api.activeEnvironment(); env != nil {
@@ -145,24 +152,68 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	if spec := api.activeRequestSpec(); spec != nil {
 		line("请求摘要", apiRequestSummary(*spec))
 	}
-	// Present response metadata only. URLs, headers and secret values stay
-	// behind their existing masked fields in the main request and response.
 	resp := api.response
-	if resp == nil || resp.code == 0 || api.pending {
-		p.textLeft(dc, box(r.Left+px(14), y, r.Right-r.Left-px(28), px(24)), p.table, pal.Text3, "暂无响应计时")
+	if resp == nil || api.pending {
+		line("网络分析", "等待响应")
 		return
 	}
-	y += px(8)
-	p.hLine(dc, r.Left+px(14), y, r.Right-r.Left-px(28), pal.Border)
-	y += px(8)
-	line("总耗时", fmt.Sprintf("%d ms", resp.elapsed.Milliseconds()))
-	for _, timing := range resp.phases {
-		line(timing.label, fmt.Sprintf("%d ms", timing.ms))
+	if resp.err != "" {
+		line("请求失败", resp.errKind)
+	}
+	if resp.elapsed > 0 {
+		line("总耗时", fmt.Sprintf("%.1f ms", float64(resp.elapsed)/1e6))
+	}
+	if resp.hops > 0 {
+		conn := "新建"
+		if resp.reused {
+			conn = "复用"
+		}
+		if resp.hops > 1 {
+			conn = fmt.Sprintf("末次 %s · 共 %d 次", conn, resp.hops)
+		}
+		line("连接", conn)
 	}
 	if resp.tls != "" {
-		line("TLS", resp.tls)
+		line("协议", resp.tls)
 	}
-	_ = c
+	if len(resp.timing) == 0 {
+		for _, v := range resp.phases {
+			line(v.label, fmt.Sprintf("%d ms", v.ms))
+		}
+	} else {
+		y += px(6)
+		var peak time.Duration
+		for _, t := range resp.timing {
+			if t.label != "首字节累计" {
+				peak = max(peak, t.duration)
+			}
+		}
+		for _, t := range resp.timing {
+			if y+rowH > r.Bottom {
+				break
+			}
+			line(t.label, fmt.Sprintf("%.2f ms", float64(t.duration)/1e6))
+			if t.label == "首字节累计" || resp.elapsed <= 0 {
+				continue
+			}
+			color := pal.Accent
+			if peak == t.duration && peak >= time.Second {
+				color = c.Warning
+			}
+			bar := max(int32(1), int32(float64(w)*min(1.0, float64(t.duration)/float64(resp.elapsed))))
+			p.hLine(dc, x, y-px(2), w, pal.Border)
+			p.hLine(dc, x, y-px(2), bar, color)
+		}
+	}
+	if y+px(36) <= r.Bottom && resp.window.valid() {
+		y += px(7)
+		for i, tool := range []struct{ label, kind string }{{"SQL 追踪", "api-sql-window"}, {"SSH 终端", "api-ssh-link"}} {
+			bw := (w - px(4)) / 2
+			b := box(x+int32(i)*(bw+px(4)), y, bw, px(26))
+			d.drawAPIGhostButton(dc, b, tool.label, apiGhostButtonStyle{hover: d.hoverIn(b)})
+			d.hits.addFocus(b, act("api-diag-link", tool.kind, 0), tool.label)
+		}
+	}
 }
 
 // paintAPISidebar 绘制集合/历史/环境侧栏与集合树。

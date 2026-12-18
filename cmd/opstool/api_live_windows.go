@@ -245,6 +245,7 @@ func (r desktopAuthResolver) Resolve(ctx context.Context, ref core.CredentialRef
 // finishLiveSend 统一收口：清除运行表、写审计、回投 UI 结果与终态归属。
 func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID, resp *httpsvc.Response, sendErr error, started time.Time, frozen apicfg.FrozenRequest) {
 	b.mu.Lock()
+	ended := time.Now()
 	delete(b.runs, sendID)
 	b.mu.Unlock()
 	var record audit.Record
@@ -297,6 +298,9 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		}
 		if histOK {
 			d.app.api.appendHistoryEntry(histEntry)
+		}
+		if d.app.api.activeSendID == sendID {
+			d.app.api.sendWindow = apiTimeWindow{started, ended}
 		}
 		d.onLiveAPIResult(sendID, resp, sendErr)
 	})
@@ -371,6 +375,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		return
 	}
 	out := &apiResponse{reqID: sendID}
+	a.linkDiagnostics(out)
 	if err != nil {
 		var ce *core.Error
 		out.err = err.Error()
@@ -399,6 +404,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		out.truncate = resp.Truncated
 		out.elapsed = resp.Elapsed
 		out.tls = resp.RemoteTLS
+		out.measure(resp)
 		for _, h := range resp.Headers {
 			out.headers = append(out.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})
 		}

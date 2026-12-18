@@ -25,6 +25,15 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	}
 	s := &d.app.tracer
 	switch a.kind {
+	case "tracer-api-clear":
+		if sess := s.activeSession(); sess != nil {
+			sess.apiWindow = apiTimeWindow{}
+			s.selected = 0
+			s.scroll = 0
+			s.view.selectedID = ""
+		}
+		d.invalidate()
+		return true
 	case "tracer-sidebar-tab":
 		s.sidebarTab = a.n
 		s.search = ""

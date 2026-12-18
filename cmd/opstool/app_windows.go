@@ -547,8 +547,13 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
-	fileScopes map[string]apiSessionKey
-	flowPage   int
+	lastReport          apiRunReport
+	diagPage            int
+	diagWindow          apiTimeWindow
+	sendWindow          apiTimeWindow
+	sendHost, sendRoute string
+	fileScopes          map[string]apiSessionKey
+	flowPage            int
 
 	flow           apiFlow
 	sessions       map[apiSessionKey]*apiSession
@@ -746,21 +751,26 @@ type apiVar struct {
 }
 
 type apiResponse struct {
-	tree      []apiJSONNode
-	lineIndex apiLineIndex
-	status    string
-	code      int
-	body      string
-	size      int
-	elapsed   time.Duration
-	phases    []phase
-	reqID     int
-	truncate  bool
-	err       string
-	errKind   string
-	headers   []apiHeader
-	total     int64
-	tls       string
+	window      apiTimeWindow
+	host, route string
+	timing      []apiTiming
+	reused      bool
+	hops        int
+	tree        []apiJSONNode
+	lineIndex   apiLineIndex
+	status      string
+	code        int
+	body        string
+	size        int
+	elapsed     time.Duration
+	phases      []phase
+	reqID       int
+	truncate    bool
+	err         string
+	errKind     string
+	headers     []apiHeader
+	total       int64
+	tls         string
 	// 断言评估结果（发送后回填）。
 	assertResults []apiAssertResult
 }

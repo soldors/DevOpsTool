@@ -1205,7 +1205,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
+			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -2340,6 +2340,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-coll-toggle":
 		d.toggleAPICollection(a.a)
+	case "api-diag-link":
+		d.apiFlowAction(a.a)
 	case "api-details":
 		d.app.api.detailsOpen = !d.app.api.detailsOpen
 		d.invalidate()

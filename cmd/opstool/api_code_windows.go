@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"opstool/internal/core/atomicfile"
 	"os"
 	"path/filepath"
 	"sort"
@@ -494,7 +495,8 @@ func (d *nativeWindow) copyAPIResponseBody() bool {
 }
 
 // apiWriteBodyAtomic 原子写响应正文（同目录临时文件 + rename）。
-func apiWriteBodyAtomic(path, body string) error {
+func apiWriteBodyAtomic(path, body string) error { return apiPublishText(path, body, true) }
+func apiPublishText(path, body string, overwrite bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -516,7 +518,7 @@ func apiWriteBodyAtomic(path, body string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(name, path)
+	return atomicfile.Publish(name, path, overwrite)
 }
 
 // 默认禁止将截断预览作为完整正文保存。

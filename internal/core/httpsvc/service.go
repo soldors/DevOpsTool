@@ -55,6 +55,11 @@ type Response struct {
 
 	// 分段计时（G29）：全部基于实测；未采集的阶段时长为 0 且
 	// StagesCollected 对应位不置位（区分"未采集"与 0）。
+	StageWrite      time.Duration `json:"stageWriteNanos,omitempty"`
+	StageWait       time.Duration `json:"stageWaitNanos,omitempty"`
+	StageRead       time.Duration `json:"stageReadNanos,omitempty"`
+	Reused          bool          `json:"reused,omitempty"`
+	Hops            int           `json:"hops,omitempty"`
 	StageDNS        time.Duration `json:"stageDnsNanos,omitempty"`
 	StageConnect    time.Duration `json:"stageConnectNanos,omitempty"`
 	StageTLS        time.Duration `json:"stageTlsNanos,omitempty"`
@@ -77,6 +82,9 @@ const (
 	StageConnectBit               // TCP 建连
 	StageTLSBit                   // TLS 握手
 	StageFirstByteBit             // 请求发出到首字节
+	StageWriteBit
+	StageWaitBit
+	StageReadBit
 )
 
 type activeRequest struct {
@@ -343,6 +351,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		resp.Truncated = true
 		n = limit
 	}
+	stages.snapshot(resp, time.Now())
 	if session.Capture != nil && ctx.Err() == nil && (httpResp.Request == nil || httpResp.Request.URL.String() == req.URL.String()) {
 		for k, v := range session.Capture(httpResp.StatusCode, httpResp.Header, body[:n], resp.Truncated) {
 			redact["extract:"+k] = v
@@ -374,9 +383,6 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.BodyPreview = scrubAPIPreview(safeTruncateUTF8(string(body[:n]), n), redact)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
-	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
-		stages.dns, stages.connect, stages.tls, stages.firstByte
-	resp.StagesCollected = stages.mask()
 	// 逻辑身份与尝试序号（G79 审计对账）。
 	resp.LogicalID = f.RequestID
 	resp.Attempt = attempt
@@ -628,60 +634,106 @@ func (s *Service) publish(id string, state string, payload any, err *core.Error,
 	})
 }
 
-// stageCollector 通过 httptrace 实测分段耗时；同一阶段只记录首次
-// （重试/重定向后的复用连接不再覆盖）。未触发的阶段保持 0 且不置位。
+// httptrace 的回调可能来自并发拨号且晚于响应。按地址配对 TCP，只展示最后一跳，首字节保留累计时间。
 type stageCollector struct {
-	started   time.Time
-	dnsStart  time.Time
-	connStart time.Time
-	tlsStart  time.Time
-	dns       time.Duration
-	connect   time.Duration
-	tls       time.Duration
-	firstByte time.Duration
-	seen      uint32
+	mu      sync.Mutex
+	started time.Time
+	hops    int
+	hopTiming
+}
+type hopTiming struct {
+	dnsStart, tlsStart, got, wrote, first time.Time
+	connects                              map[string]time.Time
+	dns, connect, tls                     time.Duration
+	seen                                  uint32
+	reused                                bool
 }
 
-func (c *stageCollector) mark(bit uint32, start time.Time) {
-	if c.seen&bit != 0 {
-		return
+func (c *stageCollector) snapshot(r *Response, end time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r.Hops, r.Reused = c.hops, c.reused
+	r.StageDNS, r.StageConnect, r.StageTLS, r.StagesCollected = c.dns, c.connect, c.tls, c.seen
+	if !c.wrote.IsZero() && !c.got.IsZero() {
+		r.StageWrite = c.wrote.Sub(c.got)
+		r.StagesCollected |= StageWriteBit
 	}
-	c.seen |= bit
-	switch bit {
-	case StageDNSBit:
-		c.dns = time.Since(start)
-	case StageConnectBit:
-		c.connect = time.Since(start)
-	case StageTLSBit:
-		c.tls = time.Since(start)
-	case StageFirstByteBit:
-		c.firstByte = time.Since(c.started)
+	if !c.first.IsZero() {
+		r.StageFirstByte = c.first.Sub(c.started)
+		r.StagesCollected |= StageFirstByteBit
+		if !c.wrote.IsZero() && !c.first.Before(c.wrote) {
+			r.StageWait = c.first.Sub(c.wrote)
+			r.StagesCollected |= StageWaitBit
+		}
+		if !end.Before(c.first) {
+			r.StageRead = end.Sub(c.first)
+			r.StagesCollected |= StageReadBit
+		}
 	}
 }
-
-func (c *stageCollector) mask() uint32 { return c.seen }
-
 func withStageTrace(ctx context.Context, c *stageCollector) context.Context {
 	trace := &httptrace.ClientTrace{
-		DNSStart: func(httptrace.DNSStartInfo) { c.dnsStart = time.Now() },
-		DNSDone: func(httptrace.DNSDoneInfo) {
-			if !c.dnsStart.IsZero() {
-				c.mark(StageDNSBit, c.dnsStart)
+		GetConn:  func(string) { c.mu.Lock(); defer c.mu.Unlock(); c.hops++; c.hopTiming = hopTiming{} },
+		DNSStart: func(httptrace.DNSStartInfo) { c.mu.Lock(); defer c.mu.Unlock(); c.dnsStart = time.Now() },
+		DNSDone: func(info httptrace.DNSDoneInfo) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if info.Err == nil && !c.dnsStart.IsZero() && c.got.IsZero() {
+				c.dns = time.Since(c.dnsStart)
+				c.seen |= StageDNSBit
 			}
 		},
-		ConnectStart: func(_, _ string) { c.connStart = time.Now() },
-		ConnectDone: func(_, _ string, _ error) {
-			if !c.connStart.IsZero() {
-				c.mark(StageConnectBit, c.connStart)
+		ConnectStart: func(network, addr string) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.connects == nil {
+				c.connects = map[string]time.Time{}
+			}
+			c.connects[network+addr] = time.Now()
+		},
+		ConnectDone: func(network, addr string, err error) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if t := c.connects[network+addr]; err == nil && !t.IsZero() && c.got.IsZero() && c.seen&StageConnectBit == 0 {
+				c.connect = time.Since(t)
+				c.seen |= StageConnectBit
 			}
 		},
-		TLSHandshakeStart: func() { c.tlsStart = time.Now() },
-		TLSHandshakeDone: func(_ tls.ConnectionState, _ error) {
-			if !c.tlsStart.IsZero() {
-				c.mark(StageTLSBit, c.tlsStart)
+		TLSHandshakeStart: func() { c.mu.Lock(); defer c.mu.Unlock(); c.tlsStart = time.Now() },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if err == nil && !c.tlsStart.IsZero() && c.got.IsZero() {
+				c.tls = time.Since(c.tlsStart)
+				c.seen |= StageTLSBit
 			}
 		},
-		GotFirstResponseByte: func() { c.mark(StageFirstByteBit, c.started) },
+		GotConn: func(info httptrace.GotConnInfo) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			c.got = time.Now()
+			c.reused = info.Reused
+			if info.Reused {
+				c.seen = 0
+				c.connect = 0
+				c.dns = 0
+				c.tls = 0
+			}
+		},
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if info.Err == nil {
+				c.wrote = time.Now()
+			}
+		},
+		GotFirstResponseByte: func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.first.IsZero() {
+				c.first = time.Now()
+			}
+		},
 	}
 	return httptrace.WithClientTrace(ctx, trace)
 }

@@ -308,6 +308,15 @@ func (d *nativeWindow) paintTracerWorkspace(dc uintptr, main wapi.RECT) {
 	h := d.tracerToolbarHeight(body.Right - body.Left)
 	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right-body.Left, h))
 	body.Top += h
+	if sess.apiWindow.valid() {
+		bar := box(body.Left, body.Top, body.Right-body.Left, px(26))
+		p.fillRect(dc, bar, pal.Surface2)
+		clearR := box(bar.Right-px(98), bar.Top, px(94), px(26))
+		p.textLeft(dc, box(bar.Left+px(10), bar.Top, max(0, clearR.Left-bar.Left-px(14)), px(26)), p.status, pal.Accent, "API "+sess.apiWindow.label()+" ±1 秒 · 仅按时间匹配")
+		p.textRight(dc, clearR, p.status, pal.Accent, "清除时段 ×")
+		d.hits.addFocus(clearR, act("tracer-api-clear", "", 0), "清除 API 时间范围")
+		body.Top = bar.Bottom
+	}
 	if !blockedRect(body) {
 		d.paintTracerSplit(dc, body)
 	}
