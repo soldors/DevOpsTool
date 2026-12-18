@@ -46,7 +46,13 @@ type Header struct {
 }
 
 // Request 是一条 API 请求配置。
+type Flow struct {
+	Extract string `json:"extract,omitempty"`
+	Bearer  string `json:"bearerVariable,omitempty"`
+}
 type Request struct {
+	Flow Flow `json:"flow,omitempty"`
+
 	ID            string             `json:"id"`
 	CollectionID  string             `json:"collectionId"`
 	Name          string             `json:"name"`

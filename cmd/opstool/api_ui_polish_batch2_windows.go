@@ -11,6 +11,7 @@ package main
 // 具体绘制/交互接线在 paint_api_windows.go / interaction_windows.go / modal_windows.go。
 
 import (
+	"opstool/internal/core/apicfg"
 	"strings"
 
 	"opstool/internal/core"
@@ -23,7 +24,7 @@ func (a *apiState) apiWorkingEqualSpec(spec apiRequestSpec) bool {
 		return false
 	}
 	// 认证基线归一：空字符串与 "none" 语义等价。
-	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.sshRoute != spec.sshRoute || a.credRef != spec.credRef {
+	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.flow != spec.flow || a.sshRoute != spec.sshRoute || a.credRef != spec.credRef {
 		return false
 	}
 	if normalizeAPIBodyKind(a.bodyType) != normalizeAPIBodyKind(spec.bodyType) {
@@ -165,6 +166,12 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 	// 确保存在集合。
 	if len(a.collections) == 0 {
 		id := core.NewID("apicoll")
+		if d.live != nil && a.liveMode {
+			if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: id, Name: "默认集合"}); err != nil {
+				d.setToast(err.Error())
+				return
+			}
+		}
 		a.collections = append(a.collections, apiCollection{id: id, name: "默认集合"})
 		a.activeColl = 0
 	}
@@ -177,7 +184,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 		id: core.NewID("apireq"), name: a.apiDefaultRequestName(),
 		method: snap.method, url: snap.url, body: snap.body, bodyType: snap.bodyType,
 		headers: append([]apiHeader(nil), snap.headers...),
-		auth:    snap.auth, credRef: snap.credRef, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
+		auth:    snap.auth, credRef: snap.credRef, flow: snap.flow, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
 	}
 	// 收集断言（如活动请求已有断言则继承）。
 	if old := a.activeRequestSpec(); old != nil {
@@ -195,6 +202,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() {
 	// 切换活动请求为该新请求（基准快照即为刚保存内容 → 脏标记清除）。
 	a.activeColl = a.findCollectionIndex(coll.id)
 	a.activeReq = len(coll.reqs) - 1
+	a.moveOrphanFiles(req.id)
 	d.apiEnsureOpenTab(coll.id, req.id)
 	d.setToast("请求已保存")
 	d.invalidate()

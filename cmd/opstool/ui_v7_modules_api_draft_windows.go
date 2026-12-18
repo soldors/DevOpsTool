@@ -36,6 +36,7 @@ func (a *apiState) stashWorkingDraft() {
 			a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body = a.method, a.url, a.body
 			a.orphanDraft.bodyType = a.bodyType
 			a.orphanDraft.headers = append([]apiHeader(nil), a.headers...)
+			a.orphanDraft.flow = a.flow
 			a.orphanDraft.sshRoute = a.sshRoute
 			a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
 		}
@@ -47,7 +48,7 @@ func (a *apiState) stashWorkingDraft() {
 	a.draftsByID[spec.id] = &apiWorkingDraft{paused: append([]apiPausedParam(nil), a.pausedParams...),
 		spec: apiRequestSpec{
 			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
-			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, sshRoute: a.sshRoute, credRef: a.credRef,
+			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef,
 		},
 		editField:       a.editField,
 		editHeader:      a.editHeader,
@@ -67,6 +68,7 @@ func (a *apiState) loadWorkingDraft(id string) {
 		a.bodyType = dr.spec.bodyType
 		a.headers = append([]apiHeader(nil), dr.spec.headers...)
 		a.authStyle, a.credRef = dr.spec.auth, dr.spec.credRef
+		a.flow = dr.spec.flow
 		a.sshRoute = dr.spec.sshRoute
 		a.editField, a.editHeader = dr.editField, dr.editHeader
 		a.requestRowFirst = dr.requestRowFirst
@@ -84,6 +86,9 @@ func (a *apiState) loadWorkingDraft(id string) {
 
 // resetWorkingFields initializes an empty request view without consuming orphanDraft.
 func (a *apiState) resetWorkingFields() {
+	delete(a.fileDrafts, "")
+	delete(a.fileScopes, "")
+	a.flow = apiFlow{}
 	a.sshRoute = ""
 	a.pausedParams = nil
 	a.bodyEditor = apiBodyEditor{}

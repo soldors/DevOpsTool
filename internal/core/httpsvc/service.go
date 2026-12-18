@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -257,6 +258,30 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
+	failTransfer := func(ce *core.Error) (*Response, error) {
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
+		return nil, ce
+	}
+	transfer, _ := ctx.Value(transferKey{}).(Transfer)
+	session, _ := ctx.Value(sessionKey{}).(SessionOptions)
+	if len(session.Cookies) > 0 {
+		if !SecureSessionURL(f.URL) {
+			return failTransfer(transferError("Cookie 仅允许 HTTPS 或本机回环"))
+		}
+		for i, c := range session.Cookies {
+			req.AddCookie(c)
+			redact["cookie:"+strconv.Itoa(i)] = c.Value
+		}
+	}
+	if session.NoRedirect || len(session.Cookies) > 0 {
+		guard.hasAuth = true
+	}
+	if stream, e := transfer.prepare(req, f.Body); e != nil {
+		return failTransfer(transferError(e.Error()))
+	} else if stream != nil {
+		defer stream.Close()
+		guard.hasBody = true
+	}
 	started := time.Now()
 	stages := &stageCollector{started: started}
 	req = req.WithContext(withStageTrace(req.Context(), stages))
@@ -288,6 +313,41 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		resp.TLSUsed = true
 		resp.RemoteTLS = tlsVersionName(httpResp.TLS.Version)
 	}
+	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
+	var body []byte
+	var n int
+	var readErr error
+	if transfer.DownloadPath != "" && httpResp.StatusCode >= 200 && httpResp.StatusCode < 300 {
+		body, resp.TotalBytes, readErr = transfer.download(ctx, httpResp, limit)
+		if readErr != nil {
+			if ctx.Err() != nil {
+				return failTransfer(classify("http.download", ctx.Err(), redact))
+			}
+			return failTransfer(transferError(readErr.Error()))
+		}
+		n = len(body)
+	} else {
+		body = make([]byte, limit+1)
+		n, readErr = io.ReadFull(httpResp.Body, body)
+	}
+	if readErr == io.ErrUnexpectedEOF || readErr == io.EOF {
+		readErr = nil
+	}
+	if readErr != nil {
+		ce := classify("http.read", readErr, redact)
+		ce.Message = "响应读取中断: " + ce.Message
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
+		return nil, ce
+	}
+	if n > limit {
+		resp.Truncated = true
+		n = limit
+	}
+	if session.Capture != nil && ctx.Err() == nil && (httpResp.Request == nil || httpResp.Request.URL.String() == req.URL.String()) {
+		for k, v := range session.Capture(httpResp.StatusCode, httpResp.Header, body[:n], resp.Truncated) {
+			redact["extract:"+k] = v
+		}
+	}
 	resp.Headers = make([]apicfg.Header, 0, len(httpResp.Header))
 	headerBytes := 0
 	for key, vals := range httpResp.Header {
@@ -310,24 +370,8 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v})
 		}
 	}
-	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
-	body := make([]byte, limit+1)
-	n, readErr := io.ReadFull(httpResp.Body, body)
-	if readErr == io.ErrUnexpectedEOF || readErr == io.EOF {
-		readErr = nil
-	}
-	if readErr != nil {
-		ce := classify("http.read", readErr, redact)
-		ce.Message = "响应读取中断: " + ce.Message
-		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
-		return nil, ce
-	}
-	if n > limit {
-		resp.Truncated = true
-		n = limit
-	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = core.Scrub(safeTruncateUTF8(string(body[:n]), n), redact)
+	resp.BodyPreview = scrubAPIPreview(safeTruncateUTF8(string(body[:n]), n), redact)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
 	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
@@ -640,4 +684,41 @@ func withStageTrace(ctx context.Context, c *stageCollector) context.Context {
 		GotFirstResponseByte: func() { c.mark(StageFirstByteBit, c.started) },
 	}
 	return httptrace.WithClientTrace(ctx, trace)
+}
+
+// 保持数字和布尔值脱敏后的 JSON 可解析，保留原有顺序和空白。
+func scrubAPIPreview(text string, secrets map[string]string) string {
+	masked := core.Scrub(text, secrets)
+	if masked == text || json.Valid([]byte(masked)) || !json.Valid([]byte(text)) {
+		return masked
+	}
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	var out strings.Builder
+	last := 0
+	for {
+		token, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return masked
+		}
+		end := int(dec.InputOffset())
+		raw := text[last:end]
+		v := core.Scrub(raw, secrets)
+		if v != raw {
+			switch token.(type) {
+			case json.Number, bool:
+				v = strings.TrimRight(raw, "0123456789.+-eEtrufals") + strconv.Quote(core.Redact())
+			}
+		}
+		out.WriteString(v)
+		last = end
+	}
+	out.WriteString(text[last:])
+	if json.Valid([]byte(out.String())) {
+		return out.String()
+	}
+	return masked
 }

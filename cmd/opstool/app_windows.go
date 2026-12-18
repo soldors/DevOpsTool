@@ -547,6 +547,16 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
+	fileScopes map[string]apiSessionKey
+	flowPage   int
+
+	flow           apiFlow
+	sessions       map[apiSessionKey]*apiSession
+	flowRun        *apiFlowRun
+	fileDrafts     map[string][]apiFile
+	downloadNext   string
+	transferStatus string
+
 	respTravel   int32
 	bodyEditor   apiBodyEditor
 	pausedParams []apiPausedParam
@@ -701,6 +711,7 @@ type apiCollection struct {
 }
 
 type apiRequestSpec struct {
+	flow       apiFlow
 	id         string
 	name       string
 	method     string

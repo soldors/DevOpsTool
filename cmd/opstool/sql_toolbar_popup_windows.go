@@ -133,8 +133,19 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.sshSessionTabItems()
 	case "ssh-broadcast-targets":
 		return d.sshBroadcastTargetItems()
+	case "api-cookies", "api-uploads":
+		return d.apiSessionMenu(kind)
 	case "api-curl-menu":
+		a := &d.app.api
 		return []toolPopupItem{
+			{title: "提取响应变量…", value: "extract", sub: firstNonEmptyString(a.flow.Extract, "JSON 路径或响应头")},
+			{title: "关联 Bearer Token…", value: "token", sub: firstNonEmptyString(a.flow.Bearer, "使用上一步提取的变量")},
+			{title: "Cookie 与会话 ›", value: "api-cookies", sub: "管理当前环境和站点的会话"},
+			{separator: true},
+			{title: "上传文件 ›", value: "api-uploads", sub: "multipart · 已选 " + itoa(len(a.fileDrafts[a.activeRequestID()])) + " 个"},
+			{title: "发送并下载…", value: "download", sub: "发送当前请求，保存完整响应"},
+			{separator: true},
+			{title: "导入集合…", value: "collection", sub: "Postman / OpenAPI · JSON"},
 			{title: "复制 cURL", sub: "不含受保护头与凭据", value: "copy"},
 			{title: "导入 cURL…", sub: "粘贴命令生成草稿，不自动发送", value: "import"},
 		}
@@ -143,6 +154,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return []toolPopupItem{{title: "原文", value: "api-resp-original", checked: a.respMode == ""}, {title: "格式化", value: "api-resp-format", checked: a.respMode == "格式化"}, {title: "压缩", value: "api-resp-minify", checked: a.respMode == "压缩"}, {title: "树形", value: "api-resp-tree", checked: a.respMode == "树形"}}
 	case "api-resp-overflow":
 		items = append(items, d.app.api.respHidden...)
+		items = append(items, toolPopupItem{title: "发送并下载完整响应…", value: "api-download", disabled: d.app.api.pending})
 		return append(items, toolPopupItem{title: "清空响应", value: "api-response-clear", disabled: d.app.api.response == nil || d.app.api.pending})
 	case "api-tabs-all":
 		for i, tab := range d.app.api.openTabs {
@@ -502,12 +514,20 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		d.activateAPITab(atoiSafe(item.value))
 		return
 	}
+	if kind == "api-uploads" || kind == "api-cookies" || (kind == "api-curl-menu" && item.value != "copy" && item.value != "import") {
+		d.apiFlowAction(item.value)
+		return
+	}
 	if kind == "api-curl-menu" {
 		if item.value == "import" {
 			d.dispatch(act("api-curl-import", "", 0))
 		} else {
 			d.dispatch(act("api-curl-copy", "", 0))
 		}
+		return
+	}
+	if kind == "api-resp-overflow" && item.value == "api-download" {
+		d.apiFlowAction("download")
 		return
 	}
 	if kind == "api-resp-overflow" || kind == "api-resp-mode" {

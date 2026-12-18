@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/url"
 	"path/filepath"
@@ -81,6 +82,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 			a.method, a.url, a.body = spec.method, spec.url, spec.body
 			a.headers = append([]apiHeader(nil), spec.headers...)
 			a.authStyle, a.credRef = spec.auth, spec.credRef
+			a.flow = spec.flow
 			a.sshRoute = spec.sshRoute
 		}
 	}
@@ -104,7 +106,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		d.invalidate()
 		return
 	}
-	if err := validateAPIJSONBody(snap.bodyType, snap.body); err != nil {
+	if err := validateAPIJSONBody(snap.bodyType, snap.body); err != nil && !varRefPattern.MatchString(snap.body) {
 		d.rejectAPISend(sendID, err.Error())
 		return
 	}
@@ -121,12 +123,50 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		}
 	}
 	env := b.storeEnvFor(snap.envID)
+	if len(snap.files) > 0 {
+		expected, ok := d.app.api.fileScopes[d.app.api.activeRequestID()]
+		actual, _, urlErr := apiFlowURL(snap, env)
+		if !ok || urlErr != nil || actual != expected {
+			d.rejectAPISend(sendID, "附件目标已改变，请清空后重新添加")
+			return
+		}
+		if snap.bodyType != apiBodyMultipart {
+			d.rejectAPISend(sendID, "已选文件，请切回 multipart 或清空文件")
+			return
+		}
+		req.Body = snap.body
+	}
+	run, env, runtimeValues, flowErr := d.app.api.prepareFlow(snap, env, &req)
+	if flowErr != nil {
+		d.rejectAPISend(sendID, flowErr.Error())
+		return
+	}
+	d.app.api.flowRun = run
 	resolver := d.authProv
 	timeout := 30 * time.Second
 	if snap.timeoutSec > 0 {
 		timeout = time.Duration(snap.timeoutSec) * time.Second
 	}
 	ctx, cancel := context.WithTimeout(b.ctx, timeout)
+	ctx = httpsvc.WithTransfer(ctx, httpsvc.Transfer{Files: snap.files, DownloadPath: snap.download, Progress: func(direction string, n, total int64) {
+		d.postToUI(func() {
+			a := &d.app.api
+			if a.activeSendID != sendID || !a.pending {
+				return
+			}
+			label := "上传"
+			if direction == "download" {
+				label = "下载"
+			}
+			if total > 0 {
+				label += fmt.Sprintf(" %d%%", n*100/total)
+			} else {
+				label += fmt.Sprintf(" %d KB", n/1024)
+			}
+			a.transferStatus = label
+			d.invalidate()
+		})
+	}})
 	b.mu.Lock()
 	b.runs[sendID] = cancel
 	b.mu.Unlock()
@@ -139,12 +179,12 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		// D60：后台解析认证秘密与受保护变量值（每次现场解密，不缓存明文）。
 		var frozen apicfg.FrozenRequest
 		var ferr error
-		if refs := apicfg.SecretVariableRefs(env); len(refs) > 0 {
-			if resolver == nil {
+		if refs := apicfg.SecretVariableRefs(env); len(refs) > 0 || len(runtimeValues) > 0 {
+			if resolver == nil && len(refs) > 0 {
 				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrState, "api.resolve", "凭据服务不可用", nil), started, frozen)
 				return
 			}
-			values := map[string]string{}
+			values := runtimeValues
 			for _, ref := range refs {
 				s, rerr := resolver.Resolve(ctx, ref.CredentialRef)
 				if rerr != nil {
@@ -160,6 +200,12 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 			frozen, ferr = apicfg.FreezeRequestSecrets(req, env, values)
 		} else {
 			frozen, ferr = apicfg.FreezeRequest(req, env)
+		}
+		if ferr == nil {
+			ctx, ferr = run.wrap(ctx, frozen.URL)
+			if ferr == nil && validateAPIJSONBody(snap.bodyType, frozen.Body) != nil {
+				ferr = errors.New("变量替换后 JSON 格式无效")
+			}
 		}
 		if ferr != nil {
 			d.finishLiveSend(sendID, b, "", nil, ferr, started, frozen)
@@ -226,7 +272,18 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		if sendErr != nil {
 			errKind = "failed"
 		}
-		histEntry, histOK = b.recordPersistedHistory(frozen, info, errKind, started)
+		history := frozen
+		for _, source := range frozen.SecretSources {
+			if source.Location == apicfg.LocURLPath || source.Location == apicfg.LocURLQuery {
+				if u, e := url.Parse(frozen.URL); e == nil {
+					history.URL = u.Scheme + "://" + u.Host + "/[redacted]"
+				} else {
+					history.URL = ""
+				}
+				break
+			}
+		}
+		histEntry, histOK = b.recordPersistedHistory(history, info, errKind, started)
 	}
 	d.postToUI(func() {
 		if saved {
@@ -362,8 +419,26 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 	}
 	// 阶段三·3：用发送时冻结的断言快照评估（避免发送后编辑影响本次结果）。
 	out.assertResults = evaluateAPIAsserts(a.sendAsserts, out)
-	a.acceptAPIResponse(out)
+	flow := a.flowRun
+	a.flowRun = nil
 	success := err == nil && apiBatchSuccess(out)
+	if flow != nil {
+		committed := flow.commit(a, out)
+		if len(flow.rules) > 0 && !committed && success && flow.missing == "" {
+			success = false
+			out.assertResults = append(out.assertResults, apiAssertResult{Pass: false, Reason: "响应未满足提取条件"})
+		}
+		if flow.missing != "" && success {
+			success = false
+			out.assertResults = append(out.assertResults, apiAssertResult{Pass: false, Reason: "未提取到变量 " + flow.missing})
+			d.setToast("提取失败：" + flow.missing)
+		} else if committed && flow.download != "" {
+			d.setToast("已下载到 " + flow.download)
+		} else if committed && len(flow.values) > 0 {
+			d.setToast("已提取 " + itoa(len(flow.values)) + " 个会话变量")
+		}
+	}
+	a.acceptAPIResponse(out)
 	if d.app.module == moduleAPI {
 		d.invalidate()
 	}

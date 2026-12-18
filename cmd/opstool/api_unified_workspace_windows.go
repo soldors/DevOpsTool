@@ -205,9 +205,16 @@ func (d *nativeWindow) paintAPIAddressBar(dc uintptr, row2 wapi.RECT) {
 
 	// cURL ▾ 轻量下拉（合并导入/复制，释放下排宽度）
 	api.curlAnchor = curlR
-	d.drawAPILightSelect(dc, curlR, "cURL", apiLightIconNone, api.pending, d.hoverIn(curlR))
+	label := "联调"
+	if api.flow != (apiFlow{}) || len(api.fileDrafts[api.activeRequestID()]) > 0 {
+		label = "联调 •"
+	}
+	if api.pending && api.transferStatus != "" {
+		label = api.transferStatus
+	}
+	d.drawAPILightSelect(dc, curlR, label, apiLightIconNone, api.pending, d.hoverIn(curlR))
 	if !api.pending {
-		d.hits.addFocus(curlR, act("api-curl-menu", "", 0), "cURL 导入或复制")
+		d.hits.addFocus(curlR, act("api-curl-menu", "", 0), "接口联调、文件、Cookie 与 cURL")
 	}
 
 	// 发送 / 取消

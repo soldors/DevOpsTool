@@ -175,6 +175,7 @@ func (d *nativeWindow) apiContextItems() []explorerMenuEntry {
 func (d *nativeWindow) apiBlankContextItems() []explorerMenuEntry {
 	return []explorerMenuEntry{
 		{label: "新建集合", kind: "new-collection", icon: menuIconFolder},
+		{label: "导入集合…", kind: "import-collection", icon: menuIconFolder},
 		{label: "导入 cURL…", kind: "import-curl", icon: menuIconPaste},
 		{sep: true},
 		{label: "刷新", kind: "refresh", icon: menuIconRefresh},
@@ -247,6 +248,8 @@ func (d *nativeWindow) handleAPIBlankContextChoice(value string) {
 	switch value {
 	case "new-collection":
 		d.addAPICollection()
+	case "import-collection":
+		d.importAPICollection()
 	case "import-curl":
 		d.dispatch(act("api-curl-import", "", 0))
 	case "refresh":
@@ -284,7 +287,7 @@ func (d *nativeWindow) apiCopyRequestCurl(collID, reqID string) {
 	// 用临时快照生成命令，避免复用当前编辑态（可能属于其它请求）。
 	tmp := apiState{
 		method: spec.method, url: spec.url, body: spec.body,
-		headers: append([]apiHeader(nil), spec.headers...), authStyle: spec.auth, sshRoute: spec.sshRoute,
+		headers: append([]apiHeader(nil), spec.headers...), authStyle: spec.auth, flow: spec.flow, sshRoute: spec.sshRoute,
 	}
 	cmd := apiCurlCommand(&tmp)
 	if strings.TrimSpace(cmd) == "" {
@@ -319,7 +322,7 @@ func (d *nativeWindow) apiDuplicateRequestNode(collID, reqID string) {
 		bodyType: src.bodyType,
 		auth:     src.auth,
 		credRef:  src.credRef,
-		sshRoute: src.sshRoute, timeoutSec: src.timeoutSec,
+		flow:     src.flow, sshRoute: src.sshRoute, timeoutSec: src.timeoutSec,
 		headers: append([]apiHeader(nil), src.headers...),
 		asserts: append([]apiAssert(nil), src.asserts...),
 	}

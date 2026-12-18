@@ -22,6 +22,9 @@ var varRefPattern = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
 
 // apiSendSnapshot 是一次发送冻结的请求（不随草稿变化）。
 type apiSendSnapshot struct {
+	flow       apiFlow
+	files      []apiFile
+	download   string
 	sendID     int
 	method     string
 	url        string
@@ -47,8 +50,8 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 		timeoutSec = spec.timeoutSec
 	}
 	return apiSendSnapshot{
-		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
-		envID: envID, auth: a.authStyle, sshRoute: a.sshRoute, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
+		files: append([]apiFile(nil), a.fileDrafts[a.activeRequestID()]...), download: a.downloadNext, sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
+		envID: envID, auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
 	}
 }
 
@@ -257,6 +260,7 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 				a.body = spec.body
 				a.headers = append([]apiHeader(nil), spec.headers...)
 				a.authStyle, a.credRef = spec.auth, spec.credRef
+				a.flow = spec.flow
 				a.sshRoute = spec.sshRoute
 				a.requestRowFirst = [2]int{}
 				a.loadWorkingDraft(reqID)
@@ -333,6 +337,8 @@ func (d *nativeWindow) addAPIRequest() {
 		req.method, req.url, req.body = a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body
 		req.bodyType = a.orphanDraft.bodyType
 		req.headers = append([]apiHeader(nil), a.orphanDraft.headers...)
+		a.moveOrphanFiles(req.id)
+		req.flow = a.orphanDraft.flow
 		req.sshRoute = a.orphanDraft.sshRoute
 		req.auth, req.credRef = a.orphanDraft.auth, a.orphanDraft.credRef
 		a.orphanDraft = nil
@@ -359,7 +365,7 @@ func (d *nativeWindow) saveAPIRequest() {
 	}
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
-		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
+		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, flow: snap.flow, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
 		bodyType: snap.bodyType, asserts: append([]apiAssert(nil), spec.asserts...)}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
@@ -451,6 +457,9 @@ func (d *nativeWindow) sendAPI() {
 		return
 	}
 	snap := a.snapshotAPIRequest()
+	a.downloadNext = ""
+	a.transferStatus = ""
+	a.flowRun = nil
 	a.sendScope = apiCompareScope(a.activeRequestID(), snap.envID)
 	a.compareLine = ""
 	a.reqID++

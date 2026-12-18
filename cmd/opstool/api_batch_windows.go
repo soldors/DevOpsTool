@@ -9,11 +9,15 @@ package main
 //   - 单条失败不中断（继续下一条），汇总通过/失败计数。
 
 import (
+	"errors"
+	"opstool/internal/core/apicfg"
 	"sort"
+	"strings"
 )
 
 // apiBatchState 是一次集合顺序执行的状态。
 type apiBatchState struct {
+	failed    map[string]bool
 	active    bool
 	cancel    bool
 	order     []apiBatchItem // 有序执行队列
@@ -26,9 +30,10 @@ type apiBatchState struct {
 }
 
 type apiBatchItem struct {
-	collID string
-	reqID  string
-	name   string
+	collID       string
+	reqID        string
+	name         string
+	dependencies []string
 }
 
 // collectAPIBatch 按集合（含子文件夹，按名称排序）收集待执行请求。
@@ -87,8 +92,14 @@ func (d *nativeWindow) startAPIBatch(rootCollID string) {
 		d.setToast("该集合内没有请求")
 		return
 	}
+	ordered, e := a.orderAPIFlow(items)
+	if e != nil {
+		d.setToast(e.Error())
+		return
+	}
+	items = ordered
 	a.inputEdit = apiInputEdit{}
-	a.batch = apiBatchState{active: true, order: items, envID: a.activeEnvironmentID(), scopeID: rootCollID,
+	a.batch = apiBatchState{failed: map[string]bool{}, active: true, order: items, envID: a.activeEnvironmentID(), scopeID: rootCollID,
 		label: a.collectionNameByID(rootCollID)}
 	d.setToast("开始顺序执行：" + a.batch.label + "（" + itoa(len(items)) + " 个请求）")
 	d.apiBatchRunNext()
@@ -112,6 +123,22 @@ func (d *nativeWindow) apiBatchRunNext() {
 			return
 		}
 		item := b.order[b.cursor]
+		if b.failed == nil {
+			b.failed = map[string]bool{}
+		}
+		blocked := false
+		for _, dep := range item.dependencies {
+			if b.failed[dep] {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			b.failed[item.reqID] = true
+			b.failCount++
+			b.cursor++
+			continue
+		}
 		if a.findCollectionIndex(item.collID) >= 0 && a.findRequestIndex(item.collID, item.reqID) >= 0 {
 			d.selectAPIRequest(item.collID, item.reqID)
 			if a.activeCollectionID() == item.collID && a.activeRequestID() == item.reqID {
@@ -122,6 +149,7 @@ func (d *nativeWindow) apiBatchRunNext() {
 			}
 		}
 		// 删除或同步校验失败时没有异步终态，直接推进，避免递归。
+		b.failed[item.reqID] = true
 		b.failCount++
 		b.cursor++
 	}
@@ -152,6 +180,9 @@ func (d *nativeWindow) onAPIBatchResult(success bool) {
 	if success {
 		a.batch.okCount++
 	} else {
+		if a.batch.failed != nil && a.batch.cursor < len(a.batch.order) {
+			a.batch.failed[a.batch.order[a.batch.cursor].reqID] = true
+		}
 		a.batch.failCount++
 	}
 	a.batch.cursor++
@@ -193,4 +224,99 @@ func (a *apiState) collectionNameByID(id string) string {
 		return a.collections[i].name
 	}
 	return ""
+}
+
+// 保持原有无依赖请求的顺序。只在相同环境、目标和路由内连接生产者与消费者。
+func (a *apiState) orderAPIFlow(items []apiBatchItem) ([]apiBatchItem, error) {
+	type key struct {
+		scope apiSessionKey
+		name  string
+	}
+	producers := map[key]int{}
+	readers := make([][]key, len(items))
+	env := a.flowEnvironment()
+	for i, it := range items {
+		ci, ri := a.findCollectionIndex(it.collID), a.findRequestIndex(it.collID, it.reqID)
+		if ci < 0 || ri < 0 {
+			continue
+		}
+		spec := a.collections[ci].reqs[ri]
+		if dr := a.draftsByID[it.reqID]; dr != nil {
+			spec = dr.spec
+		}
+		if it.reqID == a.activeRequestID() {
+			spec.flow = a.flow
+			spec.url = a.url
+			spec.body = a.body
+			spec.headers = a.headers
+			spec.sshRoute = a.sshRoute
+		}
+		scope, _, err := apiFlowURL(apiSendSnapshot{url: spec.url, envID: a.activeEnvironmentID(), sshRoute: spec.sshRoute}, env)
+		if err != nil && spec.flow != (apiFlow{}) {
+			return nil, err
+		}
+		rules, e := apiRules(spec.flow.Extract)
+		if e != nil {
+			return nil, e
+		}
+		for name := range rules {
+			k := key{scope, name}
+			if _, dup := producers[k]; dup {
+				return nil, errors.New("批量中有重复提取变量：" + name)
+			}
+			producers[k] = i
+		}
+		text := spec.url + "\n" + spec.body
+		for _, h := range spec.headers {
+			text += "\n" + h.value
+		}
+		refs := apicfg.MissingVars(text, nil)
+		if spec.flow.Bearer != "" {
+			refs = append(refs, spec.flow.Bearer)
+		}
+		for _, name := range refs {
+			readers[i] = append(readers[i], key{scope, name})
+		}
+	}
+	var out []apiBatchItem
+	states := make([]byte, len(items))
+	var visit func(int) error
+	visit = func(i int) error {
+		if states[i] == 1 {
+			return errors.New("接口变量存在循环依赖，已停止批量执行")
+		}
+		if states[i] == 2 {
+			return nil
+		}
+		states[i] = 1
+		item := items[i]
+		for _, k := range readers[i] {
+			if j, ok := producers[k]; ok {
+				if err := visit(j); err != nil {
+					return err
+				}
+				item.dependencies = append(item.dependencies, items[j].reqID)
+			}
+		}
+		states[i] = 2
+		out = append(out, item)
+		return nil
+	}
+	for i := range items {
+		if e := visit(i); e != nil {
+			return nil, e
+		}
+	}
+	return out, nil
+}
+func (a *apiState) flowEnvironment() *apicfg.Environment {
+	env := &apicfg.Environment{}
+	if e := a.activeEnvironment(); e != nil {
+		for _, v := range e.vars {
+			if !v.secret {
+				env.Variables = append(env.Variables, apicfg.Variable{Key: strings.TrimSpace(v.key), Value: v.value})
+			}
+		}
+	}
+	return env
 }
