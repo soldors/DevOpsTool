@@ -29,6 +29,9 @@ func (a *apiState) inputValue(t composeTarget) (*string, bool) {
 	case "api-sidebar-search":
 		return &a.sidebarSearch, false
 	case "api-hkey", "api-hval":
+		if i == 0 && len(a.headers) == 0 {
+			return new(string), false
+		}
 		if i >= 0 && i < len(a.headers) {
 			if t.field.kind == "api-hkey" {
 				return &a.headers[i].key, false
@@ -89,10 +92,16 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 		}
 	case 26:
 		if e.undo {
+			if (t.field.kind == "api-hkey" || t.field.kind == "api-hval") && len(a.headers) == 0 {
+				a.headers = append(a.headers, apiHeader{})
+				v, _ = a.inputValue(t)
+			}
 			if t.field.kind != "api-sidebar-search" {
 				*v = e.before
 			}
 			switch t.field.kind {
+			case "api-hkey", "api-hval":
+				a.dropBlankHeader()
 			case "api-body":
 				ed := a.editor()
 				ed.pos = int(e.caret)
@@ -125,6 +134,12 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 	}
 	t := d.apiEditTarget()
 	a := &d.app.api
+	if (t.field.kind == "api-hkey" || t.field.kind == "api-hval") && t.field.n == 0 && len(a.headers) == 0 {
+		if back || text == "" {
+			return true
+		}
+		a.headers = append(a.headers, apiHeader{})
+	}
 	v, protected := a.inputValue(t)
 	if v == nil {
 		return false
@@ -142,6 +157,9 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 		case "api-pkey", "api-pval":
 			rows := apiParseParams(a.url)
 			i := t.field.n
+			if i == 0 && len(rows) == 0 && len(a.pausedParams) == 0 && text != "" {
+				rows = append(rows, apiParamRow{})
+			}
 			if i < 0 || i >= len(rows) {
 				return false
 			}
@@ -151,7 +169,7 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 			} else {
 				rows[i].value = text
 			}
-			a.url = apiApplyParams(a.url, rows)
+			a.applyEditedParams(rows)
 			clampCaretAfterURLRewrite(a)
 		default:
 			*v = text
@@ -177,6 +195,9 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 			}
 		}
 	}
+	if t.field.kind == "api-hkey" || t.field.kind == "api-hval" {
+		a.dropBlankHeader()
+	}
 	a.inputEdit = apiInputEdit{}
 	if !protected && before != *v {
 		a.inputEdit = apiInputEdit{target: t, before: before, after: *v, caret: caret, undo: true}
@@ -192,4 +213,10 @@ func (d *nativeWindow) apiFieldEdit(text string, back bool) bool {
 	}
 	d.invalidate()
 	return true
+}
+
+func (a *apiState) dropBlankHeader() {
+	if len(a.headers) == 1 && a.headers[0].key == "" && a.headers[0].value == "" {
+		a.headers = nil
+	}
 }

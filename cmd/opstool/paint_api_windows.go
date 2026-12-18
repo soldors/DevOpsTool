@@ -657,85 +657,9 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	bodyR := box(r.Left, ty+px(34)+infoH, r.Right-r.Left, r.Bottom-(ty+px(34)+infoH)-px(8))
 	switch api.tab {
 	case 0:
-		// G85 · 参数：键/值两列表格（与请求头同构），长值省略，行距 30。
-		headerH := px(26)
-		p.fillRect(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, headerH), c.Raised)
-		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left-px(64))/2, headerH), p.tableHead, c.Muted, "键")
-		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left-px(64))/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
-		yy := bodyR.Top + headerH
-		params := apiParseParams(api.url)
-		enabled := len(params)
-		if len(api.pausedParams) > 0 && api.pausedParams[0].base != apiParamBase(api.url) {
-			api.pausedParams = nil
-		}
-		for _, v := range api.pausedParams {
-			params = append(params, v.row)
-		}
-		first, last := d.apiEditWindow(bodyR, len(params), 0)
-		if len(params) == 0 {
-			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
-		}
-		for pi := first; pi < last; pi++ {
-			kv := params[pi]
-			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left-px(64), px(30))
-			keyW := (rowR.Right - rowR.Left) / 2
-			// 长值省略：由 textLeft 按 GDI 裁剪；键列用 code 字体、值列 Muted。
-			kR := inset(box(rowR.Left, yy, keyW, px(30)), px(8), 0)
-			vR := inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0)
-			kb := api.editField == "pkey" && api.editHeader == pi
-			vb := api.editField == "pval" && api.editHeader == pi
-			// 键/值单元格统一清晰描边（此前值列无边框看不出可输入），空值显示灰色占位。
-			keyBox := box(rowR.Left, yy+px(2), keyW, px(26))
-			valBox := box(rowR.Left+keyW, yy+px(2), rowR.Right-rowR.Left-keyW-px(8), px(26))
-			p.roundFrame(dc, keyBox, px(4), condU32(kb, c.Accent, c.Border), condI32(kb, 2, 1))
-			p.roundFrame(dc, valBox, px(4), condU32(vb, c.Accent, c.Border), condI32(vb, 2, 1))
-			kInk := c.Text
-			if kv.key == "" {
-				kInk = c.Muted
-			} else if kb {
-				kInk = c.Accent
-			}
-			vInk := c.Muted
-			if kv.value != "" {
-				vInk = c.Text
-			}
-			if vb {
-				vInk = c.Accent
-			}
-			kShown := kv.key
-			if kShown == "" {
-				kShown = "键"
-			}
-			vShown := kv.value
-			if vShown == "" {
-				vShown = "值"
-			}
-			if pi >= enabled {
-				kInk, vInk = c.Muted, c.Muted
-			}
-			p.textLeft(dc, kR, p.code, kInk, kShown)
-			p.textLeft(dc, vR, p.code, vInk, vShown)
-			if pi < enabled {
-				d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
-				d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
-			}
-			toggle := box(bodyR.Right-px(62), yy+px(3), px(34), px(24))
-			label := "停用"
-			if pi >= enabled {
-				label = "启用"
-			}
-			p.textCenter(dc, toggle, p.status, condU32(pi >= enabled || d.hoverIn(toggle), c.Accent, c.Muted), label)
-			d.hits.addFocus(toggle, act("api-ptoggle", "", pi), label+"参数")
-			delR := box(bodyR.Right-px(27), yy+px(3), px(26), px(24))
-			p.textCenter(dc, delR, p.status, condU32(d.hoverIn(delR), c.Danger, c.Muted), "删")
-			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv.key)
-			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
-			yy += px(30)
-		}
-		d.paintAPIEditFooter(dc, bodyR, first, last, len(params), false)
+		d.paintAPIKeyValues(dc, bodyR, false)
 	case 1:
-		// 请求头：可编辑键值对
-		d.paintAPIHeaders(dc, bodyR)
+		d.paintAPIKeyValues(dc, bodyR, true)
 	case 2:
 		border := c.Border
 		if api.editField == "body" {
@@ -784,59 +708,139 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	}
 }
 
-// paintAPIHeaders 绘制可编辑请求头列表。
-func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
+// 空表只绘制一行输入框，首次输入才会创建参数或请求头。
+func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	api := &d.app.api
-	headerH := px(26)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
-	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
-	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
-	y := r.Top + headerH
-	first, last := d.apiEditWindow(r, len(api.headers), 1)
+	a := &d.app.api
+	prefix, name, tab, count, actions := "h", "请求头", 1, len(a.headers), int32(32)
+	var params []apiParamRow
+	enabled := 0
+	if !headers {
+		prefix, name, tab, actions = "p", "参数", 0, 60
+		params = apiParseParams(a.url)
+		enabled = len(params)
+		if len(a.pausedParams) > 0 && a.pausedParams[0].base != apiParamBase(a.url) {
+			a.pausedParams = nil
+		}
+		for _, v := range a.pausedParams {
+			params = append(params, v.row)
+		}
+		count = len(params)
+	}
+	width := r.Right - r.Left - px(actions)
+	half := width / 2
+	y := r.Top + px(26)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, px(26)), c.Raised)
+	p.textLeft(dc, box(r.Left+px(8), r.Top, half-px(8), px(26)), p.tableHead, c.Muted, "键")
+	p.textLeft(dc, box(r.Left+half+px(10), r.Top, half-px(10), px(26)), p.tableHead, c.Muted, "值")
+	first, last := d.apiEditWindow(r, max(1, count), tab)
+	firstHit := len(d.hits.regions)
 	for i := first; i < last; i++ {
-		h := api.headers[i]
-		width := r.Right - r.Left - px(36)
-		keyR := box(r.Left, y, width/2, px(30))
-		valR := box(keyR.Right, y, width-width/2, px(30))
-		for _, cell := range []struct {
-			rect  wapi.RECT
-			field string
-			val   string
-		}{{keyR, "hkey", h.key}, {valR, "hval", h.value}} {
-			border := c.Border
-			if api.editField == cell.field && api.editHeader == i {
-				border = c.Accent
-			}
-			p.roundFrame(dc, cell.rect, 0, border, 1)
-			shown := cell.val
-			ink := c.Text
-			if cell.field == "hval" && isProtectedAPIHeader(h) {
-				shown = maskedValue(shown)
-			}
-			if shown == "" {
-				// 空值占位（键列「键」、值列「值」），让输入区可辨认。
-				if cell.field == "hkey" {
-					shown = "键"
-				} else {
-					shown = "值"
+		key, value := "", ""
+		paused := !headers && count > 0 && i >= enabled
+		protected := false
+		if i < count {
+			if headers {
+				h := a.headers[i]
+				key, value = h.key, h.value
+				protected = isProtectedAPIHeader(h)
+				if protected {
+					value = maskedValue(value)
 				}
-				ink = c.Muted
+			} else {
+				key, value = params[i].key, params[i].value
 			}
-			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, ink, shown)
 		}
-		// G85：受保护头标签（层级明确：遮蔽值 + 显式标记）。
-		if isProtectedAPIHeader(h) {
-			drawMiniBadge(dc, p, c, box(valR.Right-px(64), valR.Top+px(4), px(58), px(20)), "受保护", c.Warning)
+		keyR := box(r.Left, y+px(2), half-px(2), px(26))
+		valR := box(r.Left+half+px(2), y+px(2), width-half-px(2), px(26))
+		d.paintAPIKVCell(dc, keyR, prefix+"key", i, key, "键", name, paused, false)
+		d.paintAPIKVCell(dc, valR, prefix+"val", i, value, "值", name, paused, protected)
+		if count > 0 {
+			if !headers {
+				label := "停用参数"
+				if paused {
+					label = "启用参数"
+				}
+				d.paintAPIKVAction(dc, box(r.Right-px(56), y+px(3), px(24), px(24)), act("api-ptoggle", "", i), label, paused)
+			}
+			d.paintAPIKVAction(dc, box(r.Right-px(28), y+px(3), px(24), px(24)), act("api-"+prefix+"del", "", i), "删除"+name, false)
 		}
-		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
-		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
-		delR := box(valR.Right+px(4), y+px(3), px(26), px(24))
-		d.toolbarAction(dc, delR, "删", true, d.hoverIn(delR))
-		d.hits.addFocus(delR, act("api-hdel", "", i), "删除请求头")
 		y += px(30)
 	}
-	d.paintAPIEditFooter(dc, r, first, last, len(api.headers), true)
+	d.paintAPIEditFooter(dc, r, first, last, count, headers)
+	if hover := d.paintHover; hover != nil && hover.active {
+		for _, hit := range d.hits.regions[firstHit:] {
+			switch hit.action.kind {
+			case "api-ptoggle", "api-pdel", "api-hdel":
+				if inside(hit.rect, hover.x, hover.y) {
+					bar := r
+					bar.Bottom = hit.rect.Bottom
+					d.paintToolbarTooltip(dc, bar, firstHit, d.ws(), px)
+					return
+				}
+			}
+		}
+	}
+}
+
+func (d *nativeWindow) paintAPIKVCell(dc uintptr, r wapi.RECT, field string, i int, value, hint, name string, paused, protected bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	a := &d.app.api
+	focused := !paused && a.editField == field && a.editHeader == i
+	p.roundFrame(dc, r, px(4), condU32(focused, c.Accent, c.Border), condI32(focused, 2, 1))
+	inner := inset(r, px(8), 0)
+	if protected {
+		drawMiniBadge(dc, p, c, box(r.Right-px(64), r.Top+px(3), px(58), px(20)), "受保护", c.Warning)
+		inner.Right -= px(60)
+	}
+	if inner.Right > inner.Left {
+		if value == "" && !focused {
+			p.textLeft(dc, inner, p.code, c.Muted, hint)
+		} else {
+			if focused && textWidth(dc, p.code, value) >= inner.Right-inner.Left {
+				runes := []rune(value)
+				lo, hi := 0, len(runes)
+				for lo < hi {
+					mid := (lo + hi) / 2
+					if textWidth(dc, p.code, string(runes[mid:])) >= inner.Right-inner.Left {
+						lo = mid + 1
+					} else {
+						hi = mid
+					}
+				}
+				value = string(runes[lo:])
+			}
+			p.textLeft(dc, inner, p.code, condU32(paused, c.Muted, c.Text), value)
+			if focused {
+				x := inner.Left + textWidth(dc, p.code, value)
+				p.vLine(dc, x, r.Top+px(5), r.Bottom-r.Top-px(10), c.Accent)
+			}
+		}
+	}
+	if !paused {
+		d.hits.addFocus(r, act("api-"+field, "", i), name+hint)
+	}
+}
+
+func (d *nativeWindow) paintAPIKVAction(dc uintptr, r wapi.RECT, op action, label string, paused bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	ink := c.Muted
+	if d.hoverIn(r) {
+		p.roundRect(dc, r, px(4), c.Raised)
+		ink = condU32(op.kind == "api-ptoggle", c.Accent, c.Danger)
+	}
+	icon := inset(r, px(4), px(4))
+	switch {
+	case op.kind != "api-ptoggle":
+		d.drawMenuIcon(dc, icon, explorerMenuEntry{icon: menuIconTrash}, ink)
+	case paused:
+		d.drawMenuIcon(dc, icon, explorerMenuEntry{icon: menuIconPlay}, c.Accent)
+	default:
+		for _, offset := range []int32{4, 10} {
+			p.fillRect(dc, box(icon.Left+px(offset), icon.Top+px(3), px(2), px(10)), ink)
+		}
+	}
+	d.hits.addFocus(r, op, label)
 }
 
 func (d *nativeWindow) apiEditWindow(r wapi.RECT, count, tab int) (int, int) {

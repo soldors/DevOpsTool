@@ -98,13 +98,17 @@ func apiAppendAPI(a *apiState, text string) {
 	case "pkey", "pval":
 		// V602/G267：参数编辑——editHeader 复用为参数索引，打字即时写回 URL。
 		if a.editHeader >= 0 {
-			if rows := apiParseParams(a.url); a.editHeader < len(rows) {
+			rows := apiParseParams(a.url)
+			if a.editHeader == 0 && len(rows) == 0 && len(a.pausedParams) == 0 && text != "" {
+				rows = append(rows, apiParamRow{})
+			}
+			if a.editHeader < len(rows) {
 				if a.editField == "pkey" {
 					rows[a.editHeader].key += text
 				} else {
 					rows[a.editHeader].value += text
 				}
-				a.url = apiApplyParams(a.url, rows)
+				a.applyEditedParams(rows)
 				clampCaretAfterURLRewrite(a)
 			}
 		}
@@ -136,7 +140,7 @@ func apiBackspace(a *apiState) {
 				} else {
 					rows[a.editHeader].value = trimLastRune(rows[a.editHeader].value)
 				}
-				a.url = apiApplyParams(a.url, rows)
+				a.applyEditedParams(rows)
 				clampCaretAfterURLRewrite(a)
 			}
 		}
@@ -167,7 +171,7 @@ func (d *nativeWindow) apiHeaderDeleteAt(i int) {
 func (d *nativeWindow) apiParamEditBegin(kind string, i int) {
 	a := &d.app.api
 	rows := apiParseParams(a.url)
-	if i < 0 || i >= len(rows) {
+	if i < 0 || (i >= len(rows) && !(i == 0 && len(a.pausedParams) == 0)) {
 		return
 	}
 	a.editField, a.editHeader = kind, i
@@ -211,6 +215,10 @@ func (d *nativeWindow) apiParamDeleteAt(i int) {
 // apiParamAddRow 追加空参数并聚焦新键（V602/G267）。
 func (d *nativeWindow) apiParamAddRow() {
 	a := &d.app.api
+	if len(apiParseParams(a.url)) == 0 && len(a.pausedParams) == 0 {
+		d.apiParamEditBegin("pkey", 0)
+		return
+	}
 	a.url = apiParamAdd(a.url, "key", "")
 	clampCaretAfterURLRewrite(a)
 	a.editField, a.editHeader = "pkey", len(apiParseParams(a.url))-1
@@ -687,4 +695,11 @@ func apiNextRequestName(reqs []apiRequestSpec) string {
 			return name
 		}
 	}
+}
+
+func (a *apiState) applyEditedParams(rows []apiParamRow) {
+	if len(rows) == 1 && rows[0].key == "" && rows[0].value == "" {
+		rows = nil
+	}
+	a.url = apiApplyParams(a.url, rows)
 }

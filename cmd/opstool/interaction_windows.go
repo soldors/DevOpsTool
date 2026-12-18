@@ -2265,9 +2265,11 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.editHeader = a.n
 		d.invalidate()
 	case "api-hadd":
-		d.app.api.headers = append(d.app.api.headers, apiHeader{key: "", value: ""})
+		if len(d.app.api.headers) > 0 {
+			d.app.api.headers = append(d.app.api.headers, apiHeader{})
+		}
 		d.app.api.editField = "hkey"
-		d.app.api.editHeader = len(d.app.api.headers) - 1
+		d.app.api.editHeader = max(0, len(d.app.api.headers)-1)
 		d.app.api.requestRowFirst[1] = d.app.api.editHeader
 		d.focusAfterPaint = act("api-hkey", "", d.app.api.editHeader)
 		d.invalidate()
