@@ -21,17 +21,19 @@ type WindowSize struct {
 // Session 是一个独立 SSH 终端会话。
 // 输出通过 onOutput 回调发布（UI 自行投递到主线程）；关闭后回调不再触发。
 type Session struct {
-	ID         core.SSHID
-	Generation uint64 // 重连代次：1 起；Reconnect 递增（G38）
-	conn       *gossh.Client
-	session    *gossh.Session
-	stdin      io.WriteCloser
-	mu         sync.Mutex
-	closed     bool
-	notify     sync.Once
-	onOutput   func(core.SSHID, []byte)
-	onClose    func(core.SSHID, error)
-	pumpDone   chan struct{}
+	closeTransport func() error // 主动关闭、输出泵和保活共享一次关闭结果
+	ID             core.SSHID
+	Generation     uint64 // 重连代次：1 起；Reconnect 递增（G38）
+	conn           *gossh.Client
+	session        *gossh.Session
+	stdin          io.WriteCloser
+	mu             sync.Mutex
+	closed         bool
+	notify         sync.Once
+	onOutput       func(core.SSHID, []byte)
+	onClose        func(core.SSHID, error)
+	pumpDone       chan struct{}
+	keepalive      *keepaliveConfig
 }
 
 // Write 发送 PTY 输入；已关闭的会话返回错误。
@@ -75,7 +77,7 @@ func (s *Session) Close() error {
 	s.mu.Unlock()
 	// 释放顺序：会话 → 连接；关闭会使输出泵的 Read 返回错误而退出。
 	sErr := s.session.Close()
-	cErr := s.conn.Close()
+	cErr := s.closeTransport()
 	select {
 	case <-s.pumpDone: // 等待输出泵退出，避免残余回调
 	case <-time.After(2 * time.Second):
@@ -204,19 +206,20 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 	}
 
 	session := &Session{
-		ID:         id,
-		Generation: m.currentGeneration(id),
-		conn:       conn,
-		session:    sess,
-		stdin:      stdin,
-		onOutput:   onOutput,
-		onClose:    onClose,
-		pumpDone:   make(chan struct{}),
+		closeTransport: sync.OnceValue(conn.Close),
+		ID:             id,
+		Generation:     m.currentGeneration(id),
+		conn:           conn,
+		session:        sess,
+		stdin:          stdin,
+		onOutput:       onOutput,
+		onClose:        onClose,
+		pumpDone:       make(chan struct{}),
 	}
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
-		_ = conn.Close()
+		_ = session.closeTransport()
 		return id, nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
 	}
 	m.sessions[id] = session
@@ -242,7 +245,7 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 				session.closed = true
 				session.mu.Unlock()
 				if localClosed {
-					_ = conn.Close()
+					_ = session.closeTransport()
 					session.notifyClosed(ErrLocalClose)
 					return
 				}
@@ -250,7 +253,7 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 				// 用 sess.Wait() 判定——远端 shell 干净退出返回 nil/ExitError；
 				// 连接断开返回传输错误。
 				waitErr := sess.Wait()
-				_ = conn.Close()
+				_ = session.closeTransport()
 				if isCleanRemoteExit(readErr, waitErr) {
 					session.notifyClosed(ErrRemoteExit)
 				} else {
@@ -353,91 +356,97 @@ func (m *Manager) publish(id core.SSHID, generation uint64, state string, errs .
 	m.events.Publish(ev)
 }
 
-// sessionKeepalive 是默认保活间隔。
-const sessionKeepalive = 30 * time.Second
-
-// keepaliveReplyTimeout 把单次心跳应答等待限制在合理区间，避免服务器失联时
-// SendRequest 长期阻塞导致漏检；短测试间隔时也不会拖到 5 秒。
-func keepaliveReplyTimeout(interval time.Duration) time.Duration {
-	timeout := interval
-	if timeout < 200*time.Millisecond {
-		timeout = 200 * time.Millisecond
-	}
-	if timeout > 5*time.Second {
-		timeout = 5 * time.Second
-	}
-	return timeout
+type keepaliveConfig struct {
+	interval time.Duration
+	onBroken func()
+	changed  chan struct{}
 }
 
-// breakConnection 在心跳失败时关闭底层会话/连接但不标记本地主动关闭，
-// 让输出泵走统一的「连接意外中断」通知链路（衔接自动重连与审计）。
-func (s *Session) breakConnection() {
-	s.mu.Lock()
-	already := s.closed
-	sess, conn := s.session, s.conn
-	s.mu.Unlock()
-	if already {
-		return
-	}
-	if sess != nil {
-		_ = sess.Close()
-	}
-	if conn != nil {
-		_ = conn.Close()
-	}
-}
-
-// StartKeepalive 周期发送 keepalive@openssh.com 心跳；失败/超时视为连接断开。
-//
-// interval <= 0 直接返回不启动；发送请求不长期阻塞（受应答超时与 pumpDone
-// 约束），输出泵/连接关闭后 goroutine 必然退出，不泄漏。
+// StartKeepalive 热更新保活策略。旧循环被唤醒，只有最新策略可以判定断线。
 func (s *Session) StartKeepalive(interval time.Duration, onBroken func()) {
-	if s == nil || interval <= 0 {
+	if s == nil {
 		return
 	}
-	go func() {
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		replyTimeout := keepaliveReplyTimeout(interval)
-		for {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	first := s.keepalive == nil
+	if first && interval <= 0 {
+		return
+	}
+	if !first {
+		close(s.keepalive.changed)
+	}
+	s.keepalive = &keepaliveConfig{interval, onBroken, make(chan struct{})}
+	if first {
+		go s.runKeepalive()
+	}
+}
+
+func (s *Session) runKeepalive() {
+	// SSH 通道只允许一个等待应答的请求。调整间隔时复用在途请求，
+	// 关闭保活则不再计时，避免反复切换累积阻塞 goroutine。
+	var reply chan error
+	for {
+		s.mu.Lock()
+		cfg, closed := s.keepalive, s.closed
+		s.mu.Unlock()
+		if closed {
+			return
+		}
+		if cfg.interval <= 0 {
 			select {
 			case <-s.pumpDone:
 				return
-			case <-ticker.C:
-				s.mu.Lock()
-				closed := s.closed
-				s.mu.Unlock()
-				if closed {
-					return
-				}
-				reply := make(chan error, 1)
-				go func() {
-					_, err := s.session.SendRequest("keepalive@openssh.com", true, nil)
-					reply <- err
-				}()
-				timer := time.NewTimer(replyTimeout)
-				var err error
-				broken := false
-				select {
-				case <-s.pumpDone:
-					timer.Stop()
-					return
-				case err = <-reply:
-					timer.Stop()
-				case <-timer.C:
-					broken = true
-				}
-				if broken || err != nil {
-					s.breakConnection()
-					if onBroken != nil {
-						onBroken()
-					}
-					return
-				}
+			case <-cfg.changed:
+				continue
+			case <-reply:
+				reply = nil
+				continue
 			}
 		}
-	}()
+		wait := cfg.interval
+		if reply != nil {
+			// 同一心跳容忍三个应答窗口的延迟。
+			wait = 3 * max(200*time.Millisecond, min(cfg.interval, 5*time.Second))
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-s.pumpDone:
+			timer.Stop()
+			return
+		case <-cfg.changed:
+			timer.Stop()
+			continue
+		case err := <-reply:
+			timer.Stop()
+			reply = nil
+			if err == nil {
+				continue
+			}
+		case <-timer.C:
+			if reply == nil {
+				reply = make(chan error, 1)
+				go func(ch chan error) {
+					_, err := s.session.SendRequest("keepalive@openssh.com", true, nil)
+					ch <- err
+				}(reply)
+				continue
+			}
+		}
+		s.mu.Lock()
+		if s.closed || cfg != s.keepalive {
+			s.mu.Unlock()
+			continue
+		}
+		s.mu.Unlock()
+		// 直接关闭传输层，避免阻塞在 SSH 通道的 Close 写入。
+		_ = s.closeTransport()
+		if cfg.onBroken != nil {
+			cfg.onBroken()
+		}
+		return
+	}
 }
-
-// sessionKeepalive 保留为默认保活间隔。
-const _ = sessionKeepalive

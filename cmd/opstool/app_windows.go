@@ -868,22 +868,23 @@ type sshSession struct {
 	sftpPathEditing bool // 路径栏处于原生 EDIT 编辑态
 	sftpPrevPath    string
 	sftpPrevEntries []sftpEntry
-	sftpHasPrev     bool     // 等待路径跳转结果（失败时恢复上一目录）
-	sftpQueue       []string // 拖拽多文件上传队列（逐个执行）
-	sftpTrans       *sftpTransfer
-	bracketedPaste  bool // 远端启用 ?2004h Bracketed Paste
-	sftpGen         int
-	sftpCancel      context.CancelFunc
-	connectCancel   context.CancelFunc
-	terminalTail    []byte
-	termParser      sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
-	curRow, curCol  int           // 终端光标（行/列，网格镜像）
+	sftpHasPrev     bool // 等待路径跳转结果（失败时恢复上一目录）
+
+	sftpTrans      *sftpTransfer
+	bracketedPaste bool // 远端启用 ?2004h Bracketed Paste
+	sftpGen        int
+	sftpCancel     context.CancelFunc
+	connectCancel  context.CancelFunc
+	terminalTail   []byte
+	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	curRow, curCol int           // 终端光标（行/列，网格镜像）
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
 	altGrid        *termGrid // 备用屏网格（非 nil 表示处于备用屏）
 	sgr            termSGR   // 当前 SGR 状态
 	historyStart   int
+	historyWrap    []int
 	scrollback     []string // 主屏滚动历史（文本）
 	scrollBack     int      // 历史回看偏移
 	cursorVisible  bool     // ?25h/l（远端 ESC[?25h/l）
@@ -1013,6 +1014,9 @@ type sftpEntry struct {
 }
 
 type sftpTransfer struct {
+	uploadHost sshHost
+	uploadGen  int
+	remaining  []string // 仅本次拖入的文件，目录取 remotePath 的父目录
 	id         core.TransferID
 	name       string
 	progress   float64

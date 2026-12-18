@@ -8,14 +8,13 @@ package main
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-
-	"opstool/internal/adapters/ssh"
 )
 
 var (
@@ -73,7 +72,6 @@ func enableWindowDropFiles(hwnd uintptr) {
 
 // sftpJoinRemote 把文件名拼到当前远端目录（保留 / 根与 . 相对路径语义）。
 func sftpJoinRemote(dir, name string) string {
-	dir = strings.TrimSpace(dir)
 	if dir == "" || dir == "." {
 		return name
 	}
@@ -152,17 +150,12 @@ func (d *nativeWindow) beginSFTPUpload(sess *sshSession, host *sshHost, localPat
 	}
 	id, uerr := d.sshLive.upload(sess, host, localPath, remotePath, overwrite)
 	if uerr != nil {
-		if ssh.IsUploadTargetExists(uerr) && !overwrite {
-			d.promptSFTPOverwrite(sess.id, sess.gen, sess.hostID, localPath, remotePath)
-			d.invalidate()
-			return false
-		}
 		d.setToast("无法开始上传：" + sshErrText(uerr))
 		d.invalidate()
 		return false
 	}
 	sess.sftpTrans = &sftpTransfer{
-		id: id, name: filepath.Base(remotePath), upload: true, overwrite: overwrite,
+		uploadHost: *host, uploadGen: sess.gen, id: id, name: filepath.Base(remotePath), upload: true, overwrite: overwrite,
 		remotePath: remotePath, pending: true, localPath: localPath,
 	}
 	d.setToast("开始上传 " + filepath.Base(remotePath))
@@ -171,21 +164,36 @@ func (d *nativeWindow) beginSFTPUpload(sess *sshSession, host *sshHost, localPat
 }
 
 // promptSFTPOverwrite 目标已存在时弹出覆盖确认；确认后以 Overwrite=true 重传。
-func (d *nativeWindow) promptSFTPOverwrite(uiID, gen int, hostID, localPath, remotePath string) {
-	if d.hwnd == 0 || d.confirm.open {
+func (d *nativeWindow) validUploadTarget(sess *sshSession, t *sftpTransfer) bool {
+	if d.closed || sess == nil || sess.sftpTrans != t || sess.status != sshConnected || !sess.sftpOpen || sess.gen != t.uploadGen || sess.hostID != t.uploadHost.id {
+		return false
+	}
+	h := d.sshHostByID(sess.hostID)
+	return h != nil && *h == t.uploadHost
+}
+
+func (d *nativeWindow) promptSFTPOverwrite(sess *sshSession) {
+	t := sess.sftpTrans
+	// 仅确认回调持有剩余队列，取消、Esc 或窗口创建失败均不会遗留任务。
+	rest := t.remaining
+	t.remaining = nil
+	t.err = "目标已存在，未覆盖"
+	if d.hwnd == 0 || d.confirm.open || d.modal.open || d.settingsDlg.open || d.app.module != moduleSSH || d.app.ssh.activeSession() != sess || !d.validUploadTarget(sess, t) {
 		return
 	}
-	name := filepath.Base(remotePath)
-	d.showConfirmWith("覆盖远端文件", "远端已存在「"+name+"」，是否覆盖？", "覆盖", func() {
+	uiID := sess.id
+	msg := "远端已存在「" + t.remotePath + "」，是否覆盖？"
+	if len(rest) > 0 {
+		msg += "取消将停止本批上传。"
+	}
+	d.showConfirmWith("覆盖远端文件", msg, "覆盖", func() {
 		cur := d.sshSessionByID(uiID)
-		if cur == nil || cur.gen != gen || cur.status != sshConnected || !cur.sftpOpen {
+		if d.app.module != moduleSSH || d.app.ssh.activeSession() != cur || !d.validUploadTarget(cur, t) {
 			return
 		}
-		h := d.sshHostByID(cur.hostID)
-		if h == nil {
-			return
+		if d.beginSFTPUpload(cur, &t.uploadHost, t.localPath, t.remotePath, true) {
+			cur.sftpTrans.remaining = rest
 		}
-		d.beginSFTPUpload(cur, h, localPath, remotePath, true)
 	})
 }
 
@@ -255,36 +263,26 @@ func (d *nativeWindow) handleDropFiles(hDrop uintptr) {
 		return
 	}
 	// 单任务队列：先传第一个，其余在成功后依次继续。
-	first := files[0]
-	sess.sftpQueue = append(sess.sftpQueue[:0], files[1:]...)
-	if !d.startSFTPUpload(sess, first, false) {
-		// 目标已存在会弹覆盖确认：保留队列，确认后继续；纯失败则清空。
-		if sess.sftpTrans == nil || !sess.sftpTrans.pending {
-			if !d.confirm.open {
-				sess.sftpQueue = nil
-			}
-		}
+	if d.startSFTPUpload(sess, files[0], false) {
+		sess.sftpTrans.remaining = files[1:]
 	}
 	d.invalidate()
 }
 
-// sftpUploadQueueNext 上传成功后继续队列中的下一个文件。
 func (d *nativeWindow) sftpUploadQueueNext(sess *sshSession) {
-	if sess == nil || len(sess.sftpQueue) == 0 {
+	t := sess.sftpTrans
+	rest := t.remaining
+	t.remaining = nil
+	if len(rest) == 0 {
 		return
 	}
-	if sess.status != sshConnected || !sess.sftpOpen {
-		sess.sftpQueue = nil
+	if !d.validUploadTarget(sess, t) {
+		d.setToast("上传目标已变化，已停止本批上传")
 		return
 	}
-	next := sess.sftpQueue[0]
-	sess.sftpQueue = sess.sftpQueue[1:]
-	if !d.startSFTPUpload(sess, next, false) {
-		if sess.sftpTrans == nil || !sess.sftpTrans.pending {
-			if !d.confirm.open {
-				sess.sftpQueue = nil
-			}
-		}
+	remote := sftpJoinRemote(path.Dir(t.remotePath), filepath.Base(rest[0]))
+	if d.beginSFTPUpload(sess, &t.uploadHost, rest[0], remote, false) {
+		sess.sftpTrans.remaining = rest[1:]
 	}
 }
 
@@ -344,6 +342,6 @@ func (d *nativeWindow) sftpUploadFinished(sess *sshSession, state string) {
 		d.sftpUploadQueueNext(sess)
 	default:
 		// 失败/取消：清空待传队列，不静默继续。
-		sess.sftpQueue = nil
+		sess.sftpTrans.remaining = nil
 	}
 }

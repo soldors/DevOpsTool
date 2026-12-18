@@ -731,3 +731,16 @@ func intMax(a, b int) int {
 	}
 	return b
 }
+
+func (b *sshLive) updateKeepalive(seconds int) {
+	if b.sessions == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, id := range b.uiToSSH {
+		if sess, ok := b.sessions.Get(id); ok {
+			sess.StartKeepalive(time.Duration(seconds)*time.Second, nil)
+		}
+	}
+}

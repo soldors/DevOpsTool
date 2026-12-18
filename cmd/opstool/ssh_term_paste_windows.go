@@ -11,7 +11,9 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
+	"unicode"
 )
 
 // sshTermNormalizePaste 把粘贴文本的换行规范化为 \r，并剥离内部 Bracketed
@@ -21,7 +23,12 @@ func sshTermNormalizePaste(text string) string {
 	text = strings.ReplaceAll(text, "\n", "\r")
 	text = strings.ReplaceAll(text, "\x1b[200~", "")
 	text = strings.ReplaceAll(text, "\x1b[201~", "")
-	return text
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\r' && r != '\t' {
+			return -1
+		}
+		return r
+	}, text)
 }
 
 // sshTermPastePayload 生成发往 PTY 的最终字节内容。
@@ -55,12 +62,18 @@ func sshTermPasteLineCount(text string) int {
 	return n
 }
 
+// 隐藏整个预览，避免多行凭据、密钥正文或续行参数外泄。
+var sensitivePaste = regexp.MustCompile("(?i)pass(word|wd|phrase)?|secret|token|authorization|bearer|cookie|api[-_]?key|private key|://[^/\\s]+@|(?:^|\\s)-[pu]\\S*|密码|密钥")
+
 // sshTermPastePreview 返回确认框正文：总行数 + 前 3 行脱敏截断预览。
 func sshTermPastePreview(text string) (string, int) {
 	lines := sshTermPasteLineCount(text)
 	norm := strings.ReplaceAll(text, "\r\n", "\n")
 	norm = strings.ReplaceAll(norm, "\r", "\n")
-	raw := strings.Split(norm, "\n")
+	if sensitivePaste.MatchString(norm) {
+		return fmt.Sprintf("将粘贴 %d 行文本，可能立即执行。检测到敏感内容，已隐藏预览。", lines), lines
+	}
+	raw := strings.SplitN(norm, "\n", 4)
 	const maxPreviewLines = 3
 	const maxRunes = 44
 	var b strings.Builder
@@ -122,19 +135,20 @@ func (d *nativeWindow) sshTermPasteText(text string) bool {
 	}
 	if !sshTermPasteHasLineBreak(text) {
 		d.sshTermFocusViewport(sess)
-		return d.sshWriteTermBytes(sshTermPastePayload(text, sess.bracketedPaste))
+		return d.sshWriteToSession(sess, sshTermPastePayload(text, sess.bracketedPaste))
 	}
-	uiID, gen := sess.id, sess.gen
+	uiID, gen, hostID := sess.id, sess.gen, sess.hostID
 	message, _ := sshTermPastePreview(text)
 	d.showConfirmWith("确认粘贴多行文本", message, "粘贴并发送", func() {
 		cur := d.sshSessionByID(uiID)
-		if cur == nil || cur.gen != gen || cur.status != sshConnected || d.closed {
+		if cur != sess || cur.hostID != hostID || cur.gen != gen || cur.status != sshConnected || d.closed {
 			return
 		}
-		if d.app.module == moduleSSH && d.app.ssh.activeSession() == cur {
-			d.sshTermFocusViewport(cur)
+		if d.app.module != moduleSSH || d.app.ssh.activeSession() != cur {
+			return
 		}
-		d.sshWriteTermBytes(sshTermPastePayload(text, cur.bracketedPaste))
+		d.sshTermFocusViewport(cur)
+		d.sshWriteToSession(cur, sshTermPastePayload(text, cur.bracketedPaste))
 	})
 	return true
 }

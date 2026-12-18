@@ -68,6 +68,7 @@ type termGrid struct {
 	curRow, curCol int
 	top, bottom    int // 滚动区（0-based，含端点）
 	wrapNext       bool
+	wrapCols       []int // 非零表示自动折到下一行，记录有效显示列数
 	saved          termGridCursor
 	savedAttr      termSGR
 	scrollTopAttr  termSGR
@@ -93,6 +94,7 @@ func termGridNew(rows, cols int, attr termSGR) *termGrid {
 		cols = 1
 	}
 	g := &termGrid{rows: rows, cols: cols, top: 0, bottom: rows - 1}
+	g.wrapCols = make([]int, rows)
 	g.cells = make([][]termCell, rows)
 	for r := range g.cells {
 		row := make([]termCell, cols)
@@ -125,6 +127,14 @@ func (g *termGrid) resize(rows, cols int, attr termSGR) {
 		}
 		cells[r] = row
 	}
+	wrap := make([]int, rows)
+	copy(wrap, g.wrapCols[first:])
+	for i, w := range wrap {
+		if w > cols {
+			wrap[i] = 0
+		}
+	}
+	g.wrapCols = wrap
 	g.cells, g.rows, g.cols = cells, rows, cols
 	g.top, g.bottom = 0, rows-1
 	g.curRow -= first
@@ -143,6 +153,7 @@ func (g *termGrid) clearAll(attr termSGR) {
 			g.cells[r][c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 		}
 	}
+	clear(g.wrapCols)
 	g.curRow, g.curCol, g.wrapNext = 0, 0, false
 }
 
@@ -153,6 +164,9 @@ func (g *termGrid) clearRow(row, c0, c1 int, attr termSGR) {
 	}
 	c0 = max(0, c0)
 	c1 = min(g.cols, c1)
+	if c1 >= g.wrapCols[row] {
+		g.wrapCols[row] = 0
+	}
 	for c := c0; c < c1; c++ {
 		g.cells[row][c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 	}
@@ -210,12 +224,14 @@ func (g *termGrid) scrollUp(n int, attr termSGR) {
 	}
 	for i := 0; i < n; i++ {
 		for r := top; r < bot; r++ {
+			g.wrapCols[r] = g.wrapCols[r+1]
 			g.cells[r] = g.cells[r+1]
 		}
 		row := make([]termCell, g.cols)
 		for c := range row {
 			row[c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 		}
+		g.wrapCols[bot] = 0
 		g.cells[bot] = row
 	}
 }
@@ -240,12 +256,14 @@ func (g *termGrid) scrollDown(n int, attr termSGR) {
 	}
 	for i := 0; i < n; i++ {
 		for r := bot; r > top; r-- {
+			g.wrapCols[r] = g.wrapCols[r-1]
 			g.cells[r] = g.cells[r-1]
 		}
 		row := make([]termCell, g.cols)
 		for c := range row {
 			row[c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 		}
+		g.wrapCols[top] = 0
 		g.cells[top] = row
 	}
 }
@@ -257,12 +275,14 @@ func (g *termGrid) insertLines(n int, attr termSGR) {
 	}
 	for i := 0; i < n; i++ {
 		for r := g.bottom; r > g.curRow; r-- {
+			g.wrapCols[r] = g.wrapCols[r-1]
 			g.cells[r] = g.cells[r-1]
 		}
 		row := make([]termCell, g.cols)
 		for c := range row {
 			row[c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 		}
+		g.wrapCols[g.curRow] = 0
 		g.cells[g.curRow] = row
 	}
 	g.curCol = 0
@@ -275,12 +295,14 @@ func (g *termGrid) deleteLines(n int, attr termSGR) {
 	}
 	for i := 0; i < n; i++ {
 		for r := g.curRow; r < g.bottom; r++ {
+			g.wrapCols[r] = g.wrapCols[r+1]
 			g.cells[r] = g.cells[r+1]
 		}
 		row := make([]termCell, g.cols)
 		for c := range row {
 			row[c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 		}
+		g.wrapCols[g.bottom] = 0
 		g.cells[g.bottom] = row
 	}
 	g.curCol = 0
@@ -298,6 +320,7 @@ func (g *termGrid) insertChars(n int, attr termSGR) {
 		}
 		row[g.curCol] = termBlankCell(attr.fg, attr.bg, attr.attr)
 	}
+	g.wrapCols[g.curRow] = 0
 	g.cells[g.curRow] = row
 }
 
@@ -313,6 +336,7 @@ func (g *termGrid) deleteChars(n int, attr termSGR) {
 		}
 		row[g.cols-1] = termBlankCell(attr.fg, attr.bg, attr.attr)
 	}
+	g.wrapCols[g.curRow] = 0
 	g.cells[g.curRow] = row
 }
 
@@ -342,6 +366,7 @@ func (g *termGrid) rowText(row int) string {
 // snapshot 深拷贝网格（备用屏幕切换时保存主屏）。
 func (g *termGrid) snapshot() *termGrid {
 	cp := *g
+	cp.wrapCols = append([]int(nil), g.wrapCols...)
 	cp.cells = make([][]termCell, g.rows)
 	for r := range g.cells {
 		cp.cells[r] = append([]termCell(nil), g.cells[r]...)

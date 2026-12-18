@@ -110,6 +110,21 @@ func TestKeepaliveZeroIntervalAndCloseExit(t *testing.T) {
 	if srv.KeepaliveRequests() == 0 {
 		t.Fatal("心跳未启动")
 	}
+	sess.StartKeepalive(0, nil)
+	time.Sleep(50 * time.Millisecond)
+	before := srv.KeepaliveRequests()
+	time.Sleep(100 * time.Millisecond)
+	if srv.KeepaliveRequests() != before {
+		t.Fatal("关闭后仍在发送心跳")
+	}
+	sess.StartKeepalive(10*time.Millisecond, nil)
+	deadline = time.Now().Add(2 * time.Second)
+	for srv.KeepaliveRequests() == before && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if srv.KeepaliveRequests() == before {
+		t.Fatal("心跳未恢复")
+	}
 	if err := sess.Close(); err != nil {
 		t.Fatalf("关闭会话失败: %v", err)
 	}

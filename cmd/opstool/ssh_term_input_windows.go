@@ -74,7 +74,11 @@ func (d *nativeWindow) sshTermBlurViewport() {
 var sshTestWriteHook func(data []byte) bool
 
 func (d *nativeWindow) sshWriteTermBytes(data []byte) bool {
-	sess := d.app.ssh.activeSession()
+	return d.sshWriteToSession(d.app.ssh.activeSession(), data)
+}
+
+// sshWriteToSession 只向给定会话写入，粘贴确认不得重新选取目标。
+func (d *nativeWindow) sshWriteToSession(sess *sshSession, data []byte) bool {
 	if sess == nil || sess.status != sshConnected || len(data) == 0 {
 		return false
 	}

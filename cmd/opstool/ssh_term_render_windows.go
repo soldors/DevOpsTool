@@ -169,6 +169,9 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 	dark := d.app.theme.dark
 	sums, start := sshTermViewRows(sess, rows)
 	find := &d.app.ssh.find
+	if find.open && find.dirty && d.app.ssh.activeSession() == sess {
+		d.sshTermFindRefresh(sess)
+	}
 	alt := sess.altGrid != nil && sess.grid == sess.altGrid
 
 	for i := 0; i < rows && i < len(sums); i++ {
@@ -258,6 +261,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 func (c termCell) widthEqual(key runKey, s termCellStyle) bool {
 	return s.key() == key
 }
+
 // sshTermClipDisplay 按显示列截断文本（超出部分丢弃）。
 func sshTermClipDisplay(text string, cols int) string {
 	if cols <= 0 {

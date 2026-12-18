@@ -8,10 +8,13 @@ package main
 // 行高/PTY 行数），输入框为原生 createFlatEdit 子窗。
 
 import (
+	"bytes"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
 	"unicode"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -23,10 +26,12 @@ type sshTermMatch struct {
 	AbsRow   int
 	StartCol int
 	EndCol   int
+	wrapped  []int // 各自动折行片段的结束列
 }
 
 // sshTermFindState 是终端查找状态（保存在 sshState 上，随模块切换安全隐藏）。
 type sshTermFindState struct {
+	dirty   bool
 	open    bool
 	query   string
 	matches []sshTermMatch
@@ -74,107 +79,111 @@ func (d *nativeWindow) sshTermFindLayout(sess *sshSession) (bar, input, counter,
 	return
 }
 
-// sshTermFindRowRunes 提取网格一行的逻辑字符与显示列（跳过宽字符续格）。
-func sshTermFindGridRow(g *termGrid, row int) (runes []rune, cols []int, widths []int) {
-	if g == nil || row < 0 || row >= g.rows {
-		return
-	}
-	for c := 0; c < g.cols; c++ {
-		cell := g.cells[row][c]
-		if cell.width == 0 {
-			continue
-		}
-		w := int(cell.width)
-		if w < 1 {
-			w = 1
-		}
-		runes = append(runes, cell.ch)
-		cols = append(cols, c)
-		widths = append(widths, w)
-	}
-	return
-}
-
-// sshTermFindTextRow 把纯文本历史行转为逻辑字符/显示列/宽度。
-func sshTermFindTextRow(text string) (runes []rune, cols []int, widths []int) {
-	col := 0
-	for _, r := range text {
-		w := sshTermRuneWidth(r)
-		if w == 0 {
-			continue
-		}
-		runes = append(runes, r)
-		cols = append(cols, col)
-		widths = append(widths, w)
-		col += w
-	}
-	return
-}
-
-// sshTermFindMatches 在会话完整逻辑行中查找 query（不区分大小写，显示列对齐）。
+// 只合并自动折行。记录 UTF-8 字节偏移到显示坐标的映射，复用每行缓冲。
 func sshTermFindMatches(sess *sshSession, query string) []sshTermMatch {
-	if sess == nil || sess.grid == nil || query == "" {
+	if sess == nil || sess.grid == nil {
 		return nil
 	}
-	q := make([]rune, 0, len(query))
-	for _, r := range strings.ToLower(query) {
-		if w := sshTermRuneWidth(r); w > 0 {
-			q = append(q, r)
-		}
-	}
+	q := []byte(strings.ToLower(query))
 	if len(q) == 0 {
 		return nil
 	}
+	type position struct{ row, col int }
+	var text []byte
+	var coords []position
 	var out []sshTermMatch
-	matchRow := func(absRow int, runes []rune, cols, widths []int) {
-		for i := 0; i+len(q) <= len(runes); i++ {
-			ok := true
-			for k, qr := range q {
-				if unicode.ToLower(runes[i+k]) != qr {
-					ok = false
+	var wraps []int
+	var row, col int
+	feed := func(r rune, w int) {
+		if w <= 0 {
+			return
+		}
+		text = utf8.AppendRune(text, unicode.ToLower(r))
+		for len(coords) < len(text) {
+			coords = append(coords, position{row, col})
+		}
+		col += w
+	}
+	finish := func(wrap int) {
+		if wrap > 0 {
+			for col < wrap {
+				feed(' ', 1)
+			}
+			wraps = append(wraps, wrap)
+		} else {
+			for offset := 0; offset < len(text); {
+				idx := bytes.Index(text[offset:], q)
+				if idx < 0 {
 					break
 				}
+				start := coords[offset+idx]
+				offset += idx + len(q)
+				end := coords[offset-1]
+				r, _ := utf8.DecodeLastRune(text[:offset])
+				m := sshTermMatch{AbsRow: start.row, StartCol: start.col, EndCol: end.col + sshTermRuneWidth(r)}
+				if start.row < end.row {
+					base := row - len(wraps)
+					m.wrapped = append([]int(nil), wraps[start.row-base:end.row-base]...)
+				}
+				out = append(out, m)
 			}
-			if !ok {
-				continue
+			text, coords, wraps = text[:0], coords[:0], wraps[:0]
+		}
+		row++
+		col = 0
+	}
+	g := sess.grid
+	if g != sess.altGrid {
+		for i := range sess.scrollback {
+			wrap := 0
+			if len(sess.historyWrap) == len(sess.scrollback) {
+				wrap = sess.historyWrap[(sess.historyStart+i)%len(sess.scrollback)]
 			}
-			out = append(out, sshTermMatch{
-				AbsRow: absRow, StartCol: cols[i],
-				EndCol: cols[i+len(q)-1] + widths[i+len(q)-1],
-			})
-			i += len(q) - 1
+			for _, r := range sess.historyLine(i) {
+				feed(r, sshTermRuneWidth(r))
+			}
+			finish(wrap)
 		}
 	}
-	// 备用屏激活：仅检索当前 altGrid。
-	if sess.altGrid != nil && sess.grid == sess.altGrid {
-		for r := 0; r < sess.grid.rows; r++ {
-			runes, cols, widths := sshTermFindGridRow(sess.grid, r)
-			matchRow(r, runes, cols, widths)
+	for i, cells := range g.cells {
+		wrap := g.wrapCols[i]
+		if i == len(g.cells)-1 {
+			wrap = 0
 		}
-		return out
-	}
-	// 主屏：scrollback 历史行 + 当前 grid 行。
-	for i := 0; i < len(sess.scrollback); i++ {
-		runes, cols, widths := sshTermFindTextRow(sess.historyLine(i))
-		matchRow(i, runes, cols, widths)
-	}
-	for r := 0; r < sess.grid.rows; r++ {
-		runes, cols, widths := sshTermFindGridRow(sess.grid, r)
-		matchRow(len(sess.scrollback)+r, runes, cols, widths)
+		for _, cell := range cells {
+			if wrap > 0 && col >= wrap {
+				break
+			}
+			feed(cell.ch, int(cell.width))
+		}
+		finish(wrap)
 	}
 	return out
 }
 
-// rowHits 返回某一绝对行的命中区间列表（当前命中带 current 标记）。
 func (f *sshTermFindState) rowHits(absRow int) []termFindHit {
-	if f == nil || !f.open || len(f.matches) == 0 {
+	if f == nil || !f.open {
 		return nil
 	}
+	first := sort.Search(len(f.matches), func(i int) bool {
+		m := f.matches[i]
+		return m.AbsRow+len(m.wrapped) >= absRow
+	})
 	var out []termFindHit
-	for i, m := range f.matches {
-		if m.AbsRow == absRow {
-			out = append(out, termFindHit{start: m.StartCol, end: m.EndCol, current: i == f.current})
+	for i := first; i < len(f.matches); i++ {
+		m := f.matches[i]
+		offset := absRow - m.AbsRow
+		if offset < 0 {
+			break
 		}
+		start, end := m.StartCol, m.EndCol
+		if offset > 0 {
+			start = 0
+		}
+		if offset < len(m.wrapped) {
+			end = m.wrapped[offset]
+		}
+		out = append(out, termFindHit{start: start, end: end, current: i == f.current})
 	}
 	return out
 }
@@ -187,6 +196,7 @@ func (d *nativeWindow) sshTermFindRefresh(sess *sshSession) {
 		return
 	}
 	f.session, f.gen = sess.id, sess.gen
+	f.dirty = false
 	f.matches = sshTermFindMatches(sess, f.query)
 	if len(f.matches) == 0 {
 		f.current = -1
@@ -256,7 +266,7 @@ func (d *nativeWindow) sshTermFindMove(delta int) {
 	if sess == nil || sess.status != sshConnected {
 		return
 	}
-	if len(f.matches) == 0 {
+	if f.dirty || len(f.matches) == 0 {
 		d.sshTermFindRefresh(sess)
 	}
 	if len(f.matches) == 0 {
@@ -282,6 +292,9 @@ func (d *nativeWindow) sshTermFindScrollToCurrent(sess *sshSession) {
 	visibleRows := d.app.ssh.termMetrics.rows
 	if visibleRows <= 0 {
 		visibleRows = sess.grid.rows
+	}
+	if sess.grid == sess.altGrid {
+		return
 	}
 	total := len(sess.scrollback) + sess.grid.rows
 	if total <= visibleRows || visibleRows <= 0 {

@@ -30,6 +30,7 @@ func sshTermGridInit(sess *sshSession) {
 	sess.altGrid = nil
 	clear(sess.scrollback)
 	sess.scrollback = sess.scrollback[:0]
+	sess.historyWrap = nil
 	sess.historyStart = 0
 	sess.scrollBack = 0
 	sess.cursorVisible = true
@@ -42,7 +43,7 @@ func sshTermGridResize(sess *sshSession, cols, rows int) {
 	}
 	if main := sess.mainGrid; main != nil {
 		for i := 0; i < main.curRow-rows+1; i++ {
-			sshTermAppendHistory(sess, main.rowText(i))
+			sshTermAppendWrapped(sess, main.rowText(i), main.wrapCols[i])
 		}
 		if main != sess.grid {
 			main.resize(rows, cols, sess.sgr)
@@ -95,11 +96,13 @@ func sshTermGridPut(sess *sshSession, r rune) {
 	g := sess.grid
 	w := max(1, sshTermRuneWidth(r))
 	if g.wrapNext {
+		g.wrapCols[g.curRow] = g.cols
 		g.curCol = 0
 		g.wrapNext = false
 		sshTermGridLineFeed(sess)
 	}
 	if g.curCol+w > g.cols {
+		g.wrapCols[g.curRow] = g.curCol
 		g.curCol = 0
 		sshTermGridLineFeed(sess)
 	}
@@ -134,18 +137,26 @@ func sshTermCaptureScrollLine(sess *sshSession, row int) {
 	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid {
 		return
 	}
-	sshTermAppendHistory(sess, sess.grid.rowText(sess.grid.top))
+	sshTermAppendWrapped(sess, sess.grid.rowText(sess.grid.top), sess.grid.wrapCols[sess.grid.top])
 }
 
 func sshTermAppendHistory(sess *sshSession, text string) {
-	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
+	sshTermAppendWrapped(sess, text, 0)
+}
+func sshTermAppendWrapped(sess *sshSession, text string, wrap int) {
+	if len(sess.historyWrap) != len(sess.scrollback) {
+		sess.historyWrap = make([]int, len(sess.scrollback))
+	}
+	if wrap == 0 && strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
 		return
 	}
 	if len(sess.scrollback) < sshTermScrollbackMax {
+		sess.historyWrap = append(sess.historyWrap, wrap)
 		sess.scrollback = append(sess.scrollback, text)
 		sess.historyStart = 0
 		return
 	}
+	sess.historyWrap[sess.historyStart] = wrap
 	sess.scrollback[sess.historyStart] = text
 	sess.historyStart = (sess.historyStart + 1) % len(sess.scrollback)
 }

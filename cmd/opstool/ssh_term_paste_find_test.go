@@ -378,3 +378,58 @@ func TestTermFindOverlayLifecycleAndCleanup(t *testing.T) {
 	}
 	_ = time.Now
 }
+
+func TestTermPasteSwitch(t *testing.T) {
+	d := sshP0HostWindow(t)
+	d.newSSHSession("h1")
+	a := d.app.ssh.activeSession()
+	a.status = sshConnected
+	d.newSSHSession("h1")
+	b := d.app.ssh.activeSession()
+	b.status = sshConnected
+	if a == b {
+		t.Fatal("fixture needs two sessions")
+	}
+	old := sshTestWriteHook
+	defer func() { sshTestWriteHook = old }()
+	var sent int
+	sshTestWriteHook = func([]byte) bool { sent = d.app.ssh.activeSession().id; return true }
+	d.sshTermFocusViewport(b)
+	d.sshTermPasteText("echo first\necho second")
+	if !d.confirm.open {
+		t.Fatal("no confirm")
+	}
+	for i, s := range d.app.ssh.sessions {
+		if s == a {
+			d.app.ssh.active = i
+		}
+	}
+	d.confirmAccepted()
+	if sent == a.id {
+		t.Fatalf("original session=%d, wrote to changed session=%d", b.id, sent)
+	}
+}
+func TestTermPreview(t *testing.T) {
+	s, _ := sshTermPastePreview("TOKEN=demo_only_123\necho ok")
+	if strings.Contains(s, "demo_only_123") {
+		t.Error("token visible in preview")
+	}
+}
+
+func TestTermFindSoftWrap(t *testing.T) {
+	s := &sshSession{cols: 5, rows: 2}
+	sshTermGridInit(s)
+	sshTermFeedVT(s, "abcd中文X\r\nnext")
+	f := sshTermFindState{open: true, matches: sshTermFindMatches(s, "D中文")}
+	if len(f.matches) != 1 || len(s.scrollback) != 1 {
+		t.Fatalf("soft wrap %+v %v", f.matches, s.scrollback)
+	}
+	for i, want := range []termFindHit{{3, 4, true}, {0, 4, true}} {
+		if got := f.rowHits(i); len(got) != 1 || got[0] != want {
+			t.Fatalf("row %d: %v", i, got)
+		}
+	}
+	if len(sshTermFindMatches(s, "Xnext")) != 0 {
+		t.Fatal("hard break matched")
+	}
+}

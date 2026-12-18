@@ -73,8 +73,8 @@ type AppSettings struct {
 }
 
 const (
-	settingsVersion         = 3
-	sshKeepaliveDefaultSec  = 30
+	settingsVersion        = 3
+	sshKeepaliveDefaultSec = 30
 )
 
 // sshKeepaliveAllowed 报告秒数是否属于合法心跳间隔选项。
@@ -226,7 +226,7 @@ func loadSettingsFile(path string) AppSettings {
 	if err != nil {
 		return def
 	}
-	var s AppSettings
+	s := AppSettings{SSHKeepaliveSec: sshKeepaliveDefaultSec}
 	if json.Unmarshal(raw, &s) != nil {
 		return def
 	}
@@ -389,6 +389,9 @@ func themeModeForSettings(s AppSettings) ThemeMode {
 
 // loadSettings 只读取配置；运行时应用在 painter/编辑器就绪后执行。
 func (d *nativeWindow) loadSettings(s AppSettings) {
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage
@@ -438,6 +441,9 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	}
 	s = s.normalized()
 	changedAppearance := d.app.theme.dark != (s.Theme == "dark") || d.app.theme.accent != s.Accent
+	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
+		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
+	}
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage

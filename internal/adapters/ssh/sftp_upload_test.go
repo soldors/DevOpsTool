@@ -169,6 +169,9 @@ func TestSFTPUploadCancelCleansTemp(t *testing.T) {
 		defer mu.Unlock()
 		return append([]core.Event(nil), *got...)
 	}, string(id), 8*time.Second)
+	if out, ok := ev.Payload.(*TransferOutcome); !ok || out.Bytes != 32*1024 {
+		t.Fatalf("取消后已传字节不符: %+v", ev.Payload)
+	}
 	if ev.State != "canceled" {
 		t.Fatalf("取消后终态=%s err=%v", ev.State, ev.Err)
 	}
@@ -178,5 +181,65 @@ func TestSFTPUploadCancelCleansTemp(t *testing.T) {
 	entries, _ := os.ReadDir(root)
 	for _, e := range entries {
 		t.Fatalf("取消上传后残留临时文件: %s", e.Name())
+	}
+}
+
+func TestSFTPUploadConcurrentTarget(t *testing.T) {
+	srv, m, events, root := sftpFixture(t)
+	mu, got := sftpUploadEvents(events)
+	local := filepath.Join(t.TempDir(), "new.txt")
+	if err := os.WriteFile(local, []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "new.txt")
+	id, err := m.Upload(context.Background(), ftpTarget(srv), core.Secrets{"username": "ops", "password": "pw-secret"}, local, "new.txt", UploadOpts{}, func(p TransferProgress) {
+		if p.Bytes > 0 {
+			if err := os.WriteFile(target, []byte("other"), 0600); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := waitForTransfer(t, mu, func() []core.Event {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]core.Event(nil), *got...)
+	}, string(id), 8*time.Second)
+	if ev.State != "failed" || !IsUploadTargetExists(ev.Err) {
+		t.Fatalf("unexpected state: %v", ev)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "other" {
+		t.Fatalf("target lost: %q %v", data, err)
+	}
+	if files, err := os.ReadDir(root); err != nil || len(files) != 1 {
+		t.Fatalf("temp file leak: %v %v", files, err)
+	}
+}
+
+func TestSFTPUploadCancelStalledSubsystem(t *testing.T) {
+	srv, m, events, _ := sftpFixture(t)
+	srv.SetStallSFTP(true)
+	mu, got := sftpUploadEvents(events)
+	id, err := m.Upload(context.Background(), ftpTarget(srv), core.Secrets{"username": "ops", "password": "pw-secret"}, "local.txt", "remote.txt", UploadOpts{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for srv.SFTPRequests() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if srv.SFTPRequests() == 0 {
+		t.Fatal("SFTP 子系统未收到请求")
+	}
+	m.Cancel(id)
+	ev := waitForTransfer(t, mu, func() []core.Event {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]core.Event(nil), *got...)
+	}, string(id), 5*time.Second)
+	if ev.State != "canceled" {
+		t.Fatalf("取消卡住的握手后状态错误: %v", ev)
 	}
 }

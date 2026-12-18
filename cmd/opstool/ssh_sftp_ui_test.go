@@ -346,6 +346,12 @@ func TestSFTPUploadUILiveEndToEnd(t *testing.T) {
 	if !d.startSFTPUpload(sess, local2, false) {
 		t.Fatal("上传未启动")
 	}
+	second := filepath.Join(localDir, "second.txt")
+	if err := os.WriteFile(second, []byte("second"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	sess.sftpTrans.remaining = []string{second}
+	sess.sftpPath = "different"
 	if !drainUntil(t, d, func() bool { return d.confirm.open }, 6*time.Second) {
 		t.Fatalf("目标已存在未弹出覆盖确认框: %+v", sess.sftpTrans)
 	}
@@ -359,13 +365,17 @@ func TestSFTPUploadUILiveEndToEnd(t *testing.T) {
 	d.hwnd = 0
 	d.confirmAccepted()
 	if !drainUntil(t, d, func() bool {
-		return sess.sftpTrans != nil && sess.sftpTrans.overwrite && !sess.sftpTrans.pending && sess.sftpTrans.err == ""
+		return sess.sftpTrans != nil && sess.sftpTrans.name == "second.txt" && !sess.sftpTrans.pending && sess.sftpTrans.err == ""
 	}, 8*time.Second) {
 		t.Fatalf("确认覆盖后上传未完成: %+v", sess.sftpTrans)
 	}
 	if data, _ := os.ReadFile(filepath.Join(root, "hello.txt")); string(data) != "new-body" {
 		t.Fatalf("确认覆盖后内容不符: %q", data)
 	}
+	if data, err := os.ReadFile(filepath.Join(root, "second.txt")); err != nil || string(data) != "second" {
+		t.Fatal("覆盖后队列或目标目录错误", err)
+	}
+	sess.sftpPath = "."
 	// 3) 取消上传：清理临时文件与目标。
 	big := filepath.Join(localDir, "big.bin")
 	if err := os.WriteFile(big, make([]byte, 4<<20), 0o600); err != nil {

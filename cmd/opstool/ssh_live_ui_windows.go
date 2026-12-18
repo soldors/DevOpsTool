@@ -25,9 +25,9 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	}
 	sshTermFeedVT(sess, string(buf[:end]))
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
-	// 查找条打开时随新输出实时重算命中（不主动抢滚动位置）。
+	// 同一帧内合并多次输出，绘制或跳转前重算命中（不主动抢滚动位置）。
 	if d.app.ssh.find.open && d.app.ssh.find.query != "" && d.app.ssh.activeSession() == sess {
-		d.sshTermFindRefresh(sess)
+		d.app.ssh.find.dirty = true
 	}
 	if sess.grid == nil && len(sess.lines) > 2000 {
 		trim := len(sess.lines) - 2000
@@ -174,9 +174,7 @@ func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state 
 		sess.sftpTrans.canceling = false
 		if sess.sftpTrans.upload && !sess.sftpTrans.overwrite && ssh.IsUploadTargetExists(err) {
 			// 上传目标已存在（默认拒绝覆盖）：界面确认后以 Overwrite=true 重传。
-			local, remote := sess.sftpTrans.localPath, sess.sftpTrans.remotePath
-			d.promptSFTPOverwrite(sess.id, sess.gen, sess.hostID, local, remote)
-			d.sftpUploadFinished(sess, "failed")
+			d.promptSFTPOverwrite(sess)
 			d.invalidate()
 			return
 		}
