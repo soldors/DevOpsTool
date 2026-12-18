@@ -120,6 +120,13 @@ func (d *nativeWindow) moveAPIRequest(fromCollID, reqID, toCollID string) bool {
 	a.collections[to].reqs = append(a.collections[to].reqs, spec)
 	if a.activeColl == from && a.activeReq == ri {
 		a.activeColl, a.activeReq = to, len(a.collections[to].reqs)-1
+	} else if a.activeColl == from && a.activeReq > ri {
+		a.activeReq--
+	}
+	for i, tab := range a.openTabs {
+		if tab.collID == fromCollID && tab.reqID == reqID {
+			a.openTabs[i].collID = toCollID
+		}
 	}
 	d.setToast("已移动请求到：" + a.collections[to].name)
 	d.invalidate()

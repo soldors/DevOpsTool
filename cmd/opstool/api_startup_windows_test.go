@@ -37,7 +37,10 @@ func TestAPIStartupMissingParent(t *testing.T) {
 	if !found {
 		t.Fatal("saved request inaccessible")
 	}
-	d.selectAPIRequestOnly("folder", "saved")
+	d.dispatch(act2("api-req", "folder", "saved"))
+	if len(a.openTabs) != 1 {
+		t.Fatal("single click must open a tab")
+	}
 	d.selectAPIRequest("folder", "saved")
 	if len(a.openTabs) != 1 || a.url != "https://example.test/old" {
 		t.Fatal("double click did not open a tab")
@@ -88,5 +91,45 @@ func TestAPIStartupDeleteParent(t *testing.T) {
 	cs := b.store.ListCollections()
 	if len(cs) != 1 || cs[0].ParentID != "" || len(b.store.ListRequests("child")) != 1 {
 		t.Fatal("lost child after reload")
+	}
+}
+
+func TestAPICollectionReopenThenNew(t *testing.T) {
+	d, b, _ := newLiveSendWindow(t)
+	d.app.module = moduleAPI
+	a := &d.app.api
+	b.loadIntoUI(a)
+	d.addAPICollection()
+	cid, first := a.activeCollectionID(), a.activeRequestID()
+	const url = "https://example.test/one?key=&key="
+	a.url = url
+	d.saveAPIRequest()
+	d.dispatch(act("api-request-tab-close", "", 0))
+	if !a.showAPIWelcome() {
+		t.Fatal("expected welcome after close")
+	}
+	d.dispatch(act2("api-req", cid, first))
+	if len(a.openTabs) != 1 || a.activeTabIndex != 0 || a.openTabs[0].reqID != first || a.url != url {
+		t.Fatal("reopen did not restore the request tab")
+	}
+	a.url = url + "&edited=1"
+	d.dispatch(act("api-request-tab-new", "", 0))
+	second := a.activeRequestID()
+	if len(a.openTabs) != 2 || a.activeTabIndex != 1 || second == first || a.url != "" {
+		t.Fatal("new request must have its own empty tab")
+	}
+	for range 2 {
+		d.dispatch(act2("api-req", cid, first))
+	}
+	if len(a.openTabs) != 2 || a.activeTabIndex != 0 || a.url != url+"&edited=1" {
+		t.Fatal("repeated selection lost the first tab or its edits")
+	}
+	d.dispatch(act2("api-req", cid, second))
+	if a.activeTabIndex != 1 || a.url != "" {
+		t.Fatal("editor and selected tab differ")
+	}
+	d.dispatch(act("api-request-tab-close", "", 1))
+	if len(a.openTabs) != 1 || a.activeRequestID() != first || a.url != url+"&edited=1" {
+		t.Fatal("closing second request lost first request")
 	}
 }

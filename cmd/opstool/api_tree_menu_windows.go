@@ -520,7 +520,7 @@ func (d *nativeWindow) openAPITreeMoreMenu(collID, reqID string) {
 		d.browseAPICollection(ci)
 		d.invalidate()
 	} else {
-		d.selectAPIRequestOnly(collID, reqID)
+		d.selectAPIRequest(collID, reqID)
 	}
 
 	d.apiCtxColl, d.apiCtxReq, d.apiCtxBlank = collID, reqID, false

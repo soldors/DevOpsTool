@@ -230,17 +230,8 @@ func (d *nativeWindow) cycleAPIEnv() {
 	d.invalidate()
 }
 
-// selectAPIRequest 选中集合内请求，载入其字段到编辑区，并确保打开其标签（双击/菜单）。
+// selectAPIRequest 保持编辑器、集合选中项和活动标签指向同一请求。
 func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
-	d.selectAPIRequestOpt(collID, reqID, true)
-}
-
-// selectAPIRequestOnly 仅选中高亮并载入字段，不新建/切换顶部标签（单击语义）。
-func (d *nativeWindow) selectAPIRequestOnly(collID, reqID string) {
-	d.selectAPIRequestOpt(collID, reqID, false)
-}
-
-func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 	a := &d.app.api
 	for ci := range a.collections {
 		if a.collections[ci].id != collID {
@@ -249,11 +240,9 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 		for ri := range a.collections[ci].reqs {
 			if a.collections[ci].reqs[ri].id == reqID {
 				a.sidebarCollID = ""
+				d.apiEnsureOpenTab(collID, reqID)
 				if ci == a.activeColl && ri == a.activeReq {
-					if openTab {
-						d.apiEnsureOpenTab(collID, reqID)
-						d.invalidate()
-					}
+					d.invalidate()
 					return
 				}
 				a.stashWorkingDraft()
@@ -274,9 +263,6 @@ func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 				a.viewID++
 				d.dropAPIResponse(a, true)
 				a.purgeDrafts()
-				if openTab {
-					d.apiEnsureOpenTab(collID, reqID)
-				}
 				d.invalidate()
 				return
 			}

@@ -380,7 +380,7 @@ func (d *nativeWindow) onAPIDoubleClick(x, y int32) bool {
 			return true
 		}
 	case "api-req":
-		// 双击打开/激活对应标签页（单击仅选中，见 dispatch 的 api-req）。
+		// 双击复用首次点击打开的标签。
 		d.selectAPIRequest(h.action.a, h.action.b)
 		return true
 	case "api-request-tab":
