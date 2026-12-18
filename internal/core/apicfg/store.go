@@ -370,19 +370,25 @@ func (s *Store) SaveCollection(c Collection) error {
 
 // DeleteCollection 删除集合；集合内仍有请求时拒绝。
 func (s *Store) DeleteCollection(id string) error {
+	return s.DeleteCollectionWithRequests(id, nil)
+}
+
+// DeleteCollectionWithRequests 原子删除集合及已确认的直属请求。草稿可不存在，未确认的新增请求阻止删除。
+func (s *Store) DeleteCollectionWithRequests(id string, confirmed map[string]bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.colls[id]; !ok {
 		return core.NewError(core.ErrNotFound, "apicfg.delete", "集合不存在", nil)
 	}
 	for _, r := range s.reqs {
-		if r.CollectionID == id {
+		if r.CollectionID == id && !confirmed[r.ID] {
 			return core.NewError(core.ErrState, "apicfg.delete",
 				"集合内仍有请求，请先删除或移动", nil)
 		}
 	}
 	next := s.snapshotEnv()
 	next.Collections = removeFrom(next.Collections, func(x Collection) bool { return x.ID == id })
+	next.Requests = removeFrom(next.Requests, func(r Request) bool { return r.CollectionID == id })
 	// 删除父节点时保留子目录，和目录删除一起原子提交。
 	var promoted []Collection
 	for i, c := range next.Collections {
@@ -394,6 +400,11 @@ func (s *Store) DeleteCollection(id string) error {
 	}
 	return s.writeAll(next, func() {
 		delete(s.colls, id)
+		for key, r := range s.reqs {
+			if r.CollectionID == id {
+				delete(s.reqs, key)
+			}
+		}
 		for _, c := range promoted {
 			s.colls[c.ID] = c
 		}
@@ -553,10 +564,26 @@ func (s *Store) SaveRequest(r Request) error {
 
 // DeleteRequest 删除请求。
 func (s *Store) DeleteRequest(id string) error {
+	return s.deleteRequest("", id, false)
+}
+
+// DeleteRequestIfPresent 允许移除尚未保存或已经不存在的请求，但拒绝删除已移到其他集合的记录。
+func (s *Store) DeleteRequestIfPresent(collectionID, id string) error {
+	return s.deleteRequest(collectionID, id, true)
+}
+
+func (s *Store) deleteRequest(collectionID, id string, scoped bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.reqs[id]; !ok {
+	r, ok := s.reqs[id]
+	if !ok {
+		if scoped {
+			return nil
+		}
 		return core.NewError(core.ErrNotFound, "apicfg.delete", "请求不存在", nil)
+	}
+	if scoped && r.CollectionID != collectionID {
+		return core.NewError(core.ErrState, "apicfg.delete", "请求已移至其他集合", nil)
 	}
 	next := s.snapshotEnv()
 	next.Requests = removeFrom(next.Requests, func(x Request) bool { return x.ID == id })

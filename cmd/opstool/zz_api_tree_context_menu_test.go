@@ -342,7 +342,7 @@ func TestAPITreeDeleteRequestClosesTab(t *testing.T) {
 	}
 }
 
-// TestAPITreeDeleteCollectionClosesTabsAndFallsBack 删除集合 → 关闭归属标签，无标签回落草稿。
+// TestAPITreeDeleteCollectionClosesTabsAndFallsBack 删除集合 → 关闭归属标签，无标签回到欢迎页。
 func TestAPITreeDeleteCollectionClosesTabsAndFallsBack(t *testing.T) {
 	d := apiTreeWindow(t)
 	a := &d.app.api
@@ -365,15 +365,10 @@ func TestAPITreeDeleteCollectionClosesTabsAndFallsBack(t *testing.T) {
 	if a.findCollectionIndex("c1") >= 0 {
 		t.Fatal("集合未删除")
 	}
-	if len(a.openTabs) != 1 {
-		t.Fatalf("应回落到 1 个默认标签，实得 %d：%+v", len(a.openTabs), a.openTabs)
+	if len(a.openTabs) != 0 || !a.showAPIWelcome() {
+		t.Fatalf("expected welcome, tabs=%+v", a.openTabs)
 	}
-	if !a.openTabs[0].isDraft() {
-		t.Fatal("回落标签应为草稿标签")
-	}
-	if got := d.apiTabTitle(a.openTabs[0]); got != "请求 1" {
-		t.Fatalf("回落标签标题=%q want 请求 1", got)
-	}
+
 }
 
 // TestAPITreeConfirmCancelKeepsData 确认弹窗取消不删数据。

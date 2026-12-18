@@ -419,7 +419,7 @@ func (d *nativeWindow) confirmDeleteAPIRequestNode(collID, reqID string) {
 	}
 	name := a.collections[ci].reqs[ri].name
 	msg := "确定删除请求「" + name + "」吗？此操作不可撤销。"
-	onOK := func() { d.deleteAPIRequestNode(collID, reqID) }
+	onOK := func() { d.deleteAPIRequest(collID, reqID) }
 	if apiTreeConfirmHook != nil && apiTreeConfirmHook(d, "删除请求", msg, onOK) {
 		return
 	}
@@ -434,94 +434,32 @@ func (d *nativeWindow) deleteAPICollectionNode(collID string) bool {
 		d.setToast("集合不存在")
 		return false
 	}
-	// 先删集合内请求（store 要求集合为空才能删）。
+	removed := map[string]bool{}
+	for _, r := range a.collections[ci].reqs {
+		removed[r.id] = true
+	}
 	if d.live != nil && a.liveMode {
-		for _, r := range append([]apiRequestSpec(nil), a.collections[ci].reqs...) {
-			if err := d.live.api.store.DeleteRequest(r.id); err != nil {
-				d.setToast("删除请求失败：" + err.Error())
-				return false
-			}
-		}
-		if err := d.live.api.store.DeleteCollection(collID); err != nil {
+		if err := d.live.api.store.DeleteCollectionWithRequests(collID, removed); err != nil {
 			d.setToast(err.Error())
 			return false
 		}
 	}
+	if a.sidebarCollID == collID {
+		a.sidebarCollID = ""
+	}
+	delete(a.expandedCollections, collID)
+	editorRemoved := a.activeColl == ci
 	a.collections = append(a.collections[:ci], a.collections[ci+1:]...)
 	a.restoreAPIRoots()
 	if a.activeColl == ci {
-		a.activeColl, a.activeReq = -1, -1
-		a.resetWorkingFields()
+		a.activeColl = -1
 	} else if a.activeColl > ci {
 		a.activeColl--
 	}
-	d.closeAPITabsForCollection(collID)
+	d.finishAPIRequestDeletion(removed, editorRemoved)
 	d.setToast("已删除集合")
 	d.invalidate()
 	return true
-}
-
-// deleteAPIRequestNode 删除请求并关闭其标签页。
-func (d *nativeWindow) deleteAPIRequestNode(collID, reqID string) bool {
-	if !d.deleteAPIRequest(collID, reqID) {
-		return false
-	}
-	d.closeAPITabForRequest(collID, reqID)
-	d.invalidate()
-	return true
-}
-
-// ---------- 标签页联动 ----------
-
-// closeAPITabsForCollection 关闭归属该集合的标签页并修正活动标签。
-func (d *nativeWindow) closeAPITabsForCollection(collID string) {
-	a := &d.app.api
-	kept := a.openTabs[:0]
-	for _, tab := range a.openTabs {
-		if tab.collID == collID && !tab.isDraft() {
-			continue
-		}
-		kept = append(kept, tab)
-	}
-	a.openTabs = kept
-	d.apiNormalizeActiveTab()
-}
-
-// closeAPITabForRequest 关闭指定请求的标签页（若已打开）。
-func (d *nativeWindow) closeAPITabForRequest(collID, reqID string) {
-	a := &d.app.api
-	kept := a.openTabs[:0]
-	for _, tab := range a.openTabs {
-		if tab.collID == collID && tab.reqID == reqID {
-			continue
-		}
-		kept = append(kept, tab)
-	}
-	a.openTabs = kept
-	d.apiNormalizeActiveTab()
-}
-
-// apiNormalizeActiveTab 修正活动标签索引；无标签时回落默认草稿标签（请求 1）。
-func (d *nativeWindow) apiNormalizeActiveTab() {
-	a := &d.app.api
-	if len(a.openTabs) == 0 {
-		a.activeTabIndex = -1
-		a.activeColl, a.activeReq = -1, -1
-		d.apiEnsureDefaultTab()
-		d.invalidate()
-		return
-	}
-	if a.activeTabIndex < 0 || a.activeTabIndex >= len(a.openTabs) {
-		a.activeTabIndex = 0
-	}
-	tab := a.openTabs[a.activeTabIndex]
-	if tab.isDraft() {
-		return
-	}
-	if d.app.api.findRequestIndex(tab.collID, tab.reqID) >= 0 {
-		d.selectAPIRequest(tab.collID, tab.reqID)
-	}
-	d.invalidate()
 }
 
 // ---------- 键盘快捷操作（焦点在集合树） ----------
@@ -555,8 +493,11 @@ func (d *nativeWindow) apiHandleTreeKey(vk uintptr) bool {
 		return false
 	}
 	a := &d.app.api
-	collID := a.activeCollectionID()
+	collID := a.selectedAPICollectionID()
 	reqID := a.activeRequestID()
+	if a.sidebarCollID != "" {
+		reqID = ""
+	}
 	if collID == "" {
 		d.setToast("请先在集合树中选择集合或请求")
 		return true

@@ -136,22 +136,20 @@ func (d *nativeWindow) deleteAPIRequest(collID, reqID string) bool {
 		return false
 	}
 	if d.live != nil && a.liveMode {
-		if err := d.live.api.store.DeleteRequest(reqID); err != nil {
+		if err := d.live.api.store.DeleteRequestIfPresent(collID, reqID); err != nil {
 			d.setToast(err.Error())
 			return false
 		}
 	}
-	a.collections[ci].reqs = append(a.collections[ci].reqs[:ri], a.collections[ci].reqs[ri+1:]...)
-	// 联动：删除记录的同时关闭所有绑定该请求的已打开标签，杜绝幽灵死标签。
-	d.apiCloseTabsForRequest(reqID)
-	if a.activeColl == ci {
-		if a.activeReq == ri {
-			a.activeColl, a.activeReq = ci, -1
-			a.resetWorkingFields()
-		} else if a.activeReq > ri {
-			a.activeReq--
-		}
+	activeRemoved := a.activeColl == ci && a.activeReq == ri
+	if a.activeColl == ci && a.activeReq > ri {
+		a.activeReq--
 	}
+	reqs := a.collections[ci].reqs
+	copy(reqs[ri:], reqs[ri+1:])
+	reqs[len(reqs)-1] = apiRequestSpec{}
+	a.collections[ci].reqs = reqs[:len(reqs)-1]
+	d.finishAPIRequestDeletion(map[string]bool{reqID: true}, activeRemoved)
 	d.setToast("已删除请求")
 	d.invalidate()
 	return true
@@ -169,23 +167,7 @@ func (d *nativeWindow) deleteAPICollection(collID string) bool {
 		d.setToast("集合内仍有请求，请先删除或移动")
 		return false
 	}
-	if d.live != nil && a.liveMode {
-		if err := d.live.api.store.DeleteCollection(collID); err != nil {
-			d.setToast(err.Error())
-			return false
-		}
-	}
-	a.collections = append(a.collections[:ci], a.collections[ci+1:]...)
-	a.restoreAPIRoots()
-	if a.activeColl == ci {
-		a.activeColl, a.activeReq = -1, -1
-		a.resetWorkingFields()
-	} else if a.activeColl > ci {
-		a.activeColl--
-	}
-	d.setToast("已删除集合")
-	d.invalidate()
-	return true
+	return d.deleteAPICollectionNode(collID)
 }
 
 // confirmDeleteAPICollection / confirmDeleteAPIRequest：弹确认再执行。
@@ -214,22 +196,25 @@ func (d *nativeWindow) confirmDeleteAPIRequest(collID, reqID string) {
 
 var _ = core.NewID
 
-// apiCloseTabsForRequest 关闭所有绑定指定请求的标签（含重复打开的情况）。
-//
-// 仅关闭标签，不触碰集合记录；关闭后若标签清空则自然落回 0 标签空态页。
-func (d *nativeWindow) apiCloseTabsForRequest(reqID string) {
+// finishAPIRequestDeletion 在集合索引调整后统一清理，避免把被删请求的工作稿写入相邻请求。
+func (d *nativeWindow) finishAPIRequestDeletion(removed map[string]bool, editorRemoved bool) {
 	a := &d.app.api
-	if reqID == "" || len(a.openTabs) == 0 {
-		return
+	for id := range removed {
+		delete(a.draftsByID, id)
+		delete(a.fileDrafts, id)
+		delete(a.fileScopes, id)
+	}
+	if editorRemoved {
+		a.activeReq = -1
+		a.viewID++
+		a.resetWorkingFields()
+		d.dropAPIResponse(a, true)
 	}
 	kept := a.openTabs[:0]
 	removedBefore := 0
-	activeRemoved := false
+
 	for i, tab := range a.openTabs {
-		if tab.reqID == reqID {
-			if i == a.activeTabIndex {
-				activeRemoved = true
-			}
+		if removed[tab.reqID] {
 			if i < a.activeTabIndex {
 				removedBefore++
 			}
@@ -237,24 +222,14 @@ func (d *nativeWindow) apiCloseTabsForRequest(reqID string) {
 		}
 		kept = append(kept, tab)
 	}
+	clear(a.openTabs[len(kept):])
 	a.openTabs = kept
-	switch {
-	case len(a.openTabs) == 0:
-		a.activeTabIndex = -1
-		a.activeColl, a.activeReq = -1, -1
-		a.viewID++
-		a.resetWorkingFields()
-		apiClearResponseSession(a)
-	case activeRemoved:
-		a.activeTabIndex = min(a.activeTabIndex-removedBefore, len(a.openTabs)-1)
-		if a.activeTabIndex < 0 {
-			a.activeTabIndex = 0
+	a.activeTabIndex = min(a.activeTabIndex-removedBefore, len(kept)-1)
+	if editorRemoved && len(kept) > 0 {
+		a.activeTabIndex = max(0, a.activeTabIndex)
+		tab := kept[a.activeTabIndex]
+		if !tab.isDraft() {
+			d.selectAPIRequest(tab.collID, tab.reqID)
 		}
-		tab := a.openTabs[a.activeTabIndex]
-		a.activeColl, a.activeReq = -1, -1
-		d.selectAPIRequest(tab.collID, tab.reqID)
-	default:
-		a.activeTabIndex -= removedBefore
 	}
-	d.invalidate()
 }

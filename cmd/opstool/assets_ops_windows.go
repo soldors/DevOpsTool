@@ -269,11 +269,6 @@ func (d *nativeWindow) assetsDeleteByID(id string) {
 			d.refreshAssetsFromModules()
 		case moduleAPI:
 			collID := strings.TrimPrefix(a.id, "api:")
-			if ci := d.app.api.findCollectionIndex(collID); ci >= 0 {
-				for _, req := range d.app.api.collections[ci].reqs {
-					d.apiCloseTabsForRequest(req.id)
-				}
-			}
 			_ = d.deleteAPICollection(collID)
 			d.refreshAssetsFromModules()
 		}
