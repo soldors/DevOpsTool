@@ -478,6 +478,11 @@ func (d *nativeWindow) sftpLiveReady(sess *sshSession, action string) (*sshHost,
 		d.invalidate()
 		return nil, false
 	}
+	if !d.sshTargetCurrent(sess) {
+		d.setToast("主机配置已变更，请重新连接后再操作文件")
+		d.invalidate()
+		return nil, false
+	}
 	return host, true
 }
 

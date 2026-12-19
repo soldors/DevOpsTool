@@ -89,6 +89,11 @@ func (d *nativeWindow) sftpPickAndUpload() {
 		d.invalidate()
 		return
 	}
+	if d.sshLive != nil {
+		if _, ok := d.sftpLiveReady(sess, "上传"); !ok {
+			return
+		}
+	}
 	if sess.sftpTrans != nil && sess.sftpTrans.pending {
 		d.setToast("已有传输进行中，请等待完成或取消后再上传")
 		d.invalidate()
@@ -116,10 +121,8 @@ func (d *nativeWindow) startSFTPUpload(sess *sshSession, localPath string, overw
 		d.invalidate()
 		return false
 	}
-	host := d.sshHostByID(sess.hostID)
-	if host == nil {
-		d.setToast("主机不存在，无法上传")
-		d.invalidate()
+	host, ok := d.sftpLiveReady(sess, "上传")
+	if !ok {
 		return false
 	}
 	remote := sftpJoinRemote(sess.sftpPath, filepath.Base(localPath))

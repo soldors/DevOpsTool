@@ -105,6 +105,13 @@ func (d *nativeWindow) updateSSHSidebar(next sshSidebarData) bool {
 }
 
 func (d *nativeWindow) sshConnectionReady(sess *sshSession, host sshHost) {
+	if old := sess.connectedHost; old.id != "" && (old.host != host.host || old.port != host.port || old.user != host.user || old.JumpHostID != host.JumpHostID) {
+		sess.sftpPath = "."
+		sess.sftpEntries, sess.sftpPrevEntries = nil, nil
+		sess.sftpHasPrev = false
+		sess.sftpSelected, sess.sftpShownFrom, sess.sftpPrevPath = "", "", ""
+		sess.sftpScroll = 0
+	}
 	sess.connectedHost = host
 	next := d.app.ssh.sidebar.sshSidebarData
 	history := make([]sshRecentHost, 0, min(len(next.History)+1, 200))

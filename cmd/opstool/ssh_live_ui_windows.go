@@ -3,7 +3,6 @@ package main
 // D63–D74 · -live SSH/SFTP 的 UI 侧事件处理与动作接线。
 
 import (
-	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -73,7 +72,9 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 	}
 	b.mu.Unlock()
 	// 会话已结束：释放为目录浏览缓存的 SFTP 通道（底层 SSH 客户端即将失效）。
-	b.browse.ReleaseClient(strconv.Itoa(uiID))
+	if b.browse != nil && sid != "" {
+		b.browse.ReleaseClient(string(sid))
+	}
 	sess := d.sshSessionByID(uiID)
 	if sess == nil || sess.gen != generation {
 		return
@@ -228,8 +229,13 @@ func (d *nativeWindow) refreshSFTPDir(sess *sshSession) {
 		return
 	}
 	if d.sshLive != nil {
-		host := d.sshHostByID(sess.hostID)
-		if host == nil || sess.status != sshConnected {
+		host, ok := d.sftpLiveReady(sess, "读取目录")
+		if !ok {
+			sess.sftpLoading = false
+			if sess.sftpHasPrev {
+				d.restoreSFTPPrevPath(sess, "连接已变更，请重新连接")
+			}
+
 			return
 		}
 		// 请求在途期间保留旧条目（失败时恢复上一目录），列表显示加载态而非「（空目录）」。

@@ -1442,3 +1442,37 @@ func TestSFTPLiveBrowsingReusesTerminalConnection(t *testing.T) {
 		t.Fatalf("重连后应只开 1 个新 SFTP 通道，实际 %d", got)
 	}
 }
+
+func TestSFTPTargetChangedRequiresReconnect(t *testing.T) {
+	d := xshellWindow(t)
+	sess := sshSFTPTestSession(t, d)
+	h := d.sshHostByID(sess.hostID)
+	if h == nil {
+		t.Fatal("missing host")
+	}
+	original := *h
+	sess.connectedHost = original
+	d.sshLive = &sshLive{}
+	defer func() { d.sshLive = nil }()
+	for _, change := range []func(*sshHost){
+		func(h *sshHost) { h.host += ".changed" },
+		func(h *sshHost) { h.port = "22345" },
+		func(h *sshHost) { h.user += "2" },
+		func(h *sshHost) { h.JumpHostID = "different-jump" },
+	} {
+		*h = original
+		change(h)
+		if _, ok := d.sftpLiveReady(sess, "删除"); ok {
+			t.Fatal("stale session allowed file mutation")
+		}
+		sess.sftpLoading = true
+		d.refreshSFTPDir(sess)
+		if sess.sftpLoading {
+			t.Fatal("stale directory refresh started")
+		}
+	}
+	*h = original
+	if _, ok := d.sftpLiveReady(sess, "删除"); !ok {
+		t.Fatal("current session rejected")
+	}
+}

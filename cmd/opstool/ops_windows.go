@@ -694,10 +694,8 @@ func (d *nativeWindow) startDownload(name string) {
 			sess.gen == gen && sess.sftpGen == directoryGen && sess.sftpPath == directory
 	}
 	if d.sshLive != nil {
-		host := d.sshHostByID(sess.hostID)
-		if host == nil || sess.status != sshConnected {
-			d.setToast("请先连接主机再下载")
-			d.invalidate()
+		host, ok := d.sftpLiveReady(sess, "下载")
+		if !ok {
 			return
 		}
 		// G-TC-M1：持久任务存储不可用（初始化失败/单写者冲突）→ 明确
@@ -752,7 +750,7 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
-		if !stillCurrent() || sess.status != sshConnected {
+		if !stillCurrent() || sess.status != sshConnected || !d.sshTargetCurrent(sess) {
 			return
 		}
 		// G-TC-M1：归属复核通过后登记持久任务并启动（TaskID/TransferID

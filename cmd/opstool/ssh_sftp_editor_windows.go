@@ -115,6 +115,11 @@ func (d *nativeWindow) sftpBeginEdit(sess *sshSession, dirPath, name string) {
 		d.invalidate()
 		return
 	}
+	if d.sshLive != nil {
+		if _, ok := d.sftpLiveReady(sess, "在线编辑"); !ok {
+			return
+		}
+	}
 	host := d.sshHostByID(sess.hostID)
 	hostName := sess.title
 	if host != nil && host.name != "" {

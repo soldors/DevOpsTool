@@ -577,3 +577,64 @@ func TestBrowseCancelKeepsSharedConnectionAlive(t *testing.T) {
 		t.Fatalf("取消后浏览不应重新握手：%d → %d", auth, srv.AuthAttempts())
 	}
 }
+
+func TestBrowseSharedSubsystemCancelAndRetry(t *testing.T) {
+	srv, m, rec, _, _, session := browseReuseFixture(t)
+	srv.SetStallSFTP(true)
+	const scope = "live-1"
+	start := func(ctx context.Context) core.BrowseID {
+		id, err := m.ListDirWithClient(ctx, ftpTarget(srv), core.Secrets{"username": "ops", "password": "pw-secret"}, ".", scope, session.MonitorClient())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	for i := 0; i < 3; i++ {
+		before := srv.SFTPRequests()
+		ctx, cancel := context.WithCancel(context.Background())
+		id := start(ctx)
+		until := time.Now().Add(3 * time.Second)
+		for srv.SFTPRequests() == before && time.Now().Before(until) {
+			time.Sleep(time.Millisecond * 5)
+		}
+		cancel()
+		if srv.SFTPRequests() == before {
+			t.Fatal("subsystem handshake not reached")
+		}
+		if ev := waitBrowse(t, rec, id, 3*time.Second); ev.State != "canceled" {
+			t.Fatalf("handshake cancellation: %+v", ev)
+		}
+		until = time.Now().Add(3 * time.Second)
+		for {
+			m.mu.Lock()
+			opening := m.reuse[scope].opening
+			m.mu.Unlock()
+			if !opening {
+				break
+			}
+			if time.Now().After(until) {
+				t.Fatal("abandoned SFTP subsystem negotiation")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	srv.SetStallSFTP(false)
+	if ev := waitBrowse(t, rec, start(context.Background()), 5*time.Second); ev.State != "ready" {
+		t.Fatalf("shared session failed: %+v", ev)
+	}
+	m.mu.Lock()
+	slot := m.reuse[scope]
+	client := slot.idle
+	slot.idle = nil
+	m.mu.Unlock()
+	if client == nil {
+		t.Fatal("shared channel missing")
+	}
+	m.ReleaseClient(scope)
+	m.releaseSFTP(&dirLoad{scope: scope, slot: slot}, client, true)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.reuse[scope] != nil {
+		t.Fatal("stale channel resurrected released scope")
+	}
+}

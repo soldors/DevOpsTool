@@ -430,6 +430,7 @@ func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	}
 	ctx, cancel := context.WithCancel(b.ctx)
 	sess.sftpCancel = cancel
+	scope := sess.sshID
 	reuse := b.activeClient(sess.id)
 	b.wg.Add(1)
 	go func() {
@@ -437,7 +438,11 @@ func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 		ctx, secrets, err := b.transferAuth(ctx, snapshot)
 		if err == nil {
 			b.mu.Lock()
-			id, startErr := b.browse.ListDirWithClient(ctx, target, secrets, path, strconv.Itoa(owner.uiID), reuse)
+			if scope != "" && string(b.uiToSSH[owner.uiID]) != scope {
+				b.mu.Unlock()
+				return
+			}
+			id, startErr := b.browse.ListDirWithClient(ctx, target, secrets, path, scope, reuse)
 			if startErr == nil {
 				b.browseToUI[id] = owner
 			}

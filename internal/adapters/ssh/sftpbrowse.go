@@ -18,6 +18,7 @@ package ssh
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -58,16 +59,17 @@ type dirLoad struct {
 	key        string // NormalizeHost(host,port)+"|"+scope+"|"+path
 	generation uint64 // 本代次（创建时快照，G39）
 	cancel     context.CancelFunc
-	conn       *Conn         // 专用连接；取消时关闭以解除阻塞读
-	scope      string        // 会话作用域（复用通道的缓存键）
-	reuse      *gossh.Client // 调用方已连接的 SSH 客户端；nil 表示只走专用连接
+	conn       *Conn  // 专用连接；取消时关闭以解除阻塞读
+	scope      string // 会话作用域（复用通道的缓存键）
+	slot       *reuseSlot
 }
 
 // reuseSlot 按会话作用域缓存一条空闲的 SFTP 通道。通道被浏览取走后独占使用
 // （取消时可安全关闭），用完且仍然健康才回池。
 type reuseSlot struct {
-	owner *gossh.Client
-	idle  *sftp.Client
+	owner   *gossh.Client
+	opening bool
+	idle    *sftp.Client
 }
 
 // BrowseManager 编排目录浏览任务。
@@ -145,13 +147,30 @@ func (m *BrowseManager) ListDirWithClient(parent context.Context, t core.Target,
 	generation := m.generations[key]
 	id := core.NewBrowseID()
 	ctx, cancel := context.WithCancel(parent)
-	load := &dirLoad{id: id, key: key, generation: generation, cancel: cancel, scope: scope, reuse: reuse}
+	load := &dirLoad{id: id, key: key, generation: generation, cancel: cancel, scope: scope}
+	var stale *sftp.Client
+	if reuse != nil && scope != "" {
+		slot := m.reuse[scope]
+		if slot == nil || slot.owner != reuse {
+			if slot != nil {
+				stale = slot.idle
+			}
+			slot = &reuseSlot{owner: reuse}
+			m.reuse[scope] = slot
+		}
+		load.slot = slot
+	}
 	m.loads[id] = load
 	m.latest[key] = id
 	m.wg.Add(1)
 	m.mu.Unlock()
 
-	go m.run(ctx, id, load, t, s, path)
+	go func() {
+		if stale != nil {
+			stale.Close()
+		}
+		m.run(ctx, id, load, t, s, path)
+	}()
 	return id, nil
 }
 
@@ -187,13 +206,14 @@ func (m *BrowseManager) Close() {
 	m.mu.Unlock()
 	m.wg.Wait()
 	m.mu.Lock()
-	for scope, slot := range m.reuse {
-		delete(m.reuse, scope)
+	slots := m.reuse
+	m.reuse = nil
+	m.mu.Unlock()
+	for _, slot := range slots {
 		if slot.idle != nil {
 			slot.idle.Close()
 		}
 	}
-	m.mu.Unlock()
 }
 
 // Active 报告进行中的浏览数（诊断）。
@@ -205,6 +225,7 @@ func (m *BrowseManager) Active() int {
 
 func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad, t core.Target, s core.Secrets, path string) {
 	defer m.wg.Done()
+	defer load.cancel()
 	defer func() {
 		m.mu.Lock()
 		delete(m.loads, id)
@@ -213,11 +234,11 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 	m.publish(load, id, "loading", nil)
 
 	// 复用通道：在调用方已连接的 SSH 客户端上读取；通道失效再回退专用连接。
-	if client, ok := m.acquireSFTP(ctx, load.scope, load.reuse); ok {
+	if client, ok := m.acquireSFTP(ctx, load); ok {
 		started := time.Now()
 		entries, resolved, listErr := readDirBounded(ctx, client, path, load)
 		usable := ctx.Err() == nil && (listErr == nil || sftpAnswered(listErr))
-		m.releaseSFTP(load.scope, load.reuse, client, usable)
+		m.releaseSFTP(load, client, usable)
 		if ctx.Err() != nil || listErr == nil || sftpAnswered(listErr) {
 			m.settle(ctx, load, id, t, s, path, time.Since(started), entries, resolved, listErr)
 			return
@@ -264,6 +285,8 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 	}
 
 	started := time.Now()
+	stopClose := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stopClose()
 	entries, resolved, listErr := readDirBounded(ctx, sftpClient, path, load)
 	sftpClient.Close()
 	conn.Close()
@@ -273,7 +296,7 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 // settle 按读取结果发布终态：取消、失败或携带真实路径的目录结果。
 func (m *BrowseManager) settle(ctx context.Context, load *dirLoad, id core.BrowseID, t core.Target, s core.Secrets, path string, elapsed time.Duration, entries []FileEntry, resolved string, listErr error) {
 	switch {
-	case listErr != nil && ctx.Err() != nil:
+	case ctx.Err() != nil:
 		m.finish(load, id, nil, core.NewError(core.ErrCanceled, "sftp.browse", "浏览已取消", ctx.Err()))
 	case listErr != nil:
 		m.finish(load, id, nil, classifySFTP("sftp.readdir", listErr, s))
@@ -299,72 +322,104 @@ func (m *BrowseManager) settle(ctx context.Context, load *dirLoad, id core.Brows
 // acquireSFTP 为复用路径取一条 SFTP 通道：优先取 scope 缓存的空闲通道，否则在
 // 已连接的 SSH 客户端上新建。客户端不可用（nil、已关闭、子系统被拒）或 ctx
 // 已取消时返回 false，由调用方回退专用连接。返回的通道由本次浏览独占。
-func (m *BrowseManager) acquireSFTP(ctx context.Context, scope string, owner *gossh.Client) (*sftp.Client, bool) {
-	if owner == nil {
+func (m *BrowseManager) acquireSFTP(ctx context.Context, load *dirLoad) (*sftp.Client, bool) {
+	slot := load.slot
+	if slot == nil || ctx.Err() != nil {
 		return nil, false
 	}
 	m.mu.Lock()
-	if slot := m.reuse[scope]; slot != nil && slot.owner == owner && slot.idle != nil {
-		client := slot.idle
+	if m.closed || m.reuse[load.scope] != slot || slot.opening {
+		m.mu.Unlock()
+		return nil, false
+	}
+	if client := slot.idle; client != nil {
 		slot.idle = nil
 		m.mu.Unlock()
 		return client, true
 	}
+	// NewSession 本身不接受 context。即使服务器不答复开通道请求，每个会话也只留一个建立任务。
+	slot.opening = true
 	m.mu.Unlock()
-	// 新建通道不得关闭共享的 SSH 客户端；建立阶段只能靠 ctx 放弃等待。
-	type sftpInit struct {
-		client *sftp.Client
-		err    error
-	}
-	initCh := make(chan sftpInit, 1)
+	initCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	ready := make(chan *sftp.Client)
 	go func() {
-		c, e := sftp.NewClient(owner)
-		initCh <- sftpInit{c, e}
+		client := openBrowseChannel(initCtx, slot.owner)
+		m.mu.Lock()
+		slot.opening = false
+		m.mu.Unlock()
+		select {
+		case ready <- client:
+		case <-initCtx.Done():
+			if client != nil {
+				client.Close()
+			}
+		}
 	}()
 	select {
-	case <-ctx.Done():
-		// 建立阶段迟到的通道无人接管：后台收尾关闭，不在共享连接上遗留。
-		go func() {
-			if r := <-initCh; r.client != nil {
-				r.client.Close()
-			}
-		}()
+	case client := <-ready:
+		return client, client != nil
+	case <-initCtx.Done():
 		return nil, false
-	case r := <-initCh:
-		if r.err != nil {
-			return nil, false
-		}
-		return r.client, true
 	}
 }
 
-// releaseSFTP 归还复用通道：仍然健康则回到 scope 缓存供下次浏览直接使用，
-// 否则关闭（同时解除仍阻塞在通道上的读取）。底层客户端已被更换时，旧缓存
-// 通道随之销毁。
-func (m *BrowseManager) releaseSFTP(scope string, owner *gossh.Client, client *sftp.Client, usable bool) {
-	var stale *sftp.Client
+// 在子系统握手和协议协商期间只关闭本次浏览的通道，不关闭共享终端。
+func openBrowseChannel(ctx context.Context, owner *gossh.Client) *sftp.Client {
+	session, err := owner.NewSession()
+	if err != nil {
+		return nil
+	}
+	stop := context.AfterFunc(ctx, func() { session.Close() })
 	keep := false
+	defer func() {
+		if !keep {
+			stop()
+			session.Close()
+		}
+	}()
+	in, err := session.StdinPipe()
+	if err != nil {
+		return nil
+	}
+	out, err := session.StdoutPipe()
+	if err != nil {
+		return nil
+	}
+	stderr, err := session.StderrPipe()
+	if err != nil {
+		return nil
+	}
+	go io.Copy(io.Discard, stderr)
+	if err = session.RequestSubsystem("sftp"); err != nil {
+		return nil
+	}
+	client, err := sftp.NewClientPipe(out, struct {
+		io.Writer
+		io.Closer
+	}{in, session})
+	if err != nil {
+		return nil
+	}
+	if !stop() {
+		client.Close()
+		return nil
+	}
+	keep = true
+	return client
+}
+
+// 仅允许归还给原先借出的槽位，不能复活已释放的缓存或替换新连接。
+func (m *BrowseManager) releaseSFTP(load *dirLoad, client *sftp.Client, usable bool) {
 	m.mu.Lock()
-	if usable && !m.closed && scope != "" {
-		slot := m.reuse[scope]
-		if slot == nil || slot.owner != owner {
-			if slot != nil && slot.idle != nil {
-				stale = slot.idle
-			}
-			slot = &reuseSlot{owner: owner}
-			m.reuse[scope] = slot
-		}
-		if slot.idle == nil {
-			slot.idle = client
-			keep = true
-		}
+	slot := load.slot
+	keep := usable && !m.closed && slot != nil && m.reuse[load.scope] == slot && slot.idle == nil
+	if keep {
+		slot.idle = client
 	}
 	m.mu.Unlock()
 	if !keep {
 		client.Close()
-	}
-	if stale != nil {
-		stale.Close()
 	}
 }
 
@@ -399,18 +454,17 @@ func readDirBounded(ctx context.Context, client *sftp.Client, path string, load 
 	}
 	done := make(chan result, 1)
 	go func() {
-		infos, err := client.ReadDir(path)
+		infos, err := client.ReadDirContext(ctx, path)
 		if err != nil {
 			done <- result{err: err}
 			return
 		}
+		infos = infos[:min(len(infos), maxDirEntries)]
 		out := make([]FileEntry, 0, len(infos))
 		for _, info := range infos {
 			out = append(out, fileEntryFromInfo(info))
 		}
-		if len(out) > maxDirEntries {
-			out = out[:maxDirEntries]
-		}
+
 		resolved, realErr := client.RealPath(path)
 		if realErr != nil || resolved == "" {
 			resolved = path // 服务器不支持 RealPath 时回退请求路径
@@ -489,7 +543,10 @@ func (m *BrowseManager) finish(load *dirLoad, id core.BrowseID, listing *DirList
 		}
 		payload = nil
 	}
-	if superseded || state == "canceled" {
+	if superseded {
+		state = "canceled"
+	}
+	if state == "canceled" {
 		payload = nil
 	}
 	ev := core.Event{
