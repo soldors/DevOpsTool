@@ -25,6 +25,7 @@ type appPreferences struct {
 	SSHSize          int32
 	SSHBackground    string
 	SSHHighlight     bool
+	SSHTermColor     bool
 	SSHDownloadDir   string
 	ConfirmOnExit    bool
 }
@@ -44,6 +45,7 @@ func (d *nativeWindow) preferences() appPreferences {
 		QueryRows: s.MaxRows, QueryTimeout: s.TimeoutSec, ExplorerPage: s.ExplorerPage,
 		SSHFont: s.SSHTermFont, SSHSize: sshSize, SSHBackground: s.SSHTermTheme,
 		SSHHighlight:   s.SSHKeywordHighlight,
+		SSHTermColor:   s.SSHTermColor,
 		SSHDownloadDir: d.settingsDownloadDir(), ConfirmOnExit: s.CloseConfirm,
 	}
 }

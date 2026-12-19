@@ -80,12 +80,16 @@ type AppSettings struct {
 	SSHCursorStyle              string            `json:"sshCursorStyle,omitempty"`
 	SSHScrollbackLines          int               `json:"sshScrollbackLines,omitempty"`
 	SSHKeywordHighlight         bool              `json:"sshKeywordHighlight,omitempty"`
+	// SSHTermColor 是终端文本色彩总开关：关闭后终端以纯单色显示（忽略远端 ANSI
+	// 前/背景色与客户端关键词补色，仅保留选区、查找命中、反显与粗体/下划线语义）。
+	// 始终写盘，保证显式关闭不会被缺省值覆盖。
+	SSHTermColor bool `json:"sshTermColor"`
 	// SSHKeepaliveSec 是 SSH 心跳保活间隔（秒）：0=关闭，15/30/60/120；缺省 30。
 	SSHKeepaliveSec int `json:"sshKeepaliveSec"`
 }
 
 const (
-	settingsVersion        = 3
+	settingsVersion        = 4
 	sshKeepaliveDefaultSec = 30
 )
 
@@ -122,7 +126,8 @@ func defaultSettings() AppSettings {
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
-		SSHCursorStyle: "block", SSHBlurCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
+		SSHCursorStyle: "block", SSHBlurCursorStyle: "block", SSHScrollbackLines: 10000,
+		SSHKeywordHighlight: true, SSHTermColor: true,
 		SSHKeepaliveSec:             sshKeepaliveDefaultSec,
 		SSHRemoteMonitorIntervalSec: 3, SSHLogDir: defaultSSHLogDir(),
 	}
@@ -140,6 +145,11 @@ func (s AppSettings) normalized() AppSettings {
 		s.SSHKeepaliveSec = sshKeepaliveDefaultSec
 		s.SSHLogAutoRecord = false
 		s.SSHLogRawANSI = false
+	}
+	if oldVersion < 4 {
+		// v3 及更旧配置没有 sshTermColor 字段：迁移时默认开启，避免老用户升级后
+		// 因 JSON 反序列化得到 false 而终端意外失色。
+		s.SSHTermColor = true
 	}
 	s.Version = settingsVersion
 	if !sshKeepaliveAllowed(s.SSHKeepaliveSec) {
@@ -267,6 +277,7 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.SSHBlurCursorStyle != snapshot.SSHBlurCursorStyle ||
 		draft.SSHScrollbackLines != snapshot.SSHScrollbackLines ||
 		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight ||
+		draft.SSHTermColor != snapshot.SSHTermColor ||
 		draft.SSHKeepaliveSec != snapshot.SSHKeepaliveSec
 }
 
@@ -297,7 +308,8 @@ func loadSettingsFile(path string) AppSettings {
 	if err != nil {
 		return def
 	}
-	s := AppSettings{SSHKeepaliveSec: sshKeepaliveDefaultSec}
+	// 模板预置随版本新增的布尔默认值：旧文件缺字段时保持「开启」，显式 false 仍可读入。
+	s := AppSettings{SSHKeepaliveSec: sshKeepaliveDefaultSec, SSHTermColor: true}
 	if json.Unmarshal(raw, &s) != nil {
 		return def
 	}

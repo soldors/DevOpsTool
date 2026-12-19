@@ -518,6 +518,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.SSHLogAutoRecord = !s.working.SSHLogAutoRecord
 	case "sshhighlight":
 		s.working.SSHKeywordHighlight = !s.working.SSHKeywordHighlight
+	case "sshtermcolor":
+		s.working.SSHTermColor = !s.working.SSHTermColor
 	default:
 		return
 	}
@@ -769,6 +771,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.SSHTermTheme, s.SSHTermFont, s.SSHTermFontSize = def.SSHTermTheme, def.SSHTermFont, def.SSHTermFontSize
 		s.SSHBlurCursorStyle = def.SSHBlurCursorStyle
 		s.SSHCursorStyle, s.SSHScrollbackLines, s.SSHKeywordHighlight = def.SSHCursorStyle, def.SSHScrollbackLines, def.SSHKeywordHighlight
+		s.SSHTermColor = def.SSHTermColor
 		s.SSHKeepaliveSec = def.SSHKeepaliveSec
 	case 4:
 		s.CloseConfirm = def.CloseConfirm

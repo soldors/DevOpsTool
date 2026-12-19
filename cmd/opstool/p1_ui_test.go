@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,9 @@ func TestTermHistoryPreservesANSICells(t *testing.T) {
 func TestSettingsSSHPageControls(t *testing.T) {
 	d := nightPaintWindow()
 	d.settingsDlg.working = defaultSettings()
+	if w := d.settingsDlg.working; !w.SSHTermColor || !w.SSHKeywordHighlight {
+		t.Fatalf("默认应开启终端文本色彩与关键词局部高亮: color=%v highlight=%v", w.SSHTermColor, w.SSHKeywordHighlight)
+	}
 	d.settingsModalSegment(settingsHit{id: "seg:termtheme:dracula"})
 	d.settingsModalSegment(settingsHit{id: "seg:termfont:Consolas"})
 	d.settingsModalSegment(settingsHit{id: "seg:termsize:17"})
@@ -76,13 +80,25 @@ func TestSettingsSSHPageControls(t *testing.T) {
 	d.settingsModalToggle("sshhighlight")
 	w := d.settingsDlg.working
 	if w.SSHTermTheme != "dracula" || w.SSHTermFont != "Consolas" || w.SSHTermFontSize != 17 ||
-		w.SSHCursorStyle != "bar" || w.SSHScrollbackLines != 20000 || !w.SSHKeywordHighlight {
+		w.SSHCursorStyle != "bar" || w.SSHScrollbackLines != 20000 || w.SSHKeywordHighlight {
 		t.Fatalf("settings working=%+v", w)
 	}
-	// 页面恢复默认。
-	r := defaultSettingsForPage(3, w)
+	// 终端文本色彩总开关可独立切换，并计入脏检测。
+	d.settingsModalToggle("sshtermcolor")
+	if w = d.settingsDlg.working; w.SSHTermColor || !SettingsDirtyDiff(w, defaultSettings()) {
+		t.Fatalf("关闭终端文本色彩未生效: color=%v", w.SSHTermColor)
+	}
+	d.settingsModalToggle("sshtermcolor")
+	d.settingsModalToggle("sshhighlight")
+	if w = d.settingsDlg.working; !w.SSHTermColor || !w.SSHKeywordHighlight {
+		t.Fatalf("重新开启失败: color=%v highlight=%v", w.SSHTermColor, w.SSHKeywordHighlight)
+	}
+	// 页面恢复默认：两个开关都回到开启。
+	d.settingsModalToggle("sshtermcolor")
+	d.settingsModalToggle("sshhighlight")
+	r := defaultSettingsForPage(3, d.settingsDlg.working)
 	if r.SSHTermTheme != "follow" || r.SSHTermFontSize != 13 || r.SSHCursorStyle != "block" ||
-		r.SSHScrollbackLines != 10000 || r.SSHKeywordHighlight {
+		r.SSHScrollbackLines != 10000 || !r.SSHKeywordHighlight || !r.SSHTermColor {
 		t.Fatalf("reset=%+v", r)
 	}
 }
@@ -131,12 +147,35 @@ func TestSSHTermThemesAndSettingsDefaults(t *testing.T) {
 	if follow := sshTermThemeFor("", false); follow.Name != "follow" || follow.Dark {
 		t.Fatalf("empty follow=%+v", follow)
 	}
-	// 旧配置（仅版本 2）迁移出新的 SSH 终端默认值。
+	// follow 按应用明暗分别返回暗底 / 亮底调色板。
+	dark, light := sshTermThemeFor("follow", true), sshTermThemeFor("follow", false)
+	if dark.ANSI[1] == light.ANSI[1] || dark.SelBg == light.SelBg || dark.Cursor == light.Cursor {
+		t.Fatalf("follow 暗色与亮色共用同一调色板: dark=%+v light=%+v", dark, light)
+	}
+	// 旧配置（仅版本 2）迁移出新的 SSH 终端默认值；v3 及更旧配置没有 sshTermColor，
+	// 迁移后默认开启，避免老用户升级后终端失色。关键词开关保持用户原有取值。
 	old := AppSettings{Version: 2}
 	got := old.normalized()
 	if got.SSHTermTheme != "follow" || got.SSHTermFontSize != 13 || got.SSHCursorStyle != "block" ||
-		got.SSHScrollbackLines != 10000 || got.SSHKeywordHighlight {
+		got.SSHScrollbackLines != 10000 || got.SSHKeywordHighlight || !got.SSHTermColor || got.Version != 4 {
 		t.Fatalf("migrated=%+v", got)
+	}
+	// v2 / v3 旧配置（未含 sshTermColor）升级后默认开启且版本号推进到 4；v4 显式关闭
+	// 在规范化、写盘与读回全程保留 false。
+	for _, version := range []int{2, 3} {
+		migrated := AppSettings{Version: version}.normalized()
+		if migrated.Version != 4 || !migrated.SSHTermColor {
+			t.Fatalf("v%d 迁移: version=%d color=%v", version, migrated.Version, migrated.SSHTermColor)
+		}
+	}
+	off := defaultSettings()
+	off.SSHTermColor = false
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := saveSettingsFile(path, off); err != nil {
+		t.Fatal(err)
+	}
+	if stored := loadSettingsFile(path); stored.Version != 4 || stored.SSHTermColor {
+		t.Fatalf("v4 显式关闭未持久化: version=%d color=%v", stored.Version, stored.SSHTermColor)
 	}
 	// 越界值回退。
 	bad := AppSettings{Version: 3, SSHTermTheme: "unknown", SSHTermFontSize: 99, SSHCursorStyle: "x", SSHScrollbackLines: 7}
@@ -144,10 +183,10 @@ func TestSSHTermThemesAndSettingsDefaults(t *testing.T) {
 	if bad.SSHTermTheme != "follow" || bad.SSHTermFontSize != 13 || bad.SSHCursorStyle != "block" || bad.SSHScrollbackLines != 10000 {
 		t.Fatalf("bad normalized=%+v", bad)
 	}
-	// DirtyDiff 覆盖新增字段。
+	// DirtyDiff 覆盖新增字段（默认已开启关键词局部高亮，关闭即为脏）。
 	a := defaultSettings()
 	b := a
-	b.SSHKeywordHighlight = true
+	b.SSHKeywordHighlight = false
 	if !SettingsDirtyDiff(b, a) {
 		t.Fatal("SSHKeywordHighlight not dirty")
 	}
@@ -155,6 +194,11 @@ func TestSSHTermThemesAndSettingsDefaults(t *testing.T) {
 	b.SSHScrollbackLines = 20000
 	if !SettingsDirtyDiff(b, a) {
 		t.Fatal("SSHScrollbackLines not dirty")
+	}
+	b = a
+	b.SSHTermColor = false
+	if !SettingsDirtyDiff(b, a) {
+		t.Fatal("SSHTermColor not dirty")
 	}
 	_ = core.NewID
 	_ = time.Now

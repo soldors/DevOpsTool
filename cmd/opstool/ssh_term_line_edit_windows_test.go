@@ -47,7 +47,8 @@ func TestSSHTermCursorPaintsOnlyVerticalStroke(t *testing.T) {
 		paint := func(on bool) {
 			d.app.ssh.cursorOn = on
 			d.painter.fillRect(surface.dc, box(0, 0, width, width), d.ws().Surface)
-			d.paintTermGridArea(surface.dc, sess, 10, 10, 16, 8, 20, 6, d.painter.col(), d.painter.code)
+			d.paintTermGridArea(surface.dc, sess, 10, 10, 16, 8, 20, 6, d.painter.col(), d.painter.code,
+				sshTermThemeFor(d.preferences().SSHBackground, d.app.theme.dark))
 		}
 		paint(false)
 		off := append([]uint32(nil), pixels...)

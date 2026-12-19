@@ -586,14 +586,16 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 	}
 	d.hits.addFocus(r, act("ssh-term-focus", "", hitPane), "终端（点击后直接输入）")
 
-	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
+	// 2D 网格渲染：主题 ANSI 调色板 + Run 批量绘制 + 词级局部高亮 + 光标（备用屏/滚动区同源）。
 	if sess.grid != nil {
-		d.paintTermGridArea(dc, sess, textX, termTop, lineH, charW, cols, rows, c, font)
+		d.paintTermGridArea(dc, sess, textX, termTop, lineH, charW, cols, rows, c, font, termTheme)
 		d.paintSSHZmodemBar(dc, r, sess, hitPane)
 		return
 	}
 
 	// 软换行后的可视行（不省略号截断；长行按列折行完整展示）。
+	// 关闭终端文本色彩后，本地状态行与关键词补色一并退回纯单色。
+	color := d.app.settings.SSHTermColor
 	var vis []sshLine
 	for _, ln := range sess.lines {
 		for _, seg := range sshTermSoftWrap(sshTermRenderRow([]rune(ln.value)), cols) {
@@ -613,7 +615,7 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 		if ly+lineH > termBottom {
 			break
 		}
-		p.textLeft(dc, box(textX, ly, textW, lineH), font, sshTerminalLineColor(c, ln, prefs.SSHHighlight), ln.value)
+		p.textLeft(dc, box(textX, ly, textW, lineH), font, sshTerminalLineColor(c, ln, color, color && prefs.SSHHighlight), ln.value)
 		ly += lineH
 	}
 	// 远端光标：按 (row, col) 定位，供系统闪烁光标与 IME 候选窗锚定。
@@ -650,7 +652,13 @@ func (d *nativeWindow) releaseSSHPreferenceFont() {
 	}
 }
 
-func sshTerminalLineColor(c colorToken, line sshLine, highlight bool) uint32 {
+// sshTerminalLineColor 返回旧版逐行渲染的行前景色：color 为 false（关闭终端文本
+// 色彩）时一律为默认前景色；否则本地状态行按语义着色，普通行在开启补色时按行首
+// 词着色。
+func sshTerminalLineColor(c colorToken, line sshLine, color, highlight bool) uint32 {
+	if !color {
+		return c.Text
+	}
 	if !highlight || line.tone != "" {
 		return sshTone(c, line.tone)
 	}
