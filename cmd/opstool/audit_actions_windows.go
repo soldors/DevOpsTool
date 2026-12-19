@@ -87,7 +87,12 @@ func (d *nativeWindow) auditDispatch(ev action) bool {
 		return true
 	case "audit-export":
 		if ev.a == "" {
-			d.openToolPopup(ev.kind, a.anchors[2])
+			// 无格式参数的导出入口按锚点序号弹出格式菜单；旧命中未带序号时落在窄窗顶栏导出。
+			idx := ev.n
+			if idx < 2 || idx >= len(a.anchors) {
+				idx = 2
+			}
+			d.openToolPopup(ev.kind, a.anchors[idx])
 		} else {
 			d.auditChoose(ev.kind, ev.a)
 		}

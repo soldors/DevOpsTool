@@ -25,7 +25,7 @@ type Filter struct {
 	ErrorKinds   []core.ErrorKind   `json:"errorKinds,omitempty"`
 	Sources      []string           `json:"sources,omitempty"`
 	CorrIDs      []string           `json:"corrIds,omitempty"`  // G79：逻辑身份对账（重试链全部尝试）
-	TimeFrom     time.Time          `json:"timeFrom,omitempty"` // 按 StartedAt
+	TimeFrom     time.Time          `json:"timeFrom,omitempty"` // 按 StartedAt（零值时回退 FinishedAt）
 	TimeTo       time.Time          `json:"timeTo,omitempty"`
 	MinDuration  time.Duration      `json:"minDuration,omitempty"`
 	MaxDuration  time.Duration      `json:"maxDuration,omitempty"`
@@ -119,10 +119,15 @@ func (rec Record) matches(f Filter) bool {
 	if !containsString(f.CorrIDs, rec.CorrID) {
 		return false
 	}
-	if !f.TimeFrom.IsZero() && rec.StartedAt.Before(f.TimeFrom) {
+	// 时间窗按记录归属时间判定：缺少开始时间时回退到完成时间（与桌面 UI 同口径）。
+	at := rec.StartedAt
+	if at.IsZero() {
+		at = rec.FinishedAt
+	}
+	if !f.TimeFrom.IsZero() && at.Before(f.TimeFrom) {
 		return false
 	}
-	if !f.TimeTo.IsZero() && rec.StartedAt.After(f.TimeTo) {
+	if !f.TimeTo.IsZero() && at.After(f.TimeTo) {
 		return false
 	}
 	if f.MinDuration > 0 && rec.Duration < f.MinDuration {
