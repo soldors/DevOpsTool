@@ -517,7 +517,7 @@ func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
 	case 2:
 		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
 	case 3:
-		return px(48) + px(40) + 7*px(48) + px(42) + px(42) + px(56) + px(82) + px(42) + px(56) + px(70) + px(54) + px(16)
+		return d.settingsSSHLayout(0, box(0, 0, width, 0), settingsPal{}, false)
 	default:
 		note := d.settingsWorkspaceNote()
 		chars := max(10, int(width/max(1, px(7))))
@@ -720,18 +720,47 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 }
 
 func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
+	d.settingsSSHLayout(dc, content, pal, true)
+}
+
+// Measure and paint with identical wrapping, gaps and scrollbar clearance.
+func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal settingsPal, paint bool) int32 {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、终端配色/字体/光标、回滚上限与下载目录", pal)
-	w := content.Right - content.Left
+	w := max(1, content.Right-content.Left-px(18))
+	content.Right = content.Left + w
 	working := d.settingsDlg.working
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", working.SSHAutoReconnect, pal)
-	y += px(40)
-	d.settingsLabel(dc, content.Left, y, w, "终端配色（跟随应用或独立深色画布）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termtheme",
-		[]settingsOption{{"跟随", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo", "tokyo-night"}, {"Solarized", "solarized-dark"}, {"浅色", "light-classic"}},
-		working.SSHTermTheme, pal)
-	y += px(48)
-	d.settingsLabel(dc, content.Left, y, w, "终端字体（空=跟随编辑器字体）", pal)
+	y := content.Top + px(48)
+	if paint {
+		d.settingsPageHeading(dc, content, "SSH 与 SFTP", "终端外观、连接、监控、文件传输与日志", pal)
+	}
+	gap := px(14)
+	toggle := func(id, label string, on bool) {
+		if paint {
+			d.settingsToggle(dc, box(content.Left, y, w, px(34)), id, label, on, pal)
+		}
+		y += px(34) + gap
+	}
+	segment := func(label, id string, minWidth int32, opts []settingsOption, selected string) {
+		if paint {
+			d.settingsLabel(dc, content.Left, y, w, label, pal)
+		}
+		y += px(24)
+		cols := max(1, int(w/px(minWidth)))
+		rows := (len(opts) + cols - 1) / cols
+		cols = (len(opts) + rows - 1) / rows
+		for start := 0; start < len(opts); start += cols {
+			if start > 0 {
+				y += px(6)
+			}
+			if paint {
+				d.settingsSegment(dc, box(content.Left, y, w, px(30)), id, opts[start:min(start+cols, len(opts))], selected, pal)
+			}
+			y += px(30)
+		}
+		y += gap
+	}
+	toggle("sshreconnect", "断线重连", working.SSHAutoReconnect)
+	segment("终端配色", "termtheme", 80, []settingsOption{{"跟随", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo", "tokyo-night"}, {"Solarized", "solarized-dark"}, {"浅色", "light-classic"}}, working.SSHTermTheme)
 	fontOpts := []settingsOption{{"跟随编辑器", ""}}
 	for _, f := range editorFontCandidates(working.SSHTermFont) {
 		if len(fontOpts) >= 5 {
@@ -739,61 +768,39 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 		}
 		fontOpts = append(fontOpts, settingsOption{f, f})
 	}
-	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termfont", fontOpts, working.SSHTermFont, pal)
-	y += px(48)
-	d.settingsLabel(dc, content.Left, y, w, "终端字号（11–20）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "termsize",
-		[]settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}},
-		itoaSmall(working.SSHTermFontSize), pal)
-	y += px(48)
-	styles := []settingsOption{{"实心块", "block"}, {"空心框", "outline"}, {"竖线", "bar"}, {"下划线", "underline"}}
-	d.settingsLabel(dc, content.Left, y, w, "聚焦光标（闪烁）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w-px(10), px(28)), "cursor", styles, working.SSHCursorStyle, pal)
-	y += px(48)
-	d.settingsLabel(dc, content.Left, y, w, "失焦光标（常亮）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w-px(10), px(28)), "blurcursor", styles, working.SSHBlurCursorStyle, pal)
-	y += px(48)
-	d.settingsLabel(dc, content.Left, y, w, "回滚历史行数（保留 ANSI 颜色）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "scrollback",
-		[]settingsOption{{"5,000", "5000"}, {"10,000", "10000"}, {"20,000", "20000"}, {"50,000", "50000"}},
-		itoaSmall(working.SSHScrollbackLines), pal)
-	y += px(48)
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshhighlight", "运维关键词高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight, pal)
-	y += px(42)
-	// SSH 心跳保活（keepalive@openssh.com）：默认 30 秒，0 关闭。
-	d.settingsLabel(dc, content.Left, y, w, "心跳保活间隔", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "keepalive",
-		[]settingsOption{{"关闭", "0"}, {"15 秒", "15"}, {"30 秒", "30"}, {"60 秒", "60"}, {"120 秒", "120"}},
-		itoaSmall(d.settingsDlg.working.SSHKeepaliveSec), pal)
-	y += px(48)
 
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshremotemonitor", "自动开启远程监控", d.settingsDlg.working.SSHRemoteMonitor, pal)
-	y += px(42)
-	d.settingsLabel(dc, content.Left, y, w, "远程监控刷新间隔", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "sshmonitor",
-		[]settingsOption{{"3s", "3"}, {"5s", "5"}, {"10s", "10"}},
-		itoaSmall(d.settingsDlg.working.SSHRemoteMonitorIntervalSec), pal)
-	y += px(56)
-	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
-	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
-	y += px(82)
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshlogauto", "自动录制新会话日志", d.settingsDlg.working.SSHLogAutoRecord, pal)
-	y += px(42)
-	d.settingsLabel(dc, content.Left, y, w, "日志格式", pal)
+	segment("终端字体", "termfont", 140, fontOpts, working.SSHTermFont)
+	segment("终端字号", "termsize", 44, []settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}}, itoaSmall(working.SSHTermFontSize))
+	styles := []settingsOption{{"实心块", "block"}, {"空心框", "outline"}, {"竖线", "bar"}, {"下划线", "underline"}}
+	segment("聚焦光标（闪烁）", "cursor", 68, styles, working.SSHCursorStyle)
+	segment("失焦光标（常亮）", "blurcursor", 68, styles, working.SSHBlurCursorStyle)
+	segment("回滚历史行数（保留 ANSI 颜色）", "scrollback", 68, []settingsOption{{"5,000", "5000"}, {"10,000", "10000"}, {"20,000", "20000"}, {"50,000", "50000"}}, itoaSmall(working.SSHScrollbackLines))
+	toggle("sshhighlight", "运维关键词高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight)
+	segment("心跳保活间隔", "keepalive", 64, []settingsOption{{"关闭", "0"}, {"15 秒", "15"}, {"30 秒", "30"}, {"60 秒", "60"}, {"120 秒", "120"}}, itoaSmall(working.SSHKeepaliveSec))
+	toggle("sshremotemonitor", "自动开启远程监控", working.SSHRemoteMonitor)
+	segment("远程监控刷新间隔", "sshmonitor", 56, []settingsOption{{"3s", "3"}, {"5s", "5"}, {"10s", "10"}}, itoaSmall(working.SSHRemoteMonitorIntervalSec))
+	if paint {
+		d.settingsPathRow(dc, box(content.Left, y, w, px(46)), "download", "SFTP 下载目录", d.settingsDownloadDir(), pal)
+	}
+	y += px(46) + gap
+	toggle("sshlogauto", "自动录制新会话日志", working.SSHLogAutoRecord)
 	format := "clean"
-	if d.settingsDlg.working.SSHLogRawANSI {
+	if working.SSHLogRawANSI {
 		format = "raw"
 	}
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "sshlogformat",
-		[]settingsOption{{"纯文本", "clean"}, {"原始 ANSI", "raw"}}, format, pal)
-	y += px(56)
-	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "sshlog", "会话日志目录", d.settingsSSHLogDir(), pal)
-	y += px(70)
-	aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
-	aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
-	p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")
-	p.textLeft(dc, box(content.Left+px(12), y+px(27), w-px(24), px(18)), p.status, pal.text3,
-		"首次连接需人工核对；指纹变更始终阻断连接，不提供自动忽略。")
+	segment("日志格式", "sshlogformat", 96, []settingsOption{{"纯文本", "clean"}, {"原始 ANSI", "raw"}}, format)
+	if paint {
+		d.settingsPathRow(dc, box(content.Left, y, w, px(46)), "sshlog", "会话日志目录", d.settingsSSHLogDir(), pal)
+	}
+	y += px(46) + gap
+	if paint {
+		aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
+		aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
+		p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")
+		p.textLeft(dc, box(content.Left+px(12), y+px(27), w-px(24), px(18)), p.status, pal.text3,
+			"首次连接需人工核对；指纹变更始终阻断连接，不提供自动忽略。")
+	}
+	return y - content.Top + px(54) + gap
 }
 
 func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal settingsPal) {

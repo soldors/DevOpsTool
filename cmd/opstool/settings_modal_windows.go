@@ -311,8 +311,7 @@ func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 		}
 		switch h.kind {
 		case "seg", "toggle", "font", "font-item", "path":
-			cx, cy := (h.rect.Left+h.rect.Right)/2, (h.rect.Top+h.rect.Bottom)/2
-			if !insideRect(s.content, cx, cy) {
+			if !insideRect(s.content, x, y) {
 				continue
 			}
 		}
