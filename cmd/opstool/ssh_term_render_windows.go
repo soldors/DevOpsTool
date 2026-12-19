@@ -383,7 +383,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 			if d.sshCursorVisibleNow() {
 				d.paintTermCursor(dc, rect, tok.Accent)
 			} else if !d.sshTermFocused() && sess.status == sshConnected && d.app.module == moduleSSH {
-				// 失焦但会话已连接：画空心框提示位置。
+				// 失焦但会话已连接：画常亮实心方块提示位置。
 				d.paintTermCursor(dc, rect, tok.Accent)
 			}
 		}

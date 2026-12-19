@@ -96,10 +96,12 @@ func TestSSHTermViewportFixBottomRowAndCursor(t *testing.T) {
 					t.Fatal("the bottom command row contains no rendered glyphs")
 				}
 
-				// Compare with the blink-off frame so the outline must preserve the cell interior.
+				// Blur during the off phase must immediately restore a solid block.
 				d.app.ssh.cursorOn = false
 				paint()
-				bg := pixels[sample] & 0xffffff
+				if pixels[sample]&0xffffff == d.painter.col().Accent {
+					t.Fatal("focused cursor did not blink off")
+				}
 				d.sshTermBlurViewport()
 				paint()
 				if d.sshCursorTimer != nil {
@@ -107,10 +109,7 @@ func TestSSHTermViewportFixBottomRowAndCursor(t *testing.T) {
 				}
 				for y := caret.Top; y < caret.Bottom; y++ {
 					for x := caret.Left; x < caret.Right; x++ {
-						want := bg
-						if x == caret.Left || x == caret.Right-1 || y == caret.Top || y == caret.Bottom-1 {
-							want = d.painter.col().Accent
-						}
+						want := d.painter.col().Accent
 						if got := pixels[y*width+x] & 0xffffff; got != want {
 							t.Fatalf("blurred caret at (%d,%d) = %06x, want %06x", x-caret.Left, y-caret.Top, got, want)
 						}

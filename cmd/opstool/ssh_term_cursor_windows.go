@@ -37,7 +37,7 @@ func (d *nativeWindow) sshCursorVisibleNow() bool {
 	return d.app.ssh.cursorOn
 }
 
-// paintTermCursor 按设置绘制块状/竖线/下划线光标；失焦但已连接时画空心框。
+// paintTermCursor 按设置绘制块状/竖线/下划线光标；失焦但已连接时画常亮实心方块。
 func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, color uint32) {
 	if rect.Right <= rect.Left || rect.Bottom <= rect.Top {
 		return
@@ -45,7 +45,7 @@ func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, color uint32)
 	style := d.app.settings.SSHCursorStyle
 	focused := d.sshTermFocused()
 	if !focused {
-		d.painter.frame(dc, rect, color)
+		d.painter.fillRect(dc, rect, color)
 		return
 	}
 	switch style {
