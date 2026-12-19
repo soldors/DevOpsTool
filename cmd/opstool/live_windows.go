@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -225,12 +226,26 @@ func (d *nativeWindow) initLive(dir string) error {
 }
 
 func auditHistoryEntry(rec audit.Record) historyEntry {
+	h := auditProjection(rec)
+	h.fromAudit = true
+	h.auditVersion = rec.Version
+	if len(rec.Counts) > 0 {
+		data, _ := json.Marshal(rec.Counts)
+		h.countsJSON = string(data)
+		h.countsSummary = auditCounts(rec.Counts)
+	}
+	return h
+}
+func auditProjection(rec audit.Record) historyEntry {
 	state := runStatus(rec.State)
 	if rec.Module == audit.ModuleSSH && rec.State == "closed" && rec.ErrorKind == "" {
 		state = statusDone
 	}
 	return historyEntry{
-		time: rec.FinishedAt.Local().Format("15:04:05"), title: rec.Action, target: rec.Target,
+		id: rec.ID, refID: rec.RefID, corrID: rec.CorrID, assetID: string(rec.AssetID), source: rec.Source, env: rec.Environment,
+		sqlPreview: rec.SQLPreview, errorKind: rec.ErrorKind, startedAt: rec.StartedAt, finishedAt: rec.FinishedAt, rawState: rec.State,
+
+		time: auditClock(rec), title: rec.Action, target: rec.Target,
 		module: strings.ToUpper(string(rec.Module)), status: state, elapsed: rec.Duration,
 		rows: int(rec.Counts["rows"]), detail: rec.Message,
 	}
@@ -465,6 +480,15 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 	case core.EventBrowse:
 		d.onLiveBrowse(ev)
 	case core.EventAudit:
+		if rec, ok := ev.Payload.(audit.Record); ok {
+			for _, h := range d.app.history {
+				if rec.ID != "" && h.id == rec.ID {
+					return
+				}
+			}
+			d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, d.app.history...)
+			d.invalidate()
+		}
 		if ev.Err != nil {
 			d.setToast(ev.Err.Message)
 		}
@@ -488,9 +512,11 @@ func (b *liveWorkbench) recordRun(ev core.Event) {
 	b.writes.Add(1)
 	go func() {
 		defer b.writes.Done()
-		if _, err := b.records.RecordOnce(record); err != nil {
+		if saved, err := b.records.RecordOnce(record); err != nil {
 			b.onEvent(core.Event{Kind: core.EventAudit, ID: ev.ID,
 				Err: core.NewError(core.ErrStorage, "audit.record", "写入本地历史失败", nil)})
+		} else if saved && b.onEvent != nil {
+			b.onEvent(core.Event{Kind: core.EventAudit, ID: ev.ID, Payload: record})
 		}
 	}()
 }

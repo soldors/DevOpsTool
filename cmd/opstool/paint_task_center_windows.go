@@ -56,7 +56,7 @@ func (d *nativeWindow) paintTaskCenter(dc uintptr, r wapi.RECT) {
 
 	listR := r
 	if s.downloadsSel >= 0 && s.downloadsSel < len(views) {
-		detail := auditDetailRect(r, px)
+		detail := historySideDetailRect(r, px)
 		listR = box(r.Left, r.Top, detail.Left-px(12)-r.Left, r.Bottom-r.Top)
 		d.taskCenterDetailHitRect = detail
 		d.paintTaskCenterDetail(dc, detail, views[s.downloadsSel])

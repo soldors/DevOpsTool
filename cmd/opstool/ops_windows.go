@@ -400,11 +400,9 @@ func (d *nativeWindow) addHistoryFor(s *session, e runEvent) {
 		h.elapsed = e.result.elapsed
 		h.rows = e.result.eivedRows
 	}
-	if d.live != nil {
-		if ast := d.app.assetFor(s.assetID); ast != nil {
-			h.target = ast.name
-		}
-		h.detail = e.message
+	if d.live != nil && d.live.records != nil {
+		// Live runs arrive as a sanitized EventAudit only after RecordOnce succeeds.
+		return
 	}
 	d.app.history = append([]historyEntry{h}, d.app.history...)
 }

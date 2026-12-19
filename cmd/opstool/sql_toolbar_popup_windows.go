@@ -113,6 +113,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	ctx := d.tabContextOf(d.app.currentSession())
 	var items []toolPopupItem
 	switch kind {
+	case "audit-period", "audit-duration", "audit-export":
+		return d.auditOptions(kind)
 	case "export-menu":
 		n := 0
 		if s := d.app.currentSession(); s != nil && s.result != nil {
@@ -480,6 +482,11 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return // 分隔线不可点击
 	}
 	kind := tp.kind
+	if kind == "audit-period" || kind == "audit-duration" || kind == "audit-export" {
+		d.closeToolPopup()
+		d.auditChoose(kind, item.value)
+		return
+	}
 	// 广播目标多选：逐项切换并保持浮层打开，便于连续勾选多个目标。
 	if kind == "ssh-broadcast-targets" {
 		if id, err := strconv.Atoi(item.value); err == nil {

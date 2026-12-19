@@ -1023,8 +1023,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case 0x0111: // WM_COMMAND
 		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
-			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd || lParam == d.sidebarFilter.target.hwnd || lParam == d.sidebarFilter.quick.hwnd) {
-			if lParam == d.sidebarFilter.target.hwnd {
+			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd || lParam == d.sidebarFilter.target.hwnd || lParam == d.sidebarFilter.quick.hwnd || lParam == d.sidebarFilter.auditTarget.hwnd || lParam == d.sidebarFilter.auditSearch.hwnd) {
+			if lParam == d.sidebarFilter.auditTarget.hwnd {
+				d.applySidebarFilter(auditTargetEdit, nativeEditText(lParam))
+			} else if lParam == d.sidebarFilter.auditSearch.hwnd {
+				d.applySidebarFilter(auditSearchEdit, nativeEditText(lParam))
+			} else if lParam == d.sidebarFilter.target.hwnd {
 				d.applySidebarFilter(traceTargetEdit, nativeEditText(lParam))
 			} else if lParam == d.sidebarFilter.quick.hwnd {
 				d.applySidebarFilter(traceQuickEdit, nativeEditText(lParam))
@@ -1231,6 +1235,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endGridDrag()
 	case 0x0204: // WM_RBUTTONDOWN
 		d.closeContextMenu()
+		if d.auditContext(msgX(lParam), msgY(lParam)) {
+			return 0
+		}
 		if d.openTracerContextMenu(msgX(lParam), msgY(lParam)) {
 			return 0
 		}

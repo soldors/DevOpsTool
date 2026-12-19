@@ -158,7 +158,20 @@ func TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow(t *testing.T) {
 				t.Fatal("keyboard could not open record")
 			}
 			d.paintFrame(0, r, false)
-			if len(nightHits(d)[rowKind]) != 0 || !d.onKeyDown(vkEscape) {
+			if mod == moduleAudit {
+				a := &d.app.audit
+				if !a.detailOpen || len(a.paintedRows) == 0 || len(nightHits(d)[rowKind]) != len(a.paintedRows) {
+					t.Fatal("bottom detail must preserve visible rows")
+				}
+				for _, hit := range d.hits.regions {
+					if hit.action.kind == rowKind && hit.rect.Bottom > a.detailRect.Top {
+						t.Fatal("row under audit detail")
+					}
+				}
+				if !d.onKeyDown(vkEscape) || a.detailOpen {
+					t.Fatal("Escape did not close audit detail")
+				}
+			} else if len(nightHits(d)[rowKind]) != 0 || !d.onKeyDown(vkEscape) {
 				t.Fatal("compact detail has hidden list hits or does not close")
 			}
 		})

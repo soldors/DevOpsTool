@@ -16,13 +16,15 @@ const (
 
 // Filter 是审计/历史查询条件（G14）。空切片表示不过滤该维度。
 type Filter struct {
+	// Additional restricts local queries to the same immutable UI criteria as exports.
+	Additional   func(Record) bool  `json:"-"`
 	Modules      []Module           `json:"modules,omitempty"`
 	AssetIDs     []core.AssetID     `json:"assetIds,omitempty"`
 	Environments []core.Environment `json:"environments,omitempty"`
 	States       []string           `json:"states,omitempty"`
 	ErrorKinds   []core.ErrorKind   `json:"errorKinds,omitempty"`
 	Sources      []string           `json:"sources,omitempty"`
-	CorrIDs      []string           `json:"corrIds,omitempty"` // G79：逻辑身份对账（重试链全部尝试）
+	CorrIDs      []string           `json:"corrIds,omitempty"`  // G79：逻辑身份对账（重试链全部尝试）
 	TimeFrom     time.Time          `json:"timeFrom,omitempty"` // 按 StartedAt
 	TimeTo       time.Time          `json:"timeTo,omitempty"`
 	MinDuration  time.Duration      `json:"minDuration,omitempty"`
@@ -136,7 +138,7 @@ func (rec Record) matches(f Filter) bool {
 			return false
 		}
 	}
-	return true
+	return f.Additional == nil || f.Additional(rec)
 }
 
 // RecordForRun 把执行事件映射为审计记录（接线示例，供 UI/Codex 复用）。

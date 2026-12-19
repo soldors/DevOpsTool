@@ -71,7 +71,7 @@ func (d *nativeWindow) restoreTraceFocus() {
 }
 
 func (d *nativeWindow) traceDetailRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
-	return auditDetailRect(r, px)
+	return historySideDetailRect(r, px)
 }
 
 // paintTraceDetail 绘制追踪只读详情（元数据投影，不含语句正文）。

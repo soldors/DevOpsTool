@@ -5,6 +5,14 @@ package main
 func (d *nativeWindow) cancelWindowWork() {
 	d.dismissSQLCompletion()
 	d.cancelExport()
+	if d.app != nil {
+		if c := d.app.audit.exportCancel; c != nil {
+			c()
+		}
+		if c := d.app.audit.refreshCancel; c != nil {
+			c()
+		}
+	}
 	if d.live != nil {
 		if d.live.cancel != nil {
 			d.live.cancel()

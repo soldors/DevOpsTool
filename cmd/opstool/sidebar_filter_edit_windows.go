@@ -20,6 +20,8 @@ const (
 	sidebarFilterAPI    = "api"
 	sidebarFilterSSH    = "ssh"
 	sidebarFilterAssets = "assets"
+	auditTargetEdit     = "audit-target"
+	auditSearchEdit     = "audit-search"
 	traceTargetEdit     = "tracer-search"
 	traceQuickEdit      = "tracer-quick-search"
 )
@@ -32,6 +34,10 @@ type tracerEdit struct {
 
 func (f *sidebarFilterState) traceEdit(kind string) *tracerEdit {
 	switch kind {
+	case auditTargetEdit:
+		return &f.auditTarget
+	case auditSearchEdit:
+		return &f.auditSearch
 	case traceTargetEdit:
 		return &f.target
 	case traceQuickEdit:
@@ -41,11 +47,11 @@ func (f *sidebarFilterState) traceEdit(kind string) *tracerEdit {
 }
 
 type sidebarFilterState struct {
-	target, quick         tracerEdit
-	assetHwnd             uintptr
-	assetField, assetRect wapi.RECT
-	apiHwnd               uintptr
-	sshHwnd               uintptr
+	target, quick, auditTarget, auditSearch tracerEdit
+	assetHwnd                               uintptr
+	assetField, assetRect                   wapi.RECT
+	apiHwnd                                 uintptr
+	sshHwnd                                 uintptr
 	// 上一帧的宿主矩形（物理像素），用于避免重复 MoveWindow。
 	apiRect wapi.RECT
 	sshRect wapi.RECT
@@ -98,6 +104,10 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 		tag = 82
 	} else if kind == traceQuickEdit {
 		tag = 83
+	} else if kind == auditTargetEdit {
+		tag = 84
+	} else if kind == auditSearchEdit {
+		tag = 85
 	}
 	sidebarFilterOwners.Store(edit, d)
 	if ok, _, _ := editSubclass.Call(edit, sidebarFilterCallback, uintptr(tag), 0); ok == 0 {
@@ -120,6 +130,10 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 // sidebarFilterCue 返回当前页签对应的占位提示。
 func (d *nativeWindow) sidebarFilterCue(kind string) string {
 	switch kind {
+	case auditTargetEdit:
+		return "筛选资产/目标"
+	case auditSearchEdit:
+		return "搜索 SQL、URL、目标、错误信息或追踪 ID…"
 	case traceTargetEdit:
 		return d.tracerSearchPlaceholder()
 	case traceQuickEdit:
@@ -150,6 +164,10 @@ func (d *nativeWindow) sidebarFilterCue(kind string) string {
 // sidebarFilterKeyword 返回当前生效的过滤词。
 func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
 	switch kind {
+	case auditTargetEdit:
+		return d.app.audit.targetFilter
+	case auditSearchEdit:
+		return d.app.audit.search
 	case traceTargetEdit:
 		return d.app.tracer.search
 	case traceQuickEdit:
@@ -170,6 +188,18 @@ func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
 
 // applySidebarFilter 由原生 EDIT 内容驱动过滤（实时）。
 func (d *nativeWindow) applySidebarFilter(kind, text string) {
+	if kind == auditTargetEdit || kind == auditSearchEdit {
+		if text != d.sidebarFilterKeyword(kind) {
+			if kind == auditTargetEdit {
+				d.app.audit.targetFilter = text
+			} else {
+				d.app.audit.search = text
+			}
+			d.app.audit.page = 0
+			d.invalidate()
+		}
+		return
+	}
 	if kind == traceTargetEdit || kind == traceQuickEdit {
 		if text == d.sidebarFilterKeyword(kind) {
 			return
@@ -249,6 +279,9 @@ func (d *nativeWindow) syncSidebarFilterEdits() {
 	}
 	// 模态弹窗/认证弹窗打开时隐藏，避免穿透叠字。
 	blocked := d.modal.open || d.confirm.open || d.app.api.authModal
+	auditVisible := !blocked && !d.settingsDlg.open && d.app.module == moduleAudit
+	d.syncSidebarFilterEdit(auditTargetEdit, auditVisible && !d.explorerCollapsed)
+	d.syncSidebarFilterEdit(auditSearchEdit, auditVisible)
 	trace := !blocked && d.app.module == moduleTrace && d.app.tracer.enabled
 	d.syncSidebarFilterEdit(traceTargetEdit, trace)
 	d.syncSidebarFilterEdit(traceQuickEdit, trace && d.app.tracer.activeSession() != nil)
@@ -334,7 +367,7 @@ func blockedRect(r wapi.RECT) bool { return r.Right <= r.Left || r.Bottom <= r.T
 
 // hideSidebarFilterEdits 立即隐藏筛选框（模块切换/打开弹窗前调用）。
 func (d *nativeWindow) hideSidebarFilterEdits() {
-	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit} {
+	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit, auditTargetEdit, auditSearchEdit} {
 		if h := d.sidebarFilterEdit(kind); h != 0 {
 			showWindowNative.Call(h, 0)
 		}
@@ -364,7 +397,7 @@ func (d *nativeWindow) focusSidebarFilter(kind string) bool {
 }
 
 func (d *nativeWindow) refreshSidebarFilterFonts() {
-	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit} {
+	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH, sidebarFilterAssets, traceTargetEdit, traceQuickEdit, auditTargetEdit, auditSearchEdit} {
 		d.applyFlatEditFont(d.sidebarFilterEdit(kind), flatEditUI)
 	}
 }
@@ -376,7 +409,7 @@ func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 	if brush := d.sshBroadcastEditBrush(dc, edit); brush != 0 {
 		return brush
 	}
-	if edit != d.sidebarFilter.target.hwnd && edit != d.sidebarFilter.quick.hwnd && edit != d.sidebarFilter.assetHwnd && edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
+	if edit != d.sidebarFilter.auditTarget.hwnd && edit != d.sidebarFilter.auditSearch.hwnd && edit != d.sidebarFilter.target.hwnd && edit != d.sidebarFilter.quick.hwnd && edit != d.sidebarFilter.assetHwnd && edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
 		return 0
 	}
 	pal := d.v4Panel()
@@ -432,10 +465,17 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		kind = traceTargetEdit
 	} else if id == 83 {
 		kind = traceQuickEdit
+	} else if id == 84 {
+		kind = auditTargetEdit
+	} else if id == 85 {
+		kind = auditSearchEdit
 	} else if id == 81 {
 		kind = sidebarFilterAssets
 	} else if id == 80 {
 		kind = sidebarFilterSSH
+	}
+	if (kind == auditTargetEdit || kind == auditSearchEdit) && msg == 0x0102 && wParam == '\t' {
+		return 0
 	}
 	if msg == 0x0082 { // WM_NCDESTROY
 		sidebarFilterOwners.Delete(hwnd)
@@ -455,7 +495,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		}
 	}
 	if d != nil {
-		if (kind == sidebarFilterAssets || kind == traceTargetEdit || kind == traceQuickEdit) && (msg == 7 || msg == 8) {
+		if (kind == sidebarFilterAssets || kind == traceTargetEdit || kind == traceQuickEdit || kind == auditTargetEdit || kind == auditSearchEdit) && (msg == 7 || msg == 8) {
 			d.invalidate()
 		}
 		switch msg {

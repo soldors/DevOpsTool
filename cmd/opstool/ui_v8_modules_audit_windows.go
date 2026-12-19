@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
-
-	"github.com/twgh/xcgui/wapi"
 )
 
 func (d *nativeWindow) auditCopySummary() bool {
@@ -13,7 +11,9 @@ func (d *nativeWindow) auditCopySummary() bool {
 	if d.app.module != moduleAudit || !a.detailOpen {
 		return false
 	}
-	h := a.detail
+	return d.copyAuditSummary(a.detail)
+}
+func (d *nativeWindow) copyAuditSummary(h historyEntry) bool {
 	// Copy exactly the visible metadata. Old audit data can contain
 	// unstructured detail from the original event.
 	title := h.title
@@ -42,11 +42,4 @@ func auditCopyField(s string) string {
 		return r
 	}, s)
 	return orDefault(strings.TrimSpace(s), "—")
-}
-
-func (d *nativeWindow) paintAuditCopyButton(dc uintptr, r wapi.RECT) {
-	px := d.px
-	button := box(r.Right-px(160), r.Top+px(8), px(70), px(26))
-	d.toolbarAction(dc, button, "复制摘要", true, d.hoverIn(button))
-	d.hits.addFocus(button, act("audit-copy-summary", "", 0), "复制审计摘要")
 }

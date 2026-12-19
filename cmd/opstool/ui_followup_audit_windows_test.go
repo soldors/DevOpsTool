@@ -127,7 +127,7 @@ func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 			close.rect.Left < area.Left || close.rect.Right > area.Right {
 			t.Fatalf("width %d: close focus missing or outside panel", width)
 		}
-		if auditFocusIndex(d, "histrow", -1) >= 0 || !d.onKeyDown(vkReturn) {
+		if auditFocusIndex(d, "histrow", 1) < 0 || close.rect.Top < d.app.audit.detailRect.Top || !d.onKeyDown(vkReturn) {
 			t.Fatalf("width %d: list or close handling incorrect", width)
 		}
 		paintFollowupAudit(d, area)

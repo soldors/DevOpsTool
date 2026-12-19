@@ -356,7 +356,7 @@ func exportRecordOf(rec Record) exportRecord {
 		Version: rec.Version, ID: rec.ID, Module: string(rec.Module),
 		Action: rec.Action, RefID: rec.RefID, CorrID: rec.CorrID,
 		Target: rec.Target, State: rec.State, ErrorKind: rec.ErrorKind,
-		Message: rec.Message,
+		Message:      rec.Message,
 		StartedAt:    rec.StartedAt.UTC().Format(time.RFC3339),
 		FinishedAt:   rec.FinishedAt.UTC().Format(time.RFC3339),
 		DurationNano: int64(rec.Duration),
@@ -625,4 +625,10 @@ func fileSHA256Hex(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// EvidenceJSON uses the same field allowlist as JSONL exports for clipboard copies.
+func EvidenceJSON(rec Record) string {
+	b, _ := json.Marshal(exportRecordOf(rec))
+	return string(b)
 }

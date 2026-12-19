@@ -170,68 +170,6 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 
 // ---------------- 审计（D14） ----------------
 
-func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	// G-v5：去掉页头，单行工具条（搜索+既有模块筛选）。
-	// N02/G129 · 窄窗下搜索收缩（下限 160），模块筛选保持。
-	toolH := px(uiV4ToolbarH)
-	tool := box(r.Left, r.Top, r.Right-r.Left, toolH)
-	searchR, modR := auditToolbarRects(tool, px)
-	drawSearchField(dc, p, c, searchR, d.app.audit.search, "搜索操作或目标…")
-	d.hits.addFocus(searchR, act("audit-search", "", 0), "搜索")
-	drawSelect(dc, p, c, modR, d.app.audit.moduleFilter, false, d.hoverIn(modR))
-	d.hits.addFocus(modR, act("audit-module", "", 0), "模块筛选")
-	y := tool.Bottom
-	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
-	rows := d.auditRows()
-	a := &d.app.audit
-	// V706/G486：筛选指纹变更 → 页码归零（搜索文本或模块筛选变化）。
-	if fk := historyFilterKey(a.search, a.moduleFilter); fk != a.filterKey {
-		a.filterKey, a.page = fk, 0
-	}
-	if a.detailOpen && !slices.Contains(rows, a.detail) {
-		a.detailOpen, a.restoreFocus = false, true
-	}
-	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-px(16)-(y+px(8)))
-	detail := auditDetailRect(r, px)
-	if a.detailOpen {
-		if detail.Left-px(12)-inner.Left < px(640) {
-			a.paintedRows = nil
-			d.paintAuditDetail(dc, inner, a.detail)
-			d.restoreAuditFocus()
-			return
-		}
-		inner.Right = detail.Left - px(12)
-	}
-	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page, d.preferenceRowHeight(tableRowHeight))
-	// 仅保存当前页，避免持有完整筛选数组。
-	a.page, a.lastCap, a.paintedRows = page, capacity, slices.Clone(visible)
-	d.paintHistoryTable(dc, table, visible)
-	d.drawHistoryPager(dc, inner, page, pages, "audit-page-prev", "audit-page-next")
-	if a.detailOpen {
-		d.paintAuditDetail(dc, detail, a.detail)
-	}
-	d.restoreAuditFocus()
-}
-
-func (d *nativeWindow) auditRows() []historyEntry {
-	q := strings.ToLower(strings.TrimSpace(d.app.audit.search))
-	if q == "" && d.app.audit.moduleFilter == "全部" {
-		return d.app.history
-	}
-	var out []historyEntry
-	for _, h := range d.app.history {
-		if d.app.audit.moduleFilter != "全部" && d.app.audit.moduleFilter != h.module {
-			continue
-		}
-		if q != "" && !strings.Contains(strings.ToLower(h.title+" "+h.target+" "+h.status.label()), q) {
-			continue
-		}
-		out = append(out, h)
-	}
-	return out
-}
-
 // ---------------- 资产（D12） ----------------
 
 func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
@@ -405,24 +343,6 @@ func traceToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, thR, labe
 	}
 	searchR = box(tool.Left+pad, top, searchW, h)
 	thR = box(searchR.Right+px(12), top, thW, h)
-	return
-}
-
-// auditToolbarRects 计算审计单行工具条矩形（N02/G129 搜索收缩下限 160）。
-func auditToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, modR wapi.RECT) {
-	w := tool.Right - tool.Left
-	top := tool.Top + px(uiV4ControlY)
-	h := px(uiV4ControlH)
-	pad := px(uiV4ContextPadX)
-	searchW := w - pad - px(12) - px(120) - px(20)
-	if searchW > px(320) {
-		searchW = px(320)
-	}
-	if searchW < px(160) {
-		searchW = px(160)
-	}
-	searchR = box(tool.Left+pad, top, searchW, h)
-	modR = box(searchR.Right+px(12), top, px(120), h)
 	return
 }
 

@@ -296,14 +296,20 @@ type session struct {
 
 // historyEntry 是执行历史/审计记录。
 type historyEntry struct {
-	time    string
-	title   string
-	target  string
-	module  string
-	status  status
-	elapsed time.Duration
-	rows    int
-	detail  string
+	id, refID, corrID, assetID, source, sqlPreview, countsSummary, rawState, countsJSON string
+	auditVersion                                                                        int
+	fromAudit                                                                           bool
+	env                                                                                 core.Environment
+	errorKind                                                                           core.ErrorKind
+	startedAt, finishedAt                                                               time.Time
+	time                                                                                string
+	title                                                                               string
+	target                                                                              string
+	module                                                                              string
+	status                                                                              status
+	elapsed                                                                             time.Duration
+	rows                                                                                int
+	detail                                                                              string
 }
 
 // appState 是 UI 线程拥有的全部状态。
@@ -1152,16 +1158,25 @@ func newMockSSHSession(id int, hostID string) *sshSession {
 }
 
 type auditState struct {
-	search       string
-	moduleFilter string
-	selected     int
-	page         int    // V606/G336 分页（首屏外记录可达）
-	lastCap      int    // 最近一次可视行容量（分页计算用，paint 时更新）
-	filterKey    string // V706/G486：筛选指纹变更时页码归零
-	detailOpen   bool
-	detail       historyEntry
-	paintedRows  []historyEntry
-	restoreFocus bool
+	refreshCancel, exportCancel                                  context.CancelFunc
+	view, statusFilter, period, targetFilter, corrFilter, sortBy string
+	minDuration                                                  time.Duration
+	ascending, exporting, refreshing                             bool
+	sideW, detailH, sideScroll, sideMax, detailScroll, detailMax int32
+	detailRect, sideRect                                         wapi.RECT
+	detailTab                                                    int
+	chainRows                                                    []historyEntry
+	anchors                                                      [3]wapi.RECT
+	search                                                       string
+	moduleFilter                                                 string
+	selected                                                     int
+	page                                                         int    // V606/G336 分页（首屏外记录可达）
+	lastCap                                                      int    // 最近一次可视行容量（分页计算用，paint 时更新）
+	filterKey                                                    string // V706/G486：筛选指纹变更时页码归零
+	detailOpen                                                   bool
+	detail                                                       historyEntry
+	paintedRows                                                  []historyEntry
+	restoreFocus                                                 bool
 }
 
 type traceState struct {

@@ -220,11 +220,11 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	resizeHit, _ := d.hits.at(x, y)
 	var cursorID uintptr
 	switch {
-	case d.dragSplit || d.app.tracer.splitDrag || resizeHit.action.kind == "tracer-split":
+	case d.explorerResizeKind == "audit-split" || resizeHit.action.kind == "audit-split" || d.dragSplit || d.app.tracer.splitDrag || resizeHit.action.kind == "tracer-split":
 		cursorID = 32645 // IDC_SIZENS
 	case d.explorerResizeKind == sshSplitDragY || resizeHit.action.kind == sshSplitResizeY:
 		cursorID = 32645 // IDC_SIZENS（水平分割线）
-	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
+	case resizeHit.action.kind == "audit-side-resize" || d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
 		resizeHit.action.kind == "inv-sidebar-resize" || resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
 		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize" || resizeHit.action.kind == sshSplitResizeX:
 		cursorID = 32644 // IDC_SIZEWE
@@ -294,6 +294,15 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 			return
 		}
 		width := d.unpx(x + d.explorerDragInset)
+		if d.explorerResizeKind == "audit-side-resize" {
+			d.app.audit.sideW = max(sshSideMin, min(sshSideMax, width))
+			d.invalidate()
+			return
+		}
+		if d.explorerResizeKind == "audit-split" {
+			d.resizeAuditDetail(y + d.explorerDragInset)
+			return
+		}
 		if d.explorerResizeKind == "trace-side" {
 			d.app.tracer.sideW = max(sshSideMin, min(sshSideMax, width))
 			d.invalidate()
@@ -425,6 +434,16 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.app.api.apiSplitCapture = true
 		setCapture.Call(d.hwnd)
 		d.invalidate()
+		return
+	}
+	if ok && d.app.module == moduleAudit && (r.action.kind == "audit-side-resize" || r.action.kind == "audit-split") {
+		d.explorerResizeKind = r.action.kind
+		d.explorerDragging = true
+		d.explorerDragInset = d.app.audit.sideRect.Right - d.layout.workArea.Left - x
+		if r.action.kind == "audit-split" {
+			d.explorerDragInset = d.app.audit.detailRect.Top - y
+		}
+		setCapture.Call(d.hwnd)
 		return
 	}
 	if ok && ((r.action.kind == "ssh-side-resize" && d.app.module == moduleSSH) || (r.action.kind == "trace-side-resize" && d.app.module == moduleTrace)) {
@@ -768,6 +787,10 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		return
 	}
 	delta := int16(wParam >> 16)
+	if d.app.module == moduleAudit {
+		d.auditWheel(int32(delta))
+		return
+	}
 	if d.app.module == moduleTrace && d.app.tracer.enabled {
 		d.scrollTracer(d.windowHover.x, d.windowHover.y, int(delta), shiftDown())
 		return
@@ -1200,7 +1223,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "histrow", "audit-detail-close", "audit-copy-summary":
+			case "histrow", "audit-detail-close", "audit-copy-summary", "audit-search", "audit-target", "audit-refresh", "audit-status", "audit-view", "audit-period", "audit-duration", "audit-export", "audit-reset", "audit-tab", "audit-chain", "audit-json", "audit-sort":
 				if d.app.module == moduleAudit {
 					d.dispatch(r.action)
 					return true
@@ -1640,14 +1663,17 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 func (d *nativeWindow) dispatch(a action) {
 	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
 	switch a.kind {
-	case traceTargetEdit, traceQuickEdit:
+	case auditTargetEdit, traceTargetEdit, traceQuickEdit:
 		d.focusSidebarFilter(a.kind)
 		return
-	case "tracer-search-clear", "tracer-quick-search-clear":
+	case "audit-search-clear", "audit-target-clear", "tracer-search-clear", "tracer-quick-search-clear":
 		d.clearSidebarFilter(strings.TrimSuffix(a.kind, "-clear"))
 		return
 	}
 	if strings.HasPrefix(a.kind, "tracer-") && d.tracerDispatch(a) {
+		return
+	}
+	if d.app.module == moduleAudit && d.auditDispatch(a) {
 		return
 	}
 	if d.dispatchV34SQL(a) {
@@ -2741,6 +2767,9 @@ func (d *nativeWindow) switchModule(m module) {
 		d.sshTermBlurViewport()
 	}
 	d.app.module = m
+	if m == moduleAudit {
+		d.refreshAudit(false)
+	}
 	if m == moduleHome {
 		d.enterHome()
 	} else {

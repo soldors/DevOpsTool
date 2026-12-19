@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"opstool/internal/core"
+	"opstool/internal/core/audit"
 	"syscall"
 	"time"
 	"unsafe"
@@ -437,9 +439,8 @@ func (d *nativeWindow) safeRunExecute() {
 	}
 	st.busy = true
 	invalidatePopup(d.modal.hwnd, nil)
-	start := time.Now().UnixMilli()
-	histSQL := updateSQL
-	histDB := st.database
+	start := time.Now()
+	live := d.live
 	go func() {
 		secrets, serr := d.live.creds.Resolve(context.Background(), target.CredentialRef)
 		var n int
@@ -449,7 +450,20 @@ func (d *nativeWindow) safeRunExecute() {
 		} else {
 			xerr = serr
 		}
+		// Never copy UPDATE literals or raw server errors into audit history.
+		var rec audit.Record
+		var saved bool
+		var auditErr error
+		if xerr == nil && live.records != nil {
+			end := time.Now()
+			rec = audit.Record{ID: core.NewID("audit"), Module: audit.ModuleSQL, Action: "safe-update", RefID: core.NewID("update"), AssetID: target.AssetID, Environment: target.Environment, Target: target.AssetName, Source: audit.SourceLocal, State: "succeeded", StartedAt: start, FinishedAt: end, Duration: end.Sub(start), Counts: map[string]int64{"rows": int64(n)}}
+			saved, auditErr = live.records.RecordOnce(rec)
+		}
 		d.postToUI(func() {
+			if saved {
+				d.onLiveEvent(core.Event{Kind: core.EventAudit, Payload: rec})
+			}
+
 			if d.modal.kind != modalSafeUpdate || d.modal.safeUpdate != st {
 				return
 			}
@@ -459,9 +473,13 @@ func (d *nativeWindow) safeRunExecute() {
 				invalidatePopup(d.modal.hwnd, nil)
 				return
 			}
-			d.recordSafeUpdateHistory(histSQL, histDB, time.Now().UnixMilli()-start, n)
+
 			d.closeModal()
-			d.setToast(fmt.Sprintf("安全更新成功：已提交 %d 行", n))
+			if auditErr != nil {
+				d.setToast("更新已提交，但审计记录写入失败")
+			} else {
+				d.setToast(fmt.Sprintf("安全更新成功：已提交 %d 行", n))
+			}
 			d.invalidate()
 		})
 	}()
@@ -489,22 +507,6 @@ func (d *nativeWindow) safeOpenNewTab() {
 	}
 	d.newExplorerQuerySchema(st.assetID, st.database, st.schema, st.table+" 安全更新", sql)
 	d.setToast("已生成事务 SQL 到新标签；请确认影响行数后手动 COMMIT")
-}
-
-// recordSafeUpdateHistory 写执行历史。
-func (d *nativeWindow) recordSafeUpdateHistory(sql, db string, elapsedMs int64, rows int) {
-	s := d.app.currentSession()
-	if s == nil {
-		return
-	}
-	entry := historyEntry{
-		title: "安全更新 " + s.safeTable, target: db, module: "SQL", status: statusDone,
-		rows: rows, detail: sql,
-	}
-	d.app.history = append(d.app.history, entry)
-	if d.live != nil && d.live.history != nil {
-		// 异步落盘由既有历史管线负责；此处只追加内存展示。
-	}
 }
 
 func itoaSafe(n int) string { return fmt.Sprintf("%d", n) }
