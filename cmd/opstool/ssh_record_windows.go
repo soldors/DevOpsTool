@@ -42,12 +42,12 @@ func (d *nativeWindow) sshAuditService() *audit.Service {
 // sshAuditParts 返回会话对应的审计目标、资产与环境。
 func (d *nativeWindow) sshAuditParts(sess *sshSession) (string, core.AssetID, core.Environment) {
 	if sess == nil {
-		return "", "", core.EnvTesting
+		return "", "", ""
 	}
 	if host := d.sshHostByID(sess.hostID); host != nil {
 		return auditSSHTarget(*host), core.AssetID(host.id), auditSSHEnv(*host)
 	}
-	return sess.title, "", core.EnvTesting
+	return sess.title, "", ""
 }
 
 // sshAuditAppend 写入一条审计记录（去重键为 Module+RefID），并同步历史列表。

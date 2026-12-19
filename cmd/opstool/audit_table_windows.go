@@ -3,24 +3,9 @@ package main
 import (
 	"fmt"
 	"github.com/twgh/xcgui/wapi"
-	"opstool/internal/core"
+
 	"strings"
 )
-
-func (d *nativeWindow) auditEnvironment(dc uintptr, r wapi.RECT, h historyEntry) {
-	p := d.painter
-	c := p.col()
-	switch h.env {
-	case core.EnvProduction:
-		d.auditBadge(dc, r, "生产", c.DangerBg, c.Danger)
-	case core.EnvTesting:
-		d.auditBadge(dc, r, "测试", c.Raised, c.Muted)
-	case core.EnvDevelopment:
-		d.auditBadge(dc, r, "开发", c.SuccessBg, c.Success)
-	default:
-		p.textCenter(dc, r, p.status, c.Muted, orDefault(string(h.env), "—"))
-	}
-}
 
 func (d *nativeWindow) auditResult(dc uintptr, r wapi.RECT, h historyEntry) {
 	c := d.painter.col()
@@ -53,12 +38,12 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 		}
 		return
 	}
-	widths := [7]int32{118, 68, 96, 0, 58, 68, 82}
+	widths := [6]int32{118, 68, 96, 0, 68, 82}
 	if w < px(710) {
-		widths = [7]int32{108, 54, 78, 0, 48, 50, 70}
+		widths = [6]int32{108, 54, 78, 0, 50, 70}
 	}
 	if w < px(560) {
-		widths[2], widths[4] = 0, 0
+		widths[2] = 0
 	}
 	if w < px(420) {
 		widths[0] = 0
@@ -69,21 +54,21 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 		remain -= widths[i]
 	}
 	widths[3] = max(0, remain)
-	var cols [7]wapi.RECT
+	var cols [6]wapi.RECT
 	y := r.Top
 	hh := px(30)
 	x := r.Left
 	p.fillRect(dc, box(x, y, w, hh), c.Raised)
-	for i, name := range []string{"时间", "模块", "操作", "目标与摘要", "环境", "结果", "耗时"} {
+	for i, name := range []string{"时间", "模块", "操作", "目标与摘要", "结果", "耗时"} {
 		b := box(x, y, widths[i], hh)
 		x = b.Right
 		cols[i] = b
 		if widths[i] == 0 {
 			continue
 		}
-		if i == 0 || i == 6 {
+		if i == 0 || i == 5 {
 			k := "time"
-			if i == 6 {
+			if i == 5 {
 				k = "duration"
 			}
 			if a.sortBy == k || a.sortBy == "" && i == 0 {
@@ -99,7 +84,7 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 		case 0, 2, 3:
 			b.Left += px(4)
 			p.textLeft(dc, b, p.tableHead, c.Text, name)
-		case 6:
+		case 5:
 			b.Right -= px(4)
 			p.textRight(dc, b, p.tableHead, c.Text, name)
 		default:
@@ -153,10 +138,8 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 					}
 				}
 			case 4:
-				d.auditEnvironment(dc, b, h)
-			case 5:
 				d.auditResult(dc, b, h)
-			case 6:
+			case 5:
 				b.Right -= px(4)
 				p.textRight(dc, b, p.tableMono, c.Text, formatAuditDuration(h.elapsed))
 			}

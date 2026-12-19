@@ -610,7 +610,7 @@ func (d *nativeWindow) sshZmodemAudit(sess *sshSession, host *sshHost, rec ssh.Z
 	if d == nil {
 		return
 	}
-	target, assetID, env := "", core.AssetID(""), core.EnvTesting
+	target, assetID, env := "", core.AssetID(""), core.Environment("")
 	if host != nil {
 		target, assetID, env = auditSSHTarget(*host), core.AssetID(host.id), auditSSHEnv(*host)
 	} else if sess != nil {

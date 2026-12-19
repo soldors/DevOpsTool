@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/twgh/xcgui/wapi"
-	"opstool/internal/core"
 )
 
 func (d *nativeWindow) auditFrame(r wapi.RECT) (side, main wapi.RECT) {
@@ -128,9 +127,6 @@ func auditTotals(rows []historyEntry) map[string]int {
 		if auditError(h) {
 			m["errors"]++
 		}
-		if h.env == core.EnvProduction {
-			m["production"]++
-		}
 	}
 	return m
 }
@@ -158,11 +154,11 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 	top := r.Top + px(86)
 	rh, pad, gap := px(buttonHeight), px(SidebarRowPad), px(space4)
 	headerH := px(24)
-	a.sideMax = max(0, top+10*rh+3*headerH+12*gap-bottom)
+	a.sideMax = max(0, top+9*rh+3*headerH+11*gap-bottom)
 	a.sideScroll = min(a.sideMax, max(0, a.sideScroll))
 	y := top - a.sideScroll
 	for _, item := range []struct{ k, v, label string }{
-		{"", "", "视图"}, {"view", "all", "全部记录"}, {"view", "errors", "失败与异常"}, {"view", "production", "生产环境"},
+		{"", "", "视图"}, {"view", "all", "全部记录"}, {"view", "errors", "失败与异常"},
 		{"", "", "模块"}, {"module", "SQL", "SQL 查询"}, {"module", "API", "API 请求"}, {"module", "SSH", "SSH 会话"}, {"module", "SFTP", "SFTP 传输"},
 		{"", "", "状态"}, {"status", "success", "成功"}, {"status", "failed", "失败"}, {"status", "cancel", "取消 / 超时"}} {
 		height := rh

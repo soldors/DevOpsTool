@@ -116,3 +116,39 @@ func TestAuditRowsCombinedFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditEnvironmentDisplayAndSSHAttribution(t *testing.T) {
+	for _, tc := range []struct {
+		env  environment
+		want core.Environment
+	}{
+		{envProd, core.EnvProduction}, {envTest, core.EnvTesting}, {envDev, core.EnvDevelopment}, {envCustom, core.EnvCustom},
+	} {
+		host := sshHost{id: "host", env: tc.env}
+		if got := auditSSHEnv(host); got != tc.want {
+			t.Fatalf("SSH %v => %q", tc.env, got)
+		}
+		rec := auditRecordForSFTPManage(host, "chmod", "/tmp", time.Now(), nil)
+		if rec.Environment != tc.want {
+			t.Fatalf("SFTP got %s", rec.Environment)
+		}
+		if e, ok := auditDetailEnv(auditHistoryEntry(rec)); !ok || e != tc.env {
+			t.Fatalf("detail %v %v", e, ok)
+		}
+	}
+	for _, h := range []historyEntry{{module: "SQL", env: core.EnvTesting}, {module: "API"}, {module: "SSH", env: "unknown"}} {
+		if _, ok := auditDetailEnv(h); ok {
+			t.Fatal("unexpected environment", h)
+		}
+	}
+	d := followupWindow()
+	if _, _, env := d.sshAuditParts(nil); env != "" {
+		t.Fatal("missing session got default environment")
+	}
+	paintFollowupAudit(d, v5WorkArea(1280, 800))
+	for _, hit := range d.hits.regions {
+		if hit.action.kind == "audit-view" && hit.action.a == "production" {
+			t.Fatal("production shortcut still visible")
+		}
+	}
+}

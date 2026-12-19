@@ -3,8 +3,25 @@ package main
 import (
 	"fmt"
 	"github.com/twgh/xcgui/wapi"
+	"opstool/internal/core"
 	"time"
 )
+
+// SQL connections default to testing even when the user never selected an environment.
+func auditDetailEnv(h historyEntry) (environment, bool) {
+	switch h.env {
+	case core.EnvProduction:
+		return envProd, true
+	case core.EnvTesting:
+		return envTest, h.module != "SQL"
+	case core.EnvDevelopment:
+		return envDev, true
+	case core.EnvCustom:
+		return envCustom, true
+	default:
+		return envTest, false
+	}
+}
 
 func auditStamp(t time.Time, fallback string) string {
 	if t.IsZero() {
@@ -68,10 +85,10 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 		for i, s := range left {
 			p.textLeft(dc, box(x, y, w/2-px(6), rh), p.table, c.Text, s)
 			b := box(x+w/2, y, w/2, rh)
-			if i == 2 {
+			if e, ok := auditDetailEnv(h); i == 2 && ok {
 				env := b
-				env.Right = env.Left + px(50)
-				d.auditEnvironment(dc, env, h)
+				env.Right = env.Left + px(64)
+				d.auditBadge(dc, env, e.shortLabel(), envRiskBg(c, e), envRiskColor(c, e))
 				b.Left = env.Right
 			}
 			p.textLeft(dc, b, p.table, c.Text, right[i])

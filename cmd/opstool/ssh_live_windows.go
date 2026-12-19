@@ -632,10 +632,12 @@ func auditSSHTarget(host sshHost) string {
 }
 
 func auditSSHEnv(host sshHost) core.Environment {
-	if host.env == envProd {
-		return core.EnvProduction
+	switch host.env {
+	case envProd, envTest, envDev, envCustom:
+		return core.Environment(envCanonical(host.env))
+	default:
+		return ""
 	}
-	return core.EnvTesting
 }
 
 func (b *sshLive) record(rec audit.Record) {
