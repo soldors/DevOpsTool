@@ -45,8 +45,12 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		drawEmptyState(dc, p, c, r, "没有匹配的资产", "调整搜索、分类或环境后再试。")
 		return
 	}
-	cardW, cardH, gapX, gapY := min(px(assetTileWidth), r.Right-r.Left), px(assetTileHeight), px(assetTileGap), px(assetTileGap)
+	cardH, gap := px(assetTileHeight), px(assetTileGap)
 	cards, cols, visible, last := d.assetCardViewport(r, len(rows))
+	// 300 是换列阈值。按可用物理像素均分整行，余数分给前几列，末行沿用同一列宽。
+	n := int32(cols)
+	usable := max(0, cards.Right-cards.Left-(n-1)*gap)
+	width, extra := usable/n, usable%n
 	startRow := min(d.app.inventory.cardRow, last)
 	d.app.inventory.cardRow = startRow
 	first := startRow * cols
@@ -83,8 +87,13 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		return a.name
 	}
 	for i, a := range rows[first:end] {
-		col, row := i%cols, i/cols
-		cardR := box(cards.Left+int32(col)*(cardW+gapX), cards.Top+int32(row)*(cardH+gapY), cardW, cardH)
+		col, row := int32(i%cols), int32(i/cols)
+		x := cards.Left + col*(width+gap) + min(col, extra)
+		cardW := width
+		if col < extra {
+			cardW++
+		}
+		cardR := box(x, cards.Top+row*(cardH+gap), cardW, cardH)
 		d.hits.add(cardR, act2("asset-select", a.id, ""), labelFor(a))
 		d.paintAssetTile(dc, cardR, a)
 	}

@@ -359,3 +359,47 @@ func TestAssetsVisualInspectorGeometry(t *testing.T) {
 		}
 	}
 }
+
+func TestAssetsGridSymmetricMargins(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		d := assetsVisualWindow(t, dpi, false)
+		d.app.module = moduleAssets
+		d.app.assets = nil
+		for _, id := range strings.Fields("a b c d e f") {
+			d.app.assets = append(d.app.assets, asset{id: id, name: id, kind: moduleSQL})
+		}
+		for _, tc := range []struct {
+			width, sidebar int32
+			cols           int
+		}{{1707, 268, 4}, {1133, 268, 2}, {760, 257, 1}, {1280, 320, 3}, {1160, 208, 2}, {1161, 208, 2}, {1164, 208, 3}} {
+			d.app.inventory.width = int(tc.sidebar)
+			for offset := int32(0); offset <= 2; offset++ {
+				area := box(7, 3, d.px(tc.width)+offset, d.px(680))
+				d.hits.reset()
+				d.paintAssets(0, area)
+				side, grid := d.assetsFrame(area)
+				var cards []wapi.RECT
+				for _, h := range d.hits.regions {
+					if h.action.kind == "asset-select" {
+						cards = append(cards, h.rect)
+					}
+				}
+				if len(cards) < tc.cols || cards[0].Left-side.Right != d.px(16) || area.Right-cards[tc.cols-1].Right != d.px(16) {
+					t.Fatalf("dpi=%d width=%d grid=%+v cards=%+v", dpi, tc.width, grid, cards)
+				}
+				for i, b := range cards {
+					first := cards[i%tc.cols]
+					if !assetsVisualInside(b, grid) || b.Left != first.Left || b.Right != first.Right {
+						t.Fatalf("misaligned card %d %+v", i, b)
+					}
+					if i%tc.cols != 0 && b.Left-cards[i-1].Right != d.px(assetTileGap) {
+						t.Fatalf("gap at %d %+v", i, cards)
+					}
+					if delta := (b.Right - b.Left) - (cards[0].Right - cards[0].Left); delta < -1 || delta > 1 {
+						t.Fatalf("column width delta=%d", delta)
+					}
+				}
+			}
+		}
+	}
+}
