@@ -268,11 +268,11 @@ func TestTermFindNavigationWrapScrollAndHighlightStyle(t *testing.T) {
 	tok := newThemeAccent(false, AccentIndigo).color
 	wp := d.ws()
 	cell := termBlankCell(termDefaultColor(), termDefaultColor(), 0)
-	st := termStyleOf(cell, sess, nil, 0, 2, wp, tok, false, []termFindHit{{start: 1, end: 4}})
+	st := termStyleOf(cell, sess, nil, 0, 2, wp, tok, termRenderModeFor(sshTermThemeFor("follow", false), wp.Surface, true), []termFindHit{{start: 1, end: 4}})
 	if st.bg != tok.AccentSoft || st.fg != tok.Text {
 		t.Fatalf("普通命中样式 bg=%#x fg=%#x", st.bg, st.fg)
 	}
-	cur := termStyleOf(cell, sess, nil, 0, 2, wp, tok, false, []termFindHit{{start: 1, end: 4, current: true}})
+	cur := termStyleOf(cell, sess, nil, 0, 2, wp, tok, termRenderModeFor(sshTermThemeFor("follow", false), wp.Surface, true), []termFindHit{{start: 1, end: 4, current: true}})
 	if cur.bg != tok.Accent || cur.fg != tok.PrimaryText {
 		t.Fatalf("当前命中样式 bg=%#x fg=%#x", cur.bg, cur.fg)
 	}

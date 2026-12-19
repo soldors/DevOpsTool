@@ -149,8 +149,9 @@ func TestSSHP2RemoteMonitorSettingsDefaultsAndMigration(t *testing.T) {
 	if def.SSHRemoteMonitorIntervalSec != 3 {
 		t.Fatalf("default interval = %d, want 3", def.SSHRemoteMonitorIntervalSec)
 	}
-	if def.Version != 3 {
-		t.Fatalf("settings version = %d, want 3", def.Version)
+	// 默认配置携带当前版本号（v4 起含终端文本色彩开关）。
+	if def.Version != settingsVersion {
+		t.Fatalf("settings version = %d, want %d", def.Version, settingsVersion)
 	}
 
 	// 旧版 v2 配置缺少新字段：必须迁移为关闭 + 3 秒，并保留已有设置。

@@ -406,8 +406,14 @@ func (d *nativeWindow) settingsSegment(dc uintptr, r wapi.RECT, group string, op
 }
 
 func (d *nativeWindow) settingsToggle(dc uintptr, r wapi.RECT, id, label string, on bool, pal settingsPal) {
+	d.settingsToggleTone(dc, r, id, label, on, pal, pal.text)
+}
+
+// settingsToggleTone 同 settingsToggle，但可指定标签文字颜色：供受总开关约束、
+// 当前不生效的从属开关呈现弱化提示状态（开关本身仍可预设）。
+func (d *nativeWindow) settingsToggleTone(dc uintptr, r wapi.RECT, id, label string, on bool, pal settingsPal, labelColor uint32) {
 	p, px := d.painter, d.px
-	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left-px(128), r.Bottom-r.Top), p.body, pal.text, label)
+	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left-px(128), r.Bottom-r.Top), p.body, labelColor, label)
 	trackW, trackH := px(36), px(20)
 	track := box(r.Right-trackW-px(56), r.Top+(r.Bottom-r.Top-trackH)/2, trackW, trackH)
 	if on {
@@ -726,6 +732,13 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 		}
 		y += px(34) + gap
 	}
+	// toggleMuted 与 toggle 占位相同，仅标签使用弱化文字色（测量与绘制保持同一布局）。
+	toggleMuted := func(id, label string, on bool) {
+		if paint {
+			d.settingsToggleTone(dc, box(content.Left, y, w, px(34)), id, label, on, pal, pal.muted)
+		}
+		y += px(34) + gap
+	}
 	segment := func(label, id string, minWidth int32, opts []settingsOption, selected string) {
 		if paint {
 			d.settingsLabel(dc, content.Left, y, w, label, pal)
@@ -779,7 +792,14 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 	segment("聚焦光标（闪烁）", "cursor", 68, styles, working.SSHCursorStyle)
 	segment("失焦光标（常亮）", "blurcursor", 68, styles, working.SSHBlurCursorStyle)
 	segment("回滚历史行数（保留 ANSI 颜色）", "scrollback", 68, []settingsOption{{"5,000", "5000"}, {"10,000", "10000"}, {"20,000", "20000"}, {"50,000", "50000"}}, itoaSmall(working.SSHScrollbackLines))
-	toggle("sshhighlight", "运维关键词高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight)
+	toggle("sshtermcolor", "启用终端文本色彩（关闭后以纯单色显示）", working.SSHTermColor)
+	// 关键词补色依赖终端文本色彩：总开关关闭时该行弱化并提示，运行时不生效
+	// （弱化文案保持简短，避免在卡片宽度内被省略）。
+	if working.SSHTermColor {
+		toggle("sshhighlight", "运维关键词局部高亮（不覆盖远端 ANSI 颜色）", working.SSHKeywordHighlight)
+	} else {
+		toggleMuted("sshhighlight", "运维关键词局部高亮（需先启用终端文本色彩）", working.SSHKeywordHighlight)
+	}
 	segment("心跳保活间隔", "keepalive", 64, []settingsOption{{"关闭", "0"}, {"15 秒", "15"}, {"30 秒", "30"}, {"60 秒", "60"}, {"120 秒", "120"}}, itoaSmall(working.SSHKeepaliveSec))
 	toggle("sshremotemonitor", "自动开启远程监控", working.SSHRemoteMonitor)
 	segment("远程监控刷新间隔", "sshmonitor", 56, []settingsOption{{"3s", "3"}, {"5s", "5"}, {"10s", "10"}}, itoaSmall(working.SSHRemoteMonitorIntervalSec))
