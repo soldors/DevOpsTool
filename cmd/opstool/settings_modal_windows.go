@@ -310,7 +310,7 @@ func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 			continue
 		}
 		switch h.kind {
-		case "seg", "toggle", "font", "font-item", "path":
+		case "seg", "toggle", "choice", "font", "font-item", "path":
 			if !insideRect(s.content, x, y) {
 				continue
 			}
@@ -379,6 +379,18 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 		d.settingsModalSegment(hit)
 	case "toggle":
 		d.settingsModalToggle(hit.value)
+	case "choice":
+		s := &d.settingsDlg
+		opts, selected := sshDropdownOptions(hit.id, s.working)
+		s.dropdown = settingsDropdown{open: true, kind: hit.id, anchor: hit.rect, hover: -1, options: opts}
+		s.fontMenuItems = make([]string, len(opts))
+		for i, o := range opts {
+			s.fontMenuItems[i] = o.label
+			if strings.EqualFold(o.value, selected) {
+				s.dropdown.scroll = int32(i) * d.px(28)
+			}
+		}
+		d.settingsModalRender()
 	case "font":
 		// 点击字体框：展开/收起下拉（浮层），绝不再"点一下换一个字体"。
 		s := &d.settingsDlg
@@ -431,7 +443,7 @@ func settingsPageFromID(id string) int {
 }
 
 func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
-	parts := strings.Split(hit.id, ":")
+	parts := strings.SplitN(hit.id, ":", 3)
 	if len(parts) < 3 {
 		return
 	}
@@ -940,13 +952,31 @@ func (d *nativeWindow) settingsModalEscape() {
 	d.closeSettings()
 }
 
-// settingsDropdown 是设置窗内自绘下拉浮层的统一状态。
-//
-// 约定：
-//   - 任何时刻最多只有一个展开的浮层（本窗仅"字体"一个下拉，仍需保证契约）；
-//   - 展开期间所有鼠标/滚轮/键盘事件按"Overlay 优先"路由，绝不穿透到底层控件；
-//   - 面板几何由 settingsDropdownRect 统一计算（锚定触发框、高度封顶、必要时上翻）。
+func sshDropdownOptions(id string, w AppSettings) ([]settingsOption, string) {
+	if id == "termtheme" {
+		return []settingsOption{{"跟随应用", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo Night", "tokyo-night"}, {"Solarized Dark", "solarized-dark"}, {"浅色", "light-classic"}}, w.SSHTermTheme
+	}
+	opts := []settingsOption{{"跟随编辑器", ""}}
+	for _, name := range editorFontCandidates(w.SSHTermFont) {
+		opts = append(opts, settingsOption{name, name})
+	}
+	return opts, w.SSHTermFont
+}
+
+func (s *settingsModalState) dropdownSelected(i int) bool {
+	if s.dropdown.options == nil {
+		return strings.EqualFold(s.fontMenuItems[i], s.working.EditorFont)
+	}
+	value := s.working.SSHTermFont
+	if s.dropdown.kind == "termtheme" {
+		value = s.working.SSHTermTheme
+	}
+	return strings.EqualFold(s.dropdown.options[i].value, value)
+}
+
+// settingsDropdown owns the single overlay shared by editor and SSH settings.
 type settingsDropdown struct {
+	options   []settingsOption
 	open      bool
 	kind      string
 	anchor    wapi.RECT
@@ -988,7 +1018,7 @@ func (d *nativeWindow) settingsDropdownItemAt(x, y int32) int {
 		return -1
 	}
 	inner := box(dd.rect.Left, dd.rect.Top+dd.padY, dd.rect.Right-dd.rect.Left, dd.rect.Bottom-dd.rect.Top-2*dd.padY)
-	if !insideRect(inner, x, y) {
+	if !insideRect(inner, x, y) || (dd.options != nil && dd.maxScroll > 0 && x >= dd.rect.Right-d.px(12)) {
 		return -1
 	}
 	idx := int((y - inner.Top + dd.scroll) / max32(1, dd.rowH))
@@ -1007,7 +1037,8 @@ func (d *nativeWindow) settingsDropdownScrollBy(steps int32) {
 	}
 	next := dd.scroll + steps*dd.rowH
 	dd.scroll = max32(0, min32(dirClampMax(dd.maxScroll), next))
-	s.scrollbar.SetMetrics(int64(dd.rect.Bottom-dd.rect.Top-2*dd.padY), int64(int32(len(s.fontMenuItems))*dd.rowH), int64(dd.scroll))
+	dd.hover = -1
+	s.hoverID = ""
 	d.settingsModalRender()
 }
 
@@ -1018,6 +1049,12 @@ func (d *nativeWindow) settingsDropdownApply(index int) bool {
 	s := &d.settingsDlg
 	if !ddIndexValid(index, len(s.fontMenuItems)) {
 		return false
+	}
+	if s.dropdown.options != nil {
+		group, value := s.dropdown.kind, s.dropdown.options[index].value
+		d.settingsDropdownClose()
+		d.settingsModalSegment(settingsHit{id: "seg:" + group + ":" + value})
+		return true
 	}
 	name := s.fontMenuItems[index]
 	if !strings.EqualFold(name, s.working.EditorFont) {
@@ -1045,8 +1082,8 @@ func (d *nativeWindow) settingsDropdownMove(delta int) {
 	if !ddIndexValid(next, n) {
 		// 从当前选中项开始，找不到则从头/尾。
 		next = 0
-		for i, name := range s.fontMenuItems {
-			if strings.EqualFold(name, s.working.EditorFont) {
+		for i := range s.fontMenuItems {
+			if s.dropdownSelected(i) {
 				next = i
 			}
 		}
@@ -1112,7 +1149,7 @@ func (d *nativeWindow) settingsDropdownMouseDown(x, y int32) bool {
 	}
 	dd.swallowUp = true
 	// 点击触发框本身：收起。
-	if insideRect(s.fontTriggerRect, x, y) {
+	if insideRect(dd.anchor, x, y) {
 		d.settingsDropdownClose()
 		return true
 	}

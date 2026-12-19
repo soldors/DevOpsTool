@@ -138,3 +138,59 @@ func TestSSHSettingsScrollBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHSettingsDropdown(t *testing.T) {
+	for _, dpi := range []int32{96, 144, 192} {
+		d, _, w, h := settingsDropdownHarness(t, dpi, dpi == 192, []string{"Consolas"})
+		s := &d.settingsDlg
+		s.page = 3
+		paint := func() { _, release := settingsDropdownPaintFrame(t, d, w, h); release() }
+		open := func(id string) {
+			paint()
+			for _, hit := range s.hits {
+				if hit.kind != "choice" || hit.id != id {
+					continue
+				}
+				d.settingsModalClick(hit.rect.Left+1, hit.rect.Top+1)
+				paint()
+				dd := s.dropdown
+				if !dd.open || dd.kind != id || dd.rect.Top < s.content.Top || dd.rect.Bottom > s.card.Bottom-d.px(60) || dd.rect.Right > s.content.Right-d.px(16) {
+					t.Fatalf("invalid menu %s: %+v", id, dd)
+				}
+				return
+			}
+			t.Fatal("missing dropdown", id)
+		}
+		open("termtheme")
+		d.settingsDropdownKey(0x28)
+		d.settingsDropdownKey(vkReturn)
+		if s.dropdown.open || d.app.settings.SSHTermTheme != "one-dark" {
+			t.Fatal("theme selection")
+		}
+		open("termfont")
+		dd := s.dropdown
+		if dd.maxScroll > 0 {
+			d.settingsDropdownWheel(-120)
+			paint()
+			if s.dropdown.scroll == 0 {
+				t.Fatal("scroll jumped to selection")
+			}
+			d.settingsDropdownWheel(120)
+			paint()
+		}
+		d.settingsDropdownMouseDown(dd.rect.Left+d.px(16), dd.rect.Top+dd.padY+dd.rowH+1)
+		if d.app.settings.SSHTermFont != dd.options[1].value || d.app.settings.EditorFont != "Consolas" {
+			t.Fatal("font selection")
+		}
+		open("termfont")
+		d.settingsDropdownKey(vkEscape)
+		if s.dropdown.open || d.app.settings.SSHTermFont != dd.options[1].value {
+			t.Fatal("cancel")
+		}
+		open("termfont")
+		d.settingsDropdownApply(0)
+		if d.app.settings.SSHTermFont != "" {
+			t.Fatal("follow editor")
+		}
+	}
+}

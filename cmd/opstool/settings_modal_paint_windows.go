@@ -254,20 +254,6 @@ func (d *nativeWindow) settingsDropdownPaint(dc uintptr, card wapi.RECT, footerT
 	contentH := int32(len(s.fontMenuItems)) * rowH
 	dd.maxScroll = max32(0, contentH-viewH)
 	dd.scroll = max32(0, min32(dd.maxScroll, dd.scroll))
-	// 展开时把当前选中字体滚入可视区（仅首次/选中项不在视口时）。
-	for i, name := range s.fontMenuItems {
-		if strings.EqualFold(name, s.working.EditorFont) {
-			top := int32(i) * rowH
-			if top < dd.scroll {
-				dd.scroll = top
-			} else if top+rowH > dd.scroll+viewH {
-				dd.scroll = top + rowH - viewH
-			}
-			break
-		}
-	}
-	dd.scroll = max32(0, min32(dd.maxScroll, dd.scroll))
-
 	// 轻柔阴影（向下偏移 2px，浅色/深色通用）。
 	aaFillRoundRect(dc, p, box(rect.Left+px(1), rect.Top+px(2), rect.Right-rect.Left, rect.Bottom-rect.Top),
 		px(7), blendColor(pal.nav, themeShadow, 0.18))
@@ -286,7 +272,7 @@ func (d *nativeWindow) settingsDropdownPaint(dc uintptr, card wapi.RECT, footerT
 		if row.Bottom <= rect.Top+padY || row.Top >= rect.Bottom-padY {
 			continue
 		}
-		selected := strings.EqualFold(name, s.working.EditorFont)
+		selected := s.dropdownSelected(i)
 		hovered := dd.hover == i || s.hoverID == "font:"+name
 		switch {
 		case selected:
@@ -760,16 +746,34 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 		y += gap
 	}
 	toggle("sshreconnect", "断线重连", working.SSHAutoReconnect)
-	segment("终端配色", "termtheme", 80, []settingsOption{{"跟随", "follow"}, {"One Dark", "one-dark"}, {"Dracula", "dracula"}, {"Tokyo", "tokyo-night"}, {"Solarized", "solarized-dark"}, {"浅色", "light-classic"}}, working.SSHTermTheme)
-	fontOpts := []settingsOption{{"跟随编辑器", ""}}
-	for _, f := range editorFontCandidates(working.SSHTermFont) {
-		if len(fontOpts) >= 5 {
-			break
+	choice := func(label, id string) {
+		if paint {
+			d.settingsLabel(dc, content.Left, y, w, label, pal)
+			opts, value := sshDropdownOptions(id, working)
+			title := opts[0].label
+			for _, opt := range opts {
+				if strings.EqualFold(opt.value, value) {
+					title = opt.label
+					break
+				}
+			}
+			r := box(content.Left, y+px(24), w, px(30))
+			state := &d.settingsDlg
+			open := state.dropdown.open && state.dropdown.kind == id
+			fill, border := pal.nav, pal.divider
+			if open || state.hoverID == id {
+				fill, border = pal.accentSoft, pal.accent
+			}
+			aaFillRoundRect(dc, p, r, px(6), fill)
+			aaStrokeRoundRect(dc, p, r, px(6), border, 1)
+			p.textLeft(dc, box(r.Left+px(10), r.Top, w-px(36), r.Bottom-r.Top), p.body, pal.text, title)
+			v4Chevron(dc, box(r.Right-px(26), r.Top+px(9), px(12), px(12)), open, pal.text3)
+			state.hits = append(state.hits, settingsHit{id: id, kind: "choice", rect: r})
 		}
-		fontOpts = append(fontOpts, settingsOption{f, f})
+		y += px(24) + px(30) + gap
 	}
-
-	segment("终端字体", "termfont", 140, fontOpts, working.SSHTermFont)
+	choice("终端配色", "termtheme")
+	choice("终端字体", "termfont")
 	segment("终端字号", "termsize", 44, []settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}}, itoaSmall(working.SSHTermFontSize))
 	styles := []settingsOption{{"实心块", "block"}, {"空心框", "outline"}, {"竖线", "bar"}, {"下划线", "underline"}}
 	segment("聚焦光标（闪烁）", "cursor", 68, styles, working.SSHCursorStyle)
