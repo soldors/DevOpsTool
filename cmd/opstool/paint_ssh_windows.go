@@ -693,8 +693,9 @@ func sshTone(c colorToken, tone string) uint32 {
 	return c.Text
 }
 
-// paintSFTP 绘制当前会话的 SFTP 抽屉（D45/D46）：路径可编辑、隐藏文件开关、
-// 上传入口、滚轮滚动与可视滚动条、底部传输进度（下载/上传方向区分）。
+// paintSFTP 绘制当前会话的 SFTP 抽屉：图标工具栏（跟随终端目录 / 上传 /
+// 显示隐藏文件）、可编辑路径栏（上级目录 / 刷新）、文件列表（首行「..」、
+// 单击选中、双击进入）、底部传输进度与悬停图标提示。
 func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	sess := d.app.ssh.activeSession()
@@ -705,61 +706,26 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	titleR, pathR, list, footer, rowH := d.sftpChromeLayout(r)
 	p.textLeft(dc, titleR, p.panelTitle, c.Text, "文件传输")
 
-	followR := box(r.Left+px(78), r.Top+px(9), px(40), px(22))
-	if d.hoverIn(followR) {
-		p.roundRect(dc, followR, px(4), c.Hover)
-	}
-	followInk := c.Muted
+	// 标题行：标题右侧为跟随开关；右端依次为上传、显示/隐藏隐藏文件。
+	btn := px(24)
+	followTip := "跟随终端目录"
 	if sess.sftpFollow {
-		followInk = c.Accent
+		followTip = "停止跟随终端目录"
 	}
-	p.textCenter(dc, followR, p.status, followInk, "跟随")
-	label := "跟随终端目录"
-	if sess.sftpFollow {
-		label = "停止跟随终端目录"
-	}
-	d.hits.addFocus(followR, act("sftp-follow", "", 0), label)
-	// 顶部工具栏：显示隐藏文件（.）切换 + 上传。
-	hiddenLabel := "显示隐藏文件"
-	if r.Right-r.Left < px(290) {
-		hiddenLabel = "隐藏项"
-	}
-	hiddenW := textWidth(dc, p.status, hiddenLabel) + px(14)
-	hiddenR := box(r.Right-px(14)-hiddenW, r.Top+px(8), hiddenW, px(22))
+	d.sftpIconButton(dc, box(r.Left+px(74), r.Top+px(7), btn, btn), iconLink, sess.sftpFollow, true, act("sftp-follow", "", 0), followTip)
+	hiddenR := box(r.Right-px(12)-btn, r.Top+px(7), btn, btn)
+	hiddenTip, hiddenIcon := "显示隐藏文件", iconEye
 	if sess.sftpShowHidden {
-		p.roundRect(dc, hiddenR, px(radiusControl), c.AccentSoft)
-	} else if d.hoverIn(hiddenR) {
-		p.roundRect(dc, hiddenR, px(radiusControl), c.Hover)
+		hiddenTip, hiddenIcon = "隐藏以 . 开头的文件", iconEyeOff
 	}
-	hiddenInk := c.Muted
-	if sess.sftpShowHidden {
-		hiddenInk = c.AccentText
-	}
-	p.textCenter(dc, hiddenR, p.status, hiddenInk, hiddenLabel)
-	d.hits.addFocus(hiddenR, act("sftp-hidden", "", 0), "显示/隐藏以 . 开头的文件")
+	d.sftpIconButton(dc, box(hiddenR.Left-px(2)-btn, hiddenR.Top, btn, btn), iconUpload, false, true, act("sftp-upload", "", 0), "上传文件")
+	d.sftpIconButton(dc, hiddenR, hiddenIcon, sess.sftpShowHidden, true, act("sftp-hidden", "", 0), hiddenTip)
 
-	uploadLabel := "上传"
-	uploadW := textWidth(dc, p.status, uploadLabel) + px(20)
-	uploadR := box(hiddenR.Left-px(6)-uploadW, r.Top+px(8), uploadW, px(22))
-	if d.hoverIn(uploadR) {
-		p.roundRect(dc, uploadR, px(radiusControl), c.Hover)
-	}
-	p.textCenter(dc, uploadR, p.status, c.Text, uploadLabel)
-	d.hits.addFocus(uploadR, act("sftp-upload", "", 0), "上传文件到当前目录")
-
-	// 路径行右侧：上级目录 / 刷新。
-	upR := box(r.Right-px(72), pathR.Top+(pathR.Bottom-pathR.Top-px(22))/2, px(24), px(22))
-	if d.hoverIn(upR) {
-		p.roundRect(dc, upR, px(4), c.Hover)
-	}
-	drawChevron(dc, p, (upR.Left+upR.Right)/2, (upR.Top+upR.Bottom)/2, px(4), false, c.Muted)
-	d.hits.addFocus(upR, act("sftp-up", "", 0), "上级目录")
-	refreshR := box(r.Right-px(42), upR.Top, px(24), px(22))
-	if d.hoverIn(refreshR) {
-		p.roundRect(dc, refreshR, px(4), c.Hover)
-	}
-	drawRefreshGlyph(dc, p, box(refreshR.Left+px(5), refreshR.Top+px(4), px(14), px(14)), c.Muted)
-	d.hits.addFocus(refreshR, act("sftp-refresh", "", 0), "刷新")
+	// 路径行右侧：上级目录（根目录置灰）与刷新。
+	refreshR := box(r.Right-px(14)-btn, pathR.Top+(pathR.Bottom-pathR.Top-btn)/2, btn, btn)
+	upR := box(refreshR.Left-px(2)-btn, refreshR.Top, btn, btn)
+	d.sftpIconButton(dc, upR, iconArrowUp, false, sftpHasParent(sess.sftpPath), act("sftp-up", "", 0), "上级目录")
+	d.sftpIconButton(dc, refreshR, drawRefreshGlyph, false, true, act("sftp-refresh", "", 0), "刷新目录")
 
 	// 路径栏：编辑态由原生 EDIT 覆盖显示，否则自绘路径文本。
 	if sess.sftpPathEditing {
@@ -772,8 +738,13 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	}
 	d.hits.addFocus(pathR, act("sftp-path", "", 0), "点击编辑路径并按 Enter 跳转")
 
-	// 过滤隐藏项 + 排序（目录在前、文件在后，组内名称升序）。
-	entries := sftpVisibleEntries(sess)
+	// 首行「..」+ 过滤隐藏项 + 排序（目录在前、文件在后，组内名称升序）。
+	// 目录请求在途时不绘制也不登记旧条目（避免把新路径与旧列表混在一起点击），
+	// 只显示加载提示；绝不出现「（空目录）」。
+	var entries []sftpEntry
+	if !sess.sftpLoading {
+		entries = sftpVisibleEntries(sess)
+	}
 	rows := d.sftpListRows(list)
 	maxScroll := max(0, len(entries)-rows)
 	if sess.sftpScroll < 0 {
@@ -782,53 +753,91 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	if sess.sftpScroll > maxScroll {
 		sess.sftpScroll = maxScroll
 	}
-	if len(entries) == 0 {
-		p.textLeft(dc, box(r.Left+px(14), list.Top, max(0, r.Right-r.Left-px(28)), px(22)), p.table, c.Muted, "（空目录）")
-	}
 	ly := list.Top
 	end := min(len(entries), sess.sftpScroll+rows)
 	for i := sess.sftpScroll; i < end; i++ {
 		e := entries[i]
 		rowR := box(list.Left, ly, list.Right-list.Left, rowH)
-		if d.hoverIn(rowR) {
-			p.roundRect(dc, rowR, px(4), c.Hover)
+		cols := sftpRowLayout(rowR, rowH, e.isDir, px)
+		rowHover := d.hoverIn(rowR)
+		if !e.isDir {
+			d.hoverIn(cols.download)
 		}
-		if e.isDir {
-			drawFolderGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Warning)
-			showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
-			nameH := rowH
-			if showMeta {
-				nameH = px(18)
+		selected := e.name == sess.sftpSelected
+		if selected || rowHover {
+			bg := c.Hover
+			if selected {
+				bg = c.Selected
 			}
-			nameTop := rowR.Top + (rowH-nameH)/2
-			p.textLeft(dc, box(rowR.Left+px(30), nameTop, rowR.Right-rowR.Left-px(110), nameH), p.code, c.Text, e.name+"/")
-			if showMeta {
-				if meta := sftpEntryMetaText(e); meta != "" {
-					p.textLeft(dc, box(rowR.Left+px(30), rowR.Top+px(17), rowR.Right-rowR.Left-px(110), px(14)), p.status, c.Muted, meta)
-				}
+			aaFillRoundRect(dc, p, rowR, px(4), bg)
+			if selected {
+				// 选中指示条叠在行底色之上。
+				aaFillRoundRect(dc, p, box(rowR.Left, rowR.Top+px(7), px(3), rowH-px(14)), px(1), c.Accent)
 			}
-			d.hits.addFocus(rowR, act2("sftp-dir", e.name, ""), e.name)
+		}
+		iconR := box(rowR.Left+px(8), rowR.Top+(rowH-px(16))/2, px(16), px(16))
+		switch {
+		case e.isParent:
+			iconFolderUp(dc, p, iconR, c.Accent)
+		case e.isDir:
+			drawFolderGlyph(dc, p, iconR, c.Warning)
+		default:
+			drawFileGlyph(dc, p, iconR, c.Muted)
+		}
+		if e.isSymlink {
+			// 指向目录的软链以快捷方式箭头标记；垫底色保证叠加在图标上仍可读。
+			badge := box(rowR.Left+px(16), rowR.Top+px(15), px(12), px(12))
+			aaFillRoundRect(dc, p, badge, px(3), c.Panel)
+			iconSymlink(dc, p, badge, c.Accent)
+		}
+		showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
+		nameH := rowH
+		if showMeta {
+			nameH = px(18)
+		}
+		nameTop := rowR.Top + (rowH-nameH)/2
+		nameW := max(0, cols.name.Right-cols.name.Left)
+		if e.isParent {
+			nameW = min(nameW, textWidth(dc, p.code, e.name))
+			p.textLeft(dc, box(cols.name.Left, nameTop, nameW, nameH), p.code, c.Text, e.name)
+			// 空间足够时在名称右侧附浅灰辅助字。
+			const aux = "上级目录"
+			if auxLeft := cols.name.Left + nameW + px(8); auxLeft+textWidth(dc, p.status, aux) <= cols.name.Right {
+				p.textLeft(dc, box(auxLeft, nameTop, cols.name.Right-auxLeft, nameH), p.status, c.Muted, aux)
+			}
+			d.hits.addFocus(rowR, act("sftp-parent", sftpParentName, 0), "打开上级目录")
 		} else {
-			drawFileGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Muted)
-			showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
-			nameH := rowH
-			if showMeta {
-				nameH = px(18)
+			name := e.name
+			if e.isDir {
+				name += "/"
 			}
-			nameTop := rowR.Top + (rowH-nameH)/2
-			p.textLeft(dc, box(rowR.Left+px(30), nameTop, rowR.Right-rowR.Left-px(160), nameH), p.code, c.Text, e.name)
+			p.textLeft(dc, box(cols.name.Left, nameTop, nameW, nameH), p.code, c.Text, name)
 			if showMeta {
 				if meta := sftpEntryMetaText(e); meta != "" {
-					p.textLeft(dc, box(rowR.Left+px(30), rowR.Top+px(17), rowR.Right-rowR.Left-px(160), px(14)), p.status, c.Muted, meta)
+					p.textLeft(dc, box(cols.name.Left, rowR.Top+px(17), nameW, px(14)), p.status, c.Muted, meta)
 				}
 			}
-			d.hits.add(rowR, act2("sftp-file", e.name, ""), e.name)
-			p.textRight(dc, box(rowR.Right-px(150), rowR.Top, px(50), rowH), p.status, c.Muted, formatBytes(e.size))
-			dl := box(rowR.Right-px(90), rowR.Top+px(5), px(80), px(22))
-			drawSecondaryButton(dc, p, c, dl, "下载", true, d.hoverIn(dl))
-			d.hits.addFocus(dl, act2("sftp-download", e.name, ""), "下载 "+e.name)
+			if e.isDir {
+				d.hits.addFocus(rowR, act2("sftp-dir", e.name, ""), e.name)
+			} else {
+				d.hits.add(rowR, act2("sftp-file", e.name, ""), e.name)
+				p.textRight(dc, cols.size, p.status, c.Muted, formatBytes(e.size))
+				d.sftpIconButton(dc, cols.download, iconDownload, false, true, act2("sftp-download", e.name, ""), "下载 "+e.name)
+			}
 		}
 		ly += rowH
+	}
+	// 加载中 / 空目录 / 仅有隐藏项：提示画在最后一个可见行之下（非根目录时
+	// 「..」行仍占据首行），不会与它重叠。仅有隐藏项的提示分两行，保证最窄
+	// 抽屉下引导文字完整可读。
+	if hint := sftpListHint(sess); hint != "" {
+		textW := max(0, r.Right-r.Left-px(28))
+		if hidden := sftpHiddenOnlyCount(sess); hidden > 0 && !sess.sftpLoading {
+			p.textLeft(dc, box(r.Left+px(14), ly, textW, px(20)), p.status, c.Muted, fmt.Sprintf("当前目录仅有 %d 个隐藏项", hidden))
+			p.textLeft(dc, box(r.Left+px(14), ly+px(20), textW, px(18)), p.status, c.Muted, "（"+sftpHiddenHintHow+"）")
+		} else {
+			p.textLeft(dc, box(r.Left+px(14), ly, textW, px(22)), p.status, c.Muted, hint)
+		}
 	}
 	// 可视滚动条（仅条目超出可视行数时出现）。
 	if maxScroll > 0 && list.Bottom > list.Top {
@@ -850,6 +859,73 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	if sess.sftpTrans != nil {
 		d.paintSFTPTransfer(dc, footer, sess.sftpTrans)
 	}
+	// 悬停图标提示绘制在最上层。
+	d.paintSFTPTooltip(dc, r)
+}
+
+// sftpIconButton 绘制 SFTP 抽屉的图标按钮：常态无框无填色，悬停浅底，开关
+// 开启态 AccentSoft 底 + Accent 图标，禁用时置灰且不登记命中。
+func (d *nativeWindow) sftpIconButton(dc uintptr, r wapi.RECT, icon func(uintptr, nativePainter, wapi.RECT, uint32), active, enabled bool, a action, tip string) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	hover := enabled && d.hoverIn(r)
+	glyph := box(r.Left+(r.Right-r.Left-px(16))/2, r.Top+(r.Bottom-r.Top-px(16))/2, px(16), px(16))
+	if active || hover {
+		bg, ink := c.Hover, c.Accent
+		if active {
+			bg = c.AccentSoft
+		}
+		aaFillRoundRect(dc, p, r, px(RadiusControl), bg)
+		icon(dc, p, glyph, ink)
+	} else {
+		ink := c.Muted
+		if !enabled {
+			ink = c.DisabledText
+		}
+		icon(dc, p, glyph, ink)
+	}
+	if enabled {
+		d.hits.addFocus(r, a, tip)
+	}
+}
+
+// sftpTooltipAnchor 返回鼠标当前悬停的最上层图标按钮命中；只有最上层命中是
+// 抽屉图标按钮（或行内下载图标）时才提示。
+func (d *nativeWindow) sftpTooltipAnchor() (hitRegion, bool) {
+	hover := d.paintHover
+	if hover == nil || !hover.active {
+		return hitRegion{}, false
+	}
+	h, ok := d.hits.at(hover.x, hover.y)
+	if !ok {
+		return hitRegion{}, false
+	}
+	switch h.action.kind {
+	case "sftp-follow", "sftp-upload", "sftp-hidden", "sftp-up", "sftp-refresh", "sftp-download":
+		return h, true
+	}
+	return hitRegion{}, false
+}
+
+// sftpTooltipRectFor 按提示文案测量宽度（封顶于面板宽度）后计算提示框矩形。
+func (d *nativeWindow) sftpTooltipRectFor(dc uintptr, panel, anchor wapi.RECT, label string) wapi.RECT {
+	w := min(textWidth(dc, d.painter.status, label)+d.px(16), panel.Right-panel.Left-d.px(8))
+	return sftpTooltipRect(panel, anchor, w, d.px(22), d.px)
+}
+
+// paintSFTPTooltip 在抽屉最上层绘制悬停图标按钮的中文名称提示：紧贴按钮
+// 正下方并水平居中，夹紧在面板内；下方放不下时翻转到按钮正上方。
+func (d *nativeWindow) paintSFTPTooltip(dc uintptr, panel wapi.RECT) {
+	anchor, ok := d.sftpTooltipAnchor()
+	if !ok || anchor.label == "" {
+		return
+	}
+	p, px := d.painter, d.px
+	pal := d.ws()
+	tip := d.sftpTooltipRectFor(dc, panel, anchor.rect, anchor.label)
+	d.paintFloatingShadow(dc, tip, px(RadiusControl))
+	aaFillRoundRect(dc, p, tip, px(6), pal.Surface2)
+	aaStrokeRoundRect(dc, p, tip, px(6), pal.BorderStrong, 1)
+	p.textCenter(dc, tip, p.status, pal.Text, anchor.label)
 }
 
 // paintSFTPTransfer 绘制底部传输进度卡（下载/上传方向与结果文案区分）。

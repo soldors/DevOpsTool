@@ -2,11 +2,13 @@ package main
 
 // ssh_sftp_view_windows.go · SFTP 文件列表的排序/隐藏过滤、滚动与可编辑路径栏。
 //
-// 列表顺序：目录在前、文件在后，组内按名称不区分大小写升序；以 . 开头的
-// 隐藏项默认不显示，打开「隐藏文件」后显示。路径栏点击进入原生单行 EDIT
+// 列表顺序：非根目录时首行固定为虚拟上级目录项「..」（不参与排序、不受隐藏
+// 开关影响），其后目录在前、文件在后，组内按名称不区分大小写升序；以 . 开头
+// 的隐藏项默认不显示，打开「隐藏文件」后显示。路径栏点击进入原生单行 EDIT
 // （createFlatEdit + 子类），Enter 跳转、Esc/失焦退出并还原有效路径。
 
 import (
+	"fmt"
 	"path"
 	"sort"
 	"strings"
@@ -17,12 +19,45 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
+// sftpParentName 是虚拟上级目录行的名称。
+const sftpParentName = ".."
+
+// sftpHasParent 报告目录是否可返回上级：根目录与尚未解析的空路径除外。
+func sftpHasParent(p string) bool {
+	return p != "" && strings.TrimRight(p, "/") != ""
+}
+
+// sftpParentPath 返回 p 的上级目录：统一处理末尾斜杠与根目录边界（根目录的
+// 上级仍是根目录）；相对路径按 SFTP 会话语义求父目录（"." 的上级是 ".."）。
+func sftpParentPath(p string) string {
+	p = strings.TrimRight(p, "/")
+	if p == "" || p == "/" {
+		return "/"
+	}
+	if strings.HasPrefix(p, "/") {
+		// 绝对路径先规范化：合并重复斜杠（"///srv" 的上级是 "/" 而不是 "//"）。
+		clean := path.Clean(p)
+		if i := strings.LastIndex(clean, "/"); i > 0 {
+			return clean[:i]
+		}
+		return "/"
+	}
+	parent := path.Clean(p + "/..")
+	if parent == "" {
+		parent = "."
+	}
+	return parent
+}
+
 // sftpVisibleEntries 返回过滤隐藏项并排序后的条目视图（不修改原切片）。
 func sftpVisibleEntries(sess *sshSession) []sftpEntry {
 	if sess == nil {
 		return nil
 	}
-	out := make([]sftpEntry, 0, len(sess.sftpEntries))
+	out := make([]sftpEntry, 0, len(sess.sftpEntries)+1)
+	if sftpHasParent(sess.sftpPath) {
+		out = append(out, sftpEntry{name: sftpParentName, isDir: true, isParent: true})
+	}
 	for _, e := range sess.sftpEntries {
 		if e.name == "." || e.name == ".." {
 			continue
@@ -34,6 +69,9 @@ func sftpVisibleEntries(sess *sshSession) []sftpEntry {
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if a.isParent != b.isParent {
+			return a.isParent
+		}
 		if a.isDir != b.isDir {
 			return a.isDir
 		}
@@ -46,10 +84,79 @@ func sftpVisibleEntries(sess *sshSession) []sftpEntry {
 	return out
 }
 
+// sftpListHint 返回列表无可点击条目时的提示文案；正常列表返回空串。目录
+// 请求在途时只显示加载提示（绝不出现「（空目录）」）；目录只有隐藏项时给出
+// 明确提示，而不是误导性的「（空目录）」。
+// sftpHiddenHintHow 是「仅有隐藏项」提示的第二行：如何显示这些条目。
+const sftpHiddenHintHow = "点击上方眼睛图标或右键显示"
+
+// sftpHiddenOnlyCount 统计目录内以 . 开头的条目数（不含远端的 "."/".."）。
+func sftpHiddenOnlyCount(sess *sshSession) int {
+	if sess == nil {
+		return 0
+	}
+	hidden := 0
+	for _, e := range sess.sftpEntries {
+		if e.name != "." && e.name != ".." && strings.HasPrefix(e.name, ".") {
+			hidden++
+		}
+	}
+	return hidden
+}
+
+func sftpListHint(sess *sshSession) string {
+	if sess == nil {
+		return ""
+	}
+	if sess.sftpLoading {
+		return "正在加载目录…"
+	}
+	visible := sftpVisibleEntries(sess)
+	if len(visible) > 1 || len(visible) == 1 && !visible[0].isParent {
+		return ""
+	}
+	if hidden := sftpHiddenOnlyCount(sess); hidden > 0 {
+		return fmt.Sprintf("当前目录仅有 %d 个隐藏项（%s）", hidden, sftpHiddenHintHow)
+	}
+	return "（空目录）"
+}
+
+// sftpRowColumns 是一行的非重叠分段矩形。目录行只有名称；文件行从左到右依次
+// 为名称与元信息、大小（右对齐）、下载图标，任意面板宽度下都满足
+// name.Right + 间距 ≤ size.Left 且 size.Right + 间距 ≤ download.Left。
+type sftpRowColumns struct {
+	name, size, download wapi.RECT
+}
+
+func sftpRowLayout(row wapi.RECT, rowH int32, isDir bool, px func(int32) int32) sftpRowColumns {
+	left := row.Left + px(30)
+	if isDir {
+		return sftpRowColumns{name: box(left, row.Top, max(0, row.Right-px(10)-left), rowH)}
+	}
+	dlW := px(24)
+	download := box(row.Right-px(6)-dlW, row.Top+max(0, (rowH-px(22))/2), dlW, px(22))
+	sizeW := px(58)
+	size := box(download.Left-px(6)-sizeW, row.Top, sizeW, rowH)
+	name := box(left, row.Top, max(0, size.Left-px(8)-left), rowH)
+	return sftpRowColumns{name: name, size: size, download: download}
+}
+
+// sftpTooltipRect 计算图标按钮提示框矩形：紧贴按钮正下方并水平居中，夹紧在
+// 面板 [panel.Left+4, panel.Right-4] 内；下方放不下时翻转到按钮正上方。
+func sftpTooltipRect(panel, anchor wapi.RECT, w, h int32, px func(int32) int32) wapi.RECT {
+	x := anchor.Left + (anchor.Right-anchor.Left)/2 - w/2
+	x = min(max(x, panel.Left+px(4)), max(panel.Left+px(4), panel.Right-px(4)-w))
+	y := anchor.Bottom + px(4)
+	if y+h > panel.Bottom-px(4) {
+		y = anchor.Top - px(4) - h
+	}
+	return box(x, max(panel.Top+px(4), y), w, h)
+}
+
 // sftpChromeLayout 计算 SFTP 面板内路径栏/列表/底部传输条矩形（绘制与命中共用）。
 func (d *nativeWindow) sftpChromeLayout(r wapi.RECT) (title, pathR, list, footer wapi.RECT, rowH int32) {
 	px := d.px
-	title = box(r.Left+px(14), r.Top+px(8), px(160), px(22))
+	title = box(r.Left+px(14), r.Top+px(8), px(56), px(22))
 	// 路径框右侧预留 56px 给「上级目录 / 刷新」图标按钮。
 	pathR = box(r.Left+px(14), r.Top+px(38), max(0, r.Right-r.Left-px(28)-px(56)), px(26))
 	rowH = px(32)
@@ -91,7 +198,8 @@ func (d *nativeWindow) sftpClampScroll(sess *sshSession, list wapi.RECT) int {
 
 // sftpScrollBy 按滚轮步进滚动 SFTP 列表（仅当鼠标位于 SFTP 面板内）。
 func (d *nativeWindow) sftpScrollBy(sess *sshSession, delta int32) bool {
-	if sess == nil || !sess.sftpOpen || sess.status != sshConnected {
+	// 加载期间列表无可点击条目，滚动不生效。
+	if sess == nil || !sess.sftpOpen || sess.status != sshConnected || sess.sftpLoading {
 		return false
 	}
 	term := d.sshTerminalRectForPanel()
@@ -252,6 +360,8 @@ func (d *nativeWindow) applySFTPPathSubmit(sess *sshSession, input string) bool 
 	sess.sftpPrevEntries = append([]sftpEntry(nil), sess.sftpEntries...)
 	sess.sftpHasPrev = true
 	sess.sftpPath = norm
+	sess.sftpShownFrom = ""
+	sess.sftpSelected = ""
 	sess.sftpScroll = 0
 	sess.sftpPathEditing = false
 	d.destroySFTPPathEdit()
@@ -279,6 +389,7 @@ func (d *nativeWindow) restoreSFTPPrevPath(sess *sshSession, message string) {
 	sess.sftpEntries = append(sess.sftpEntries[:0], sess.sftpPrevEntries...)
 	sess.sftpHasPrev = false
 	sess.sftpPrevEntries = nil
+	sess.sftpShownFrom = ""
 	sess.sftpScroll = 0
 	if message != "" {
 		d.setToast(message)

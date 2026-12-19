@@ -29,6 +29,8 @@ import (
 	"opstool/internal/core"
 	"opstool/internal/core/audit"
 	"opstool/internal/core/sshcfg"
+
+	gossh "golang.org/x/crypto/ssh"
 )
 
 // sshLive 是 -live 下的 SSH/SFTP 桥。
@@ -402,6 +404,22 @@ type transferOwner struct {
 	taskID  string // G-TC-M1：持久任务身份（空 = legacy DownloadOpts 直发）
 }
 
+// activeClient 返回 UI 会话当前已连接终端会话的底层 SSH 客户端，供目录浏览
+// 复用以免去重复握手；未连接或已关闭返回 nil（浏览回退独立拨号）。
+func (b *sshLive) activeClient(uiID int) *gossh.Client {
+	b.mu.Lock()
+	id, ok := b.uiToSSH[uiID]
+	b.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	sess, ok := b.sessions.Get(id)
+	if !ok {
+		return nil
+	}
+	return sess.MonitorClient()
+}
+
 func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
@@ -412,13 +430,14 @@ func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	}
 	ctx, cancel := context.WithCancel(b.ctx)
 	sess.sftpCancel = cancel
+	reuse := b.activeClient(sess.id)
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
 		ctx, secrets, err := b.transferAuth(ctx, snapshot)
 		if err == nil {
 			b.mu.Lock()
-			id, startErr := b.browse.ListDirWithScope(ctx, target, secrets, path, strconv.Itoa(owner.uiID))
+			id, startErr := b.browse.ListDirWithClient(ctx, target, secrets, path, strconv.Itoa(owner.uiID), reuse)
 			if startErr == nil {
 				b.browseToUI[id] = owner
 			}

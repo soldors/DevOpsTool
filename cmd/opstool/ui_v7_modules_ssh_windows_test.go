@@ -181,8 +181,16 @@ func TestV604G459CNPaths(t *testing.T) {
 	sess.sftpOpen = true
 	sess.sftpEntries = []sftpEntry{{name: "日志 目录", isDir: true}}
 	sess.sftpPath = "/home/ops"
+	// 单击仅选中；Enter 进入含空白的中文目录。
+	d.hits.reset()
+	d.paintSSH(0, v5WorkArea(1000, 720))
 	d.dispatch(act("sftp-dir", "日志 目录", 0))
-	if sess.sftpPath != "/home/ops/日志 目录" {
+	if sess.sftpPath != "/home/ops" || sess.sftpSelected != "日志 目录" {
+		t.Fatalf("单击目录行应仅选中：path=%q selected=%q", sess.sftpPath, sess.sftpSelected)
+	}
+	x, y := sftpHitCenter(t, d, "sftp-dir", "日志 目录")
+	d.focusIndex = d.hits.focusIndex(x, y)
+	if !d.onKeyDown(vkReturn) || sess.sftpPath != "/home/ops/日志 目录" {
 		t.Fatalf("含空白中文导航失败 %q", sess.sftpPath)
 	}
 	d.dispatch(act("sftp-up", "", 0))

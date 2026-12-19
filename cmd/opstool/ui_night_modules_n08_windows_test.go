@@ -390,19 +390,49 @@ func TestN08G216SFTPErrorPaths(t *testing.T) {
 	if len(nightHits(d)["sftp-refresh"]) != 1 {
 		t.Fatal("空目录缺刷新")
 	}
+	// 根目录不出现「..」行，上级入口置灰（不登记命中）。
+	if vis := sftpVisibleEntries(sess); len(vis) != 0 {
+		t.Fatalf("根目录不应出现 .. 行: %+v", vis)
+	}
+	if len(nightHits(d)["sftp-parent"]) != 0 || len(nightHits(d)["sftp-up"]) != 0 {
+		t.Fatal("根目录的上级入口应置灰")
+	}
 	// 顶层再向上：sftp-up 到顶不越界。
 	d.dispatch(act("sftp-up", "", 0))
 	if sess.sftpPath != "/" {
 		t.Fatalf("顶层向上越界 %q", sess.sftpPath)
 	}
-	// 进入目录后 up 回退。
+	// 进入目录后 up 回退：单击仅选中，Enter 进入。
+	sess.sftpEntries = []sftpEntry{{name: "logs", isDir: true}}
+	d.hits.reset()
+	d.paintSSH(0, area)
 	d.dispatch(act("sftp-dir", "logs", 0))
-	if sess.sftpPath != "/logs" {
-		t.Fatalf("进入目录失败 %q", sess.sftpPath)
+	if sess.sftpPath != "/" || sess.sftpSelected != "logs" {
+		t.Fatalf("单击目录行应仅选中：path=%q selected=%q", sess.sftpPath, sess.sftpSelected)
+	}
+	x, y := sftpHitCenter(t, d, "sftp-dir", "logs")
+	d.focusIndex = d.hits.focusIndex(x, y)
+	if !d.onKeyDown(vkReturn) || sess.sftpPath != "/logs" {
+		t.Fatalf("Enter 进入目录失败 %q", sess.sftpPath)
 	}
 	d.dispatch(act("sftp-up", "", 0))
 	if sess.sftpPath != "/" {
 		t.Fatalf("回退失败 %q", sess.sftpPath)
+	}
+	// 双击「..」行同样返回上级。
+	d.dispatch(act("sftp-dir", "logs", 0))
+	if sess.sftpPath != "/" || sess.sftpSelected != "logs" {
+		t.Fatalf("再次单击应仅选中：path=%q selected=%q", sess.sftpPath, sess.sftpSelected)
+	}
+	d.onSFTPDoubleClick(x, y)
+	if sess.sftpPath != "/logs" {
+		t.Fatalf("双击进入目录失败 %q", sess.sftpPath)
+	}
+	// 非根目录首行为「..」；双击返回上级。
+	d.hits.reset()
+	d.paintSSH(0, area)
+	if px, py := sftpHitCenter(t, d, "sftp-parent", ".."); !d.onSFTPDoubleClick(px, py) || sess.sftpPath != "/" {
+		t.Fatalf("双击 .. 未返回上级 %q", sess.sftpPath)
 	}
 }
 

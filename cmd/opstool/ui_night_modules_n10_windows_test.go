@@ -182,7 +182,15 @@ func TestN10G243SFTPWalkthroughFinal(t *testing.T) {
 	sess.sftpEntries = []sftpEntry{{name: "日志", isDir: true}, {name: "app.log", size: 204800}}
 	area := v5WorkArea(1000, 720)
 	home := sess.sftpPath // /home/ops（newSSHSession 预置）
+	d.hits.reset()
+	d.paintSSH(0, area)
 	d.dispatch(act("sftp-dir", "日志", 0))
+	if sess.sftpPath != home || sess.sftpSelected != "日志" {
+		t.Fatalf("单击目录行应仅选中：path=%q selected=%q", sess.sftpPath, sess.sftpSelected)
+	}
+	if x, y := sftpHitCenter(t, d, "sftp-dir", "日志"); !d.onSFTPDoubleClick(x, y) {
+		t.Fatal("双击目录行未被消费")
+	}
 	if sess.sftpPath != home+"/日志" {
 		t.Fatalf("进入目录失败 %q", sess.sftpPath)
 	}

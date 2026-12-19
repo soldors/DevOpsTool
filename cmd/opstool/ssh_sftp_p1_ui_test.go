@@ -232,3 +232,51 @@ func TestP1SFTPEditorGDIAndHWNDLeak(t *testing.T) {
 	}
 	t.Logf("remote editor GDI handles before=%d after=%d", before, after)
 }
+
+// TestP1SFTPFollowToastIsHonest：开启跟随的提示与实际状态一致——Shell 尚未上报
+// 目录时如实说明未同步（开关保持开启等待后续 OSC 7）；终端目录与抽屉不同时
+// 立即跳转并带出目标；已在同一目录时不重复刷新、不谎报同步。
+func TestP1SFTPFollowToastIsHonest(t *testing.T) {
+	d := makeAnchorWindow()
+	d.app.module = moduleSSH
+	sess := sshTestSession(sshConnected, "host")
+	sess.sftpOpen = true
+	sess.sftpPath = "/one"
+	d.app.ssh.sessions = []*sshSession{&sess}
+	d.app.ssh.active = 0
+
+	// Shell 未上报目录：不跳转，如实提示尚未同步。
+	d.dispatch(act("sftp-follow", "", 0))
+	if !sess.sftpFollow || sess.sftpPath != "/one" {
+		t.Fatalf("开关/路径不符: follow=%v path=%q", sess.sftpFollow, sess.sftpPath)
+	}
+	if d.app.toast != "已开启跟随，但当前 Shell 尚未上报目录（需支持 OSC 7）" {
+		t.Fatalf("未上报目录时的提示不诚实: %q", d.app.toast)
+	}
+	d.dispatch(act("sftp-follow", "", 0))
+	if sess.sftpFollow || d.app.toast != "已关闭跟随终端目录" {
+		t.Fatalf("关闭跟随失败: follow=%v toast=%q", sess.sftpFollow, d.app.toast)
+	}
+
+	// 终端目录与抽屉不同：立即跳转并带出目标。
+	sess.termCWD = "/two"
+	d.dispatch(act("sftp-follow", "", 0))
+	if !sess.sftpFollow || sess.sftpManual || sess.sftpPath != "/two" {
+		t.Fatalf("开启跟随后未同步到终端目录: path=%q manual=%v", sess.sftpPath, sess.sftpManual)
+	}
+	if d.app.toast != "已开启跟随终端目录（同步至 /two）" {
+		t.Fatalf("同步提示缺少目标: %q", d.app.toast)
+	}
+
+	// 已在同一目录：不重复刷新，提示不谎报同步。
+	d.app.toast = ""
+	sess.sftpFollow = false
+	gen := sess.sftpGen
+	d.dispatch(act("sftp-follow", "", 0))
+	if !sess.sftpFollow || sess.sftpPath != "/two" || sess.sftpGen != gen {
+		t.Fatalf("同目录开启跟随不应跳转: path=%q gen %d → %d", sess.sftpPath, gen, sess.sftpGen)
+	}
+	if d.app.toast != "已开启跟随终端目录" {
+		t.Fatalf("同目录提示不应带同步目标: %q", d.app.toast)
+	}
+}

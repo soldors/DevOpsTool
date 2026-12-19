@@ -243,3 +243,86 @@ func paintDetailIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i.rect(dc, p, 4, 5, 20, 19, color)
 	i.line(dc, p, 14, 5, 14, 19, color)
 }
+
+// ---- SFTP 抽屉图标（24 网格母版，16 逻辑像素渲染）----
+
+// iconArrowUp：向上箭头（上级目录）。
+func iconArrowUp(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeArrowUp, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{6, 11}, iconPoint{12, 5}, iconPoint{18, 11})
+		i.line(dc, p, 12, 5, 12, 19, ink)
+	})
+}
+
+// iconDownload：下箭头入托盘（行内下载）。
+func iconDownload(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeDownload, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.line(dc, p, 12, 4, 12, 15, ink)
+		i.path(dc, p, ink, iconPoint{7, 10}, iconPoint{12, 15}, iconPoint{17, 10})
+		i.line(dc, p, 5, 19, 19, 19, ink)
+	})
+}
+
+// iconUpload：上箭头出托盘（上传文件）。
+func iconUpload(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeUpload, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{7, 9}, iconPoint{12, 4}, iconPoint{17, 9})
+		i.line(dc, p, 12, 4, 12, 15, ink)
+		i.line(dc, p, 5, 19, 19, 19, ink)
+	})
+}
+
+// iconLink：上下双向箭头（跟随终端目录）。
+func iconLink(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeLink, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.line(dc, p, 5, 8, 19, 8, ink)
+		i.path(dc, p, ink, iconPoint{15, 4}, iconPoint{19, 8}, iconPoint{15, 12})
+		i.line(dc, p, 19, 16, 5, 16, ink)
+		i.path(dc, p, ink, iconPoint{9, 12}, iconPoint{5, 16}, iconPoint{9, 20})
+	})
+}
+
+// iconEye：眼睛（显示隐藏文件）。
+func iconEye(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeEye, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{3, 12}, iconPoint{6, 7.5}, iconPoint{9.5, 5.5}, iconPoint{12, 5},
+			iconPoint{14.5, 5.5}, iconPoint{18, 7.5}, iconPoint{21, 12}, iconPoint{18, 16.5},
+			iconPoint{14.5, 18.5}, iconPoint{12, 19}, iconPoint{9.5, 18.5}, iconPoint{6, 16.5}, iconPoint{3, 12})
+		FillAACircle(dc, i.x(12), i.y(12), max(1, (i.x(15)-i.x(9))/2), ink)
+	})
+}
+
+// iconEyeOff：斜杠眼睛（隐藏隐藏文件）。
+func iconEyeOff(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeEyeOff, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{3, 12}, iconPoint{6, 7.5}, iconPoint{9.5, 5.5}, iconPoint{12, 5},
+			iconPoint{14.5, 5.5}, iconPoint{18, 7.5}, iconPoint{21, 12}, iconPoint{18, 16.5},
+			iconPoint{14.5, 18.5}, iconPoint{12, 19}, iconPoint{9.5, 18.5}, iconPoint{6, 16.5}, iconPoint{3, 12})
+		i.line(dc, p, 4, 4, 20, 20, ink)
+	})
+}
+
+// iconFolderUp：带向上箭头的文件夹（列表「..」上级目录项）。
+func iconFolderUp(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeFolderUp, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{3, 19}, iconPoint{3, 6}, iconPoint{10, 6}, iconPoint{12, 8}, iconPoint{21, 8}, iconPoint{21, 19}, iconPoint{3, 19})
+		i.path(dc, p, ink, iconPoint{8.5, 14}, iconPoint{12, 10.5}, iconPoint{15.5, 14})
+		i.line(dc, p, 12, 10.5, 12, 16.5, ink)
+	})
+}
+
+// iconSymlink：快捷方式箭头（指向目录的软链标记）。
+func iconSymlink(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeSymlink, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{5, 19}, iconPoint{19, 5})
+		i.path(dc, p, ink, iconPoint{10, 5}, iconPoint{19, 5}, iconPoint{19, 14})
+	})
+}

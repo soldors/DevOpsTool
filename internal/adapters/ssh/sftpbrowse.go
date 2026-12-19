@@ -6,32 +6,45 @@ package ssh
 //   - 每次浏览归属 BrowseID；同一 host+path 的新一代浏览取消旧代加载，
 //     旧代结果不得以新代身份发布（Generation 回显供 UI 丢弃）；
 //   - 单次读取最多 maxDirEntries 项，超出以 Truncated 标记（有界）；
-//   - 取消：外部 ctx 取消或 Cancel(id) 会关闭专用连接，使阻塞中的
-//     读取立即返回；资源（连接/临时状态）随终态回收；
+//   - 取消：外部 ctx 取消或 Cancel(id) 会关闭本次浏览使用的连接或 SFTP 通道，
+//     使阻塞中的读取立即返回；资源（连接/通道/临时状态）随终态回收；
+//   - 连接：默认每次浏览使用专用连接；ListDirWithClient 可复用调用方已连接的
+//     SSH 客户端（在其上打开 SFTP 通道，免去重复握手），通道失效时本次浏览
+//     自动回退专用连接；
+//   - DirListing.Path 是解析后的真实绝对路径（RealPath 不可用时回退请求路径）；
+//   - 符号链接条目带 IsSymlink；指向目录的软链经有界 Stat 探测后归入目录；
 //   - 保留现有 SFTPClient.ListDir 同步调用不变。
 
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
+	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sshcfg"
 )
 
-// maxDirEntries 是单次目录读取的条目上限（G39 冻结值）。
-const maxDirEntries = 5000
+const (
+	// maxDirEntries 是单次目录读取的条目上限（G39 冻结值）。
+	maxDirEntries = 5000
+	// maxSymlinkProbes 限制单次浏览探测软链目标的条目数，symlinkProbeWorkers
+	// 限制探测并发，避免大目录下的请求风暴。
+	maxSymlinkProbes    = 200
+	symlinkProbeWorkers = 8
+)
 
 // DirListing 是一次目录浏览的结果（不可变）。
 type DirListing struct {
 	BrowseID   core.BrowseID `json:"browseId"`
 	Host       string        `json:"host"`
 	Port       int           `json:"port"`
-	Path       string        `json:"path"`
+	Path       string        `json:"path"` // 解析后的真实绝对路径
 	Generation uint64        `json:"generation"`
 	Entries    []FileEntry   `json:"entries"`
 	Total      int64         `json:"total"`     // 服务器报告的条目总数（截断前）
@@ -42,10 +55,19 @@ type DirListing struct {
 
 type dirLoad struct {
 	id         core.BrowseID
-	key        string // NormalizeHost(host,port)+"|"+path
+	key        string // NormalizeHost(host,port)+"|"+scope+"|"+path
 	generation uint64 // 本代次（创建时快照，G39）
 	cancel     context.CancelFunc
-	conn       *Conn // 专用连接；取消时关闭以解除阻塞读
+	conn       *Conn         // 专用连接；取消时关闭以解除阻塞读
+	scope      string        // 会话作用域（复用通道的缓存键）
+	reuse      *gossh.Client // 调用方已连接的 SSH 客户端；nil 表示只走专用连接
+}
+
+// reuseSlot 按会话作用域缓存一条空闲的 SFTP 通道。通道被浏览取走后独占使用
+// （取消时可安全关闭），用完且仍然健康才回池。
+type reuseSlot struct {
+	owner *gossh.Client
+	idle  *sftp.Client
 }
 
 // BrowseManager 编排目录浏览任务。
@@ -57,6 +79,7 @@ type BrowseManager struct {
 	loads       map[core.BrowseID]*dirLoad
 	latest      map[string]core.BrowseID // key → 当前代次浏览
 	generations map[string]uint64        // key → 代次
+	reuse       map[string]*reuseSlot    // scope → 空闲复用通道
 	wg          sync.WaitGroup
 	closed      bool
 }
@@ -68,6 +91,7 @@ func NewBrowseManager(trust *sshcfg.Store, events *core.Dispatcher) *BrowseManag
 		loads:       make(map[core.BrowseID]*dirLoad),
 		latest:      make(map[string]core.BrowseID),
 		generations: make(map[string]uint64),
+		reuse:       make(map[string]*reuseSlot),
 	}
 }
 
@@ -83,6 +107,14 @@ func (m *BrowseManager) ListDir(parent context.Context, t core.Target, s core.Se
 const maxPathLen = 4096
 
 func (m *BrowseManager) ListDirWithScope(parent context.Context, t core.Target, s core.Secrets, path, scope string) (core.BrowseID, error) {
+	return m.ListDirWithClient(parent, t, s, path, scope, nil)
+}
+
+// ListDirWithClient 在 ListDirWithScope 之上复用已连接会话的 SSH 客户端：
+// reuse 须是 scope 当前活跃的 *gossh.Client（nil 等价于不复用）。浏览在其上
+// 打开 SFTP 通道并按 scope 缓存空闲通道；客户端已更换或关闭时通道自动销毁，
+// 本次浏览回退专用连接。取消只关闭本次浏览占用的通道，不影响共享的 SSH 连接。
+func (m *BrowseManager) ListDirWithClient(parent context.Context, t core.Target, s core.Secrets, path, scope string, reuse *gossh.Client) (core.BrowseID, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", core.NewError(core.ErrInvalid, "sftp.browse", "路径为空", nil)
 	}
@@ -113,7 +145,7 @@ func (m *BrowseManager) ListDirWithScope(parent context.Context, t core.Target, 
 	generation := m.generations[key]
 	id := core.NewBrowseID()
 	ctx, cancel := context.WithCancel(parent)
-	load := &dirLoad{id: id, key: key, generation: generation, cancel: cancel}
+	load := &dirLoad{id: id, key: key, generation: generation, cancel: cancel, scope: scope, reuse: reuse}
 	m.loads[id] = load
 	m.latest[key] = id
 	m.wg.Add(1)
@@ -133,7 +165,19 @@ func (m *BrowseManager) Cancel(id core.BrowseID) {
 	}
 }
 
-// Close 取消全部浏览并等待退出。
+// ReleaseClient 释放会话作用域缓存的空闲 SFTP 通道。会话断开或重连后调用，
+// 避免缓存通道滞留在已失效的 SSH 客户端上。
+func (m *BrowseManager) ReleaseClient(scope string) {
+	m.mu.Lock()
+	slot := m.reuse[scope]
+	delete(m.reuse, scope)
+	m.mu.Unlock()
+	if slot != nil && slot.idle != nil {
+		slot.idle.Close()
+	}
+}
+
+// Close 取消全部浏览并等待退出，随后释放缓存的复用通道。
 func (m *BrowseManager) Close() {
 	m.mu.Lock()
 	m.closed = true
@@ -142,6 +186,14 @@ func (m *BrowseManager) Close() {
 	}
 	m.mu.Unlock()
 	m.wg.Wait()
+	m.mu.Lock()
+	for scope, slot := range m.reuse {
+		delete(m.reuse, scope)
+		if slot.idle != nil {
+			slot.idle.Close()
+		}
+	}
+	m.mu.Unlock()
 }
 
 // Active 报告进行中的浏览数（诊断）。
@@ -159,6 +211,19 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 		m.mu.Unlock()
 	}()
 	m.publish(load, id, "loading", nil)
+
+	// 复用通道：在调用方已连接的 SSH 客户端上读取；通道失效再回退专用连接。
+	if client, ok := m.acquireSFTP(ctx, load.scope, load.reuse); ok {
+		started := time.Now()
+		entries, resolved, listErr := readDirBounded(ctx, client, path, load)
+		usable := ctx.Err() == nil && (listErr == nil || sftpAnswered(listErr))
+		m.releaseSFTP(load.scope, load.reuse, client, usable)
+		if ctx.Err() != nil || listErr == nil || sftpAnswered(listErr) {
+			m.settle(ctx, load, id, t, s, path, time.Since(started), entries, resolved, listErr)
+			return
+		}
+		// 传输层错误：底层 SSH 客户端已失效，回退专用连接重读。
+	}
 
 	// 专用连接（取消时整体关闭）。
 	client := New(m.trust)
@@ -199,37 +264,138 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 	}
 
 	started := time.Now()
-	entries, listErr := readDirBounded(ctx, sftpClient, path, load)
+	entries, resolved, listErr := readDirBounded(ctx, sftpClient, path, load)
 	sftpClient.Close()
 	conn.Close()
+	m.settle(ctx, load, id, t, s, path, time.Since(started), entries, resolved, listErr)
+}
 
+// settle 按读取结果发布终态：取消、失败或携带真实路径的目录结果。
+func (m *BrowseManager) settle(ctx context.Context, load *dirLoad, id core.BrowseID, t core.Target, s core.Secrets, path string, elapsed time.Duration, entries []FileEntry, resolved string, listErr error) {
 	switch {
-	case listErr != nil && (ctx.Err() != nil):
+	case listErr != nil && ctx.Err() != nil:
 		m.finish(load, id, nil, core.NewError(core.ErrCanceled, "sftp.browse", "浏览已取消", ctx.Err()))
 	case listErr != nil:
 		m.finish(load, id, nil, classifySFTP("sftp.readdir", listErr, s))
 	default:
+		if resolved == "" {
+			resolved = path
+		}
 		listing := &DirListing{
 			BrowseID:   id,
 			Host:       sshcfg.NormalizeHost(t.Host, t.Port),
 			Port:       portOrDefault(t.Port),
-			Path:       path,
+			Path:       resolved,
 			Generation: load.generation,
 			Entries:    entries,
 			Total:      int64(len(entries)),
 			Truncated:  len(entries) >= maxDirEntries,
-			Elapsed:    time.Since(started),
+			Elapsed:    elapsed,
 		}
 		m.finish(load, id, listing, nil)
 	}
 }
 
-// readDirBounded 有界读取：最多 maxDirEntries 项；ctx 取消时关闭专用
-// 连接解除阻塞读。返回实际读到的条目。
-func readDirBounded(ctx context.Context, client *sftp.Client, path string, load *dirLoad) ([]FileEntry, error) {
+// acquireSFTP 为复用路径取一条 SFTP 通道：优先取 scope 缓存的空闲通道，否则在
+// 已连接的 SSH 客户端上新建。客户端不可用（nil、已关闭、子系统被拒）或 ctx
+// 已取消时返回 false，由调用方回退专用连接。返回的通道由本次浏览独占。
+func (m *BrowseManager) acquireSFTP(ctx context.Context, scope string, owner *gossh.Client) (*sftp.Client, bool) {
+	if owner == nil {
+		return nil, false
+	}
+	m.mu.Lock()
+	if slot := m.reuse[scope]; slot != nil && slot.owner == owner && slot.idle != nil {
+		client := slot.idle
+		slot.idle = nil
+		m.mu.Unlock()
+		return client, true
+	}
+	m.mu.Unlock()
+	// 新建通道不得关闭共享的 SSH 客户端；建立阶段只能靠 ctx 放弃等待。
+	type sftpInit struct {
+		client *sftp.Client
+		err    error
+	}
+	initCh := make(chan sftpInit, 1)
+	go func() {
+		c, e := sftp.NewClient(owner)
+		initCh <- sftpInit{c, e}
+	}()
+	select {
+	case <-ctx.Done():
+		// 建立阶段迟到的通道无人接管：后台收尾关闭，不在共享连接上遗留。
+		go func() {
+			if r := <-initCh; r.client != nil {
+				r.client.Close()
+			}
+		}()
+		return nil, false
+	case r := <-initCh:
+		if r.err != nil {
+			return nil, false
+		}
+		return r.client, true
+	}
+}
+
+// releaseSFTP 归还复用通道：仍然健康则回到 scope 缓存供下次浏览直接使用，
+// 否则关闭（同时解除仍阻塞在通道上的读取）。底层客户端已被更换时，旧缓存
+// 通道随之销毁。
+func (m *BrowseManager) releaseSFTP(scope string, owner *gossh.Client, client *sftp.Client, usable bool) {
+	var stale *sftp.Client
+	keep := false
+	m.mu.Lock()
+	if usable && !m.closed && scope != "" {
+		slot := m.reuse[scope]
+		if slot == nil || slot.owner != owner {
+			if slot != nil && slot.idle != nil {
+				stale = slot.idle
+			}
+			slot = &reuseSlot{owner: owner}
+			m.reuse[scope] = slot
+		}
+		if slot.idle == nil {
+			slot.idle = client
+			keep = true
+		}
+	}
+	m.mu.Unlock()
+	if !keep {
+		client.Close()
+	}
+	if stale != nil {
+		stale.Close()
+	}
+}
+
+// sftpAnswered 报告错误是否为服务器明确返回的操作结果（目录不存在、
+// 权限不足等）：此时通道仍然可用。传输层错误（EOF、连接丢失）表示通道失效。
+func sftpAnswered(err error) bool {
+	if err == nil {
+		return false
+	}
+	// pkg/sftp 把 NO_SUCH_FILE / PERMISSION_DENIED 归一化为标准哨兵错误。
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) {
+		return true
+	}
+	var status *sftp.StatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	switch status.Code {
+	case uint32(sftp.ErrSshFxNoConnection), uint32(sftp.ErrSshFxConnectionLost):
+		return false
+	}
+	return true
+}
+
+// readDirBounded 有界读取：最多 maxDirEntries 项；解析真实绝对路径；探测指向
+// 目录的符号链接。ctx 取消时由调用方关闭通道解除阻塞读。
+func readDirBounded(ctx context.Context, client *sftp.Client, path string, load *dirLoad) ([]FileEntry, string, error) {
 	type result struct {
-		entries []FileEntry
-		err     error
+		entries  []FileEntry
+		resolved string
+		err      error
 	}
 	done := make(chan result, 1)
 	go func() {
@@ -240,31 +406,69 @@ func readDirBounded(ctx context.Context, client *sftp.Client, path string, load 
 		}
 		out := make([]FileEntry, 0, len(infos))
 		for _, info := range infos {
-			out = append(out, FileEntry{
-				Name:    info.Name(),
-				Size:    info.Size(),
-				IsDir:   info.IsDir(),
-				Mode:    info.Mode(),
-				ModTime: info.ModTime(),
-			})
+			out = append(out, fileEntryFromInfo(info))
 		}
-		done <- result{entries: out}
+		if len(out) > maxDirEntries {
+			out = out[:maxDirEntries]
+		}
+		resolved, realErr := client.RealPath(path)
+		if realErr != nil || resolved == "" {
+			resolved = path // 服务器不支持 RealPath 时回退请求路径
+		}
+		done <- result{entries: probeSymlinkDirs(ctx, client.Stat, path, out), resolved: resolved}
 	}()
 	select {
 	case <-ctx.Done():
-		// 解除阻塞读：关闭底层连接（load.conn 由调用方延迟设置；
-		// 此处以取消函数兜底，读取 goroutine 随连接关闭退出）。
+		// 解除阻塞读由调用方完成：关闭本次浏览独占的连接或通道。
 		load.cancel()
-		return nil, ctx.Err()
+		return nil, "", ctx.Err()
 	case r := <-done:
-		if r.err != nil {
-			return nil, r.err
-		}
-		if len(r.entries) > maxDirEntries {
-			return r.entries[:maxDirEntries], nil
-		}
-		return r.entries, nil
+		return r.entries, r.resolved, r.err
 	}
+}
+
+// probeSymlinkDirs 对符号链接条目做有界并发 Stat 探测：目标为目录时归入目录组
+// （可按目录进入）；死链或指向文件保持 IsDir=false。单次最多探测
+// maxSymlinkProbes 条，ctx 取消后不再发起探测。
+func probeSymlinkDirs(ctx context.Context, stat func(string) (os.FileInfo, error), dir string, entries []FileEntry) []FileEntry {
+	prefix := dir
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	var pending []int
+	for i := range entries {
+		if entries[i].IsSymlink && !entries[i].IsDir {
+			pending = append(pending, i)
+			if len(pending) == maxSymlinkProbes {
+				break
+			}
+		}
+	}
+	if len(pending) == 0 {
+		return entries
+	}
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < min(symlinkProbeWorkers, len(pending)); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				if ctx.Err() != nil {
+					continue
+				}
+				if info, err := stat(prefix + entries[i].Name); err == nil && info.IsDir() {
+					entries[i].IsDir = true
+				}
+			}
+		}()
+	}
+	for _, i := range pending {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	return entries
 }
 
 // finish 发布终态；被新一代取代的旧代只发布取消，不带结果。

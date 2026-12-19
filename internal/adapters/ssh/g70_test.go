@@ -107,7 +107,10 @@ func TestChineseEmptyTruncatedDistinct(t *testing.T) {
 	if termCN.State != "ready" {
 		t.Fatalf("中文目录浏览失败: %+v", termCN)
 	}
-	if listing, ok := termCN.Payload.(*DirListing); !ok || listing.Path != "中文目录" {
+	// Path 为服务器解析后的真实绝对路径（RealPath 不可用时回退请求路径），
+	// 两种情况都必须仍指向所请求的中文目录。
+	if listing, ok := termCN.Payload.(*DirListing); !ok ||
+		(listing.Path != "中文目录" && !strings.HasSuffix(listing.Path, "/中文目录")) {
 		t.Fatalf("路径未保留: %+v", termCN.Payload)
 	}
 	// 空目录：0 条且不截断。

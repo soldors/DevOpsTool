@@ -7,8 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sshcfg"
@@ -217,5 +221,359 @@ func TestBrowseEventGenerationEcho(t *testing.T) {
 		if terminal.Generation != listing.Generation {
 			t.Fatalf("代次回显不一致: ev=%d listing=%d", terminal.Generation, listing.Generation)
 		}
+	}
+}
+
+// browseReuseFixture 在 browseFixture 之上建立一条真实终端会话，其底层 SSH
+// 客户端供目录浏览复用。
+func browseReuseFixture(t *testing.T) (*testSSHServer, *BrowseManager, *eventRecorder, string, *Manager, *Session) {
+	t.Helper()
+	srv, m, rec, root := browseFixture(t)
+	store, err := sshcfgOpen(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ConfirmServerForTest(t, store, srv)
+	sm := NewManager(store, core.NewDispatcher())
+	t.Cleanup(sm.Close)
+	_, sess, err := sm.Start(context.Background(), targetFromAddr(srv.Addr()),
+		core.Secrets{"username": "ops", "password": "pw-secret"}, WindowSize{Cols: 80, Rows: 24},
+		func(core.SSHID, []byte) {}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.MonitorClient() == nil {
+		t.Fatal("会话底层 SSH 客户端不可用")
+	}
+	return srv, m, rec, root, sm, sess
+}
+
+// TestBrowseResolvesRealPath：结果路径是解析后的真实绝对路径，而非请求的相对路径。
+func TestBrowseResolvesRealPath(t *testing.T) {
+	srv, m, rec, root := browseFixture(t)
+	if err := os.Mkdir(filepath.Join(root, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	id, err := m.ListDir(context.Background(), ftpTarget(srv), secrets, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal := waitBrowse(t, rec, id, 10*time.Second)
+	listing, ok := terminal.Payload.(*DirListing)
+	if !ok || listing.Path == "." || !strings.HasPrefix(listing.Path, "/") {
+		t.Fatalf("Path 应为真实绝对路径: %+v", terminal)
+	}
+	id2, _ := m.ListDir(context.Background(), ftpTarget(srv), secrets, "sub")
+	terminal2 := waitBrowse(t, rec, id2, 10*time.Second)
+	listing2, ok := terminal2.Payload.(*DirListing)
+	if !ok || !strings.HasPrefix(listing2.Path, "/") || !strings.HasSuffix(listing2.Path, "/sub") {
+		t.Fatalf("相对请求应解析为绝对路径: %+v", terminal2)
+	}
+	// 不存在的目录仍按原口径失败（解析路径不掩盖读取错误）。
+	id3, _ := m.ListDir(context.Background(), ftpTarget(srv), secrets, "missing-dir")
+	if terminal3 := waitBrowse(t, rec, id3, 10*time.Second); terminal3.State != "failed" || terminal3.Payload != nil {
+		t.Fatalf("缺失目录应 failed 且无结果: %+v", terminal3)
+	}
+}
+
+// browseFakeInfo 是只实现 IsDir 的最小 FileInfo（软链探测桩）。
+type browseFakeInfo struct {
+	os.FileInfo
+	dir bool
+}
+
+func (f browseFakeInfo) IsDir() bool { return f.dir }
+
+// TestBrowseProbeSymlinkDirsBounded：软链探测只对「软链且非目录」条目发起，
+// 指向目录的归入目录，死链保持非目录；单次探测有上限，ctx 取消后不再探测。
+func TestBrowseProbeSymlinkDirsBounded(t *testing.T) {
+	dirInfo, fileInfo := browseFakeInfo{dir: true}, browseFakeInfo{}
+	var mu sync.Mutex
+	probed := map[string]int{}
+	stat := func(p string) (os.FileInfo, error) {
+		mu.Lock()
+		probed[p]++
+		mu.Unlock()
+		switch {
+		case strings.HasSuffix(p, "/dirlink"):
+			return dirInfo, nil
+		case strings.HasSuffix(p, "/filelink"):
+			return fileInfo, nil
+		case strings.HasSuffix(p, "/realdir-link"):
+			return nil, fmt.Errorf("已是目录的软链不应被探测: %s", p)
+		}
+		return nil, os.ErrNotExist
+	}
+	entries := []FileEntry{
+		{Name: "plain", IsDir: true},
+		{Name: "dirlink", IsSymlink: true},
+		{Name: "filelink", IsSymlink: true},
+		{Name: "deadlink", IsSymlink: true},
+		{Name: "realdir-link", IsDir: true, IsSymlink: true},
+	}
+	for i := 0; i < maxSymlinkProbes; i++ {
+		entries = append(entries, FileEntry{Name: fmt.Sprintf("bulk-%03d", i), IsSymlink: true})
+	}
+	got := probeSymlinkDirs(context.Background(), stat, "/x", entries)
+	if !got[1].IsDir || !got[1].IsSymlink {
+		t.Fatalf("指向目录的软链应归入目录并保留软链标记: %+v", got[1])
+	}
+	if got[2].IsDir || got[3].IsDir {
+		t.Fatalf("指向文件或死链的软链不得标记为目录: %+v %+v", got[2], got[3])
+	}
+	if !got[4].IsDir {
+		t.Fatalf("已是目录的软链应保持目录: %+v", got[4])
+	}
+	mu.Lock()
+	total := len(probed)
+	_, realdirProbed := probed["/x/realdir-link"]
+	mu.Unlock()
+	if total != maxSymlinkProbes || realdirProbed {
+		t.Fatalf("探测次数=%d（上限 %d），realdir-link 被探测=%v", total, maxSymlinkProbes, realdirProbed)
+	}
+	// 相对目录：探测路径以 "./" 为前缀。
+	if out := probeSymlinkDirs(context.Background(), stat, ".", []FileEntry{{Name: "dirlink", IsSymlink: true}}); !out[0].IsDir {
+		t.Fatal("相对路径前缀下的软链目录未识别")
+	}
+	// ctx 已取消：不发起任何探测。
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	mu.Lock()
+	before := len(probed)
+	mu.Unlock()
+	if out := probeSymlinkDirs(ctx, stat, "/x", []FileEntry{{Name: "dirlink", IsSymlink: true}}); out[0].IsDir {
+		t.Fatal("取消后不应修改条目")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(probed) != before {
+		t.Fatalf("取消后仍发起了探测: %d → %d", before, len(probed))
+	}
+}
+
+// TestBrowseSymlinkDirectoryEntry：真实服务端按 Lstat 上报软链，目录软链经探测
+// 后可按目录进入。
+func TestBrowseSymlinkDirectoryEntry(t *testing.T) {
+	srv, m, rec, root := browseFixture(t)
+	if err := os.Mkdir(filepath.Join(root, "real"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "real", "inner.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "plain.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		"bin":           filepath.Join(root, "real"),
+		"plainlink.txt": filepath.Join(root, "plain.txt"),
+		"deadlink":      filepath.Join(root, "missing-target"),
+	} {
+		if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
+			t.Skipf("本机无法创建符号链接（%s）: %v", link, err)
+		}
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	id, err := m.ListDir(context.Background(), ftpTarget(srv), secrets, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal := waitBrowse(t, rec, id, 10*time.Second)
+	listing, ok := terminal.Payload.(*DirListing)
+	if !ok {
+		t.Fatalf("应 ready: %+v", terminal)
+	}
+	byName := map[string]FileEntry{}
+	for _, e := range listing.Entries {
+		byName[e.Name] = e
+	}
+	if e := byName["bin"]; !e.IsSymlink || !e.IsDir {
+		t.Fatalf("目录软链应 IsSymlink 且 IsDir: %+v", e)
+	}
+	if e := byName["plain.txt"]; e.IsSymlink || e.IsDir {
+		t.Fatalf("普通文件不应被标记: %+v", e)
+	}
+	for _, name := range []string{"plainlink.txt", "deadlink"} {
+		if e := byName[name]; !e.IsSymlink || e.IsDir {
+			t.Fatalf("%s 应为非目录软链: %+v", name, e)
+		}
+	}
+	// 软链目录可以进入，且结果路径解析为真实目标。
+	id2, _ := m.ListDir(context.Background(), ftpTarget(srv), secrets, "bin")
+	terminal2 := waitBrowse(t, rec, id2, 10*time.Second)
+	listing2, ok := terminal2.Payload.(*DirListing)
+	if !ok || len(listing2.Entries) != 1 || listing2.Entries[0].Name != "inner.txt" {
+		t.Fatalf("进入软链目录失败: %+v", terminal2)
+	}
+	// 解析 RealPath 的服务器（OpenSSH）给出真实目标；不解析的给出规范路径。
+	if !strings.HasPrefix(listing2.Path, "/") || !(strings.HasSuffix(listing2.Path, "/real") || strings.HasSuffix(listing2.Path, "/bin")) {
+		t.Fatalf("软链目录路径应为绝对的真实目标或规范路径: %q", listing2.Path)
+	}
+}
+
+// TestBrowseReusesConnectedSSHClient：目录浏览复用已连接会话的 SSH 客户端，
+// 连续切目录不再重复握手；服务器明确拒绝的目录不使通道失效。
+func TestBrowseReusesConnectedSSHClient(t *testing.T) {
+	srv, m, rec, root, _, sess := browseReuseFixture(t)
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	reuse, scope := sess.MonitorClient(), "ui-1"
+	run := func(client *gossh.Client, path string) core.Event {
+		t.Helper()
+		id, err := m.ListDirWithClient(context.Background(), ftpTarget(srv), secrets, path, scope, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return waitBrowse(t, rec, id, 15*time.Second)
+	}
+	// 预热：首条复用通道在此建立。
+	if ev := run(reuse, "."); ev.State != "ready" {
+		t.Fatalf("复用路径应 ready: %+v", ev)
+	}
+	auth, subsystems := srv.AuthAttempts(), srv.SFTPRequests()
+	for i := 0; i < 3; i++ {
+		ev := run(reuse, ".")
+		listing, ok := ev.Payload.(*DirListing)
+		if !ok || len(listing.Entries) != 1 || !strings.HasPrefix(listing.Path, "/") {
+			t.Fatalf("第 %d 次复用浏览异常: %+v", i+1, ev)
+		}
+	}
+	if got := srv.AuthAttempts() - auth; got != 0 {
+		t.Fatalf("复用路径不应重新握手：新增鉴权 %d 次", got)
+	}
+	if got := srv.SFTPRequests() - subsystems; got != 0 {
+		t.Fatalf("空闲通道应被直接复用：新增子系统请求 %d 次", got)
+	}
+	// 服务器明确拒绝的目录：浏览失败，但通道保持可用。
+	if ev := run(reuse, "missing-dir"); ev.State != "failed" || !core.IsKind(ev.Err, core.ErrNotFound) {
+		t.Fatalf("缺失目录应 failed/not-found: %+v", ev)
+	}
+	if ev := run(reuse, "."); ev.State != "ready" {
+		t.Fatalf("操作失败后通道应继续可用: %+v", ev)
+	}
+	if srv.AuthAttempts() != auth || srv.SFTPRequests() != subsystems {
+		t.Fatalf("操作失败不应触发重连或新通道：auth %d→%d subsystem %d→%d",
+			auth, srv.AuthAttempts(), subsystems, srv.SFTPRequests())
+	}
+	// 释放缓存通道后：下一条浏览在同一连接上新开通道，仍不重新握手。
+	m.ReleaseClient(scope)
+	if ev := run(reuse, "."); ev.State != "ready" {
+		t.Fatalf("释放后浏览应 ready: %+v", ev)
+	}
+	if srv.AuthAttempts() != auth || srv.SFTPRequests() != subsystems+1 {
+		t.Fatalf("释放后应新开一条通道且不握手：auth %d→%d subsystem %d→%d",
+			auth, srv.AuthAttempts(), subsystems, srv.SFTPRequests())
+	}
+}
+
+// TestBrowseFallsBackWhenReusedClientDies：底层 SSH 客户端关闭后，缓存通道
+// 失效，本次浏览自动回退独立拨号；换成新的活跃客户端后恢复复用。
+func TestBrowseFallsBackWhenReusedClientDies(t *testing.T) {
+	srv, m, rec, root, sm, sess := browseReuseFixture(t)
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	dead, scope := sess.MonitorClient(), "ui-1"
+	run := func(client *gossh.Client) core.Event {
+		t.Helper()
+		id, err := m.ListDirWithClient(context.Background(), ftpTarget(srv), secrets, ".", scope, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return waitBrowse(t, rec, id, 15*time.Second)
+	}
+	if ev := run(dead); ev.State != "ready" {
+		t.Fatalf("复用路径应 ready: %+v", ev)
+	}
+	auth := srv.AuthAttempts()
+	// 终端会话关闭 → 底层客户端失效；缓存通道随之失效，浏览回退专用连接。
+	if err := sess.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if ev := run(dead); ev.State != "ready" {
+			t.Fatalf("失效客户端上的浏览应回退成功: %+v", ev)
+		}
+	}
+	if got := srv.AuthAttempts() - auth; got != 2 {
+		t.Fatalf("通道失效应每次恰好回退一次独立拨号：新增鉴权 %d", got)
+	}
+	// 新的活跃客户端：恢复复用，不再握手。
+	_, fresh, err := sm.Start(context.Background(), targetFromAddr(srv.Addr()),
+		core.Secrets{"username": "ops", "password": "pw-secret"}, WindowSize{Cols: 80, Rows: 24},
+		func(core.SSHID, []byte) {}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev := run(fresh.MonitorClient()); ev.State != "ready" {
+		t.Fatalf("新客户端应可复用: %+v", ev)
+	}
+	auth = srv.AuthAttempts()
+	if ev := run(fresh.MonitorClient()); ev.State != "ready" || srv.AuthAttempts() != auth {
+		t.Fatalf("新客户端应恢复复用: %+v auth %d→%d", ev, auth, srv.AuthAttempts())
+	}
+}
+
+// TestBrowseCancelKeepsSharedConnectionAlive：复用路径上取消浏览只关闭本次
+// 浏览的通道，共享的 SSH 连接与终端会话保持可用。
+func TestBrowseCancelKeepsSharedConnectionAlive(t *testing.T) {
+	srv, m, rec, root, _, sess := browseReuseFixture(t)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	openGate := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(openGate)
+	srv.GateSFTPOutput(4096, release)
+	for i := 0; i < 1200; i++ {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("g%05d", i)), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	reuse, scope := sess.MonitorClient(), "ui-1"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	id, err := m.ListDirWithClient(ctx, ftpTarget(srv), secrets, ".", scope, reuse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 输出门控让大目录读取停在半途：取消窗口确定命中。
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && srv.SFTPRequests() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	terminal := waitBrowse(t, rec, id, 10*time.Second)
+	if terminal.State != "canceled" || terminal.Payload != nil {
+		t.Fatalf("应取消且无结果: %+v", terminal)
+	}
+	openGate()
+	// 资源回收：无残留加载；共享连接未被取消波及。
+	settle := time.Now().Add(3 * time.Second)
+	for time.Now().Before(settle) && m.Active() > 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if m.Active() != 0 {
+		t.Fatalf("浏览未回收: %d", m.Active())
+	}
+	select {
+	case <-sess.Done():
+		t.Fatal("取消浏览不得关闭终端会话")
+	default:
+	}
+	auth := srv.AuthAttempts()
+	id2, err := m.ListDirWithClient(context.Background(), ftpTarget(srv), secrets, ".", scope, sess.MonitorClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev := waitBrowse(t, rec, id2, 15*time.Second); ev.State != "ready" {
+		t.Fatalf("取消后共享连接应仍可浏览: %+v", ev)
+	}
+	if srv.AuthAttempts() != auth {
+		t.Fatalf("取消后浏览不应重新握手：%d → %d", auth, srv.AuthAttempts())
 	}
 }

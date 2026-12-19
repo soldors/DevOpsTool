@@ -537,7 +537,14 @@ func TestN04G157SFTPCnEmptyRefreshFail(t *testing.T) {
 	if !cnHit {
 		t.Fatal("中文目录命中缺失")
 	}
+	// 单击仅选中；双击进入中文目录。
 	d.dispatch(act("sftp-dir", "日志目录", 0))
+	if sess.sftpPath != "/home/ops" || sess.sftpSelected != "日志目录" {
+		t.Fatalf("单击目录行应仅选中：path=%q selected=%q", sess.sftpPath, sess.sftpSelected)
+	}
+	if x, y := sftpHitCenter(t, d, "sftp-dir", "日志目录"); !d.onSFTPDoubleClick(x, y) {
+		t.Fatal("双击目录行未被消费")
+	}
 	if !strings.HasSuffix(sess.sftpPath, "/日志目录") {
 		t.Fatalf("中文目录导航失败：%s", sess.sftpPath)
 	}
