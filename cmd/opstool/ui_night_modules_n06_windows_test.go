@@ -582,8 +582,8 @@ func TestN06G192AssetScrollReachabilityPlan(t *testing.T) {
 		d.hits.reset()
 		d.paintAssets(0, area)
 		sel := len(nightHits(d)["asset-select"])
-		_, cols, rowsVisible, _ := d.assetCardViewport(d.assetCardsRect(area), 24)
-		if sel != cols*rowsVisible || len(nightHits(d)["asset-page"]) != 1 {
+		assertAssetScrollReachable(t, d, func() { d.hits.reset(); d.paintAssets(0, area) })
+		if sel == 0 || sel >= 24 || len(nightHits(d)["asset-page"]) != 1 {
 			t.Fatalf("cx=%d 卡片 %d ≠ 容量", cx, sel)
 		}
 		if f := nightFocusLabels(d); len(f) < sel {

@@ -688,6 +688,7 @@ func v4ClockLabel(t time.Time) string {
 
 // paintExplorerV4 绘制整个 v4 面板并注册命中区。
 func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
+	s.explorer.status = d.sharedHealth()
 	p := d.painter
 	pal := d.ideSidePanel()
 	e := &s.explorer

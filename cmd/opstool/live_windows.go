@@ -276,7 +276,14 @@ func (d *nativeWindow) reloadLiveAssets() {
 		case core.DriverOracle:
 			label = "Oracle"
 		}
+		user := ""
+		if d.live.creds != nil && rec.CredentialRef != "" {
+			if fields, err := d.live.creds.Resolve(context.Background(), rec.CredentialRef); err == nil {
+				user = fields["username"]
+			}
+		}
 		d.app.assets = append(d.app.assets, asset{
+			user: user, tlsMode: core.NormalTLSMode(rec.TLSMode), policy: savedAssetPolicy(rec.ReadOnly, rec.ReadOnlyLocked),
 			id: string(rec.ID), name: rec.Name, env: env, driver: label, host: rec.Host,
 			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: rec.ReadOnly,
 			oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
@@ -300,7 +307,7 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 		return core.Target{}, false
 	}
 	target := rec.Target()
-	target.ReadOnly = d.executionTargetReadOnly(s, rec.ReadOnly)
+	target.ReadOnly = rec.ReadOnlyLocked || d.executionTargetReadOnly(s, rec.ReadOnly)
 	if s.queryDatabase != "" {
 		target.Database = s.queryDatabase
 	}
@@ -327,6 +334,7 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 		d.setToast("请先选择已保存的数据库连接")
 		return false
 	}
+	identity := d.connectionIdentity(s.assetID)
 	req := d.liveQueryRequest(s, target, sql)
 	req.Procedure, req.ObjectAction = procedure, action
 	id, err := d.live.queries.Start(d.live.ctx, req)
@@ -342,6 +350,7 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 	d.memoryDropped(sqlDropSize(s.result), false)
 	s.result = nil
 	s.gridEdit = nil
+	s.runAssetIdentity = identity
 	s.executedSQL = sql
 	s.executedDB = target.Database
 	s.executedSchema = target.Schema
@@ -472,6 +481,16 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 				e.diagnostic = data.Diagnostic
 			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
 				e.message = diagnostic.Message
+			}
+		}
+		if d.live != nil && d.live.assets != nil && ev.Target != nil && core.RunState(ev.State) == core.RunSucceeded {
+			id := string(ev.Target.AssetID)
+			identity := targetIdentity(*ev.Target)
+			if owner := d.sessionByID(sessionID); owner != nil && owner.runID == ev.ID && owner.runAssetIdentity != "" {
+				identity = owner.runAssetIdentity
+			}
+			if until := d.disconnectedAt[id]; until.IsZero() || ev.StartedAt.After(until) {
+				d.markAssetHealth(id, identity, true)
 			}
 		}
 		d.onRunEvent(e)

@@ -12,6 +12,7 @@ package main
 // refreshConnectionStatusBar 标脏缓存，对象树选中/右键/详情不得调用。
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,7 @@ type connRecord struct {
 	Database string
 	Driver   string
 	ReadOnly bool
+	Locked   bool
 	Online   bool
 }
 
@@ -64,7 +66,7 @@ func (s connStore) Get(id string) (connRecord, bool) {
 		}
 		rec := connRecord{
 			ID: a.id, Name: a.name, Host: a.host, Port: a.port, Database: a.db,
-			Driver: a.driver, ReadOnly: a.readOnly,
+			Driver: a.driver, ReadOnly: a.readOnly, Locked: a.policy == ReadOnlyForceLocked,
 		}
 		if h, ok := s.health[id]; ok {
 			// 健康条目必须属于当前连接身份；身份已变化时旧健康立即失效。
@@ -119,17 +121,11 @@ func (d *nativeWindow) connectionIdentity(assetID string) string {
 }
 
 // connections 汇总当前 UI 线程可见的连接存储。
-// 在线状态只读取活动标签共享的对象树健康表；不读取任何浏览选中节点。
 func (d *nativeWindow) connections() connStore {
 	if d == nil || d.app == nil {
 		return connStore{}
 	}
-	health := make(map[string]explorerHealth)
-	if s := d.app.currentSession(); s != nil {
-		for id, h := range s.explorer.status {
-			health[id] = h
-		}
-	}
+	health := d.sharedHealth()
 	identities := make(map[string]string, len(d.app.assets))
 	for i := range d.app.assets {
 		id := d.app.assets[i].id
@@ -144,22 +140,13 @@ func (d *nativeWindow) invalidateStaleConnectionHealth() {
 	if d == nil || d.app == nil {
 		return
 	}
-	d.pruneSessionConnectionHealth(d.emptyExplorer)
-	for _, s := range d.app.sessions {
-		d.pruneSessionConnectionHealth(s)
-	}
-}
-
-func (d *nativeWindow) pruneSessionConnectionHealth(s *session) {
-	if s == nil || len(s.explorer.status) == 0 {
-		return
-	}
-	for id, h := range s.explorer.status {
+	health := d.sharedHealth()
+	for id, h := range health {
 		if h.identity == "" {
 			continue
 		}
 		if current := d.connectionIdentity(id); current == "" || current != h.identity {
-			delete(s.explorer.status, id)
+			delete(health, id)
 		}
 	}
 }
@@ -207,11 +194,11 @@ func (d *nativeWindow) applyExplorerHealth(s *session, assetID string, ev core.E
 	if hadStart {
 		health.ms = time.Since(started).Milliseconds()
 	}
-	e := &s.explorer
-	if e.status == nil {
-		e.status = map[string]explorerHealth{}
+	if until := d.disconnectedAt[assetID]; !until.IsZero() && hadStart && !started.After(until) {
+		return
 	}
-	e.status[assetID] = health
+	s.explorer.status = d.sharedHealth()
+	s.explorer.status[assetID] = health
 	// 连接完成/掉线的实时反馈：仅当该连接是激活标签的执行目标时刷新状态栏。
 	d.refreshConnectionStatusFor(assetID)
 }
@@ -259,6 +246,7 @@ type statusBarConnState struct {
 	Database string
 	Driver   string
 	ReadOnly bool
+	Locked   bool
 	Online   bool
 	Text     string // 左下角状态栏完整文案
 }
@@ -353,4 +341,50 @@ func (d *nativeWindow) refreshConnectionStatusFor(connID string) {
 		return
 	}
 	d.refreshConnectionStatusBar()
+}
+
+// Explorer nodes can be private to a tab, but health belongs to the saved target.
+func (d *nativeWindow) sharedHealth() map[string]explorerHealth {
+	if d.connectionHealth == nil {
+		d.connectionHealth = make(map[string]explorerHealth)
+	}
+	bind := func(s *session) {
+		if s == nil {
+			return
+		}
+		// A restored tree may bring its own map. Merge it once, never walk the shared map on every paint.
+		if len(s.explorer.status) > 0 && reflect.ValueOf(s.explorer.status).Pointer() != reflect.ValueOf(d.connectionHealth).Pointer() {
+			for id, h := range s.explorer.status {
+				if _, ok := d.connectionHealth[id]; !ok && d.disconnectedAt[id].IsZero() {
+					d.connectionHealth[id] = h
+				}
+			}
+		}
+		s.explorer.status = d.connectionHealth
+	}
+	bind(d.app.currentSession())
+	bind(d.emptyExplorer)
+	for _, s := range d.app.sessions {
+		bind(s)
+	}
+	return d.connectionHealth
+}
+
+func (d *nativeWindow) disconnectAssetHealth(id string) {
+	delete(d.sharedHealth(), id)
+	if d.disconnectedAt == nil {
+		d.disconnectedAt = map[string]time.Time{}
+	}
+	d.disconnectedAt[id] = time.Now()
+	delete(d.app.inventory.tests, id)
+	d.refreshConnectionStatusFor(id)
+}
+
+func (d *nativeWindow) markAssetHealth(id, identity string, ok bool) {
+	if identity == "" || identity != d.connectionIdentity(id) {
+		return
+	}
+	d.sharedHealth()[id] = explorerHealth{ok: ok, bad: !ok, identity: identity}
+	d.refreshConnectionStatusFor(id)
+	d.invalidate()
 }

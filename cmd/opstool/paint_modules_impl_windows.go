@@ -175,6 +175,7 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	// G-v5：原型还原——左侧搜索/分类，右侧资产卡片总览；
 	// 页头与重复「类型/环境」标签删除，假在线数/占位分类/导出均不加。
+	d.sharedHealth()
 	side, cards := d.assetsFrame(r)
 	d.paintAssetsSidebar(dc, side)
 	d.paintAssetCards(dc, cards)
@@ -189,18 +190,21 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 func (d *nativeWindow) assetRowsFiltered() []asset {
 	inv := d.app.inventory
 	q := strings.ToLower(strings.TrimSpace(inv.search))
-	if q == "" && inv.kind == "all" && inv.env == "all" {
+	if inv.status == "" && q == "" && inv.kind == "all" && inv.env == "all" {
 		return d.app.assets
 	}
 	var out []asset
 	for _, a := range d.app.assets {
+		if inv.status != "" && (inv.status == "online") != d.assetConnected(a) {
+			continue
+		}
 		if inv.kind != "all" && kindKey(a.kind) != inv.kind {
 			continue
 		}
 		if inv.env != "all" && envKey(a.env) != inv.env {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(a.name+" "+a.host+":"+a.port+" "+a.driver+" "+a.db), q) {
+		if q != "" && !strings.Contains(strings.ToLower(a.name+" "+a.host+":"+a.port+" "+a.driver+" "+a.db+" "+a.baseURL), q) {
 			continue
 		}
 		out = append(out, a)

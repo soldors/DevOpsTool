@@ -646,10 +646,7 @@ func TestN02G133AssetCardsBeyondFirstScreen(t *testing.T) {
 	d.hits.reset()
 	d.paintAssets(0, area)
 	sel := len(nightHits(d)["asset-select"])
-	_, cols, rowsVisible, _ := d.assetCardViewport(d.assetCardsRect(area), 24)
-	if want := cols * rowsVisible; sel != want {
-		t.Fatalf("卡片命中 %d ≠ 网格容量 %d（cols=%d rows=%d）", sel, want, cols, rowsVisible)
-	}
+	assertAssetScrollReachable(t, d, func() { d.hits.reset(); d.paintAssets(0, area) })
 	if sel >= 24 || len(nightHits(d)["asset-page"]) != 1 {
 		t.Fatal("超出首屏时应显示下一屏入口")
 	}

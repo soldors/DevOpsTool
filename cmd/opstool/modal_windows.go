@@ -61,6 +61,7 @@ type modalDialog struct {
 	editFocused        bool
 	width, height      int32
 	closeRect          wapi.RECT
+	feedbackRect       wapi.RECT
 	pressed            int
 	validateIdent      bool
 	open               bool
@@ -994,11 +995,19 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
+	case wmMouseLeave:
+		if d != nil && d.modal.hover == connFeedbackHover {
+			d.modal.hover = -1
+			invalidatePopup(hwnd, nil)
+		}
 	case 0x0200:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			hover := -1
-			if inside(d.traceLocalRect(), x, y) {
+			if d.modal.kind == modalConn && inside(d.modal.feedbackRect, x, y) {
+				hover = connFeedbackHover
+				trackPopupLeave(hwnd)
+			} else if inside(d.traceLocalRect(), x, y) {
 				hover = traceLocalButton
 			} else if inside(d.modal.closeRect, x, y) {
 				hover = 3
@@ -1979,4 +1988,29 @@ func (d *nativeWindow) showModalValidated(kind modalKind, title, subtitle, value
 			invalidatePopup(d.modal.hwnd, nil)
 		}
 	}
+}
+
+// Both owned windows are still hidden when the form buffer is populated.
+// Commit their visibility together, then synchronously flush the card.
+func (d *nativeWindow) showAssetFormFirstFrame(hwnd, backdrop uintptr, x, y int32) {
+	w, h := d.modal.width, d.modal.height
+	ready := popupRenderOffscreen(hwnd, w, h, d.paintModal)
+	if backdrop != 0 {
+		batch, _, _ := beginDeferWindowPos.Call(2)
+		if batch != 0 {
+			const keepBounds = 0x0001 | 0x0002 // SWP_NOSIZE | SWP_NOMOVE
+			batch, _, _ = deferWindowPos.Call(batch, backdrop, 0, 0, 0, 0, 0, keepBounds|popupSwinNoActivate|popupSwinShowWindow)
+		}
+		if batch != 0 {
+			batch, _, _ = deferWindowPos.Call(batch, hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), popupSwinShowWindow|popupSwinNoRedraw)
+		}
+		if batch != 0 {
+			if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {
+				popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+				return
+			}
+		}
+		showWindowNative.Call(backdrop, 4)
+	}
+	popupShowFirstFrame(hwnd, x, y, w, h, ready, true)
 }

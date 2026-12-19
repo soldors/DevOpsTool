@@ -10,6 +10,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -122,12 +123,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	d.connRelayoutModalEdits()
 	modalOwners.Store(hwnd, d)
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
-		d.paintModal(dc)
-	})
+	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
 	d.connShowModalEdits()
 	if len(d.modal.connEdits) > 0 {
 		wapi.SetFocus(d.modal.connEdits[0])
@@ -458,7 +454,7 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 		policies := []ReadOnlyPolicy{ReadOnlyDefaultWritable, ReadOnlyDefaultReadOnly, ReadOnlyForceLocked}
 		for i, r := range rects {
 			if inside(r, x, y) && i < len(policies) {
-				if cd.readOnlyLocked {
+				if d.app.settings.ReadOnlyPolicy == ReadOnlyForceLocked {
 					return true // 强制锁定不可改
 				}
 				cd.readOnlyLocked = policies[i] == ReadOnlyForceLocked
@@ -614,7 +610,7 @@ func (d *nativeWindow) commitModalConnAsset(cd *connDialogState) {
 	}
 	d.app.assets = append(d.app.assets, asset{
 		id: core.NewID("asset"), name: cd.name, env: env, driver: cd.driver,
-		host: cd.host, port: cd.port, db: cd.db, kind: moduleSQL, readOnly: cd.readOnly,
+		host: cd.host, port: cd.port, db: cd.db, kind: moduleSQL, readOnly: cd.readOnly, policy: savedAssetPolicy(cd.readOnly, cd.readOnlyLocked), user: cd.username, tlsMode: cd.tlsMode,
 		oracleMode: cd.oracleMode, oracleRole: cd.oracleRole,
 	})
 	d.setToast("已保存连接 " + cd.name)
@@ -844,7 +840,7 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	saveR := box(r.Right-px(24)-px(96), btnY, px(96), px(32))
 	cancelR := box(saveR.Left-px(8)-px(80), btnY, px(80), px(32))
 	testR := box(px(24), btnY, px(96), px(32))
-	d.paintConnectionFeedback(dc, testR, cancelR, cd.tested)
+	m.feedbackRect = wapi.RECT{}
 	m.connFooterBtns["test"] = testR
 	m.connFooterBtns["cancel"] = cancelR
 	m.connFooterBtns["save"] = saveR
@@ -853,6 +849,7 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	aaFillRoundRect(dc, p, saveR, px(7), pal.Accent)
 	p.textCenter(dc, saveR, p.bodyStrong, themeWhite, "保存连接")
 
+	d.paintConnectionFeedback(dc, testR, cancelR, cd.tested)
 	// 滚动条
 	if m.connScroll.Visible {
 		m.connScroll.SetTrack(box(r.Right-px(14), m.connBodyRect.Top+px(4), px(6),
@@ -876,12 +873,64 @@ func (d *nativeWindow) paintConnectionFeedback(dc uintptr, test, cancel wapi.REC
 		ink = pal.Text2
 	} else if strings.HasPrefix(text, "连接成功") {
 		ink = pal.Green
-		// 长版本号会挤掉耗时和权限信息，空间不足时省略版本。
-		if parts := strings.Split(text, " · "); len(parts) >= 4 && textWidth(dc, p.status, text) > area.Right-area.Left {
-			text = parts[0] + " · " + strings.Join(parts[len(parts)-2:], " · ")
+		full := text
+		d.modal.feedbackRect = area
+		text = connectionSuccessSummary(text, func(v string) bool { return textWidth(dc, p.status, v) <= area.Right-area.Left })
+		if d.modal.hover == connFeedbackHover {
+			pad := d.px(8)
+			tip := box(pad, d.modal.height-d.modal.connFooterH+pad, d.modal.width-2*pad, d.modal.connFooterH-2*pad)
+			lines := wrapTracerText(dc, p.status, full, assetRectWidth(tip)-2*pad)
+			lineH := d.px(18)
+			tip.Top = tip.Bottom - int32(len(lines))*lineH - pad
+			aaFillRoundRect(dc, p, tip, d.px(6), pal.Surface)
+			aaStrokeRoundRect(dc, p, tip, d.px(6), pal.Border, d.px(1))
+			for i, v := range lines {
+				p.textLeft(dc, box(tip.Left+pad, tip.Top+pad/2+int32(i)*lineH, assetRectWidth(tip)-2*pad, lineH), p.status, pal.Text, v)
+			}
+			return
 		}
 	}
 	p.textLeft(dc, area, p.status, ink, text)
+}
+
+const connFeedbackHover = 6
+
+var connectionElapsed = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?\s*(?:ms\b|毫秒|秒|s\b)`)
+
+func connectionSuccessSummary(full string, fits func(string) bool) string {
+	if fits(full) {
+		return full
+	}
+	elapsed := ""
+	if hits := connectionElapsed.FindAllString(full, -1); len(hits) > 0 {
+		elapsed = hits[len(hits)-1]
+	}
+	perm := ""
+	for _, v := range []string{"会话只读", "只读权限已确认", "目录可读", "探测通过", "确认可写", "直接可写", "只读", "可写"} {
+		if strings.Contains(full, v) {
+			perm = v
+			break
+		}
+	}
+	parts := []string{"连接成功"}
+	if elapsed != "" {
+		parts = append(parts, elapsed)
+	}
+	if perm != "" {
+		parts = append(parts, perm)
+	}
+	for _, sep := range []string{" · ", " "} {
+		if v := strings.Join(parts, sep); fits(v) {
+			return v
+		}
+	}
+	if v := "成功 " + strings.ReplaceAll(elapsed, " ", "") + " " + perm; fits(v) {
+		return v
+	}
+	if elapsed != "" && fits("成功 "+elapsed) {
+		return "成功 " + elapsed
+	}
+	return "连接成功"
 }
 
 func tlsIndex(mode string) int {

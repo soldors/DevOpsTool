@@ -15,9 +15,9 @@ import (
 
 // 网格测量、分页和绘制共享逻辑尺寸。
 const (
-	assetTileWidth  = 300
-	assetTileHeight = 132
-	assetTileGap    = 12
+	assetTileWidth  = 280
+	assetTileHeight = 160
+	assetTileGap    = 16
 )
 
 // ---------- 分类 ----------
@@ -195,16 +195,18 @@ const (
 )
 
 type assetCardLayout struct {
-	icon     wapi.RECT
-	title    wapi.RECT
-	status   wapi.RECT
-	meta     wapi.RECT
-	readOnly wapi.RECT
-	address  wapi.RECT
-	actions  assetActionLayout
+	summary, production wapi.RECT
+	icon                wapi.RECT
+	title               wapi.RECT
+	status              wapi.RECT
+	meta                wapi.RECT
+	readOnly            wapi.RECT
+	address             wapi.RECT
+	actions             assetActionLayout
 }
 
 type assetActionLayout struct {
+	test   wapi.RECT
 	detail wapi.RECT
 	open   wapi.RECT
 	more   wapi.RECT
@@ -281,6 +283,9 @@ func assetDisplayHost(host string) string {
 
 // assetAddressText 生成 host:port 展示串；无端口时不补尾冒号，API 请求数不重复展示。
 func assetAddressText(a asset) string {
+	if a.kind == moduleAPI && a.baseURL != "" {
+		return a.baseURL
+	}
 	if _, countOnly := assetAPIRequestCount(a); countOnly {
 		return ""
 	}
@@ -294,6 +299,9 @@ func assetAddressText(a asset) string {
 	}
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
+	}
+	if a.kind == moduleSSH && a.user != "" && !strings.ContainsAny(a.user, ":@\r\n") {
+		host = a.user + "@" + host
 	}
 	return host + ":" + port
 }
@@ -309,171 +317,205 @@ func assetCardLayoutFor(r wapi.RECT, a asset, readOnly bool, px func(int32) int3
 	if innerW <= 0 {
 		return l
 	}
-	iconSize := min(px(IconGridSize), max(px(12), assetRectH(r)/8))
-	l.icon = box(r.Left+pad, r.Top+px(13), iconSize, iconSize)
-
-	statusW := px(72)
+	x, right := r.Left+pad, r.Right-pad
+	l.icon = box(x, r.Top+px(14), px(28), px(28))
+	statusW := px(76)
 	if a.kind == moduleAPI {
-		statusW = px(88)
+		statusW = px(84)
 	}
-	statusW = min(statusW, max(px(40), innerW*55/100))
-	statusLeft := r.Right - pad - statusW
-	l.status = box(statusLeft, r.Top+px(14), statusW, min(px(18), max(px(12), assetRectH(r)-px(32))))
-	titleLeft := l.icon.Right + px(space8)
-	titleRight := max(titleLeft, statusLeft-px(space8))
-	l.title = box(titleLeft, r.Top+px(10), titleRight-titleLeft, min(px(22), max(px(14), assetRectH(r)-px(20))))
-
-	l.meta = box(r.Left+pad, r.Top+px(38), innerW, px(18))
-	if readOnly {
-		l.readOnly = box(r.Right-pad-px(52), l.meta.Top, px(52), l.meta.Bottom-l.meta.Top)
-		l.meta.Right = max(l.meta.Left, l.readOnly.Left-px(space8))
+	l.status = box(right-statusW, r.Top+px(10), statusW, px(21))
+	left := l.icon.Right + px(8)
+	l.title = box(left, r.Top+px(7), max(1, l.status.Left-left-px(4)), px(22))
+	l.meta = box(left, r.Top+px(30), right-left, px(19))
+	l.summary = box(x, r.Top+px(84), innerW, px(20))
+	y := r.Top + px(54)
+	if a.env == envProd && a.kind != moduleAPI {
+		l.production = box(right-px(40), y, px(40), px(23))
+		right = l.production.Left - px(4)
 	}
-	l.address = box(r.Left+pad, r.Top+px(62), innerW, px(18))
-	l.actions = assetActionRects(r, px)
-	if assetRectValid(l.actions.detail) {
-		limit := l.actions.detail.Top - px(space4)
-		if l.address.Top >= limit {
-			l.address = wapi.RECT{}
-		} else if l.address.Bottom > limit {
-			l.address.Bottom = limit
+	if a.kind == moduleSQL || a.kind == moduleAPI && a.methods != "" {
+		bw := px(66)
+		if a.kind == moduleAPI {
+			bw = min(px(118), innerW/2)
 		}
+		l.readOnly = box(right-bw, y, bw, px(23))
+		right = l.readOnly.Left - px(6)
 	}
+	l.address = box(x, y, max(1, right-x), px(23))
+	l.actions = assetActionRects(r, px)
 	return l
 }
 
-// assetActionRects 把三个动作靠右排布，文字与命中始终使用同一矩形。
 func assetActionRects(r wapi.RECT, px func(int32) int32) assetActionLayout {
 	var l assetActionLayout
 	if px == nil || !assetRectValid(r) {
 		return l
 	}
-	pad := px(PaneContentPad)
-	innerW := assetRectWidth(r) - 2*pad
-	if innerW <= 0 {
-		return l
-	}
-	actionH := px(26)
-	if maxH := assetRectH(r) - px(space8); maxH < actionH {
-		actionH = max(px(16), maxH)
-	}
-	if actionH <= 0 {
-		return l
-	}
-	top := r.Bottom - px(space8) - actionH
-	if top < r.Top {
-		top = r.Top
-		actionH = max(1, r.Bottom-top)
-	}
-	gap := px(space8)
-	moreW := px(26)
-	var detailW, openW int32
-	if innerW >= px(180) {
-		detailW, openW = px(58), px(80)
-	} else {
-		gap = px(space4)
-		moreW = min(px(26), max(px(18), innerW/7))
-		rest := innerW - moreW - 2*gap
-		if rest < 2 {
-			gap = px(2)
-			moreW = max(1, innerW/3)
-			rest = innerW - moreW - 2*gap
-		}
-		if rest < 2 {
-			gap = 0
-			moreW = max(1, innerW*2/5)
-			rest = max(1, innerW-moreW)
-		}
-		detailW = rest * 42 / 100
-		if detailW >= rest {
-			detailW = max(1, rest-1)
-		}
-		openW = rest - detailW
-	}
-	if detailW < 1 {
-		detailW = 1
-	}
-	if openW < 1 {
-		openW = 1
-	}
-	right := r.Right - pad
-	l.more = box(right-moreW, top, moreW, actionH)
-	l.open = box(l.more.Left-gap-openW, top, openW, actionH)
-	l.detail = box(l.open.Left-gap-detailW, top, detailW, actionH)
+	pad, gap := px(PaneContentPad), px(4)
+	w := assetRectWidth(r) - 2*pad
+	y, h := r.Bottom-px(36), px(26)
+	l.more = box(r.Right-pad-px(24), y, px(24), h)
+	ow := min(px(80), w*36/100)
+	l.open = box(l.more.Left-gap-ow, y, ow, h)
+	ew := min(px(50), w/5)
+	l.detail = box(l.open.Left-gap-ew, y, ew, h)
+	l.test = box(r.Left+pad, y, min(px(72), l.detail.Left-gap-r.Left-pad), h)
 	return l
 }
 
-func (d *nativeWindow) paintAssetTile(dc uintptr, cardR wapi.RECT, a asset) {
-	if !assetRectValid(cardR) {
-		return
+func assetBrand(a asset, c colorToken) (string, uint32) {
+	switch a.kind {
+	case moduleAPI:
+		return "API", c.Accent
+	case moduleSSH:
+		return "SSH", c.AccentHover
 	}
-	p, c, px := d.painter, d.painter.col(), d.px
-	sel := d.app.assetSelection == a.id
-	hover := d.hoverIn(cardR)
-	l := assetCardLayoutFor(cardR, a, a.readOnly, px)
-
-	bg, border := c.Panel, c.Border
-	switch {
-	case sel:
-		bg, border = c.Selected, c.Accent
-	case hover:
-		bg = c.Hover
+	switch a.driver {
+	case "SQL Server":
+		return "MS", c.Primary
+	case "PostgreSQL":
+		return "PG", c.Success
+	case "MySQL":
+		return "MY", c.AccentPressed
+	case "Oracle":
+		return "ORA", c.Danger
 	}
-	p.roundRect(dc, cardR, px(radiusPanel), bg)
-	p.roundFrame(dc, cardR, px(radiusPanel), border, 1)
-	drawModuleGlyph(dc, p, l.icon, a.kind, condU32(sel, c.Accent, c.Muted))
-
-	if assetRectValid(l.title) {
-		p.textLeft(dc, l.title, p.bodyStrong, c.Text, a.name)
-	}
-	if assetRectValid(l.status) {
-		label, tone := assetStatusFor(a, d.assetConnected(a))
-		statusInk := c.Muted
-		switch tone {
-		case assetStatusSuccess:
-			statusInk = c.Success
-		case assetStatusAccent:
-			statusInk = c.Accent
-		}
-		drawMiniBadge(dc, p, c, l.status, label, statusInk)
-	}
-	if assetRectValid(l.meta) {
-		p.textLeft(dc, l.meta, p.status, c.Muted, assetCardMeta(a))
-	}
-	if a.readOnly && assetRectValid(l.readOnly) {
-		drawMiniBadge(dc, p, c, l.readOnly, "只读", c.Success)
-	}
-	if addr := assetAddressText(a); addr != "" && assetRectValid(l.address) {
-		p.textLeft(dc, l.address, p.code, c.Text, addr)
-	}
-
-	d.paintAssetActions(dc, a, l.actions, sel || hover)
+	return "DB", c.Muted
 }
 
-func (d *nativeWindow) paintAssetActions(dc uintptr, a asset, buttons assetActionLayout, highlight bool) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	detailLabel := "详情"
-	if d.live != nil {
-		detailLabel = "编辑"
+func (d *nativeWindow) paintAssetTile(dc uintptr, r wapi.RECT, a asset) {
+	if !assetRectValid(r) {
+		return
 	}
-	openLabel := "打开查询"
-	if a.kind != moduleSQL {
-		openLabel = "打开"
+	p, px := d.painter, d.px
+	c := p.col()
+	l := assetCardLayoutFor(r, a, a.readOnly, px)
+	border, stroke := c.Border, int32(1)
+	if d.app.assetSelection == a.id {
+		border, stroke = c.Accent, (px(3)+1)/2
+	} else if d.hoverIn(r) {
+		border = d.ideSidePanel().BorderStrong
 	}
-	if assetRectValid(buttons.detail) {
-		d.toolbarAction(dc, buttons.detail, detailLabel, true, d.hoverIn(buttons.detail))
-		d.hits.addFocus(buttons.detail, act2("asset-detail", a.id, ""), detailLabel)
+	aaFillRoundRect(dc, p, r, px(8), c.Panel)
+	aaStrokeRoundRect(dc, p, r, px(8), border, stroke)
+	if assetRectValid(l.production) {
+		aaFillRoundRect(dc, p, box(r.Left+stroke, r.Top+px(7), px(3), assetRectH(r)-px(14)), px(2), c.Danger)
+		drawMiniBadge(dc, p, c, l.production, "生产", c.Danger)
 	}
-	if assetRectValid(buttons.open) {
-		d.toolbarAction(dc, buttons.open, openLabel, true, d.hoverIn(buttons.open))
-		d.hits.addFocus(buttons.open, act2("asset-open", a.id, ""), openLabel)
-	}
-	if assetRectValid(buttons.more) {
-		if highlight || d.hoverIn(buttons.more) {
-			p.roundRect(dc, buttons.more, px(radiusControl), c.Hover)
+	mark, ink := assetBrand(a, c)
+	aaFillRoundRect(dc, p, l.icon, px(6), ink)
+	p.textCenter(dc, l.icon, p.badge, c.Panel, mark)
+	p.textLeft(dc, l.title, p.bodyStrong, c.Text, a.name)
+	meta, summary := assetCardMeta(a), ""
+	switch a.kind {
+	case moduleSQL:
+		summary = "TLS " + orDefault(a.tlsMode, "—")
+		if a.user != "" && !strings.ContainsAny(a.user, ":@\r\n") {
+			summary = "账号 " + a.user + " · " + summary
 		}
-		drawAssetMoreGlyph(dc, p, buttons.more, c.Muted, px)
-		d.hits.add(buttons.more, act2("asset-more", a.id, ""), a.name+" 更多")
+		d.paintAssetPermission(dc, l.readOnly, a)
+	case moduleSSH:
+		auth := "密码认证"
+		if strings.Contains(a.driver, "私钥") {
+			auth = "私钥认证"
+		} else if strings.Contains(a.driver, "代理") {
+			auth = "代理认证"
+		}
+		meta = "SSH 主机 · " + auth
+		summary = "直连"
+		if a.jump != "" {
+			summary = "跳板机 " + a.jump
+		}
+	case moduleAPI:
+		summary = a.methods
+		if summary != "" {
+			drawMiniBadge(dc, p, c, l.readOnly, strings.Split(summary, " · ")[0], c.Muted)
+			if !strings.Contains(summary, " · ") {
+				summary = ""
+			}
+		}
 	}
+	p.textLeft(dc, l.meta, p.status, c.Muted, meta)
+	p.textLeft(dc, l.summary, p.status, c.Muted, summary)
+	label, tone := assetStatusFor(a, d.assetConnected(a))
+	if a.kind == moduleAPI {
+		drawMiniBadge(dc, p, c, l.status, label, c.Accent)
+	} else {
+		bg, fg, dot := c.Raised, c.Muted, c.DisabledText
+		if tone == assetStatusSuccess {
+			bg, fg, dot = c.SuccessBg, c.Success, c.Success
+		}
+		b := l.status
+		aaFillRoundRect(dc, p, b, px(5), bg)
+		aaCircleFill(dc, b.Left+px(10), (b.Top+b.Bottom)/2, px(3), dot)
+		b.Left += px(18)
+		p.textLeft(dc, b, p.status, fg, label)
+	}
+	if addr := assetAddressText(a); addr != "" {
+		b := l.address
+		b.Right = min(b.Right, b.Left+textWidth(dc, p.tableMono, addr)+px(34))
+		aaFillRoundRect(dc, p, b, px(5), c.EditorGutter)
+		if d.hoverIn(b) {
+			aaStrokeRoundRect(dc, p, b, px(5), c.Accent, 1)
+		}
+		d.hits.addFocus(b, act2("asset-copy", a.id, ""), "复制地址")
+		icon := box(b.Right-px(17), b.Top+px(6), px(8), px(9))
+		aaStrokeRoundRect(dc, p, icon, px(2), c.Muted, 1)
+		icon = box(icon.Left+px(3), icon.Top+px(3), px(8), px(9))
+		aaFillRoundRect(dc, p, icon, px(2), c.EditorGutter)
+		aaStrokeRoundRect(dc, p, icon, px(2), c.Muted, 1)
+		b.Left += px(6)
+		b.Right -= px(21)
+		p.textLeft(dc, b, p.tableMono, c.Text, addr)
+	} else if a.kind == moduleAPI {
+		hint := "暂无可用地址"
+		if count, _ := assetAPIRequestCount(a); count == 0 {
+			hint = "暂无请求"
+		}
+		p.textLeft(dc, l.address, p.status, c.Muted, hint)
+	}
+	p.hLine(dc, l.summary.Left, l.actions.open.Top-px(8), assetRectWidth(l.summary), c.SoftBorder)
+	d.paintAssetActions(dc, a, l.actions, false)
+}
+
+func (d *nativeWindow) paintAssetActions(dc uintptr, a asset, b assetActionLayout, _ bool) {
+	p, px := d.painter, d.px
+	c := p.col()
+	if a.kind != moduleAPI {
+		label := "测试"
+		busy := d.assetTesting(a.id)
+		if busy {
+			label = "测试中…"
+		}
+		d.toolbarAction(dc, b.test, label, !busy, d.hoverIn(b.test))
+		if !busy {
+			d.hits.addFocus(b.test, act2("asset-test", a.id, ""), label)
+		}
+	}
+	edit := "编辑"
+	if d.live == nil {
+		edit = "详情"
+	}
+	d.toolbarAction(dc, b.detail, edit, true, d.hoverIn(b.detail))
+	d.hits.addFocus(b.detail, act2("asset-detail", a.id, ""), edit)
+	label := "打开查询"
+	if a.kind == moduleSSH {
+		label = "打开终端"
+	} else if a.kind == moduleAPI {
+		label = "打开集合"
+	}
+	bg, fg := c.AccentSoft, c.AccentText
+	if d.hoverIn(b.open) {
+		bg, fg = c.Accent, c.AccentOnFill
+	}
+	aaFillRoundRect(dc, p, b.open, px(5), bg)
+	p.textCenter(dc, b.open, p.body, fg, label)
+	d.hits.addFocus(b.open, act2("asset-open", a.id, ""), label)
+	if d.hoverIn(b.more) || d.explorerMenu.open && d.app.inventory.menuAsset == a.id {
+		aaFillRoundRect(dc, p, b.more, px(5), c.Hover)
+	}
+	drawAssetMoreGlyph(dc, p, b.more, c.Muted, px)
+	d.hits.addFocus(b.more, act2("asset-more", a.id, ""), a.name+" 更多")
 }
 
 // drawAssetMoreGlyph 在按钮矩形中心画三个等距圆点。
@@ -526,8 +568,8 @@ func assetInfoFields(a asset) []assetInfoField {
 			add("集合", db)
 		}
 	}
-	if a.readOnly {
-		add("权限", "只读")
+	if a.kind == moduleSQL {
+		add("权限", assetPermission(a))
 	}
 	return fields
 }
@@ -583,8 +625,8 @@ func assetInspectorLayoutFor(r wapi.RECT, a asset, px func(int32) int32) assetIn
 
 	metaTop := contentTop + px(27)
 	l.kind = box(r.Left+pad, metaTop, innerW, px(18))
-	if a.readOnly {
-		l.readOnly = box(r.Right-pad-px(52), metaTop, px(52), px(18))
+	if a.kind == moduleSQL {
+		l.readOnly = box(r.Right-pad-px(74), metaTop, px(74), px(18))
 		l.kind.Right = max(l.kind.Left, l.readOnly.Left-px(space8))
 	}
 	dividerY := metaTop + px(18) + px(space8)
@@ -662,8 +704,8 @@ func (d *nativeWindow) paintAssetInspector(dc uintptr, r wapi.RECT) {
 	if assetRectWithin(l.kind, r) {
 		p.textLeft(dc, l.kind, p.status, c.Muted, assetKindLabel(a.kind))
 	}
-	if a.readOnly && assetRectWithin(l.readOnly, r) {
-		drawMiniBadge(dc, p, c, l.readOnly, "只读", c.Success)
+	if a.kind == moduleSQL && assetRectWithin(l.readOnly, r) {
+		d.paintAssetPermission(dc, l.readOnly, *a)
 	}
 	if assetRectValid(l.identityDivider) {
 		p.hLine(dc, l.identityDivider.Left, l.identityDivider.Top,
@@ -694,4 +736,18 @@ func assetRectH(r wapi.RECT) int32 { return r.Bottom - r.Top }
 func assetRectWithin(child, parent wapi.RECT) bool {
 	return assetRectValid(child) && child.Left >= parent.Left && child.Top >= parent.Top &&
 		child.Right <= parent.Right && child.Bottom <= parent.Bottom
+}
+
+func (d *nativeWindow) paintAssetPermission(dc uintptr, r wapi.RECT, a asset) {
+	p, px := d.painter, d.px
+	c := p.col()
+	label := assetPermission(a)
+	fg, bg := c.Warning, c.WarningBg
+	if label == "只读" {
+		fg, bg = c.Success, c.SuccessBg
+	} else if label == "直接可写" {
+		fg, bg = c.Danger, c.DangerBg
+	}
+	aaFillRoundRect(dc, p, r, px(5), bg)
+	p.textCenter(dc, r, p.status, fg, label)
 }

@@ -37,6 +37,7 @@ type Record struct {
 	OracleRole        string             `json:"oracle_role,omitempty"`
 	CredentialRef     core.CredentialRef `json:"credentialRef,omitempty"`
 	ReadOnly          bool               `json:"readOnly"`
+	ReadOnlyLocked    bool               `json:"readOnlyLocked,omitempty"`
 	CreatedAt         time.Time          `json:"createdAt"`
 	UpdatedAt         time.Time          `json:"updatedAt"`
 }
@@ -53,7 +54,7 @@ func (r Record) Target() core.Target {
 		Database:    r.Database,
 		TLSMode:     r.TLSMode, SSHTunnelHostID: r.SSHTunnelHostID,
 		CredentialRef:     r.CredentialRef,
-		ReadOnly:          r.ReadOnly,
+		ReadOnly:          r.ReadOnly || r.ReadOnlyLocked,
 		OracleConnectMode: r.OracleConnectMode,
 		OracleRole:        r.OracleRole,
 	}
@@ -198,6 +199,9 @@ func (s *Store) FindByName(name string) (Record, bool) {
 
 // Validate 校验单条资产的结构有效性，返回分类错误（ErrInvalid）。
 func Validate(r Record) error {
+	if r.ReadOnlyLocked && !r.ReadOnly {
+		return core.NewError(core.ErrInvalid, "assets.validate", "锁定只读的连接不可配置为可写", nil)
+	}
 	if strings.TrimSpace(r.Name) == "" {
 		return core.NewError(core.ErrInvalid, "assets.validate", "连接名称不能为空", nil)
 	}

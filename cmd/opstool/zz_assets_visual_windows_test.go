@@ -150,7 +150,7 @@ func TestAssetsVisualCardGeometry(t *testing.T) {
 					if !assetsVisualInside(l.readOnly, card) {
 						t.Fatalf("%d DPI/%d 宽/%s: read-only badge outside card", dpi, width, a.id)
 					}
-					if l.meta.Right > l.readOnly.Left {
+					if assetsVisualOverlap(l.meta, l.readOnly) {
 						t.Fatalf("%d DPI/%d 宽/%s: meta overlaps read-only badge", dpi, width, a.id)
 					}
 				}
@@ -371,7 +371,7 @@ func TestAssetsGridSymmetricMargins(t *testing.T) {
 		for _, tc := range []struct {
 			width, sidebar int32
 			cols           int
-		}{{1707, 268, 4}, {1133, 268, 2}, {760, 257, 1}, {1280, 320, 3}, {1160, 208, 2}, {1161, 208, 2}, {1164, 208, 3}} {
+		}{{1707, 268, 4}, {1133, 268, 2}, {760, 257, 1}, {1280, 320, 3}, {1107, 208, 2}, {1108, 208, 2}, {1112, 208, 3}} {
 			d.app.inventory.width = int(tc.sidebar)
 			for offset := int32(0); offset <= 2; offset++ {
 				area := box(7, 3, d.px(tc.width)+offset, d.px(680))
@@ -402,4 +402,30 @@ func TestAssetsGridSymmetricMargins(t *testing.T) {
 			}
 		}
 	}
+}
+
+func assertAssetScrollReachable(t *testing.T, d *nativeWindow, paint func()) {
+	t.Helper()
+	inv := &d.app.inventory
+	seen := map[string]bool{}
+	for {
+		for _, h := range d.hits.regions {
+			if h.action.kind == "asset-select" {
+				if !assetsVisualInside(h.rect, inv.viewport) {
+					t.Fatal("asset hit outside viewport")
+				}
+				seen[h.action.a] = true
+			}
+		}
+		if inv.scroll >= inv.scrollMax {
+			break
+		}
+		d.moveAssetRows(1)
+		paint()
+	}
+	if len(seen) != 24 {
+		t.Fatalf("reachable cards: %d", len(seen))
+	}
+	inv.scroll = 0
+	paint()
 }

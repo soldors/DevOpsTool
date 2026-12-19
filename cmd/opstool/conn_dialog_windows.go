@@ -14,30 +14,32 @@ import (
 )
 
 type connDialogState struct {
-	title          string
-	name           string
-	driver         string
-	envProd        bool
-	host           string
-	port           string
-	db             string
-	readOnly       bool
-	readOnlyLocked bool
-	cred           string
-	tested         string // 测试结果文案
-	focus          int    // 当前字段索引
-	dirty          bool
-	live           bool
-	id             core.AssetID
-	ref            core.CredentialRef
-	username       string
-	password       string
-	sshRoute       string
-	tlsMode        string
-	oracleMode     string
-	oracleRole     string
-	testID         core.TestID
-	saving         bool
+	title           string
+	name            string
+	driver          string
+	envProd         bool
+	host            string
+	port            string
+	db              string
+	readOnly        bool
+	readOnlyLocked  bool
+	cred            string
+	testFingerprint [32]byte
+	testOK          bool
+	tested          string // 测试结果文案
+	focus           int    // 当前字段索引
+	dirty           bool
+	live            bool
+	id              core.AssetID
+	ref             core.CredentialRef
+	username        string
+	password        string
+	sshRoute        string
+	tlsMode         string
+	oracleMode      string
+	oracleRole      string
+	testID          core.TestID
+	saving          bool
 
 	// v4：插入光标与驱动下拉状态。
 	caret        int  // 当前字段内的 rune 光标索引

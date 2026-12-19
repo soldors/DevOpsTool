@@ -56,6 +56,8 @@ type nativeWindow struct {
 	tabMaxScroll      int32
 	tabWidths         []int32
 	emptyExplorer     *session
+	connectionHealth  map[string]explorerHealth
+	disconnectedAt    map[string]time.Time
 	favoritesStore    *sqlstore.FavoritesStore
 	shortcutStore     *sqlstore.FavoritesStore
 	shortcutStoreErr  error
@@ -1166,6 +1168,13 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_LBUTTONDBLCLK:
+		if d.app.module == moduleAssets {
+			if h, ok := d.hits.at(msgX(lParam), msgY(lParam)); ok && h.action.kind == "asset-select" {
+				d.explorerDoubleClick = true
+				d.assetsOpen(h.action.a)
+				return 0
+			}
+		}
 		if d.app.module == moduleSSH && d.onSSHHostDoubleClick(msgX(lParam), msgY(lParam)) {
 			d.explorerDoubleClick = true
 			return 0

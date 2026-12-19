@@ -983,9 +983,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 				node.loaded, node.open, node.load = false, false, ""
 				node.children = nil
 			}
-			if s.explorer.status != nil {
-				delete(s.explorer.status, m.assetID)
-			}
+			d.disconnectAssetHealth(m.assetID)
 			// 精确联动：只有断开的是当前标签的执行连接时才刷新状态点。
 			d.refreshConnectionStatusFor(m.assetID)
 			d.setToast("已断开连接")
@@ -1340,9 +1338,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "disconnect":
 		if n != nil {
 			n.open = false
-			if s.explorer.status != nil {
-				delete(s.explorer.status, m.assetID)
-			}
+			d.disconnectAssetHealth(m.assetID)
 			d.refreshConnectionStatusFor(m.assetID)
 			if d.live != nil {
 				d.live.evictConnectionPools(m.assetID)

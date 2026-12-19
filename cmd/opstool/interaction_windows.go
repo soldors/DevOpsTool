@@ -838,9 +838,14 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		}
 	}
 	if d.app.module == moduleAssets && d.windowHover.active {
-		area := d.assetCardsRect(d.layout.workArea)
-		if inside(area, d.windowHover.x, d.windowHover.y) {
-			d.moveAssetRows(-int(delta) / 120)
+		inv := &d.app.inventory
+		if inside(inv.side, d.windowHover.x, d.windowHover.y) {
+			inv.sideScroll = min(inv.sideMax, max(0, inv.sideScroll-int32(delta)*d.px(36)/120))
+			d.invalidate()
+			return
+		}
+		if inside(inv.viewport, d.windowHover.x, d.windowHover.y) {
+			d.scrollAssets(-int32(delta) * d.px(54) / 120)
 			return
 		}
 	}
@@ -1190,7 +1195,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				}
 			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
-				"inv-search", "inv-search-clear", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
+				"inv-search", "inv-search-clear", "inv-status-pick", "asset-filter-reset", "asset-copy", "asset-more", "asset-test", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
@@ -2111,6 +2116,23 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "asset-open":
 		d.assetsOpen(a.a)
+	case "asset-copy":
+		d.copyAssetAddress(a.a)
+	case "asset-test":
+		d.testAsset(a.a)
+	case "inv-status-pick":
+		inv := &d.app.inventory
+		if inv.status == a.a {
+			inv.status = ""
+		} else {
+			inv.status = a.a
+		}
+		inv.scroll = 0
+		d.invalidate()
+	case "asset-filter-reset":
+		inv := &d.app.inventory
+		inv.search, inv.status, inv.scroll, inv.cardRow = "", "", 0, 0
+		d.invalidate()
 	case "asset-more":
 		d.assetsMenu(a.a)
 	case "asset-delete":

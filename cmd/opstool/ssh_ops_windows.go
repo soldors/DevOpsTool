@@ -173,6 +173,8 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 // disconnectSSH 断开当前会话。
 func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 	d.cancelSSHWork(sess)
+	delete(d.app.inventory.sshOK, "ssh:"+sess.hostID)
+	delete(d.app.inventory.tests, "ssh:"+sess.hostID)
 	sess.userDisconnected = true
 	d.cancelSSHAutoReconnect(sess)
 	if d.sshLive != nil {
@@ -350,6 +352,8 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		return
 	}
 	sess := s.sessions[index]
+	delete(d.app.inventory.sshOK, "ssh:"+sess.hostID)
+	delete(d.app.inventory.tests, "ssh:"+sess.hostID)
 	sess.userDisconnected = true
 	d.cancelSSHAutoReconnect(sess)
 	sess.gen++ // 使任何在途自动重连事件失效

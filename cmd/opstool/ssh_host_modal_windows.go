@@ -581,12 +581,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	d.sshHostRelayoutEdits()
 	modalOwners.Store(hwnd, d)
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
-		d.paintModal(dc)
-	})
+	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
 	d.sshHostRelayoutEdits()
 	if len(d.modal.sshEdits) > 0 && d.modal.sshEdits[0] != 0 {
 		wapi.SetFocus(d.modal.sshEdits[0])

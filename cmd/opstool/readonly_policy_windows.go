@@ -29,7 +29,7 @@ func (p EffectiveReadOnlyPolicy) String() string {
 // ResolveEffectiveReadOnly is the single policy decision used by execution,
 // status text, and the procedure call entry.
 func (d *nativeWindow) ResolveEffectiveReadOnly(s *session, rec connRecord) EffectiveReadOnlyPolicy {
-	if d == nil || d.app == nil {
+	if d == nil || d.app == nil || rec.Locked {
 		return PolicyLockedReadOnly
 	}
 	switch d.app.settings.ReadOnlyPolicy {
@@ -117,5 +117,34 @@ func (d *nativeWindow) allowWriteSQL(s *session, sqlText, dialect string) bool {
 func (d *nativeWindow) executionTargetReadOnly(s *session, recReadOnly bool) bool {
 	var rec connRecord
 	rec.ReadOnly = recReadOnly
+	if s != nil && d != nil && d.app != nil {
+		if a := d.app.assetFor(s.assetID); a != nil {
+			rec.Locked = a.policy == ReadOnlyForceLocked
+		}
+	}
 	return d.ResolveEffectiveReadOnly(s, rec) != PolicyWritable
+}
+
+func savedAssetPolicy(readOnly, locked bool) ReadOnlyPolicy {
+	if locked {
+		return ReadOnlyForceLocked
+	}
+	if readOnly {
+		return ReadOnlyDefaultReadOnly
+	}
+	return ReadOnlyDefaultWritable
+}
+func assetPermission(a asset) string {
+	p := a.policy
+	if p == "" {
+		p = savedAssetPolicy(a.readOnly, false)
+	}
+	switch p {
+	case ReadOnlyForceLocked:
+		return "只读"
+	case ReadOnlyDefaultReadOnly:
+		return "确认可写"
+	default:
+		return "直接可写"
+	}
 }

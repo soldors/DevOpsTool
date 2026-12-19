@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -29,7 +31,7 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	c := &connDialogState{
 		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
 		name: rec.Name, driver: driver, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
-		envProd: rec.Environment == core.EnvProduction, readOnly: rec.ReadOnly, sshRoute: rec.SSHTunnelHostID, tlsMode: core.NormalTLSMode(rec.TLSMode),
+		envProd: rec.Environment == core.EnvProduction, readOnly: rec.ReadOnly, readOnlyLocked: rec.ReadOnlyLocked, sshRoute: rec.SSHTunnelHostID, tlsMode: core.NormalTLSMode(rec.TLSMode),
 		oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 	}
 	if c.envProd {
@@ -62,7 +64,7 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	rec := assets.Record{
 		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
 		Host: host, Port: port, Database: database,
-		Environment: core.EnvTesting, ReadOnly: c.readOnly, CredentialRef: c.ref, TLSMode: c.tlsMode, SSHTunnelHostID: c.sshRoute,
+		Environment: core.EnvTesting, ReadOnly: c.readOnly, ReadOnlyLocked: c.readOnlyLocked, CredentialRef: c.ref, TLSMode: c.tlsMode, SSHTunnelHostID: c.sshRoute,
 		OracleConnectMode: c.oracleMode, OracleRole: c.oracleRole,
 	}
 	if c.envProd {
@@ -85,6 +87,27 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	return rec, core.Secrets{"username": username, "password": c.password}, nil
 }
 
+func connectionTestKey(rec assets.Record, fields core.Secrets) [32]byte {
+	rec.Name = ""
+	data, _ := json.Marshal([]any{rec, fields})
+	return sha256.Sum256(data)
+}
+
+// Username-only changes preserve the saved password. Unchanged credentials retain their identity.
+func (b *liveWorkbench) connectionFields(rec assets.Record, fields core.Secrets) (core.Secrets, error) {
+	if rec.CredentialRef == "" || fields == nil || fields["password"] != "" {
+		return fields, nil
+	}
+	saved, err := b.creds.Resolve(context.Background(), rec.CredentialRef)
+	if err != nil {
+		return nil, err
+	}
+	if saved["username"] == fields["username"] {
+		return nil, nil
+	}
+	return core.Secrets{"username": fields["username"], "password": saved["password"]}, nil
+}
+
 func (d *nativeWindow) testLiveConnection(c *connDialogState) {
 	if c.saving || c.testID != "" {
 		return
@@ -92,6 +115,13 @@ func (d *nativeWindow) testLiveConnection(c *connDialogState) {
 	rec, fields, err := c.connectionInput()
 	if err != nil {
 		c.tested = err.Error()
+		return
+	}
+	c.testOK = false
+	c.testFingerprint = connectionTestKey(rec, fields)
+	fields, err = d.live.connectionFields(rec, fields)
+	if err != nil {
+		c.tested = "无法读取已保存的凭据"
 		return
 	}
 	ctx := d.live.ctx
@@ -119,6 +149,9 @@ func (d *nativeWindow) cancelLiveConnTest() {
 }
 
 func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
+	if d.finishAssetTest(ev) {
+		return
+	}
 	c := d.conn
 	if c == nil || c.testID != core.TestID(ev.ID) || !core.TestState(ev.State).Terminal() {
 		return
@@ -127,10 +160,8 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	out, _ := ev.Payload.(*core.TestOutcome)
 	version := ""
 	if out != nil && out.Info != nil {
-		version = strings.TrimSpace(out.Info.Version)
-		if len([]rune(version)) > 72 {
-			version = string([]rune(version)[:72]) + "…"
-		}
+		version = strings.Join(strings.Fields(out.Info.Version), " ")
+
 	}
 	switch {
 	case ev.Err != nil:
@@ -144,6 +175,7 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	default:
 		c.tested = "连接失败 · 服务器未确认只读会话"
 	}
+	c.testOK = ev.Err == nil && core.TestState(ev.State) == core.TestSucceeded && strings.HasPrefix(c.tested, "连接成功")
 	if d.live != nil {
 		d.live.evictConnectionPools("connection-test")
 		if c.id != "" {
@@ -178,17 +210,27 @@ func (d *nativeWindow) saveLiveConnection(c *connDialogState) {
 		c.tested = err.Error()
 		return
 	}
+	verified := c.testOK && c.testFingerprint == connectionTestKey(rec, fields)
+	if rec.ID == "" {
+		rec.ID = core.NewAssetID()
+	}
 	d.cancelLiveConnTest()
 	c.saving, c.tested = true, "正在保存连接…"
 	b := d.live
 	b.writes.Add(1)
 	go func() {
 		defer b.writes.Done()
-		err := b.persistConnection(rec, fields)
+		effective, err := b.connectionFields(rec, fields)
+		if err == nil {
+			err = b.persistConnection(rec, effective)
+		}
 		d.postToUI(func() {
 			if err == nil {
 				d.live.evictConnectionPools(string(rec.ID))
 				d.reloadLiveAssets()
+				if verified {
+					d.markAssetHealth(string(rec.ID), d.connectionIdentity(string(rec.ID)), true)
+				}
 			}
 			if d.conn == c {
 				c.saving = false

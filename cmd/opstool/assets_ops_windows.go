@@ -30,8 +30,9 @@ func (d *nativeWindow) refreshAssetsFromModules() {
 		kept = append(kept, a)
 	}
 	for _, c := range d.app.api.collections {
+		base, methods := assetAPIInfo(c)
 		kept = append(kept, asset{
-			id: "api:" + c.id, name: c.name, driver: "API 集合",
+			baseURL: base, methods: methods, id: "api:" + c.id, name: c.name, driver: "API 集合",
 			host: fmt.Sprintf("%d 个请求", len(c.reqs)), kind: moduleAPI,
 		})
 	}
@@ -39,9 +40,15 @@ func (d *nativeWindow) refreshAssetsFromModules() {
 		badge := "SSH 主机"
 		if h.authKind == sshAuthKey {
 			badge = "SSH 私钥"
+		} else if h.authKind == sshAuthAgent {
+			badge = "SSH 代理"
+		}
+		jump := h.JumpHostID
+		if j := d.sshHostByID(jump); jump != "" && j != nil {
+			jump = j.name
 		}
 		kept = append(kept, asset{
-			id: "ssh:" + h.id, name: h.name, driver: badge,
+			user: h.user, env: h.env, jump: jump, id: "ssh:" + h.id, name: h.name, driver: badge,
 			host: h.host, port: h.port, kind: moduleSSH,
 		})
 	}
@@ -125,8 +132,25 @@ func (d *nativeWindow) assetsOpen(id string) {
 
 // openQueryForAsset 用真实连接 ID 开查询标签，标题用连接名（绝不暴露内部 id）。
 func (d *nativeWindow) openQueryForAsset(a *asset) {
+	d.sharedHealth()
+	source := d.app.currentSession()
+	if source == nil {
+		source = d.emptyExplorer
+	}
+	for _, candidate := range append([]*session{d.emptyExplorer}, d.app.sessions...) {
+		if candidate == nil {
+			continue
+		}
+		if n := candidate.explorer.nodes[explorerRootID(a.id)]; n != nil && n.open {
+			source = candidate
+			break
+		}
+	}
 	for i, s := range d.app.sessions {
 		if s.assetID == a.id {
+			if source != nil && source != s && len(s.explorer.pending) == 0 {
+				s.explorer = source.explorer
+			}
 			d.activateSession(i)
 			return
 		}
@@ -148,6 +172,11 @@ func (d *nativeWindow) openQueryForAsset(a *asset) {
 		id: id, name: fmt.Sprintf("%s%d", prefix, seq),
 		text: d.initialQueryFor(a.id), assetID: a.id, browse: a.id, view: defaultView(),
 	}
+	if source != nil {
+		s.explorer = source.explorer
+	}
+	s.explorer.status = d.sharedHealth()
+	s.queryDatabase = a.db
 	s.savedHash = sessionTextHash(s.text)
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
@@ -212,40 +241,46 @@ func (d *nativeWindow) assetsMenu(id string) {
 	if a == nil {
 		return
 	}
-	items := []explorerMenuEntry{
-		sshMenuSection("资产"),
-		{label: "打开", kind: "open", icon: menuIconPlay},
-		{label: "资产详情", kind: "details", icon: menuIconInfo},
-		{label: "编辑", kind: "edit", icon: menuIconEdit},
-		{label: "复制地址/信息", kind: "copy", icon: menuIconCopy},
-		{sep: true},
-		{label: "删除...", kind: "delete", danger: true, icon: menuIconTrash},
+	var anchor wapi.RECT
+	for _, hit := range d.hits.regions {
+		if hit.action.kind == "asset-more" && hit.action.a == id {
+			anchor = hit.rect
+			break
+		}
 	}
-	pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
+	if !assetRectValid(anchor) {
+		return
+	}
+	var origin wapi.POINT
 	if d.hwnd != 0 {
-		wapi.ClientToScreen(d.hwnd, &pt)
+		wapi.ClientToScreen(d.hwnd, &origin)
 	}
-	d.openTitledContextMenu(a.name, items, pt.X, pt.Y, func(choice string) {
+	anchor = box(anchor.Left+origin.X, anchor.Top+origin.Y, assetRectWidth(anchor), assetRectH(anchor))
+	var items []explorerMenuEntry
+	if a.kind != moduleAPI {
+		items = append(items, explorerMenuEntry{label: "测试连接", kind: "test", disabled: d.assetTesting(id)})
+	}
+	items = append(items, []explorerMenuEntry{
+		{label: "资产详情", kind: "details", icon: menuIconInfo},
+		{label: "复制地址/信息", kind: "copy", icon: menuIconCopy},
+		{label: "克隆资产", kind: "clone", icon: menuIconPlus},
+		{sep: true}, {label: "删除…", kind: "delete", danger: true, icon: menuIconTrash},
+	}...)
+	d.app.inventory.menuAsset = id
+	d.openTitledContextMenuAt("", items, anchor.Right, anchor.Bottom, func(choice string) {
 		switch choice {
-		case "open":
-			d.dispatch(act2("asset-open", id, ""))
+		case "test":
+			d.testAsset(id)
 		case "details":
 			d.showAssetDetails(id)
-		case "edit":
-			d.assetsEdit(id)
 		case "copy":
-			info := a.host
-			if a.port != "" {
-				info += ":" + a.port
-			}
-			if info != "" {
-				clipboardWriter(d.hwnd, info)
-				d.setToast("已复制：" + info)
-			}
+			d.copyAssetAddress(id)
+		case "clone":
+			d.cloneAsset(id)
 		case "delete":
 			d.assetsDeleteByID(id)
 		}
-	})
+	}, &anchor)
 	d.invalidate()
 }
 
@@ -334,12 +369,20 @@ func (d *nativeWindow) closeSQLTabsForAsset(assetID string) {
 func (d *nativeWindow) assetConnected(a asset) bool {
 	switch a.kind {
 	case moduleSQL:
-		if rec, ok := d.connections().Get(a.id); ok {
-			return rec.Online
+		health := d.connectionHealth
+		if health == nil {
+			health = d.sharedHealth()
 		}
-		return false
+		h := health[a.id]
+		return h.ok && !h.bad && (h.identity == "" || h.identity == d.connectionIdentity(a.id))
 	case moduleSSH:
-		return d.sshHostConnected(strings.TrimPrefix(a.id, "ssh:"))
+		id := strings.TrimPrefix(a.id, "ssh:")
+		if d.sshHostConnected(id) {
+			return true
+		}
+		saved, ok := d.app.inventory.sshOK[a.id]
+		host := d.sshHostByID(id)
+		return ok && host != nil && *host == saved
 	}
 	return false
 }

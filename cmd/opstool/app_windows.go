@@ -103,17 +103,19 @@ func moduleFromKey(key string) (module, bool) {
 
 // asset 是连接资产（模拟数据）。
 type asset struct {
-	id         string
-	name       string
-	env        environment
-	driver     string
-	host       string
-	port       string
-	db         string
-	kind       module // 使用 kind 决定资产落在哪个工作区
-	readOnly   bool
-	oracleMode string
-	oracleRole string
+	user, tlsMode, baseURL, methods, jump string
+	policy                                ReadOnlyPolicy
+	id                                    string
+	name                                  string
+	env                                   environment
+	driver                                string
+	host                                  string
+	port                                  string
+	db                                    string
+	kind                                  module // 使用 kind 决定资产落在哪个工作区
+	readOnly                              bool
+	oracleMode                            string
+	oracleRole                            string
 }
 
 // status 是会话运行状态。
@@ -287,6 +289,7 @@ type session struct {
 	objectTab        int // 对象详情的选中
 	streamExport     *streamExportState
 	executedSQL      string // 产生当前结果集的 SQL（供流式导出重查）
+	runAssetIdentity string // Saved connection identity before applying the query database override.
 	executedDB       string // 执行时的数据库上下文
 	executedSchema   string // 执行时的 Schema 上下文
 	safeTable        string // 当前结果集的主源表（供安全更新当前行）
@@ -1195,13 +1198,18 @@ type traceState struct {
 }
 
 type inventoryState struct {
-	selID       string // 当前选中的资产条目 id（kind:id 拆除后的 id）
-	width       int    // 侧栏宽度（逻辑像素，0=默认 268 / 紧凑 208）
-	search      string
-	kind        string
-	env         string
-	cardRow     int
-	detailsOpen bool
+	status, menuAsset, filterKey           string
+	scroll, scrollMax, sideScroll, sideMax int32
+	viewport, side                         wapi.RECT
+	tests                                  map[string]assetProbe
+	sshOK                                  map[string]sshHost
+	selID                                  string // 当前选中的资产条目 id（kind:id 拆除后的 id）
+	width                                  int    // 侧栏宽度（逻辑像素，0=默认 268 / 紧凑 208）
+	search                                 string
+	kind                                   string
+	env                                    string
+	cardRow                                int
+	detailsOpen                            bool
 }
 
 // setLoadingToast 记录一条"异步加载中"提示，并登记为可被完成回调清理的 token。
