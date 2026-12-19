@@ -96,6 +96,34 @@ func TestSSHTermViewportFixBottomRowAndCursor(t *testing.T) {
 					t.Fatal("the bottom command row contains no rendered glyphs")
 				}
 
+				// Compare with the blink-off frame so the outline must preserve the cell interior.
+				d.app.ssh.cursorOn = false
+				paint()
+				bg := pixels[sample] & 0xffffff
+				d.sshTermBlurViewport()
+				paint()
+				if d.sshCursorTimer != nil {
+					t.Fatal("cursor still blinking after blur")
+				}
+				for y := caret.Top; y < caret.Bottom; y++ {
+					for x := caret.Left; x < caret.Right; x++ {
+						want := bg
+						if x == caret.Left || x == caret.Right-1 || y == caret.Top || y == caret.Bottom-1 {
+							want = d.painter.col().Accent
+						}
+						if got := pixels[y*width+x] & 0xffffff; got != want {
+							t.Fatalf("blurred caret at (%d,%d) = %06x, want %06x", x-caret.Left, y-caret.Top, got, want)
+						}
+					}
+				}
+				if !d.sshTermFocusViewport(sess) {
+					t.Fatal("could not refocus terminal")
+				}
+				paint()
+				if pixels[sample]&0xffffff != d.painter.col().Accent {
+					t.Fatal("cursor missing after refocus")
+				}
+
 				d.layout.workArea = v5WorkArea(width, d.px(510))
 				paint()
 				if sess.grid.rows >= metrics.rows || !strings.Contains(sess.grid.rowText(sess.grid.curRow), "echo hello_bottom") {

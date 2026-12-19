@@ -45,7 +45,7 @@ func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, color uint32)
 	style := d.app.settings.SSHCursorStyle
 	focused := d.sshTermFocused()
 	if !focused {
-		d.painter.stroke(dc, rect.Left+1, rect.Top+1, rect.Right-1, rect.Bottom-1, color)
+		d.painter.frame(dc, rect, color)
 		return
 	}
 	switch style {
