@@ -517,7 +517,7 @@ func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
 	case 2:
 		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
 	case 3:
-		return px(48) + px(40) + 6*px(48) + px(42) + px(42) + px(56) + px(82) + px(42) + px(56) + px(70) + px(54) + px(16)
+		return px(48) + px(40) + 7*px(48) + px(42) + px(42) + px(56) + px(82) + px(42) + px(56) + px(70) + px(54) + px(16)
 	default:
 		note := d.settingsWorkspaceNote()
 		chars := max(10, int(width/max(1, px(7))))
@@ -746,10 +746,12 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 		[]settingsOption{{"11", "11"}, {"13", "13"}, {"15", "15"}, {"17", "17"}, {"20", "20"}},
 		itoaSmall(working.SSHTermFontSize), pal)
 	y += px(48)
-	d.settingsLabel(dc, content.Left, y, w, "光标样式", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "cursor",
-		[]settingsOption{{"块状", "block"}, {"竖线", "bar"}, {"下划线", "underline"}},
-		working.SSHCursorStyle, pal)
+	styles := []settingsOption{{"实心块", "block"}, {"空心框", "outline"}, {"竖线", "bar"}, {"下划线", "underline"}}
+	d.settingsLabel(dc, content.Left, y, w, "聚焦光标（闪烁）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w-px(10), px(28)), "cursor", styles, working.SSHCursorStyle, pal)
+	y += px(48)
+	d.settingsLabel(dc, content.Left, y, w, "失焦光标（常亮）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(18), w-px(10), px(28)), "blurcursor", styles, working.SSHBlurCursorStyle, pal)
 	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "回滚历史行数（保留 ANSI 颜色）", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(18), w, px(28)), "scrollback",

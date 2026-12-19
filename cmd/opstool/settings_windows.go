@@ -76,6 +76,7 @@ type AppSettings struct {
 	SSHTermTheme                string            `json:"sshTermTheme,omitempty"`
 	SSHTermFont                 string            `json:"sshTermFont,omitempty"`
 	SSHTermFontSize             int               `json:"sshTermFontSize,omitempty"`
+	SSHBlurCursorStyle          string            `json:"sshBlurCursorStyle,omitempty"`
 	SSHCursorStyle              string            `json:"sshCursorStyle,omitempty"`
 	SSHScrollbackLines          int               `json:"sshScrollbackLines,omitempty"`
 	SSHKeywordHighlight         bool              `json:"sshKeywordHighlight,omitempty"`
@@ -121,7 +122,7 @@ func defaultSettings() AppSettings {
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
-		SSHCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
+		SSHCursorStyle: "block", SSHBlurCursorStyle: "block", SSHScrollbackLines: 10000, SSHKeywordHighlight: false,
 		SSHKeepaliveSec:             sshKeepaliveDefaultSec,
 		SSHRemoteMonitorIntervalSec: 3, SSHLogDir: defaultSSHLogDir(),
 	}
@@ -217,10 +218,12 @@ func (s AppSettings) normalized() AppSettings {
 	if s.SSHTermFontSize < 11 || s.SSHTermFontSize > 20 {
 		s.SSHTermFontSize = def.SSHTermFontSize
 	}
-	switch s.SSHCursorStyle {
-	case "block", "bar", "underline":
-	default:
-		s.SSHCursorStyle = def.SSHCursorStyle
+	for _, style := range []*string{&s.SSHCursorStyle, &s.SSHBlurCursorStyle} {
+		switch *style {
+		case "block", "outline", "bar", "underline":
+		default:
+			*style = "block"
+		}
 	}
 	switch s.SSHScrollbackLines {
 	case 5000, 10000, 20000, 50000:
@@ -261,6 +264,7 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.SSHTermFont != snapshot.SSHTermFont ||
 		draft.SSHTermFontSize != snapshot.SSHTermFontSize ||
 		draft.SSHCursorStyle != snapshot.SSHCursorStyle ||
+		draft.SSHBlurCursorStyle != snapshot.SSHBlurCursorStyle ||
 		draft.SSHScrollbackLines != snapshot.SSHScrollbackLines ||
 		draft.SSHKeywordHighlight != snapshot.SSHKeywordHighlight ||
 		draft.SSHKeepaliveSec != snapshot.SSHKeepaliveSec

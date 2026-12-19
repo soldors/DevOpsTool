@@ -471,6 +471,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		s.working.SSHTermFont = value
 	case "termsize":
 		s.working.SSHTermFontSize = atoiSmall(value, 13)
+	case "blurcursor":
+		s.working.SSHBlurCursorStyle = value
 	case "cursor":
 		s.working.SSHCursorStyle = value
 	case "scrollback":
@@ -754,6 +756,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.SSHRemoteMonitor, s.SSHRemoteMonitorIntervalSec = def.SSHRemoteMonitor, def.SSHRemoteMonitorIntervalSec
 		s.SSHLogAutoRecord, s.SSHLogRawANSI, s.SSHLogDir = def.SSHLogAutoRecord, def.SSHLogRawANSI, def.SSHLogDir
 		s.SSHTermTheme, s.SSHTermFont, s.SSHTermFontSize = def.SSHTermTheme, def.SSHTermFont, def.SSHTermFontSize
+		s.SSHBlurCursorStyle = def.SSHBlurCursorStyle
 		s.SSHCursorStyle, s.SSHScrollbackLines, s.SSHKeywordHighlight = def.SSHCursorStyle, def.SSHScrollbackLines, def.SSHKeywordHighlight
 		s.SSHKeepaliveSec = def.SSHKeepaliveSec
 	case 4:
