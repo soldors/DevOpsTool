@@ -1166,6 +1166,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_LBUTTONDBLCLK:
+		if d.app.module == moduleSSH && d.onSFTPDoubleClick(msgX(lParam), msgY(lParam)) {
+			// 双击后的抬起不再当作单击分发，避免穿透到切换后的列表行。
+			d.explorerDoubleClick = true
+			return 0
+		}
 		if d.app.module == moduleSSH && d.onSSHHostDoubleClick(msgX(lParam), msgY(lParam)) {
 			d.explorerDoubleClick = true
 			return 0

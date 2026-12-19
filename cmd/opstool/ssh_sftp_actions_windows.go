@@ -148,6 +148,100 @@ func (sess *sshSession) sftpEntryByName(name string) *sftpEntry {
 	return nil
 }
 
+// sftpSameDir 报告 path 是否仍指向当前列出的目录。列表路径会被服务器解析的
+// 真实路径回填（如 "." → "/root"），在途动作据此判定目录未被切换。
+func (sess *sshSession) sftpSameDir(path string) bool {
+	return sess != nil && path != "" && (sess.sftpPath == path || sess.sftpShownFrom == path)
+}
+
+// ---------- 列表导航：单击选中、双击或 Enter 进入 ----------
+
+// sftpSelectEntry 仅把列表行标记为选中，不改变目录。
+func (d *nativeWindow) sftpSelectEntry(sess *sshSession, name string) {
+	if sess == nil || sess.sftpSelected == name {
+		return
+	}
+	sess.sftpSelected = name
+	d.invalidate()
+}
+
+// sftpOpenEntry 进入当前目录下的子目录（双击目录行、Enter 或右键「打开」）。
+func (d *nativeWindow) sftpOpenEntry(sess *sshSession, name string) {
+	if sess == nil || name == "" || name == "." || name == ".." || sess.sftpLoading {
+		return
+	}
+	if sess.sftpPathEditing {
+		sess.sftpPathEditing = false
+		d.destroySFTPPathEdit()
+	}
+	sess.sftpPath = sftpJoinPath(sess.sftpPath, name)
+	sess.sftpShownFrom = ""
+	sess.sftpManual = true
+	d.cancelSFTPFollow(sess)
+	sess.sftpScroll = 0
+	sess.sftpGen++
+	sess.sftpSelected = ""
+	if d.sshLive != nil {
+		d.refreshSFTPDir(sess)
+	} else {
+		sess.sftpEntries = mockDirEntries(name)
+	}
+	d.invalidate()
+}
+
+// sftpGoParent 返回上级目录：路径栏「上级目录」按钮、双击与 Enter「..」共用。
+func (d *nativeWindow) sftpGoParent(sess *sshSession) {
+	if sess == nil || !sftpHasParent(sess.sftpPath) {
+		return
+	}
+	if sess.sftpPathEditing {
+		sess.sftpPathEditing = false
+		d.destroySFTPPathEdit()
+	}
+	sess.sftpPath = sftpParentPath(sess.sftpPath)
+	sess.sftpShownFrom = ""
+	sess.sftpManual = true
+	d.cancelSFTPFollow(sess)
+	sess.sftpScroll = 0
+	sess.sftpGen++
+	sess.sftpSelected = ""
+	d.refreshSFTPDir(sess)
+	d.invalidate()
+}
+
+// onSFTPDoubleClick 处理列表行双击：「..」返回上级，目录行（含指向目录的
+// 软链）进入，文件行仅保持选中。目录请求在途时忽略，避免连续点击穿透。
+func (d *nativeWindow) onSFTPDoubleClick(x, y int32) bool {
+	if d.app.module != moduleSSH {
+		return false
+	}
+	sess := d.app.ssh.activeSession()
+	if sess == nil || !sess.sftpOpen || sess.status != sshConnected {
+		return false
+	}
+	hit, ok := d.hits.at(x, y)
+	if !ok {
+		return false
+	}
+	switch hit.action.kind {
+	case "sftp-parent", "sftp-dir", "sftp-file":
+	default:
+		return false
+	}
+	if sess.sftpLoading {
+		return true
+	}
+	switch hit.action.kind {
+	case "sftp-parent":
+		d.sftpGoParent(sess)
+	case "sftp-dir":
+		d.sftpOpenEntry(sess, hit.action.a)
+	default:
+		d.sftpSelectEntry(sess, hit.action.a)
+	}
+	return true
+}
+
 // ---------- 菜单项集合 ----------
 
 func (d *nativeWindow) sftpFileMenuItems(name string) []explorerMenuEntry {
@@ -280,12 +374,7 @@ func (d *nativeWindow) handleSFTPMenuChoice(sess *sshSession, dirPath, target, n
 	if target == "dir" {
 		switch choice {
 		case "open":
-			sess.sftpPath = remote
-			sess.sftpGen++
-			sess.sftpManual = true
-			d.cancelSFTPFollow(sess)
-			d.refreshSFTPDir(sess)
-			d.invalidate()
+			d.sftpOpenEntry(sess, name)
 			return
 		case "mkdir":
 			d.sftpPromptMkdir(sess, remote)
@@ -628,7 +717,7 @@ func (d *nativeWindow) sftpPromptUpload(sess *sshSession, dirPath string) {
 		d.invalidate()
 		return
 	}
-	if len(files) > 0 && sess.sftpPath == dirPath && d.startSFTPUpload(sess, files[0], false) {
+	if len(files) > 0 && sess.sftpSameDir(dirPath) && d.startSFTPUpload(sess, files[0], false) {
 		sess.sftpTrans.remaining = files[1:]
 	}
 }
@@ -690,9 +779,23 @@ func (d *nativeWindow) applySFTPFollow(uiID, gen, sftpGen, seq int, target strin
 		return
 	}
 	cur.sftpPath = target
+	cur.sftpShownFrom = ""
 	cur.sftpGen++
 	d.refreshSFTPDir(cur)
 	d.invalidate()
+}
+
+// sftpFollowNow 在用户开启跟随时立即同步到终端目录，返回是否发生了跳转。
+// 终端尚未上报目录（Shell 不支持 OSC 7）时不跳转，由调用方如实提示。
+func (d *nativeWindow) sftpFollowNow(sess *sshSession) bool {
+	if !sftpFollowAllowed(d, sess) || sess.termCWD == sess.sftpPath {
+		return false
+	}
+	sess.sftpPath = sess.termCWD
+	sess.sftpShownFrom = ""
+	sess.sftpGen++
+	d.refreshSFTPDir(sess)
+	return true
 }
 
 // onTerminalCWDChanged 由终端输出路径调用：仅当 OSC 7 目录实际变化时重新跟随。

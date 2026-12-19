@@ -20,13 +20,24 @@ import (
 	"opstool/internal/core/sshcfg"
 )
 
-// FileEntry 是目录列表项。
+// FileEntry 是目录列表项。IsSymlink 表示条目本身是符号链接（ReadDir 按 Lstat
+// 上报）；指向目录的软链经探测后同时置 IsDir。
 type FileEntry struct {
-	Name    string      `json:"name"`
-	Size    int64       `json:"size"`
-	IsDir   bool        `json:"isDir"`
-	Mode    os.FileMode `json:"mode"`
-	ModTime time.Time   `json:"modTime"`
+	Name      string      `json:"name"`
+	Size      int64       `json:"size"`
+	IsDir     bool        `json:"isDir"`
+	IsSymlink bool        `json:"isSymlink,omitempty"`
+	Mode      os.FileMode `json:"mode"`
+	ModTime   time.Time   `json:"modTime"`
+}
+
+// fileEntryFromInfo 把 SFTP 上报的文件属性映射为目录条目。
+func fileEntryFromInfo(info os.FileInfo) FileEntry {
+	return FileEntry{
+		Name: info.Name(), Size: info.Size(), IsDir: info.IsDir(),
+		IsSymlink: info.Mode()&os.ModeSymlink != 0,
+		Mode:      info.Mode(), ModTime: info.ModTime(),
+	}
 }
 
 // SFTPClient 是一条 SFTP 会话（基于独立 SSH 连接）。
@@ -58,13 +69,7 @@ func (sc *SFTPClient) ListDir(path string) ([]FileEntry, error) {
 	}
 	out := make([]FileEntry, 0, len(infos))
 	for _, info := range infos {
-		out = append(out, FileEntry{
-			Name:    info.Name(),
-			Size:    info.Size(),
-			IsDir:   info.IsDir(),
-			Mode:    info.Mode(),
-			ModTime: info.ModTime(),
-		})
+		out = append(out, fileEntryFromInfo(info))
 	}
 	return out, nil
 }

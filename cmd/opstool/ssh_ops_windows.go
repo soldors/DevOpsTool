@@ -149,6 +149,7 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 	sess.sftpGen++
 	d.cancelSFTPFollow(sess)
 	d.closeSFTPEditorsForSession(sess.id)
+	sess.sftpLoading = false
 	sess.terminalTail = nil
 	sess.termParser = sshTermParser{}
 	sess.sshID = ""

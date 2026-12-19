@@ -928,6 +928,10 @@ type sshSession struct {
 	sftpPrevEntries []sftpEntry
 	sftpHasPrev     bool // 等待路径跳转结果（失败时恢复上一目录）
 
+	sftpLoading   bool   // 目录请求在途：列表显示加载态并忽略行双击
+	sftpSelected  string // 列表当前选中条目名（".." 为上级目录行；切目录/刷新后清空）
+	sftpShownFrom string // 当前列表对应的请求路径（真实路径回填前的写法，供在途动作比对目录）
+
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
 	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
@@ -1095,11 +1099,13 @@ type sshHostForm struct {
 // backward-compat accessors used by legacy paint paths.
 
 type sftpEntry struct {
-	name    string
-	isDir   bool
-	size    int64
-	mode    uint32 // 权限位（0644 等）
-	modTime time.Time
+	name      string
+	isDir     bool
+	isSymlink bool // 条目本身是符号链接（指向目录的软链同时 isDir=true）
+	isParent  bool // 虚拟上级目录行「..」：固定首行，不参与排序与隐藏过滤
+	size      int64
+	mode      uint32 // 权限位（0644 等）
+	modTime   time.Time
 }
 
 type sftpTransfer struct {

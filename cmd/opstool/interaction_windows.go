@@ -1180,6 +1180,19 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 						return true
 					}
 				}
+			case "sftp-dir", "sftp-parent":
+				// 选中态按 Enter 进入目录 / 返回上级；目录请求在途时忽略。
+				if ssh := &d.app.ssh; d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
+					(d.live == nil || d.sshLive != nil) {
+					if sess := ssh.activeSession(); sess != nil && sess.sftpOpen && sess.status == sshConnected && !sess.sftpLoading {
+						if r.action.kind == "sftp-parent" {
+							d.sftpGoParent(sess)
+						} else {
+							d.sftpOpenEntry(sess, r.action.a)
+						}
+						return true
+					}
+				}
 			case "ssh-broadcast-toggle", "ssh-broadcast-send", "ssh-broadcast-send-enter", "ssh-broadcast-livekeys",
 				"ssh-broadcast-targets", "ssh-broadcast-targets-panes", "ssh-broadcast-targets-all", "ssh-broadcast-targets-clear",
 				"ssh-broadcast-compose", "ssh-unsplit", "ssh-zmodem-cancel":
@@ -2571,9 +2584,13 @@ func (d *nativeWindow) dispatch(a action) {
 			if sess.sftpOpen {
 				sess.sftpScroll = 0
 				d.refreshSFTPDir(sess)
-			} else if sess.sftpCancel != nil {
-				sess.sftpCancel()
-				sess.sftpCancel = nil
+			} else {
+				sess.sftpLoading = false
+				sess.sftpSelected = ""
+				if sess.sftpCancel != nil {
+					sess.sftpCancel()
+					sess.sftpCancel = nil
+				}
 			}
 			if !sess.sftpOpen {
 				d.cancelSFTPFollow(sess)
@@ -2585,8 +2602,15 @@ func (d *nativeWindow) dispatch(a action) {
 			sess.sftpFollow = !sess.sftpFollow
 			if sess.sftpFollow {
 				sess.sftpManual = false
-				d.scheduleSFTPFollow(sess)
-				d.setToast("已开启跟随终端目录")
+				switch {
+				case sess.termCWD == "":
+					// Shell 尚未上报目录：开关保持开启等待后续 OSC 7，但如实提示未同步。
+					d.setToast("已开启跟随，但当前 Shell 尚未上报目录（需支持 OSC 7）")
+				case d.sftpFollowNow(sess):
+					d.setToast("已开启跟随终端目录（同步至 " + sess.termCWD + "）")
+				default:
+					d.setToast("已开启跟随终端目录")
+				}
 			} else {
 				d.cancelSFTPFollow(sess)
 				d.setToast("已关闭跟随终端目录")
@@ -2594,13 +2618,18 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "sftp-file":
-		d.invalidate()
+		// 单击仅选中；下载走行内图标或右键菜单，双击不静默打开。
+		d.sftpSelectEntry(d.app.ssh.activeSession(), a.a)
 	case "sftp-upload":
 		d.sftpPickAndUpload()
 	case "sftp-hidden":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpShowHidden = !sess.sftpShowHidden
 			sess.sftpScroll = 0
+			// 选中项被隐藏过滤掉时取消选中，避免悬空选中态。
+			if sess.sftpSelected != sftpParentName && sess.sftpEntryByName(sess.sftpSelected) == nil {
+				sess.sftpSelected = ""
+			}
 		}
 		d.invalidate()
 	case "sftp-path":
@@ -2652,20 +2681,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.reconfirmTaskFromCenter()
 	case "sftp-up":
 		if sess := d.app.ssh.activeSession(); sess != nil {
-			if sess.sftpPathEditing {
-				sess.sftpPathEditing = false
-				d.destroySFTPPathEdit()
-			}
-			if i := lastSlash(sess.sftpPath); i > 0 {
-				sess.sftpPath = sess.sftpPath[:i]
-			} else {
-				sess.sftpPath = "/"
-			}
-			sess.sftpManual = true
-			d.cancelSFTPFollow(sess)
-			sess.sftpScroll = 0
-			sess.sftpGen++
-			d.refreshSFTPDir(sess)
+			d.sftpGoParent(sess)
 		}
 		d.invalidate()
 	case "sftp-refresh":
@@ -2678,24 +2694,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.setToast("已刷新目录")
 		d.invalidate()
-	case "sftp-dir":
-		if sess := d.app.ssh.activeSession(); sess != nil {
-			p := sess.sftpPath
-			if p != "/" {
-				p += "/"
-			}
-			sess.sftpPath = p + a.a
-			sess.sftpManual = true
-			d.cancelSFTPFollow(sess)
-			sess.sftpScroll = 0
-			sess.sftpGen++
-			if d.sshLive != nil {
-				d.refreshSFTPDir(sess)
-			} else {
-				sess.sftpEntries = mockDirEntries(a.a)
-			}
-		}
-		d.invalidate()
+	case "sftp-dir", "sftp-parent":
+		// 单击仅选中列表行（含「..」）；进入/返回走双击或 Enter（见
+		// onSFTPDoubleClick / onKeyDown）。
+		d.sftpSelectEntry(d.app.ssh.activeSession(), a.a)
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":

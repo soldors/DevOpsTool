@@ -50,6 +50,16 @@ const (
 	shapeSuccessBadge
 	shapeSuccessCheck
 	shapeModuleBase
+	// 模块图标占用 shapeModuleBase + 模块序号（1–5）区间，其余图标排在其后。
+	// 以下为 SFTP 抽屉图标：24 网格映射到 16 逻辑像素，1.5 圆头描边。
+	shapeArrowUp  iconShape = shapeModuleBase + 6  // 上级目录
+	shapeDownload iconShape = shapeModuleBase + 7  // 行内下载
+	shapeUpload   iconShape = shapeModuleBase + 8  // 上传文件
+	shapeLink     iconShape = shapeModuleBase + 9  // 跟随终端目录
+	shapeEye      iconShape = shapeModuleBase + 10 // 显示隐藏文件
+	shapeEyeOff   iconShape = shapeModuleBase + 11 // 隐藏隐藏文件
+	shapeFolderUp iconShape = shapeModuleBase + 12 // 列表「..」上级目录项
+	shapeSymlink  iconShape = shapeModuleBase + 13 // 指向目录的软链标记
 )
 
 type iconBitmapKey struct {

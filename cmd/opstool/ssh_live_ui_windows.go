@@ -3,6 +3,7 @@ package main
 // D63–D74 · -live SSH/SFTP 的 UI 侧事件处理与动作接线。
 
 import (
+	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -71,6 +72,8 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 		delete(b.uiToSSH, uiID)
 	}
 	b.mu.Unlock()
+	// 会话已结束：释放为目录浏览缓存的 SFTP 通道（底层 SSH 客户端即将失效）。
+	b.browse.ReleaseClient(strconv.Itoa(uiID))
 	sess := d.sshSessionByID(uiID)
 	if sess == nil || sess.gen != generation {
 		return
@@ -121,6 +124,7 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 	if sess == nil || !sess.sftpOpen || sess.status != sshConnected || sess.sftpGen != owner.generation {
 		return
 	}
+	sess.sftpLoading = false
 	if sess.sftpCancel != nil {
 		sess.sftpCancel()
 		sess.sftpCancel = nil
@@ -133,6 +137,7 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 			return
 		}
 		sess.sftpEntries = nil
+		sess.sftpSelected = ""
 		if err != nil {
 			d.setToast("目录读取失败：" + sshErrText(err))
 		}
@@ -144,12 +149,19 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 	sess.sftpEntries = sess.sftpEntries[:0]
 	for _, e := range listing.Entries {
 		sess.sftpEntries = append(sess.sftpEntries, sftpEntry{
-			name: e.Name, isDir: e.IsDir, size: e.Size,
+			name: e.Name, isDir: e.IsDir, isSymlink: e.IsSymlink, size: e.Size,
 			mode: uint32(e.Mode) & 0o7777, modTime: e.ModTime,
 		})
 	}
-	// 目录切换/刷新后滚动回到顶部。
+	// 路径以服务器解析的真实绝对路径为准（初次打开的 "." 变为 /root 等）；
+	// 请求时的写法保留给在途动作比对目录。
+	if listing.Path != "" && listing.Path != sess.sftpPath {
+		sess.sftpShownFrom = sess.sftpPath
+		sess.sftpPath = listing.Path
+	}
+	// 目录切换/刷新后滚动回到顶部并清除选中。
 	sess.sftpScroll = 0
+	sess.sftpSelected = ""
 	if listing.Truncated {
 		d.setToast("目录条目过多，已截断显示")
 	}
@@ -220,7 +232,8 @@ func (d *nativeWindow) refreshSFTPDir(sess *sshSession) {
 		if host == nil || sess.status != sshConnected {
 			return
 		}
-		sess.sftpEntries = nil
+		// 请求在途期间保留旧条目（失败时恢复上一目录），列表显示加载态而非「（空目录）」。
+		sess.sftpLoading = true
 		d.sshLive.listDir(sess, host, sess.sftpPath)
 		return
 	}
