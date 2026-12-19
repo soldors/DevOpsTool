@@ -1169,7 +1169,7 @@ type auditState struct {
 	detailRect, sideRect                                         wapi.RECT
 	detailTab                                                    int
 	chainRows                                                    []historyEntry
-	anchors                                                      [3]wapi.RECT
+	anchors                                                      [4]wapi.RECT // 0/1：时间与耗时下拉；2：窄窗顶栏导出；3：侧栏底部导出
 	search                                                       string
 	moduleFilter                                                 string
 	selected                                                     int

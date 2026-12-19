@@ -132,7 +132,7 @@ func (f auditCriteria) matches(h historyEntry) bool {
 }
 
 func (f auditCriteria) exportFilter() audit.Filter {
-	filter := audit.Filter{MinDuration: f.minDuration, NewestFirst: true, Additional: func(r audit.Record) bool { return f.matches(auditProjection(r)) }}
+	filter := audit.Filter{TimeFrom: f.from, MinDuration: f.minDuration, NewestFirst: true, Additional: func(r audit.Record) bool { return f.matches(auditProjection(r)) }}
 	if f.module != "" && f.module != "全部" {
 		filter.Modules = []audit.Module{audit.Module(strings.ToLower(f.module))}
 	}

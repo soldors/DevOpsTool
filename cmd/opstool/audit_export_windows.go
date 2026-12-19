@@ -28,7 +28,13 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 		return
 	}
 	store := d.live.history
-	before := len(d.app.history)
+	// 刷新前的记录身份：合并时据此识别读盘期间真正新到达的事件。
+	prevIDs := make(map[string]struct{}, len(d.app.history))
+	for _, h := range d.app.history {
+		if h.id != "" {
+			prevIDs[h.id] = struct{}{}
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.refreshCancel = cancel
 	a.refreshing = true
@@ -37,10 +43,8 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 		recs, _, err := store.QuerySnapshot(ctx, store.TakeSnapshot(), audit.Filter{}, audit.QueryPage{Limit: math.MaxInt})
 		slices.Reverse(recs)
 		rows := make([]historyEntry, len(recs))
-		seen := make(map[string]bool, len(rows))
 		for i, r := range recs {
 			rows[i] = auditHistoryEntry(r)
-			seen[r.ID] = true
 		}
 		d.postToUI(func() {
 			a.refreshing = false
@@ -51,14 +55,7 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 			if err != nil {
 				d.setToast("刷新审计失败：" + err.Error())
 			} else {
-				// Keep events prepended while the frozen snapshot was being read.
-				var head []historyEntry
-				for _, h := range d.app.history[:max(0, len(d.app.history)-before)] {
-					if h.id != "" && !seen[h.id] {
-						head = append(head, h)
-					}
-				}
-				d.app.history = append(head, rows...)
+				d.app.history = mergeRefreshedAuditHistory(d.app.history, rows, prevIDs)
 				if notify {
 					d.setToast(fmt.Sprintf("已刷新 %d 条审计记录", len(d.app.history)))
 				}
@@ -66,6 +63,30 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 			d.invalidate()
 		})
 	}()
+}
+
+// mergeRefreshedAuditHistory 合并刷新结果：读盘期间新到达的事件（有 ID、不在
+// 刷新结果里、也不在刷新前的列表里）保留在头部，其余以磁盘刷新结果为准——
+// 已被轮转淘汰的旧记录不会从内存列表复活。
+func mergeRefreshedAuditHistory(current, refreshed []historyEntry, prevIDs map[string]struct{}) []historyEntry {
+	refreshedIDs := make(map[string]struct{}, len(refreshed))
+	for _, h := range refreshed {
+		if h.id != "" {
+			refreshedIDs[h.id] = struct{}{}
+		}
+	}
+	var head []historyEntry
+	for _, h := range current {
+		if h.id == "" {
+			continue
+		}
+		_, arrived := refreshedIDs[h.id]
+		_, known := prevIDs[h.id]
+		if !arrived && !known {
+			head = append(head, h)
+		}
+	}
+	return append(head, refreshed...)
 }
 
 func auditEvidenceRecord(h historyEntry) audit.Record {

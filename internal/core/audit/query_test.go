@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -110,6 +111,47 @@ func TestQueryNewestFirstAndPaging(t *testing.T) {
 	page3, _, _ := store.Query(f, QueryPage{Offset: 4, Limit: 2})
 	if len(page3) != 0 {
 		t.Fatalf("越界页应为空: %d", len(page3))
+	}
+}
+
+// 时间窗按记录归属时间判定：缺少开始时间时回退完成时间（与桌面 UI 同口径）。
+func TestQueryTimeWindowFallsBackToFinishedAt(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	base := time.Date(2026, 1, 10, 9, 0, 0, 0, time.UTC)
+	for _, rec := range []Record{
+		{ID: "w1", Module: ModuleSQL, Action: "run-query", RefID: "run-w1", State: "succeeded", FinishedAt: base.Add(time.Minute)},
+		{ID: "w2", Module: ModuleSQL, Action: "run-query", RefID: "run-w2", State: "succeeded", FinishedAt: base.Add(-time.Minute)},
+		{ID: "w3", Module: ModuleSQL, Action: "run-query", RefID: "run-w3", State: "succeeded", FinishedAt: base.Add(3 * time.Minute)},
+		{ID: "w4", Module: ModuleSQL, Action: "run-query", RefID: "run-w4", State: "succeeded", StartedAt: base.Add(time.Minute), FinishedAt: base.Add(90 * time.Second)},
+	} {
+		if err := store.Append(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		f    Filter
+		want []string
+	}{
+		{"下限", Filter{TimeFrom: base}, []string{"w1", "w3", "w4"}},
+		{"上限", Filter{TimeTo: base.Add(2 * time.Minute)}, []string{"w1", "w2", "w4"}},
+		{"时间窗", Filter{TimeFrom: base, TimeTo: base.Add(2 * time.Minute)}, []string{"w1", "w4"}},
+	} {
+		page, total, err := store.Query(c.f, QueryPage{Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, r := range page {
+			got = append(got, r.ID)
+		}
+		if total != len(c.want) || !slices.Equal(got, c.want) {
+			t.Fatalf("%s: got %v want %v", c.name, got, c.want)
+		}
 	}
 }
 

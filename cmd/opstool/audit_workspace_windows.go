@@ -131,6 +131,23 @@ func auditTotals(rows []historyEntry) map[string]int {
 	return m
 }
 
+// auditSideSelected 判断审计侧栏某一行是否点亮。各行只按自己的筛选字段判定；
+// 「全部记录」仅在未叠加模块、状态和链路筛选时独占高亮。
+func auditSideSelected(a *auditState, kind, value string) bool {
+	switch kind {
+	case "view":
+		if value == "all" {
+			return a.view == "" && (a.moduleFilter == "" || a.moduleFilter == "全部") && a.statusFilter == "" && a.corrFilter == ""
+		}
+		return a.view == value
+	case "module":
+		return a.moduleFilter == value
+	case "status":
+		return a.statusFilter == value
+	}
+	return false
+}
+
 func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 	a, p, px := &d.app.audit, d.painter, d.px
 	c := p.col()
@@ -149,7 +166,9 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 	d.paintTracerSearch(dc, box(x, r.Top+px(50), w-px(24), px(30)), auditTargetEdit)
 	bottom := r.Bottom - px(46)
 	p.hLine(dc, r.Left, bottom, w, c.SoftBorder)
-	d.auditButton(dc, box(x, bottom+px(8), w-px(24), px(30)), "导出脱敏证据…", "audit-export", "csv")
+	a.anchors[3] = box(x, bottom+px(8), w-px(24), px(30))
+	d.toolbarAction(dc, a.anchors[3], "导出脱敏证据…", true, d.hoverIn(a.anchors[3]))
+	d.hits.addFocus(a.anchors[3], act("audit-export", "", 3), "导出脱敏证据…")
 	totals := auditTotals(d.app.history)
 	top := r.Top + px(86)
 	rh, pad, gap := px(buttonHeight), px(SidebarRowPad), px(space4)
@@ -175,8 +194,7 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 			continue
 		}
 		v := item.v
-		on := a.view == v || v == "all" && a.view == "" || a.moduleFilter == v || a.statusFilter == v
-		if on {
+		if auditSideSelected(a, item.k, v) {
 			aaFillRoundRect(dc, p, b, px(5), c.Selected)
 			aaFillRoundRect(dc, p, box(b.Left, b.Top+px(6), px(3), rh-px(12)), px(1), c.Accent)
 		} else if d.hoverIn(b) {
@@ -215,7 +233,8 @@ func (d *nativeWindow) paintAuditBar(dc uintptr, r wapi.RECT, rows []historyEntr
 		d.auditButton(dc, take(82), "导出 CSV", "audit-export", "csv")
 	} else {
 		a.anchors[2] = take(48)
-		d.auditButton(dc, a.anchors[2], "导出", "audit-export", "")
+		d.toolbarAction(dc, a.anchors[2], "导出", true, d.hoverIn(a.anchors[2]))
+		d.hits.addFocus(a.anchors[2], act("audit-export", "", 2), "导出")
 	}
 	for i := 1; i >= 0; i-- {
 		kind := []string{"audit-period", "audit-duration"}[i]
