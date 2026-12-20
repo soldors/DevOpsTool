@@ -200,8 +200,9 @@ const (
 	ModeDMV     Mode = "dmv"     // 降级：sys.dm_exec_requests 活跃会话
 
 	// Oracle
-	ModeSQLV     Mode = "vsql"     // V$SQL 增量统计
-	ModeSessionV Mode = "vsession" // V$SESSION 活跃实时
+	ModeTraceFile Mode = "oracle-trc"
+	ModeSQLV      Mode = "vsql"     // V$SQL 增量统计
+	ModeSessionV  Mode = "vsession" // V$SESSION 活跃实时
 )
 
 // ModeLabel 返回模式的展示名。
@@ -213,6 +214,9 @@ func ModeLabel(e Engine, m Mode) string {
 		}
 		return "XEvents"
 	case EngineOracle:
+		if m == ModeTraceFile {
+			return "SQL Trace 文件"
+		}
 		if m == ModeSessionV {
 			return "活跃会话"
 		}

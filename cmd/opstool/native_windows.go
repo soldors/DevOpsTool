@@ -1426,6 +1426,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.tracerStopAllOnExit()
 		d.home.ready = false
 		d.home.mon.Stop()
 		d.stopSSHCursorBlink()

@@ -103,4 +103,9 @@ func formatFloat(v float64, prec int) string {
 }
 
 // EventTime 统一事件时间格式（UI 与 CSV 共用）。
-func EventTime(t time.Time) string { return t.Format("15:04:05.000") }
+func EventTime(t time.Time) string {
+	if t.IsZero() {
+		return "—"
+	}
+	return t.Format("15:04:05.000")
+}

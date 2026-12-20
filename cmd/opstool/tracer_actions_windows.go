@@ -25,6 +25,17 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	}
 	s := &d.app.tracer
 	switch a.kind {
+	case "tracer-oracle-menu":
+		d.oracleDiagnosticMenu()
+		return true
+	case "tracer-oracle-stop":
+		if c := s.capture; c != nil {
+			c.cancel()
+		}
+		return true
+	case "tracer-import-trc":
+		d.importOracleTrace()
+		return true
 	case "tracer-api-clear":
 		if sess := s.activeSession(); sess != nil {
 			sess.apiWindow = apiTimeWindow{}
@@ -168,6 +179,8 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		if sess := s.activeSession(); sess != nil {
 			d.memoryDropped(sess.ring.SQLBytes(), false)
 			sess.ring.Clear()
+			sess.replay = nil
+			sess.diag = oracleDiagnosticView{}
 			sess.binds = oracleBindView{}
 			s.selected = 0
 			d.invalidate()
@@ -182,6 +195,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-mode-set":
 		if sess := s.activeSession(); sess != nil {
+			if sess.status == tracerReplay {
+				return true
+			}
 			if sess.status == tracerRecording || sess.status == tracerStarting {
 				d.setToast("录制中不可切换采集模式，请先停止")
 				return true
@@ -294,6 +310,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.tracerSortBy(a.a)
 		return true
 	case "tracer-row":
+		if sess := s.activeSession(); sess != nil {
+			sess.diag = oracleDiagnosticView{}
+		}
 		s.view.sql.Pos = 0
 		s.view.selectedID = ""
 		s.selected = a.n
@@ -312,6 +331,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.readOracleBindings()
 		return true
 	case "tracer-detail-tab":
+		if sess := s.activeSession(); sess != nil {
+			sess.diag = oracleDiagnosticView{}
+		}
 		s.view.sql.Pos = 0
 		s.detailTab = a.n
 		d.invalidate()
@@ -352,6 +374,9 @@ func (d *nativeWindow) tracerSaveSnapshot() {
 		return
 	}
 	events := sess.ring.Snapshot()
+	if sess.status == tracerReplay {
+		events = sess.replay
+	}
 	if len(events) == 0 {
 		d.setToast("当前没有可保存的事件")
 		return
@@ -435,6 +460,17 @@ func (d *nativeWindow) tracerFormatSQL() {
 	if d.app.tracer.selected >= 0 && d.app.tracer.selected < len(events) {
 		sess := d.app.tracer.activeSession()
 		if sess != nil {
+			if sess.status == tracerReplay {
+				for i := range sess.replay {
+					if sess.replay[i].ID == ev.ID {
+						sess.replay[i].SQL = formatted
+						break
+					}
+				}
+				d.setToast("已格式化")
+				d.invalidate()
+				return
+			}
 			snap := sess.ring.Snapshot()
 			for i := range snap {
 				if snap[i].ID == ev.ID {
@@ -495,6 +531,10 @@ func (d *nativeWindow) tracerOpenInSQLEditor() {
 
 // tracerOpenExplain 切至 SQL 模块并对该语句查看执行计划。
 func (d *nativeWindow) tracerOpenExplain() {
+	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+		d.oracleReadDiagnostic(sess, false)
+		return
+	}
 	d.tracerOpenInSQLEditor()
 	d.setToast("已在 SQL 编辑器打开；按 Ctrl+E 或点击「执行计划」查看计划")
 }
@@ -647,7 +687,7 @@ func (d *nativeWindow) tracerMenuAnchor() (int32, int32) {
 // openTracerModeMenu 打开采集模式下拉。
 func (d *nativeWindow) openTracerModeMenu() {
 	sess := d.app.tracer.activeSession()
-	if sess == nil {
+	if sess == nil || sess.status == tracerReplay {
 		return
 	}
 	if sess.status == tracerRecording || sess.status == tracerStarting {

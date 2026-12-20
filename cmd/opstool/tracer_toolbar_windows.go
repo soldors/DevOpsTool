@@ -63,7 +63,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 
 	x = d.paintTracerStatusPill(dc, x, y, h, sess)
 	x = d.tracerToolBtn(dc, x, y, h, "开始", act("tracer-start", "", 0),
-		sess != nil && sess.status != tracerRecording && sess.status != tracerStarting)
+		sess != nil && sess.status != tracerRecording && sess.status != tracerStarting && sess.status != tracerReplay)
 	if sess != nil && sess.status == tracerPaused {
 		x = d.tracerToolBtn(dc, x, y, h, "继续", act("tracer-resume", "", 0), true)
 	} else {
@@ -80,7 +80,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 		if x+modeW <= rightLimit {
 			modeR := box(x, y, modeW, h)
 			drawSelect(dc, p, d.painter.col(), modeR, modeLabel,
-				sess.status == tracerRecording || sess.status == tracerStarting, d.hoverIn(modeR))
+				sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay, d.hoverIn(modeR))
 			d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
 			x = modeR.Right + px(8)
 		}
@@ -92,8 +92,8 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 		}{
 			{"清屏", "tracer-clear", true},
 			{"滚底", "tracer-follow", true},
-			{"保存快照", "tracer-snapshot", sess.ring.Len() > 0},
-			{"导出 CSV", "tracer-export", sess.ring.Len() > 0},
+			{"保存快照", "tracer-snapshot", sess.eventCount() > 0},
+			{"导出 CSV", "tracer-export", sess.eventCount() > 0},
 		}
 		for _, it := range secondary {
 			w := d.tracerToolBtnWidth(dc, it.label)
@@ -493,9 +493,9 @@ func (d *nativeWindow) openTracerToolbarMoreMenu() {
 	modeLabel, modeDisabled := "不可用", true
 	if sess != nil {
 		modeLabel = tracer.ModeLabel(sess.engine, sess.mode)
-		modeDisabled = sess.status == tracerRecording || sess.status == tracerStarting
+		modeDisabled = sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay
 	}
-	hasData := sess != nil && sess.ring.Len() > 0
+	hasData := sess != nil && sess.eventCount() > 0
 	items := []explorerMenuEntry{
 		sshMenuSection("采集"),
 		{label: "采集模式 · " + modeLabel, kind: "tracer-mode", disabled: modeDisabled},

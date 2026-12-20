@@ -8,6 +8,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"log"
 	"slices"
 	"strconv"
 
@@ -94,10 +95,19 @@ type tracerSession struct {
 	lastLen     int64
 	replay      []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
 
-	paused atomic.Bool
-	cancel context.CancelFunc
-	runCtx context.Context
-	binds  oracleBindView
+	paused    atomic.Bool
+	cancel    context.CancelFunc
+	runCtx    context.Context
+	binds     oracleBindView
+	diag      oracleDiagnosticView
+	tracePath string
+}
+
+func (s *tracerSession) eventCount() int {
+	if s.status == tracerReplay {
+		return len(s.replay)
+	}
+	return s.ring.Len()
 }
 
 // ratePerSec 返回最近一批事件的速率估计。
@@ -152,6 +162,8 @@ type tracerState struct {
 	snapshotDir     string
 	thresholdAnchor wapi.RECT // 下拉锚点（paint 时更新）
 	noticeToast     string
+	capture         *oracleCapture
+	importing       bool
 }
 
 func newTracerState() tracerState {
@@ -371,7 +383,7 @@ func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, s
 
 // tracerStart 启动（或恢复）采集并开启后台轮询。
 func (d *nativeWindow) tracerStart(sess *tracerSession) {
-	if sess == nil || sess.status == tracerStarting || sess.status == tracerRecording {
+	if sess == nil || sess.status == tracerReplay || sess.status == tracerStarting || sess.status == tracerRecording {
 		return
 	}
 	if sess.impl != nil {
@@ -506,6 +518,9 @@ func (d *nativeWindow) tracerPause(sess *tracerSession) {
 	if sess == nil || sess.status != tracerRecording {
 		return
 	}
+	if c := d.app.tracer.capture; c != nil && c.owner == sess {
+		c.cancel()
+	}
 	sess.paused.Store(true)
 	sess.status = tracerPaused
 	d.invalidate()
@@ -534,6 +549,10 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	if sess == nil {
 		return
 	}
+	if c := d.app.tracer.capture; c != nil && c.owner == sess {
+		c.cancel()
+	}
+	sess.diag = oracleDiagnosticView{}
 	impl := sess.impl
 	cancel := sess.cancel
 	sess.impl = nil
@@ -607,6 +626,14 @@ func (d *nativeWindow) tracerCloseAll() {
 func (d *nativeWindow) tracerStopAllOnExit() {
 	if d.app == nil {
 		return
+	}
+	if c := d.app.tracer.capture; c != nil {
+		c.cancel()
+		select {
+		case <-c.done:
+		case <-time.After(20 * time.Second):
+			log.Printf("SQL Trace 退出清理超时，请核对 %s", c.target)
+		}
 	}
 	for _, sess := range d.app.tracer.sessions {
 		d.tracerStop(sess)
@@ -715,6 +742,9 @@ func (d *nativeWindow) tracerStats() (total int, slow int, errors int, rate floa
 		return 0, 0, 0, 0
 	}
 	events := sess.ring.Snapshot()
+	if sess.status == tracerReplay {
+		events = sess.replay
+	}
 	s := &d.app.tracer
 	f := s.filter
 	if f.SlowMS <= 0 {

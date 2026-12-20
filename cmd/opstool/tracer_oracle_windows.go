@@ -75,6 +75,9 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 		x = btn.Right + px(8)
 	} else {
 		msg = "绑定采样需在录制或暂停时选中带 SQL_ID 的事件"
+		if ev.OracleSample == "SQL Trace" {
+			msg = "SQL Trace 文件回放 · 未导入绑定值"
+		}
 	}
 	p.textLeft(dc, box(x, r.Top+px(2), max(0, r.Right-x-px(14)), px(24)), p.status, pal.Text3, msg)
 	r.Top += px(26)
@@ -91,6 +94,14 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 		for _, param := range s.binds.params {
 			add(param.Name + "   " + param.Type + "   " + param.Value + "   " + param.CapturedAt)
 		}
+	}
+	if ev.OracleSample == "SQL Trace" {
+		lines = nil
+		add("SQL Trace · EXEC 与后续 FETCH 合计，不含 PARSE。时间按文件时间标记估算。")
+		add("SID " + ev.SessionID + "   SERIAL# " + ev.Raw["SERIAL#"] + "   游标 " + ev.Raw["cursor"] + "   SQL_ID " + ev.SQLID)
+		add("CPU " + formatFloat1(ev.CPUMS) + " ms   缓冲读 " + itoa64(ev.BufferGets) + "   磁盘读 " + itoa64(ev.DiskReads) + "   行数 " + itoa64(ev.RowCount))
+		d.paintOracleLines(dc, r, lines)
+		return
 	}
 	add("实例 " + itoa64(ev.InstanceID) + "   SID " + firstNonEmpty(ev.SessionID, "—") + "   SQL_ID " + ev.SQLID + "   子游标 " + itoa64(ev.ChildNumber))
 	add("用户 " + firstNonEmpty(ev.Login, "—") + "   客户端 " + firstNonEmpty(ev.ClientHost, "—") + "   程序 " + firstNonEmpty(ev.AppName, "—"))

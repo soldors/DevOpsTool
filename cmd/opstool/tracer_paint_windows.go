@@ -98,6 +98,12 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 		y += px(tracerPillH) + px(8)
 	}
 
+	if s.sidebarTab == 2 {
+		btn := box(search.Left, y, search.Right-search.Left, px(tracerPillH))
+		p.textCenter(dc, btn, p.status, pal.Accent, "导入 Oracle 跟踪文件 (.trc)")
+		d.hits.addFocus(btn, act("tracer-import-trc", "", 0), "导入 Oracle 跟踪文件")
+		y = btn.Bottom + px(8)
+	}
 	list := box(body.Left, y, body.Right-body.Left, body.Bottom-y-px(4))
 	switch s.sidebarTab {
 	case 0:
@@ -308,6 +314,10 @@ func (d *nativeWindow) paintTracerWorkspace(dc uintptr, main wapi.RECT) {
 	h := d.tracerToolbarHeight(body.Right - body.Left)
 	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right-body.Left, h))
 	body.Top += h
+	if sess.engine == tracer.EngineOracle && body.Bottom-body.Top > px(100) {
+		d.paintOracleDiagnosticBar(dc, box(body.Left, body.Top, body.Right-body.Left, px(30)), sess)
+		body.Top += px(30)
+	}
 	if sess.apiWindow.valid() {
 		bar := box(body.Left, body.Top, body.Right-body.Left, px(26))
 		p.fillRect(dc, bar, pal.Surface2)
@@ -329,7 +339,7 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 	x := tabs.Left + px(PaneContentPad)
 	for i, sess := range s.sessions {
 		label := sess.connName
-		count := sess.ring.Len()
+		count := sess.eventCount()
 		if count > 0 {
 			label += " (" + tracerCountShort(count) + ")"
 		}
@@ -418,7 +428,7 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 	if v.sessionID != sess.id {
 		v.sessionID = sess.id
 		v.selectedID = ""
-		s.scroll, s.follow = 0, true
+		s.scroll, s.follow = 0, sess.status != tracerReplay
 		v.sql.Pos, v.hbar.Pos = 0, 0
 	}
 	events := d.tracerEventsInto(sess.frameEvents[:0])
@@ -730,6 +740,10 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []trac
 	d.paintTracerDetailHeader(dc, head)
 	body := box(r.Left, head.Bottom, r.Right-r.Left, r.Bottom-head.Bottom)
 
+	if sess := s.activeSession(); sess != nil && sess.engine == tracer.EngineOracle && sess.diag.open {
+		d.paintOracleDiagnostic(dc, body, sess)
+		return
+	}
 	switch s.detailTab {
 	case 0:
 		d.paintTracerSQLDetail(dc, body, events)
@@ -756,7 +770,10 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	// 执行摘要行。
 	summary := tracer.EventTime(ev.At) + " · " + string(ev.Kind) + " · " + formatFloat1(ev.DurationMS) + "ms"
 	if ev.Engine == tracer.EngineOracle {
-		summary += " · " + ev.OracleSample + " · 实例 " + itoa64(ev.InstanceID)
+		summary += " · " + ev.OracleSample
+		if ev.InstanceID > 0 {
+			summary += " · 实例 " + itoa64(ev.InstanceID)
+		}
 		if ev.Executions > 0 {
 			summary += " · " + itoa64(ev.Executions) + " 次 · 平均 " + formatFloat1(ev.ComparisonMS()) + " ms"
 		}
