@@ -110,6 +110,9 @@ func pickSSHConfigFile(initialDir string) (string, bool) {
 
 // pickSSHOpenFile 是 SSH 相关文件选择框的共用实现（comdlg32!GetOpenFileNameW）。
 func pickSSHOpenFile(initialDir, title string, filter *uint16) (string, bool) {
+	return pickOwnedOpenFile(0, initialDir, title, filter)
+}
+func pickOwnedOpenFile(owner uintptr, initialDir, title string, filter *uint16) (string, bool) {
 	buf := make([]uint16, 1024)
 	titlePtr := mustUTF16(title)
 	var dirPtr *uint16
@@ -117,7 +120,7 @@ func pickSSHOpenFile(initialDir, title string, filter *uint16) (string, bool) {
 		dirPtr = mustUTF16(initialDir)
 	}
 	ofn := openFileNameW{
-		owner:       0,
+		owner:       owner,
 		filter:      filter,
 		filterIndex: 1,
 		file:        &buf[0],

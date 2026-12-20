@@ -40,6 +40,13 @@ func (d *nativeWindow) setTracerPosition(bar *SlimScrollBarCore, pos int64) {
 
 func (d *nativeWindow) scrollTracer(x, y int32, delta int, horizontal bool) {
 	s := &d.app.tracer
+	if !horizontal && !d.modal.open && !d.confirm.open && s.sidebarTab == 0 && inside(s.targetsView, x, y) {
+		s.targetWheel += delta
+		s.targetOffset = max(0, min(s.targetMax, s.targetOffset-s.targetWheel/120))
+		s.targetWheel %= 120
+		d.invalidate()
+		return
+	}
 	if s.activeSession() == nil || d.modal.open || d.confirm.open {
 		return
 	}

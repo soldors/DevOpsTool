@@ -50,8 +50,25 @@ func (d *nativeWindow) paintOracleDiagnosticBar(dc uintptr, r wapi.RECT, s *trac
 	}
 	button("Oracle 诊断 ▾", "tracer-oracle-menu", pal.Accent)
 	text := "执行计划 · 锁定对象 · 资源排行 · 指定会话 SQL Trace"
+	if s.machine != nil {
+		text = "本机 " + s.machine.host + " · 按主机名或本机地址匹配 · 含近期上一条 SQL，可能漏采"
+		if s.client.pid != 0 {
+			text = s.client.label() + " · " + s.machine.host + " · Oracle 会话采样，可能漏采"
+		}
+	} else if !d.app.settings.LocalOracle.Disabled && s.assetID != "" && s.status != tracerReplay {
+		button("本机会话", "tracer-oracle-machine", pal.Accent)
+		if s.mode == tracer.ModeSQLV {
+			text = "V$SQL 为共享统计，按本机筛选请打开「本机会话」"
+		}
+	}
 	if s.status == tracerReplay {
 		text = "离线回放 · 资源排行 · 导入 .trc"
+	}
+	if s.mode == tracer.ModeLocalOracle && s.status != tracerReplay {
+		text = "仅 OpsTool SQL 工作区 · 客户端耗时 · SQL 原文可能含敏感数据"
+		if n := s.ring.Total() - int64(s.ring.Len()); n > 0 {
+			text = "已淘汰 " + itoa64(n) + " 条旧记录 · " + text
+		}
 	}
 	if s.tracePath != "" {
 		text = s.tracePath

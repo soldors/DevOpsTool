@@ -47,6 +47,7 @@ const (
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
 // 字段保持值类型，snapshot 可直接赋值做到深拷贝。
 type AppSettings struct {
+	LocalOracle                 localOraclePolicy `json:"localOracle"`
 	HomePins                    string            `json:"homePins,omitempty"`
 	Startup                     string            `json:"startup,omitempty"`
 	Version                     int               `json:"version"`
@@ -120,7 +121,7 @@ func defaultSettings() AppSettings {
 		downloads = filepath.Join(home, "Downloads")
 	}
 	return AppSettings{
-		Version: settingsVersion, Theme: "light", Accent: AccentIndigo, UIScale: 100,
+		LocalOracle: localOraclePolicy{Mode: "all"}, Version: settingsVersion, Theme: "light", Accent: AccentIndigo, UIScale: 100,
 		FontRendering: FontRenderingStandard, EditorFont: "Cascadia Mono", EditorFontSize: 13,
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
@@ -135,6 +136,7 @@ func defaultSettings() AppSettings {
 
 func (s AppSettings) normalized() AppSettings {
 	def := defaultSettings()
+	s.LocalOracle = s.LocalOracle.normalized()
 	oldVersion := s.Version
 	if oldVersion < 2 {
 		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
@@ -264,6 +266,7 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.AllowMultipleInstances != snapshot.AllowMultipleInstances ||
 		draft.DownloadDir != snapshot.DownloadDir ||
 		draft.ExplorerPage != snapshot.ExplorerPage ||
+		draft.LocalOracle != snapshot.LocalOracle ||
 		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect ||
 		draft.SSHRemoteMonitor != snapshot.SSHRemoteMonitor ||
 		draft.SSHRemoteMonitorIntervalSec != snapshot.SSHRemoteMonitorIntervalSec ||
@@ -527,7 +530,11 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
 		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
 	}
+	oldPolicy := d.app.settings.LocalOracle
 	d.app.settings = s
+	if oldPolicy.normalized() != s.LocalOracle {
+		d.applyLocalOraclePolicy(s.LocalOracle)
+	}
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage
 	if changedAppearance {

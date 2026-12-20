@@ -29,11 +29,28 @@ func WriteCSV(w io.Writer, events []TraceEvent) error {
 	}
 	cw := csv.NewWriter(w)
 	cw.UseCRLF = true
-	if err := cw.Write(CSVHeader()); err != nil {
+	header := CSVHeader()
+	local := false
+	for _, ev := range events {
+		if ev.ClientPID > 0 {
+			local = true
+			header = append(header, "客户端 PID", "执行结果", "错误代码")
+			break
+		}
+	}
+	if err := cw.Write(header); err != nil {
 		return err
 	}
 	for _, ev := range events {
-		if err := cw.Write(csvRow(ev)); err != nil {
+		row := csvRow(ev)
+		if local {
+			pid := ""
+			if ev.ClientPID > 0 {
+				pid = strconv.Itoa(ev.ClientPID)
+			}
+			row = append(row, pid, ev.Raw["result"], ev.Raw["message"])
+		}
+		if err := cw.Write(row); err != nil {
 			return err
 		}
 	}
@@ -70,11 +87,15 @@ func csvRow(ev TraceEvent) []string {
 		exec = itoa(ev.Executions)
 		avg = formatFloat(ev.ComparisonMS(), 3)
 	}
+	duration := formatFloat(ev.DurationMS, 3)
+	if ev.OracleSample == OraclePreviousSample {
+		duration = ""
+	}
 	return []string{
 		ev.At.Format("2006-01-02 15:04:05.000"),
 		string(ev.Engine),
 		string(ev.Kind),
-		formatFloat(ev.DurationMS, 3),
+		duration,
 		formatFloat(ev.CPUMS, 3),
 		strconv.FormatInt(logical, 10),
 		strconv.FormatInt(physical, 10),

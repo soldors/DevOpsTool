@@ -149,7 +149,7 @@ func AggregateTopSQL(events []TraceEvent) []TopSQL {
 	idx := make(map[string]int, len(events))
 	out := make([]TopSQL, 0, len(events)/4+1)
 	for _, ev := range events {
-		if ev.OracleSample == "会话采样" {
+		if ev.OracleSample == "会话采样" || ev.OracleSample == OraclePreviousSample {
 			continue
 		} // 同一执行会被反复观测，不能当作独立调用累加。
 		fp := Fingerprint(ev)

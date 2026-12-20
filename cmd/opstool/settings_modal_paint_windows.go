@@ -87,10 +87,10 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, ink, lineW)
 
 	// 左侧 5 项导航
-	navKeys := []string{"appearance", "editor", "query", "ssh", "general"}
-	navLabels := []string{"外观", "编辑器", "查询与结果", "SSH 与 SFTP", "常规与存储"}
+	navKeys := []string{"appearance", "editor", "query", "ssh", "general", "oracle"}
+	navLabels := []string{"外观", "编辑器", "查询与结果", "SSH 与 SFTP", "常规与存储", "本机 Oracle"}
 	navTop := nav.Top + px(12)
-	itemH := px(38)
+	itemH := min(px(38), (nav.Bottom-navTop)/int32(len(navKeys)))
 	for i := range navKeys {
 		ir := box(nav.Left+px(10), navTop+int32(i)*itemH, navW-px(20), itemH-px(4))
 		active := s.page == i
@@ -135,6 +135,8 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 		d.settingsPaintQuery(dc, page, pal)
 	case 3:
 		d.settingsPaintSSH(dc, page, pal)
+	case 5:
+		d.settingsOracleLayout(dc, page, pal, true)
 	default:
 		d.settingsPaintGeneral(dc, page, pal)
 	}
@@ -522,6 +524,8 @@ func (d *nativeWindow) settingsPageHeight(dc uintptr, page int, width int32) int
 		return heading + 3*field - gap + 2*px(6) + 3*px(18) + px(12)
 	case 3:
 		return d.settingsSSHLayout(0, box(0, 0, width, 0), settingsPal{}, false)
+	case 5:
+		return d.settingsOracleLayout(0, box(0, 0, width, 0), settingsPal{}, false)
 	default:
 		return heading + 2*toggle + px(settingsLabelStep) + 3*field + d.settingsNoteHeight(dc, width) + px(12)
 	}
@@ -900,6 +904,8 @@ func (d *nativeWindow) settingsNavIcon(dc uintptr, r wapi.RECT, page int, color 
 		aaLine(dc, r.Left+3, r.Top+4, r.Left+5, r.Top+6, color, 1.2)
 		aaLine(dc, r.Left+5, r.Top+6, r.Left+3, r.Top+8, color, 1.2)
 		aaLine(dc, r.Left+7, r.Top+9, r.Left+10, r.Top+9, color, 1.2)
+	case 5:
+		d.drawTracerGlyph(dc, r, tracerGlyphRadar, color)
 	default:
 		iconSettings(dc, d.painter, r, color)
 	}

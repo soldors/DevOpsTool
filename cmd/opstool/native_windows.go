@@ -1168,6 +1168,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_LBUTTONDBLCLK:
+		if d.app.module == moduleTrace && d.tracerTargetDoubleClick(msgX(lParam), msgY(lParam)) {
+			d.explorerDoubleClick = true
+			return 0
+		}
 		if d.app.module == moduleAssets {
 			if h, ok := d.hits.at(msgX(lParam), msgY(lParam)); ok && h.action.kind == "asset-select" {
 				d.explorerDoubleClick = true

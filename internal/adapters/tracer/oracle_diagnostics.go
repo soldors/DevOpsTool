@@ -109,7 +109,7 @@ type OracleRank struct {
 func RankOracle(events []TraceEvent, metric string, threshold float64) []OracleRank {
 	groups := map[string]*OracleRank{}
 	for _, ev := range events {
-		if ev.Engine != EngineOracle || ev.OracleSample == "会话采样" {
+		if ev.Engine != EngineOracle || ev.OracleSample == "会话采样" || ev.OracleSample == OraclePreviousSample {
 			continue
 		}
 		key := Fingerprint(ev)

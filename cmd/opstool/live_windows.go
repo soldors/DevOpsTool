@@ -343,6 +343,7 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 		d.setToast(err.Error())
 		return false
 	}
+	d.app.tracer.beginLocalSQL(string(id), target, sql)
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.planRunID = ""
 	s.running = true
@@ -482,6 +483,9 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
 				e.message = diagnostic.Message
 			}
+		}
+		if e.kind == evtResult {
+			d.app.tracer.finishLocalSQL(ev, e)
 		}
 		if d.live != nil && d.live.assets != nil && ev.Target != nil && core.RunState(ev.State) == core.RunSucceeded {
 			id := string(ev.Target.AssetID)

@@ -107,7 +107,7 @@ func TestSettingsToggleSegmentAndNavMapping(t *testing.T) {
 	if d.settingsDlg.working.MaxRows != 1000 {
 		t.Fatalf("maxRows=%d", d.settingsDlg.working.MaxRows)
 	}
-	pages := map[string]int{"nav:appearance": 0, "nav:editor": 1, "nav:query": 2, "nav:ssh": 3, "nav:general": 4}
+	pages := map[string]int{"nav:appearance": 0, "nav:editor": 1, "nav:query": 2, "nav:ssh": 3, "nav:general": 4, "nav:oracle": 5}
 	for id, want := range pages {
 		if got := settingsPageFromID(id); got != want {
 			t.Fatalf("%s => %d want %d", id, got, want)
@@ -229,7 +229,7 @@ func TestSettingsToggleHitAndPagePaint(t *testing.T) {
 			navs++
 		}
 	}
-	if navs != 5 {
+	if navs != 6 {
 		t.Fatalf("nav hits=%d", navs)
 	}
 }
@@ -398,7 +398,7 @@ func TestSettingsPageSpacingAndScroll(t *testing.T) {
 			s := &d.settingsDlg
 			s.open = true
 			s.working = defaultSettings()
-			for page := 0; page < 5; page++ {
+			for page := 0; page < 6; page++ {
 				s.page = page
 				s.scroll = 0
 				paint := func() { d.settingsModalPaint(surface.dc, d.px(940), d.px(667)) }

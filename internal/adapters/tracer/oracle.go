@@ -12,10 +12,15 @@ import (
 	"opstool/internal/core"
 )
 
+// OraclePreviousSample 标记空闲会话的上一条 SQL，不提供执行耗时。
+const OraclePreviousSample = "上一条 SQL"
+
 // OracleConfig 是 Oracle 追踪配置。
 type OracleConfig struct {
-	Interval time.Duration
-	Filter   FilterSpec
+	// IncludeRecentIdle is opt-in for the dedicated local session view only.
+	IncludeRecentIdle bool
+	Interval          time.Duration
+	Filter            FilterSpec
 	// Marker 是自身语句标记（写入 SQL 注释，用于防回环）。
 	Marker string
 	// LookbackSec 是 V$SQL 时间窗（秒），必须显著大于轮询间隔。
@@ -96,18 +101,26 @@ func BuildOracleSessionQuery(cfg OracleConfig, useV bool, selfSID int64) string 
 	if !useV {
 		self = "(" + self + " OR s.inst_id <> TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE')))"
 	}
+	sqlID, child, execID, extra, scope := "s.sql_id", "s.sql_child_number", "s.sql_exec_id", "", "s.status = 'ACTIVE'"
+	if cfg.IncludeRecentIdle {
+		sqlID = "CASE WHEN s.status='ACTIVE' THEN s.sql_id ELSE s.prev_sql_id END"
+		child = "CASE WHEN s.status='ACTIVE' THEN s.sql_child_number ELSE s.prev_child_number END"
+		execID = "CASE WHEN s.status='ACTIVE' THEN s.sql_exec_id ELSE s.prev_exec_id END"
+		extra = ", TO_CHAR(CASE WHEN s.status='ACTIVE' THEN s.sql_exec_start ELSE s.prev_exec_start END,'YYYYMMDDHH24MISS')"
+		scope = "(s.status = 'ACTIVE' OR (s.status='INACTIVE' AND s.last_call_et <= 3 AND s.prev_sql_id IS NOT NULL))"
+	}
 	return oracleMarkerComment(cfg.Marker) + fmt.Sprintf(`SELECT %s, s.sid, s.serial#, s.status, s.username, s.machine, s.program,
        s.module, s.action, s.service_name, s.event, s.wait_class, s.state,
        s.seconds_in_wait, s.blocking_instance, CASE WHEN s.blocking_session_status='VALID' THEN s.blocking_session END,
-       s.sql_id, s.sql_child_number,
+       %s, %s,
        CASE WHEN s.sql_exec_start IS NOT NULL THEN GREATEST(0, (SYSDATE-s.sql_exec_start)*86400) ELSE s.last_call_et END,
-       s.schemaname, s.sql_exec_id, s.client_identifier, s.osuser,
-       s.process, q.sql_fulltext
- FROM %s s LEFT JOIN %s q ON %sq.sql_id = s.sql_id AND q.child_number = s.sql_child_number
- WHERE s.type = 'USER' AND s.status = 'ACTIVE' AND %s
+       s.schemaname, %s, s.client_identifier, s.osuser,
+       s.process, q.sql_fulltext%s
+ FROM %s s LEFT JOIN %s q ON %sq.sql_id = %s AND q.child_number = %s
+ WHERE s.type = 'USER' AND %s AND %s
  AND (s.module IS NULL OR UPPER(s.module) NOT LIKE UPPER('%s') || '%%')
  AND (q.sql_text IS NULL OR q.sql_text NOT LIKE '%%/* %s */%%')
- ORDER BY 1, 2`, instSel, sess, sqlTable, joinInst, self, escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker))
+ ORDER BY 1, 2`, instSel, sqlID, child, execID, extra, sess, sqlTable, joinInst, sqlID, child, scope, self, escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker))
 }
 
 // BuildOracleSelfSIDQuery 取当前会话 SID（用于防回环）。
@@ -352,6 +365,7 @@ func (d *oracleSQLDiffer) Diff(rows []oracleSQLRow, now time.Time, interval time
 
 // oracleSessionRow 是 V$SESSION 一行（用于阻塞链）。
 type oracleSessionRow struct {
+	execStart   string
 	inst        int64
 	sid         int64
 	serial      int64
@@ -377,6 +391,16 @@ type oracleSessionRow struct {
 	clientID    string
 	osUser      string
 	process     string
+}
+
+// Retain identifiers only for the last poll, never SQL bodies or elapsed idle time.
+type oracleObservedExec struct {
+	serial, child    int64
+	sqlID, id, start string
+}
+
+func (r oracleSessionRow) observedExec() oracleObservedExec {
+	return oracleObservedExec{r.serial, r.child, r.sqlID, r.execID, r.execStart}
 }
 
 type oracleSID struct{ inst, sid int64 }
@@ -459,6 +483,7 @@ func oracleSessionLabel(r oracleSessionRow) string {
 
 // OracleEngine 是 Oracle 追踪引擎（V$SQL 增量 / V$SESSION 活跃双模式）。
 type OracleEngine struct {
+	recent  map[oracleSID]oracleObservedExec
 	runner  Runner
 	target  core.Target
 	secrets core.Secrets
@@ -509,6 +534,7 @@ func (e *OracleEngine) SetMode(m Mode) {
 // Start validates the primary view before advertising a running trace.
 func (e *OracleEngine) Start(ctx context.Context) error {
 	e.mu.Lock()
+	e.recent = nil
 	e.running = true
 	e.notice = ""
 	e.clientDisabled = false
@@ -625,7 +651,11 @@ func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEven
 			if len(row) < 25 {
 				return fmt.Errorf("V$SESSION 返回列不足: %d", len(row))
 			}
-			rows = append(rows, oracleSessionRow{
+			var start string
+			if len(row) > 25 {
+				start = cleanField(row[25])
+			}
+			rows = append(rows, oracleSessionRow{execStart: start,
 				inst: parseI(row[0]), sid: parseI(row[1]), serial: parseI(row[2]),
 				status: cleanField(row[3]), username: cleanField(row[4]), machine: cleanField(row[5]),
 				program: cleanField(row[6]), module: cleanField(row[7]), action: cleanField(row[8]),
@@ -643,8 +673,22 @@ func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEven
 	}
 	out := make([]TraceEvent, 0, len(rows))
 	chains := oracleChains(rows)
+	var previous map[oracleSID]oracleObservedExec
+	if e.cfg.IncludeRecentIdle {
+		current := make(map[oracleSID]oracleObservedExec, len(rows))
+		for _, r := range rows {
+			current[oracleSID{r.inst, r.sid}] = r.observedExec()
+		}
+		e.mu.Lock()
+		previous, e.recent = e.recent, current
+		e.mu.Unlock()
+	}
 	for _, r := range rows {
-		if !strings.EqualFold(r.status, "ACTIVE") {
+		idle := e.cfg.IncludeRecentIdle && r.status == "INACTIVE" && r.sqlID != ""
+		if idle && previous[oracleSID{r.inst, r.sid}] == r.observedExec() {
+			continue
+		}
+		if !idle && !strings.EqualFold(r.status, "ACTIVE") {
 			continue
 		}
 		ev := TraceEvent{
@@ -668,7 +712,12 @@ func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEven
 			SPID:         r.sid,
 		}
 		ev.Raw = map[string]string{"SERIAL#": itoa(r.serial), "SQL_EXEC_ID": r.execID, "ACTION": r.action, "CLIENT_IDENTIFIER": r.clientID, "OSUSER": r.osUser, "PROCESS": r.process, "WAIT_CLASS": r.waitClass, "STATE": r.state, "SECONDS_IN_WAIT": itoa(r.secondsWait)}
-		if r.blockSID > 0 {
+		if idle {
+			ev.OracleSample = OraclePreviousSample
+			ev.DurationMS = 0
+			ev.WaitType = ""
+			ev.Raw = map[string]string{"SERIAL#": itoa(r.serial), "SQL_EXEC_ID": r.execID, "PROCESS": r.process}
+		} else if r.blockSID > 0 {
 			ev.Kind = KindLock
 			ev.Blocker = chains[oracleSID{r.inst, r.sid}]
 		}

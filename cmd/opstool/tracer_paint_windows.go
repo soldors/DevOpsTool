@@ -77,12 +77,15 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 	d.paintTracerSearch(dc, search, traceTargetEdit)
 
 	y := search.Bottom + px(8)
-	// 目标页签：类型快筛胶囊（全部 / MS / OR）。
+	// 目标页签：类型快筛胶囊（全部 / MS / OR / 本机）。
 	if s.sidebarTab == 0 {
-		pills := []struct{ key, label string }{{"", "全部"}, {"ms", "MS"}, {"or", "OR"}}
+		pills := []struct{ key, label string }{{"", "全部"}, {"ms", "MS"}, {"or", "OR"}, {"local", "本机"}}
+		if d.app.settings.LocalOracle.Disabled {
+			pills = pills[:3]
+		}
 		x := search.Left
 		for _, it := range pills {
-			w := px(48)
+			w := min(px(52), (search.Right-search.Left-3*px(6))/4)
 			rect := box(x, y, w, px(tracerPillH))
 			active := s.engineFilter == it.key
 			fill, fg, border := pal.Surface2, pal.Text2, pal.Border
@@ -128,31 +131,98 @@ func (d *nativeWindow) tracerSearchPlaceholder() string {
 	case 2:
 		return "筛选历史记录..."
 	}
-	return "筛选连接名称 / 地址"
+	return "搜索连接、进程或 PID…"
 }
 
-// paintTracerTargets 绘制连接列表（24×24 引擎徽标 + 在线点 + ··· 菜单）。
+type traceSideRow struct {
+	group  string
+	title  string
+	index  int
+	height int32
+}
+
 func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
-	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
+	p, pal, px := d.painter, d.ws(), d.px
+	s.targetsView = list
 	targets := d.tracerFilteredTargets()
-	if len(targets) == 0 {
-		msg, sub := "没有可追踪的连接", "先在 SQL 模块中新建 SQL Server 或 Oracle 连接"
-		if len(d.tracerTargets()) > 0 {
-			msg, sub = "没有匹配的连接", "调整筛选关键字或类型后再试"
-		}
-		p.textCenter(dc, box(list.Left, list.Top+px(40), list.Right-list.Left, px(20)), p.bodyStrong, pal.Text2, msg)
-		p.textCenter(dc, box(list.Left+px(12), list.Top+px(64), list.Right-list.Left-px(24), px(20)), p.table, pal.Text3, sub)
-		return
+	rows := make([]traceSideRow, 0, len(targets)+len(s.oci.rows)+3)
+	header := func(key, title string, count int) {
+		rows = append(rows, traceSideRow{key, title + " (" + itoa(count) + ")", -1, px(34)})
 	}
+	card := func(key string, i int) { rows = append(rows, traceSideRow{key, "", i, px(tracerTargetRowH)}) }
+	if s.engineFilter != "local" {
+		header("db", "数据库连接", len(targets))
+		if !s.dbClosed {
+			for i := range targets {
+				card("db", i)
+			}
+		}
+	}
+	policy := d.app.settings.LocalOracle
+	if !policy.Disabled && (s.engineFilter == "" || s.engineFilter == "local") {
+		n := len(rows)
+		header("local", "本机客户端", 0)
+		kw := lowerTrim(s.search)
+		for i, c := range s.oci.rows {
+			if kw == "" || strings.Contains(lowerTrim(c.label()+" "+c.arch+" OCI"), kw) {
+				card("local", i)
+			}
+		}
+		if policy.showsSelf() && strings.Contains("opstool.exe 本机 sql 当前进程 仅本机 oracle", kw) {
+			card("local", -1)
+		}
+		count := len(rows) - n - 1
+		rows[n].title = "本机客户端 (" + itoa(count) + ")"
+		if s.oci.loading {
+			rows[n].title = "本机客户端 · 刷新中"
+		}
+		if s.localClosed {
+			rows = rows[:n+1]
+		}
+	}
+	// 以整行为滚动单位，末页从底部回算，避免末张卡片被页脚截断。
+	room := list.Bottom - list.Top
+	s.targetMax = len(rows)
+	for s.targetMax > 0 && rows[s.targetMax-1].height <= room {
+		s.targetMax--
+		room -= rows[s.targetMax].height
+	}
+	s.targetOffset = min(s.targetOffset, s.targetMax)
 	y := list.Top
-	rowH := px(tracerTargetRowH)
-	for i, t := range targets {
-		if y+rowH > list.Bottom {
+	for _, item := range rows[s.targetOffset:] {
+		if y+item.height > list.Bottom {
 			break
 		}
-		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), rowH)
-		selected := s.hostSel == i
+		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), item.height)
+		y += item.height
+		if item.title != "" {
+			closed := s.dbClosed
+			if item.group == "local" {
+				closed = s.localClosed
+				ref := box(row.Right-px(28), row.Top+px(5), px(24), px(24))
+				if d.hoverIn(ref) {
+					aaFillRoundRect(dc, p, ref, px(RadiusControl), p.col().Hover)
+				}
+				d.drawTracerGlyph(dc, insetRect(ref, px(6), px(6)), tracerGlyphRefresh, pal.Text2)
+				d.hits.addFocus(ref, act("tracer-oci", "", 0), "刷新本机客户端")
+				row.Right = ref.Left
+			}
+			drawChevron(dc, p, row.Left+px(12), (row.Top+row.Bottom)/2, px(4), !closed, pal.Text2)
+			label := row
+			label.Left += px(24)
+			p.textLeft(dc, label, p.bodyStrong, pal.Text2, item.title)
+			d.hits.addFocus(row, act("tracer-group", item.group, 0), item.title)
+			continue
+		}
+		if item.group == "local" {
+			d.paintTracerClient(dc, row, item.index)
+			continue
+		}
+		i := item.index
+		t := targets[i]
+		rowH := item.height
+		selected := s.hostSel == i && !s.oci.self && s.oci.selected.pid == 0
 		// 行的实际底色：常态透明、悬停浅底、选中强调浅底；也是状态点镂空描边取色来源。
 		rowFill := pal.Surface
 		if selected {
@@ -195,8 +265,44 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		}
 		d.hits.addFocus(row, act("tracer-target", t.assetID, i), t.name)
 		d.hits.add(more, act("tracer-target-menu", t.assetID, i), "连接菜单 "+t.name)
-		y += rowH
+
 	}
+	if s.targetMax > 0 {
+		h := list.Bottom - list.Top
+		thumb := max(px(16), h*int32(len(rows)-s.targetMax)/int32(len(rows)))
+		top := list.Top + (h-thumb)*int32(s.targetOffset)/int32(s.targetMax)
+		aaFillRoundRect(dc, p, box(list.Right-px(6), top, px(4), thumb), px(2), pal.Text3)
+	}
+}
+
+func (d *nativeWindow) paintTracerClient(dc uintptr, row wapi.RECT, i int) {
+	p, pal, px := d.painter, d.ws(), d.px
+	o := &d.app.tracer.oci
+	name, sub, key := "OpsTool 本机 SQL", "当前进程 · 仅本机", "self"
+	selected, fill := o.self, pal.Text3
+	if i >= 0 {
+		c := o.rows[i]
+		name, sub, key = c.name, "PID "+strconv.FormatUint(uint64(c.pid), 10)+" · "+c.arch, c.label()
+		selected, fill = o.selected == c, pal.Accent
+	}
+	if selected {
+		aaFillRoundRect(dc, p, row, px(8), pal.AccentSoft)
+	} else if d.hoverIn(row) {
+		aaFillRoundRect(dc, p, row, px(8), p.col().Hover)
+	}
+	badge := d.paintSidebarBadgeOnly(dc, row, row.Left+px(8), "OC", fill)
+	x := badge.Right + px(10)
+	w := row.Right - px(4) - x
+	title := box(x, row.Top+px(9), w, px(18))
+	if i >= 0 {
+		title.Right -= px(40)
+		tag := box(min(title.Right, x+textWidth(dc, p.bodyStrong, name))+px(4), title.Top, px(36), px(18))
+		aaFillRoundRect(dc, p, tag, px(RadiusControl), blendColor(d.ideSideBg(), p.col().Success, 0.15))
+		p.textCenter(dc, tag, p.badge, p.col().Success, "OCI")
+	}
+	p.textLeft(dc, title, p.bodyStrong, pal.Text, name)
+	p.textLeft(dc, box(x, row.Top+px(27), w, px(16)), p.status, p.col().Muted, sub)
+	d.hits.addFocus(row, act("tracer-client", key, i), name+" · "+sub)
 }
 
 // paintTracerTemplates 绘制模板列表。
@@ -337,6 +443,16 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
 	x := tabs.Left + px(PaneContentPad)
+	if len(s.sessions) == 0 {
+		return
+	}
+	right, gap := tabs.Right-px(PaneContentPad), px(4)
+	type tabSize struct {
+		label         string
+		badgeW, width int32
+	}
+	sizes := make([]tabSize, len(s.sessions))
+	total := -gap
 	for i, sess := range s.sessions {
 		label := sess.connName
 		count := sess.eventCount()
@@ -344,9 +460,29 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 			label += " (" + tracerCountShort(count) + ")"
 		}
 		badgeW := max(px(22), textWidth(dc, p.badge, sess.engine.Badge())+px(6))
-		tw := badgeW + textWidth(dc, p.bodyStrong, label) + px(56)
-		tr := d.workspaceTabRect(tabs, x, tw)
-		if tr.Right > tabs.Right-px(10) {
+		tw := min(px(220), badgeW+textWidth(dc, p.bodyStrong, label)+px(56))
+		sizes[i] = tabSize{label, badgeW, tw}
+		total += tw + gap
+	}
+	if total > right-x {
+		right = d.paintTracerTabControls(dc, tabs, right) - gap
+	}
+	available := right - x
+	if available < px(80) {
+		return
+	}
+	// 从当前标签向左找能完整放下的最早一项，再向右补齐。
+	first := max(0, min(s.active, len(sizes)-1))
+	used := sizes[first].width
+	for first > 0 && used+gap+sizes[first-1].width <= available {
+		first--
+		used += gap + sizes[first].width
+	}
+	for i := first; i < len(sizes); i++ {
+		sess := s.sessions[i]
+		label, badgeW := sizes[i].label, sizes[i].badgeW
+		tr := d.workspaceTabRect(tabs, x, min(available, sizes[i].width))
+		if tr.Right > right {
 			break
 		}
 		active := i == s.active
@@ -373,13 +509,43 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 		p.textLeft(dc, box(textLeft, tr.Top, textW, tr.Bottom-tr.Top), font, tc, label)
 		// 先登记切换区，再登记 ×（× 命中优先，绝不被标签吞掉）。
 		d.hits.addFocus(tr, act("tracer-tab", "", i), sess.connName)
-		cl := box(tr.Right-px(22), tr.Top+(tr.Bottom-tr.Top-px(14))/2, px(14), px(14))
+		cl := box(tr.Right-px(20), tr.Top+(tr.Bottom-tr.Top-px(18))/2, px(18), px(18))
 		if active || d.hoverIn(tr) {
-			drawCloseCross(dc, p, cl, d.painter.col().Muted)
+			ink := pal.Text3
+			if d.hoverIn(cl) {
+				aaFillRoundRect(dc, p, cl, px(4), pal.Surface3)
+				ink = pal.RedHard
+			}
+			drawCloseCross(dc, p, insetRect(cl, px(5), px(5)), ink)
 		}
 		d.hits.add(cl, act("tracer-tab-close", "", i), "关闭追踪标签")
 		x = tr.Right + px(4)
 	}
+}
+
+func (d *nativeWindow) paintTracerTabControls(dc uintptr, bar wapi.RECT, right int32) int32 {
+	p, pal, px := d.painter, d.ws(), d.px
+	s := &d.app.tracer
+	button := func(glyph, hint string, a action, enabled bool) {
+		right -= px(24)
+		r := box(right, bar.Bottom-px(29), px(24), px(26))
+		ink := p.col().Muted
+		if enabled {
+			ink = pal.Text
+			if d.hoverIn(r) {
+				aaFillRoundRect(dc, p, r, px(4), pal.Surface3)
+				ink = pal.Accent
+			}
+			d.hits.addFocus(r, a, hint)
+		}
+		p.textCenter(dc, r, p.body, ink, glyph)
+	}
+	button("⋯", "更多追踪标签", act("tracer-tabs-all", "", 0), true)
+	if right-bar.Left >= px(150) {
+		button("›", "下一个追踪标签", act("tracer-tab-step", "", 1), s.active+1 < len(s.sessions))
+		button("‹", "上一个追踪标签", act("tracer-tab-step", "", -1), s.active > 0)
+	}
+	return right
 }
 
 // drawCloseCross 绘制 × 关闭图标。
@@ -475,7 +641,11 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 		{key: "kind", label: "类型", w: px(74)},
 		{key: "dur", label: "耗时(ms)", w: px(84), right: true},
 	}
-	if engine == tracer.EngineOracle {
+	if s := d.app.tracer.activeSession(); s != nil && s.mode == tracer.ModeLocalOracle {
+		base = append(base, tracerColumn{key: "clientpid", label: "PID", w: px(70)}, tracerColumn{key: "db", label: "数据库", w: px(106)}, tracerColumn{key: "clientstate", label: "结果", w: px(84)})
+	} else if s != nil && s.mode == tracer.ModeSessionV {
+		base = append(base, tracerColumn{key: "sid", label: "SID", w: px(60)}, tracerColumn{key: "machine", label: "客户端主机", w: px(144)}, tracerColumn{key: "app", label: "程序", w: px(114)}, tracerColumn{key: "module", label: "Module", w: px(110)}, tracerColumn{key: "sqlid", label: "SQL_ID", w: px(108)})
+	} else if engine == tracer.EngineOracle {
 		base = append(base,
 			tracerColumn{key: "exec", label: "次数", w: px(56), right: true},
 			tracerColumn{key: "avg", label: "均耗(ms)", w: px(82), right: true},
@@ -590,6 +760,16 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else if s.filter.Keyword != "" || s.filter.MinDurationMS > 0 || s.filter.SlowOnly {
 			msg, sub = "没有匹配的事件", "调整右侧快筛条件后再试"
 		}
+		if sess.status == tracerRecording && sess.engine == tracer.EngineOracle {
+			switch {
+			case sess.machine != nil && sess.ring.Len() == 0:
+				msg, sub = "等待本机活跃会话", "请在本机执行查询。短 SQL 可能漏采，中间件连接显示的是服务器主机名"
+			case sess.mode == tracer.ModeSQLV && (s.filter.ClientIP != "" || s.filter.ClientHost != ""):
+				sub = "共享 SQL 可能没有唯一客户端，请点击上方「本机会话」"
+			case s.filter.ClientIP != "":
+				sub = "Oracle 通常只提供主机名，请核对客户端主机条件"
+			}
+		}
 		room := r.Bottom - bodyTop
 		y := bodyTop + max(0, min(px(40), (room-px(44))/2))
 		p.textCenter(dc, box(r.Left, y, r.Right-r.Left, px(20)), p.bodyStrong, pal.Text2, msg)
@@ -635,6 +815,10 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = string(ev.Kind)
 		ink = tracerKindColor(c, ev.Kind)
 	case "dur":
+		if ev.OracleSample == tracer.OraclePreviousSample {
+			text = "—"
+			break
+		}
 		text = formatFloat1(ev.DurationMS)
 		switch {
 		case ev.Error || ev.ComparisonMS() >= 2000:
@@ -678,6 +862,12 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 	case "sid":
 		text = ev.SessionID
 		ink = c.Muted
+	case "machine":
+		text = ev.ClientHost
+	case "clientpid":
+		text = itoa(ev.ClientPID)
+	case "clientstate":
+		text = ev.Raw["result"]
 	case "app":
 		text = ev.AppName
 		ink = c.Muted
@@ -770,6 +960,9 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	// 执行摘要行。
 	summary := tracer.EventTime(ev.At) + " · " + string(ev.Kind) + " · " + formatFloat1(ev.DurationMS) + "ms"
 	if ev.Engine == tracer.EngineOracle {
+		if ev.OracleSample == tracer.OraclePreviousSample {
+			summary = tracer.EventTime(ev.At) + " · 耗时未知"
+		}
 		summary += " · " + ev.OracleSample
 		if ev.InstanceID > 0 {
 			summary += " · 实例 " + itoa64(ev.InstanceID)
@@ -1095,6 +1288,33 @@ func (d *nativeWindow) paintTracerWelcome(dc uintptr, r wapi.RECT) {
 	aaFillRoundRect(dc, p, iconR, px(12), pal.Surface2)
 	aaStrokeRoundRect(dc, p, iconR, px(12), pal.Border, 1)
 	d.drawTracerGlyph(dc, box(iconR.Left+px(14), iconR.Top+px(14), px(24), px(24)), tracerGlyphRadar, pal.Accent)
+	if s.oci.self || (s.engineFilter == "local" && s.oci.selected.pid == 0) {
+		p.textCenter(dc, box(r.Left, iconR.Bottom+px(16), r.Right-r.Left, px(24)), p.pageTitle, pal.Text, "本机客户端")
+		hint := "双击左侧进程，按主机与 PID 采样。"
+		if s.oci.self {
+			hint = "双击 OpsTool 本机 SQL 追踪当前程序。"
+		} else if len(s.oci.rows) == 0 {
+			hint = "未检测到符合条件的 OCI 客户端，请刷新本机客户端列表。"
+			if d.app.settings.LocalOracle.showsSelf() {
+				hint = "双击 OpsTool 本机 SQL 追踪当前程序。"
+			} else if s.oci.loading {
+				hint = "正在检测本机客户端…"
+			}
+		}
+		p.textCenter(dc, box(r.Left, iconR.Bottom+px(48), r.Right-r.Left, px(20)), p.table, pal.Text2, hint)
+		return
+	}
+	if c := s.oci.selected; c.pid != 0 {
+		p.textCenter(dc, box(r.Left, iconR.Bottom+px(16), r.Right-r.Left, px(24)), p.pageTitle, pal.Text, c.label())
+		p.textCenter(dc, box(r.Left, iconR.Bottom+px(48), r.Right-r.Left, px(20)), p.table, pal.Text2, c.arch+" · "+c.account+" · 已加载 oci.dll · 未采集 SQL")
+		p.textCenter(dc, box(r.Left, iconR.Bottom+px(74), r.Right-r.Left, px(20)), p.status, pal.Text2, "双击左侧进程，通过 Oracle 连接按本机与 PID 采样。")
+		p.textCenter(dc, box(r.Left+px(10), iconR.Bottom+px(100), r.Right-r.Left-px(20), px(20)), p.status, pal.Text2, c.path)
+		btn := box(cx-px(72), iconR.Bottom+px(138), px(144), px(32))
+		aaFillRoundRect(dc, p, btn, px(RadiusControl), pal.Accent)
+		p.textCenter(dc, btn, p.bodyStrong, pal.AccentOnFill, "重新检测 · F5")
+		d.hits.addFocus(btn, act("tracer-oci", "", 0), "重新检测")
+		return
+	}
 	p.textCenter(dc, box(r.Left, iconR.Bottom+px(16), r.Right-r.Left, px(24)), p.pageTitle, pal.Text,
 		"没有运行的追踪会话")
 	p.textCenter(dc, box(r.Left, iconR.Bottom+px(44), r.Right-r.Left, px(20)), p.table, d.painter.col().Muted,
@@ -1190,17 +1410,13 @@ func (d *nativeWindow) drawTracerGlyph(dc uintptr, r wapi.RECT, kind int, color 
 		aaLine(dc, cx-rad, cy, cx+rad, cy, color, 1.6)
 		aaLine(dc, cx, cy-rad, cx, cy+rad, color, 1.6)
 	case tracerGlyphRefresh:
-		aaCircleStroke(dc, cx, cy, rad, color, 1.6)
-		aaLine(dc, cx+rad-px2(d), cy-rad+px2(d), cx+rad, cy, color, 1.6)
-		aaLine(dc, cx+rad, cy, cx+rad-px2(d), cy+px2(d), color, 1.6)
+		v4RefreshIcon(dc, insetRect(r, -d.px(2), -d.px(2)), color)
 	default: // radar
 		aaCircleStroke(dc, cx, cy, rad, color, 1.6)
 		aaCircleStroke(dc, cx, cy, rad/2, color, 1.2)
 		aaLine(dc, cx, cy, cx+rad*7/10, cy-rad*7/10, color, 1.6)
 	}
 }
-
-func px2(d *nativeWindow) int32 { return d.px(2) }
 
 // tracerThresholdText 把耗时阈值渲染为下拉文案。
 func tracerThresholdText(ms float64) string {

@@ -80,7 +80,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 		if x+modeW <= rightLimit {
 			modeR := box(x, y, modeW, h)
 			drawSelect(dc, p, d.painter.col(), modeR, modeLabel,
-				sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay, d.hoverIn(modeR))
+				sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay, d.hoverIn(modeR))
 			d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
 			x = modeR.Right + px(8)
 		}
@@ -493,7 +493,7 @@ func (d *nativeWindow) openTracerToolbarMoreMenu() {
 	modeLabel, modeDisabled := "不可用", true
 	if sess != nil {
 		modeLabel = tracer.ModeLabel(sess.engine, sess.mode)
-		modeDisabled = sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay
+		modeDisabled = sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay
 	}
 	hasData := sess != nil && sess.eventCount() > 0
 	items := []explorerMenuEntry{

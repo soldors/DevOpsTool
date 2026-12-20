@@ -111,6 +111,7 @@ type TraceEvent struct {
 	SPID      int64  `json:"spid"`
 	SessionID string `json:"sessionId"`
 
+	ClientPID  int    `json:"clientPid,omitempty"`
 	ClientHost string `json:"clientHost"`
 	ClientIP   string `json:"clientIP,omitempty"`
 	AppName    string `json:"appName"`
@@ -200,9 +201,10 @@ const (
 	ModeDMV     Mode = "dmv"     // 降级：sys.dm_exec_requests 活跃会话
 
 	// Oracle
-	ModeTraceFile Mode = "oracle-trc"
-	ModeSQLV      Mode = "vsql"     // V$SQL 增量统计
-	ModeSessionV  Mode = "vsession" // V$SESSION 活跃实时
+	ModeLocalOracle Mode = "oracle-opstool"
+	ModeTraceFile   Mode = "oracle-trc"
+	ModeSQLV        Mode = "vsql"     // V$SQL 增量统计
+	ModeSessionV    Mode = "vsession" // V$SESSION 活跃实时
 )
 
 // ModeLabel 返回模式的展示名。
@@ -214,6 +216,9 @@ func ModeLabel(e Engine, m Mode) string {
 		}
 		return "XEvents"
 	case EngineOracle:
+		if m == ModeLocalOracle {
+			return "OpsTool 本机"
+		}
 		if m == ModeTraceFile {
 			return "SQL Trace 文件"
 		}

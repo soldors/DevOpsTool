@@ -25,6 +25,29 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	}
 	s := &d.app.tracer
 	switch a.kind {
+	case "tracer-oracle-machine":
+		d.openOracleMachine()
+		return true
+	case "tracer-group":
+		if a.a == "db" {
+			s.dbClosed = !s.dbClosed
+		} else {
+			s.localClosed = !s.localClosed
+		}
+		d.invalidate()
+		return true
+	case "tracer-client":
+		s.oci.clearSelection()
+		if a.a == "self" {
+			s.oci.self = true
+		} else if a.n >= 0 && a.n < len(s.oci.rows) && s.oci.rows[a.n].label() == a.a {
+			s.oci.selected = s.oci.rows[a.n]
+		}
+		d.invalidate()
+		return true
+	case "tracer-oci":
+		d.refreshOCIClients()
+		return true
 	case "tracer-oracle-menu":
 		d.oracleDiagnosticMenu()
 		return true
@@ -46,16 +69,29 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.invalidate()
 		return true
 	case "tracer-sidebar-tab":
+		s.resetTargetSelection()
 		s.sidebarTab = a.n
 		s.search = ""
-		s.hostSel = 0
+		if a.n == 0 {
+			d.refreshOCIClients()
+		}
 		if a.n == 2 {
 			d.tracerReloadRecords()
 		}
 		d.invalidate()
 		return true
 	case "tracer-engine-filter":
+		if a.a == "local" && d.app.settings.LocalOracle.Disabled {
+			return true
+		}
 		s.engineFilter = a.a
+		s.resetTargetSelection()
+		if a.a == "local" {
+			s.localClosed = false
+			d.refreshOCIClients()
+		} else if a.a != "" {
+			s.dbClosed = false
+		}
 		d.invalidate()
 		return true
 	case "tracer-refresh":
@@ -77,6 +113,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.openSSHHostForm()
 		return true
 	case "tracer-target":
+		s.oci.clearSelection()
 		s.hostSel = a.n
 		d.invalidate()
 		return true
@@ -119,7 +156,27 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.switchModule(moduleSQL)
 		d.setToast("已切换到 SQL 对象浏览器")
 		return true
+	case "tracer-tabs-all":
+		items := make([]explorerMenuEntry, 0, len(s.sessions))
+		for i, sess := range s.sessions {
+			items = append(items, explorerMenuEntry{label: sess.engine.Badge() + " · " + sess.connName, kind: itoa(sess.id), checked: i == s.active})
+		}
+		x, y := d.tracerToolbarAnchor(a.kind)
+		d.openTitledContextMenu("全部追踪标签", items, x, y, func(key string) {
+			for i, sess := range s.sessions {
+				if itoa(sess.id) == key {
+					d.tracerDispatch(act("tracer-tab", "", i))
+					return
+				}
+			}
+		})
+		return true
+	case "tracer-tab-step":
+		return d.tracerDispatch(act("tracer-tab", "", s.active+a.n))
 	case "tracer-tab":
+		if a.n < 0 || a.n >= len(s.sessions) {
+			return true
+		}
 		s.active = a.n
 		s.selected = 0
 		d.invalidate()
@@ -147,6 +204,14 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 			}
 			return true
 		}
+		if s.oci.self {
+			d.requestLocalOracle()
+			return true
+		}
+		if s.oci.selected.pid != 0 {
+			d.refreshOCIClients()
+			return true
+		}
 		// 无标签：用当前选中目标直接开跑。
 		if targets := d.tracerFilteredTargets(); len(targets) > 0 {
 			d.tracerOpenTab(targets[min(s.hostSel, len(targets)-1)].assetID, s.filter, true)
@@ -172,13 +237,14 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-stop":
 		if sess := s.activeSession(); sess != nil {
 			d.tracerStop(sess)
-			d.setToast("已停止追踪并清理服务端会话")
+			d.setToast("已停止追踪")
 		}
 		return true
 	case "tracer-clear":
 		if sess := s.activeSession(); sess != nil {
 			d.memoryDropped(sess.ring.SQLBytes(), false)
 			sess.ring.Clear()
+			clear(sess.pendingSQL)
 			sess.replay = nil
 			sess.diag = oracleDiagnosticView{}
 			sess.binds = oracleBindView{}
@@ -195,7 +261,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-mode-set":
 		if sess := s.activeSession(); sess != nil {
-			if sess.status == tracerReplay {
+			if sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle {
 				return true
 			}
 			if sess.status == tracerRecording || sess.status == tracerStarting {
@@ -363,6 +429,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 // tracerSelectTarget 选中目标行。
 func (d *nativeWindow) tracerSelectTarget(assetID string, index int) {
 	s := &d.app.tracer
+	s.oci.clearSelection()
 	s.hostSel = index
 	d.invalidate()
 }
@@ -687,7 +754,7 @@ func (d *nativeWindow) tracerMenuAnchor() (int32, int32) {
 // openTracerModeMenu 打开采集模式下拉。
 func (d *nativeWindow) openTracerModeMenu() {
 	sess := d.app.tracer.activeSession()
-	if sess == nil || sess.status == tracerReplay {
+	if sess == nil || sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle {
 		return
 	}
 	if sess.status == tracerRecording || sess.status == tracerStarting {
@@ -824,4 +891,9 @@ func (d *nativeWindow) tracerShortcut(vk uintptr, ctrl, shift bool) bool {
 		return true
 	}
 	return false
+}
+
+func (s *tracerState) resetTargetSelection() {
+	s.oci.clearSelection()
+	s.hostSel, s.targetOffset, s.targetWheel = 0, 0, 0
 }

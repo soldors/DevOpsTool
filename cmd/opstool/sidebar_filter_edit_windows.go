@@ -206,7 +206,7 @@ func (d *nativeWindow) applySidebarFilter(kind, text string) {
 		}
 		if kind == traceTargetEdit {
 			d.app.tracer.search = text
-			d.app.tracer.hostSel = 0
+			d.app.tracer.resetTargetSelection()
 			d.invalidate()
 		} else {
 			d.app.tracer.filter.Keyword = text

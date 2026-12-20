@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,13 +32,14 @@ type settingsHit struct {
 }
 
 type settingsModalState struct {
-	hwnd      uintptr
-	prevFocus uintptr
-	open      bool
-	working   AppSettings
-	page      int
-	hoverID   string
-	focusID   string
+	hwnd             uintptr
+	prevFocus        uintptr
+	open             bool
+	working          AppSettings
+	oracleCandidates []string
+	page             int
+	hoverID          string
+	focusID          string
 	// 字体下拉：编辑器页点击字体框展开，选择后收起。
 	fontMenuOpen  bool
 	fontMenuItems []string
@@ -157,6 +159,11 @@ func (d *nativeWindow) openSettings() {
 	d.settingsDlg = settingsModalState{
 		open: true, working: initial, page: 0,
 		width: cw, height: ch, originX: pt.X, originY: pt.Y,
+	}
+	for _, c := range d.app.tracer.oci.rows {
+		if name := oracleProgramName(c.name); name != "" && !slices.ContainsFunc(d.settingsDlg.oracleCandidates, func(v string) bool { return strings.EqualFold(v, name) }) {
+			d.settingsDlg.oracleCandidates = append(d.settingsDlg.oracleCandidates, name)
+		}
 	}
 	if focus, _, _ := settingsGetFocus.Call(); focus != 0 {
 		d.settingsDlg.prevFocus = focus
@@ -422,6 +429,10 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 		}
 		d.settingsModalRender()
 	case "path":
+		if strings.HasPrefix(hit.id, "oracle:") {
+			d.settingsOracleAction(hit.id)
+			return
+		}
 		d.settingsModalPath(hit.value, hit.id)
 	}
 }
@@ -436,6 +447,8 @@ func settingsPageFromID(id string) int {
 		return 2
 	case "nav:ssh":
 		return 3
+	case "nav:oracle":
+		return 5
 	case "nav:general":
 		return 4
 	}
@@ -450,6 +463,8 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 	group, value := parts[1], parts[2]
 	s := &d.settingsDlg
 	switch group {
+	case "oracleprogram":
+		s.working.LocalOracle.Mode = value
 	case "theme":
 		if value == "dark" {
 			s.working.Theme = "dark"
@@ -510,6 +525,10 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.CloseConfirm = !s.working.CloseConfirm
 	case "multiinstance":
 		s.working.AllowMultipleInstances = !s.working.AllowMultipleInstances
+	case "oracleself":
+		s.working.LocalOracle.ShowSelf = !s.working.LocalOracle.ShowSelf
+	case "oraclelocal":
+		s.working.LocalOracle.Disabled = !s.working.LocalOracle.Disabled
 	case "sshreconnect":
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
 	case "sshremotemonitor":
@@ -772,6 +791,8 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.SSHCursorStyle, s.SSHScrollbackLines, s.SSHKeywordHighlight = def.SSHCursorStyle, def.SSHScrollbackLines, def.SSHKeywordHighlight
 		s.SSHTermColor = def.SSHTermColor
 		s.SSHKeepaliveSec = def.SSHKeepaliveSec
+	case 5:
+		s.LocalOracle = def.LocalOracle
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 		s.AllowMultipleInstances = def.AllowMultipleInstances

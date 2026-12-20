@@ -294,6 +294,12 @@ func (d *nativeWindow) tracerApplyAdvancedDraft() {
 	if next.SlowOnly && next.SlowMS <= 0 {
 		next.SlowMS = next.SlowThreshold()
 	}
+	if sess := s.activeSession(); sess != nil && sess.engine == tracer.EngineOracle && (next.ClientIP != "" || next.ClientHost != "") {
+		s.machine = currentOracleMachine()
+		if s.machine.isIP(next.ClientIP) {
+			d.setToast("Oracle 缺少客户端 IP 时，本机地址按主机名匹配")
+		}
+	}
 	s.filter = next
 	s.advancedDraft = next
 	s.advancedOpen = false
@@ -475,11 +481,11 @@ func (d *nativeWindow) tracerEditAdvancedField(field string) {
 	case tracerAdvSchema:
 		title, subtitle, value = "Schema", "只保留该 Schema；留空表示不限", f.Schema
 	case tracerAdvApp:
-		title, subtitle, value = "应用名", "按客户端应用名过滤；留空表示不限", f.AppName
+		title, subtitle, value = "应用名", "Oracle 匹配程序名或 Module，留空不限", f.AppName
 	case tracerAdvClient:
 		kind, title, subtitle, value = modalTraceHost, "客户端主机", "按主机名筛选，点击刷新填入本机名，留空不限", f.ClientHost
 	case tracerAdvIP:
-		kind, title, subtitle, value = modalTraceIP, "客户端 IP", "仅匹配有地址的事件，留空不限。点击刷新获取或切换本机 IP", f.ClientIP
+		kind, title, subtitle, value = modalTraceIP, "客户端 IP", "点击刷新获取本机 IP。Oracle 缺少 IP 时本机按主机名匹配", f.ClientIP
 		validate = validateTracerIP
 	case tracerAdvMinMS:
 		title, subtitle = "最小耗时", "只保留耗时不低于该值的事件，留空表示不限"
@@ -489,7 +495,7 @@ func (d *nativeWindow) tracerEditAdvancedField(field string) {
 	case tracerAdvLogin:
 		title, subtitle, value = "登录名", "按数据库登录名过滤；留空表示不限", f.Login
 	case tracerAdvSQLID:
-		title, subtitle, value = "SQL ID / 会话指纹", "精确匹配语句指纹；留空表示不限", f.SQLID
+		title, subtitle, value = "SQL ID / 会话 / PID", "本机模式按 PID 匹配；留空表示不限", f.SQLID
 	case tracerAdvSlowMS:
 		title, subtitle = "慢查询阈值", "支持 500、500ms、1s；默认 500ms"
 		value = strconv.FormatFloat(f.SlowThreshold(), 'f', -1, 64) + "ms"
@@ -529,7 +535,7 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 		{label: "客户端主机…", kind: "tracer-adv-edit-client", shortcut: tracerTextSummary(f.ClientHost)},
 		{label: "客户端 IP…", kind: "tracer-adv-edit-ip", shortcut: tracerTextSummary(f.ClientIP)},
 		{label: "登录名…", kind: "tracer-adv-edit-login", shortcut: tracerTextSummary(f.Login)},
-		{label: "SQL ID / 会话…", kind: "tracer-adv-edit-sqlid", shortcut: tracerTextSummary(f.SQLID)},
+		{label: "SQL ID / 会话 / PID…", kind: "tracer-adv-edit-sqlid", shortcut: tracerTextSummary(f.SQLID)},
 		{label: "排除系统对象", kind: "tracer-adv-toggle-system", checked: f.ExcludeSystem},
 		sshMenuSection("耗时与状态"),
 		{label: "最小耗时", kind: "tracer-adv-duration", shortcut: tracerThresholdText(f.MinDurationMS),
@@ -553,6 +559,9 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 		{label: "清空条件", kind: "tracer-adv-clear", icon: menuIconRefresh},
 		{label: "另存为模板", kind: "tracer-advanced-save", icon: menuIconBookmark},
 		{label: "取消", kind: "tracer-advanced-cancel"},
+	}
+	if sess := s.activeSession(); sess != nil && sess.engine == tracer.EngineOracle && sess.assetID != "" && sess.status != tracerReplay && sess.machine == nil && !d.app.settings.LocalOracle.Disabled {
+		items = append([]explorerMenuEntry{{label: "新开本机会话（使用已应用条件）", kind: "tracer-oracle-machine"}, {sep: true}}, items...)
 	}
 	header := "高级过滤"
 	if n := tracerAdvancedCount(f); n > 0 {

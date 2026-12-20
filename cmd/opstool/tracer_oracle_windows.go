@@ -64,6 +64,10 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 	if r.Bottom-r.Top < px(28) {
 		return
 	}
+	if s.mode == tracer.ModeLocalOracle {
+		d.paintOracleLines(dc, r, []string{"OpsTool · PID " + itoa(ev.ClientPID) + " · " + ev.Raw["result"], "数据库 " + ev.Database + " · Schema " + ev.Schema, "读取行数 " + itoa64(ev.RowCount) + " · 未采集绑定值", "耗时为客户端请求耗时，包含连接和结果读取时间。"})
+		return
+	}
 	x := r.Left + px(14)
 	msg := "数据库历史采样，仅本页显示，可能与本次执行不同"
 	if _, ok := s.impl.(oracleBindReader); ok && ev.SQLID != "" && s.runCtx != nil {
@@ -109,7 +113,9 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 	if ev.Raw["ACTION"] != "" {
 		add("Action " + ev.Raw["ACTION"])
 	}
-	if ev.OracleSample == "会话采样" {
+	if ev.OracleSample == tracer.OraclePreviousSample {
+		add("空闲会话的上一条 SQL，执行耗时未知。")
+	} else if ev.OracleSample == "会话采样" {
 		add("SERIAL# " + ev.Raw["SERIAL#"] + "   SQL_EXEC_ID " + ev.Raw["SQL_EXEC_ID"] + "   OS 用户 " + ev.Raw["OSUSER"] + "   进程 " + ev.Raw["PROCESS"])
 		add("活动时长 " + formatFloat1(ev.DurationMS) + " ms   等待 " + firstNonEmpty(ev.WaitType, "无"))
 	} else {

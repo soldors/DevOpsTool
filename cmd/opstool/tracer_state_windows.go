@@ -73,6 +73,8 @@ type tracerTemplate struct {
 
 // tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
 type tracerSession struct {
+	machine     *oracleMachine
+	client      ociClient
 	apiWindow   apiTimeWindow
 	id          int
 	assetID     string
@@ -85,6 +87,7 @@ type tracerSession struct {
 	database    string
 	filter      tracer.FilterSpec
 	frameEvents []tracer.TraceEvent // 仅 UI 线程借用，绘制结束清空
+	pendingSQL  map[string]string
 	ring        *tracer.Ring
 	impl        tracerSessionEngine
 	notice      string
@@ -130,6 +133,8 @@ func (s *tracerSession) ratePerSec(now time.Time) float64 {
 
 // tracerState 是追踪模块整体状态。
 type tracerState struct {
+	machine oracleMachine
+	oci     ociInventory
 	sideW   int32
 	enabled bool // 是否为追踪模块激活过（旧「本地执行记录」视图的兼容开关）
 
@@ -137,10 +142,13 @@ type tracerState struct {
 	active   int
 	nextID   int
 
-	sidebarTab   int // 0=目标 1=模板 2=记录
-	search       string
-	engineFilter string // ""=全部 / "ms" / "or"
-	hostSel      int
+	sidebarTab                           int // 0=目标 1=模板 2=记录
+	search                               string
+	engineFilter                         string // ""=全部 / "ms" / "or" / "local"
+	targetsView                          wapi.RECT
+	targetOffset, targetMax, targetWheel int
+	dbClosed, localClosed                bool
+	hostSel                              int
 
 	templates []tracerTemplate
 	records   []tracer.SnapshotFile
@@ -239,6 +247,9 @@ func (d *nativeWindow) tracerTargetByID(assetID string) (tracerTarget, bool) {
 // tracerFilteredTargets 应用搜索与引擎快筛。
 func (d *nativeWindow) tracerFilteredTargets() []tracerTarget {
 	s := &d.app.tracer
+	if s.engineFilter == "local" {
+		return nil
+	}
 	kw := lowerTrim(s.search)
 	out := make([]tracerTarget, 0, len(d.app.assets))
 	for _, t := range d.tracerTargets() {
@@ -280,16 +291,15 @@ func (s *tracerState) sessionsOf(assetID string) []*tracerSession {
 
 // tracerTabTitle 生成标签标题（同连接多开自动编号）。
 func tracerTabTitle(existing []*tracerSession, name string) string {
-	n := 0
-	for _, s := range existing {
-		if s.connName == name {
-			n++
-		}
+	used := make(map[string]bool, len(existing))
+	for _, sess := range existing {
+		used[sess.connName] = true
 	}
-	if n == 0 {
-		return name
+	title := name
+	for n := 2; used[title]; n++ {
+		title = name + " #" + itoa(n)
 	}
-	return name + " #" + itoa(n+1)
+	return title
 }
 
 // ---------- 引擎工厂（真实连接）----------
@@ -308,7 +318,7 @@ func (e tracerErr) Error() string { return string(e) }
 
 // tracerEngineFor 为标签创建真实采集引擎；无 live 环境时返回错误（由调用方提示）。
 func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mode tracer.Mode,
-	filter tracer.FilterSpec) (tracerSessionEngine, core.Target, core.Secrets, error) {
+	filter tracer.FilterSpec, recentIdle bool) (tracerSessionEngine, core.Target, core.Secrets, error) {
 	if d.live == nil || d.live.assets == nil {
 		return nil, core.Target{}, core.Secrets{}, errTracerNoLive
 	}
@@ -337,7 +347,7 @@ func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mod
 		if runner == nil {
 			return nil, target, secrets, errTracerNoLive
 		}
-		oe := tracer.NewOracleEngine(runner, target, secrets, tracer.OracleConfig{
+		oe := tracer.NewOracleEngine(runner, target, secrets, tracer.OracleConfig{IncludeRecentIdle: recentIdle,
 			Interval: 1000 * time.Millisecond,
 			Filter:   filter,
 			Marker:   "opstool_tracer",
@@ -375,6 +385,9 @@ func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, s
 	s.sessions = append(s.sessions, sess)
 	s.active = len(s.sessions) - 1
 	s.filter = filter
+	if target.engine == tracer.EngineOracle && (filter.ClientIP != "" || filter.ClientHost != "") {
+		s.machine = currentOracleMachine()
+	}
 	if startNow {
 		d.tracerStart(sess)
 	}
@@ -386,10 +399,18 @@ func (d *nativeWindow) tracerStart(sess *tracerSession) {
 	if sess == nil || sess.status == tracerReplay || sess.status == tracerStarting || sess.status == tracerRecording {
 		return
 	}
+	if !d.app.settings.LocalOracle.permitsSession(sess) {
+		d.setToast("本机 Oracle 追踪已关闭或程序不在监控范围")
+		return
+	}
+	if sess.mode == tracer.ModeLocalOracle {
+		d.startLocalOracle(sess)
+		return
+	}
 	if sess.impl != nil {
 		d.tracerStop(sess)
 	}
-	impl, _, _, err := d.tracerEngineFor(sess.assetID, sess.engine, sess.mode, sess.filter)
+	impl, _, _, err := d.tracerEngineFor(sess.assetID, sess.engine, sess.mode, sess.filter, sess.machine != nil)
 	if err != nil {
 		sess.status = tracerFailed
 		sess.lastErr = err.Error()
@@ -468,6 +489,9 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
 			events, err := impl.Poll(pollCtx)
+			if sess.client.pid != 0 && !sess.client.alive() {
+				err = tracerErr("客户端已退出或不可访问，请刷新本机客户端")
+			}
 			if done != nil {
 				done()
 			}
@@ -502,7 +526,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 							events[i].ID = itoa64(sess.started.UnixNano()) + "/" + events[i].ID
 						}
 					}
-					sess.ring.Append(events...)
+					sess.appendScopedTraceBatch(events, d.app.settings.LocalOracle)
 					d.invalidate()
 				}
 			})
@@ -521,6 +545,7 @@ func (d *nativeWindow) tracerPause(sess *tracerSession) {
 	if c := d.app.tracer.capture; c != nil && c.owner == sess {
 		c.cancel()
 	}
+	sess.pendingSQL = nil
 	sess.paused.Store(true)
 	sess.status = tracerPaused
 	d.invalidate()
@@ -553,6 +578,7 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 		c.cancel()
 	}
 	sess.diag = oracleDiagnosticView{}
+	sess.pendingSQL = nil
 	impl := sess.impl
 	cancel := sess.cancel
 	sess.impl = nil
@@ -662,7 +688,7 @@ func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceE
 	}
 	out := events[:0]
 	for _, ev := range events {
-		if sess.apiWindow.matches(ev.At) && tracerViewMatches(f, ev) {
+		if sess.apiWindow.matches(ev.At) && s.machine.viewMatches(f, ev) {
 			out = append(out, ev)
 		}
 	}
@@ -697,10 +723,14 @@ func tracerViewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bool {
 		return false
 	}
 	if f.Schema != "" && !strings.EqualFold(f.Schema, ev.Schema) ||
-		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), lowerTrim(f.AppName)) ||
+		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), lowerTrim(f.AppName)) &&
+			(ev.Engine != tracer.EngineOracle || !strings.Contains(lowerTrim(ev.Module), lowerTrim(f.AppName))) ||
 		f.ClientHost != "" && !strings.Contains(lowerTrim(ev.ClientHost), lowerTrim(f.ClientHost)) ||
 		f.Login != "" && !strings.Contains(lowerTrim(ev.Login), lowerTrim(f.Login)) {
 		return false
+	}
+	if ev.ClientPID > 0 && f.SQLID == strconv.Itoa(ev.ClientPID) {
+		f.SQLID = ""
 	}
 	if f.SQLID != "" && (strings.EqualFold(f.SQLID, ev.SessionID) || ev.SPID != 0 && strconv.FormatInt(ev.SPID, 10) == f.SQLID) {
 		f.SQLID = ""
@@ -770,6 +800,9 @@ func (d *nativeWindow) enterTracer() {
 		d.app.tracer.hostSel = 0
 	}
 	d.tracerReloadRecords()
+	if d.app.tracer.sidebarTab == 0 {
+		d.refreshOCIClients()
+	}
 }
 
 // tracerReloadRecords 重新扫描快照目录。
