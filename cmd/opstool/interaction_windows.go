@@ -1206,7 +1206,13 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
+			case "theme", "settings":
+				// Mouse clicks retain a Tab navigation anchor, not an Enter target.
+				if d.keyboardFocus {
+					d.dispatch(r.action)
+					return true
+				}
+			case "restab", "result-pane-toggle", "page", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
 				"inv-search", "inv-search-clear", "inv-status-pick", "asset-filter-reset", "asset-copy", "asset-more", "asset-test", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
