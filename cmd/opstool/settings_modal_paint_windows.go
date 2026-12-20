@@ -116,11 +116,12 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	content := box(card.Left+navW+px(24), card.Top+headerH+px(14),
 		card.Right-(card.Left+navW+px(24))-px(24), footerTop-(card.Top+headerH+px(14))-px(10))
 	s.content = content
-	natural := d.settingsPageHeight(s.page, content.Right-content.Left)
+	natural := d.settingsPageHeight(dc, s.page, content.Right-content.Left-px(settingsGutter))
 	viewport := content.Bottom - content.Top
 	maxScroll := max32(0, natural-viewport)
 	s.scroll = max32(0, min32(s.scroll, maxScroll))
 	page := content
+	page.Right -= px(settingsGutter)
 	page.Top -= s.scroll
 	page.Bottom = page.Top + natural
 	savedDC, _, _ := gdiSaveDC.Call(dc)
@@ -370,7 +371,7 @@ func (d *nativeWindow) settingsPageHeading(dc uintptr, content wapi.RECT, title,
 	p, px := d.painter, d.px
 	p.textLeft(dc, box(content.Left, content.Top, content.Right-content.Left, px(24)), p.panelTitle, pal.text, title)
 	p.textLeft(dc, box(content.Left, content.Top+px(24), content.Right-content.Left, px(18)), p.status, pal.text3, sub)
-	return content.Top + px(48)
+	return content.Top + px(settingsHeadingH)
 }
 
 func (d *nativeWindow) settingsLabel(dc uintptr, x, y, w int32, label string, pal settingsPal) {
@@ -466,7 +467,7 @@ func (d *nativeWindow) settingsPathRow(dc uintptr, r wapi.RECT, kind, label, pat
 	p, px := d.painter, d.px
 	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left, px(18)), p.tableHead, pal.muted, label)
 	btnW, gap := px(48), px(6)
-	pathBox := box(r.Left, r.Top+px(18), r.Right-r.Left-btnW*2-gap-px(4), px(25))
+	pathBox := box(r.Left, r.Top+px(settingsLabelStep), r.Right-r.Left-btnW*2-gap-px(4), px(25))
 	aaFillRoundRect(dc, p, pathBox, px(5), pal.nav)
 	aaStrokeRoundRect(dc, p, pathBox, px(5), pal.divider, 1)
 	pathR := box(pathBox.Left+px(8), pathBox.Top, pathBox.Right-pathBox.Left-px(16), pathBox.Bottom-pathBox.Top)
@@ -477,8 +478,8 @@ func (d *nativeWindow) settingsPathRow(dc uintptr, r wapi.RECT, kind, label, pat
 		leftLabel, rightLabel = "选择", "重置"
 		leftAction, rightAction = "select", "reset"
 	}
-	rightR := box(r.Right-btnW, r.Top+px(18), btnW, px(25))
-	leftR := box(rightR.Left-btnW-gap, r.Top+px(18), btnW, px(25))
+	rightR := box(r.Right-btnW, r.Top+px(settingsLabelStep), btnW, px(25))
+	leftR := box(rightR.Left-btnW-gap, r.Top+px(settingsLabelStep), btnW, px(25))
 	d.settingsPathTextButton(dc, leftR, leftLabel, "path:"+kind+":"+leftAction, pal)
 	d.settingsPathTextButton(dc, rightR, rightLabel, "path:"+kind+":"+rightAction, pal)
 }
@@ -495,27 +496,34 @@ func (d *nativeWindow) settingsPathTextButton(dc uintptr, r wapi.RECT, label, id
 	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: id, kind: "path", value: id, rect: r})
 }
 
-func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
+// Keep the component rounding identical when measuring and painting at fractional DPI.
+func (d *nativeWindow) settingsFieldHeight() int32 {
+	return d.px(settingsLabelStep) + d.px(settingsControlH)
+}
+
+func (d *nativeWindow) settingsFieldStep() int32 {
+	return d.settingsFieldHeight() + d.px(settingsItemGap)
+}
+
+func (d *nativeWindow) settingsPageHeight(dc uintptr, page int, width int32) int32 {
 	px := d.px
+	heading, field, gap := px(settingsHeadingH), d.settingsFieldStep(), px(settingsItemGap)
+	toggle := px(settingsSwitchH) + gap
 	switch page {
 	case 0:
-		return px(48) + px(60)*4 + px(62) + px(12)
+		return heading + field*4 + px(62) + px(12)
 	case 1:
-		h := px(48) + px(32) + px(50) + px(50) + px(30)*3 + px(80)
+		h := heading + px(settingsControlH) + gap + 2*field + 3*toggle + px(80) + px(12)
 		if fontFallbackLabel(d.settingsDlg.working) != "" {
-			h += px(16)
+			h += px(6) + px(16)
 		}
 		return h
 	case 2:
-		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
+		return heading + 3*field - gap + 2*px(6) + 3*px(18) + px(12)
 	case 3:
 		return d.settingsSSHLayout(0, box(0, 0, width, 0), settingsPal{}, false)
 	default:
-		note := d.settingsWorkspaceNote()
-		chars := max(10, int(width/max(1, px(7))))
-		lines := (len([]rune(note)) + chars - 1) / chars
-		noteH := px(30) + int32(lines)*px(17)
-		return px(48) + px(42) + px(44) + px(22) + px(56)*3 + max32(px(82), noteH+px(20))
+		return heading + 2*toggle + px(settingsLabelStep) + 3*field + d.settingsNoteHeight(dc, width) + px(12)
 	}
 }
 
@@ -524,19 +532,19 @@ func (d *nativeWindow) settingsPaintAppearance(dc uintptr, content wapi.RECT, pa
 	y := d.settingsPageHeading(dc, content, "外观", "实时预览，无需保存后重开", pal)
 	w := content.Right - content.Left
 	d.settingsLabel(dc, content.Left, y, w, "主题模式", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "theme", []settingsOption{{"浅色", "light"}, {"深色", "dark"}}, d.settingsDlg.working.Theme, pal)
-	y += px(60)
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "theme", []settingsOption{{"浅色", "light"}, {"深色", "dark"}}, d.settingsDlg.working.Theme, pal)
+	y += d.settingsFieldStep()
 	d.settingsLabel(dc, content.Left, y, w, "强调色", pal)
-	d.settingsAccentPicker(dc, box(content.Left, y+px(19), w, px(30)), pal)
-	y += px(60)
+	d.settingsAccentPicker(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), pal)
+	y += d.settingsFieldStep()
 	d.settingsLabel(dc, content.Left, y, w, "界面缩放", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "scale",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "scale",
 		[]settingsOption{{"100%", "100"}, {"125%", "125"}, {"150%", "150"}, {"200%", "200"}}, itoaSmall(d.settingsDlg.working.UIScale), pal)
-	y += px(60)
+	y += d.settingsFieldStep()
 	d.settingsLabel(dc, content.Left, y, w, "字体渲染", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "render",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "render",
 		[]settingsOption{{"柔和", "soft"}, {"标准", "standard"}, {"锐利", "sharp"}}, string(d.settingsDlg.working.FontRendering), pal)
-	y += px(60)
+	y += d.settingsFieldStep()
 	if y+px(62) < content.Bottom {
 		d.settingsPreview(dc, box(content.Left, y, w, px(62)), pal,
 			"OpsTool 界面清晰度预览 · SELECT biz_visit_info · 127.0.0.1:1433")
@@ -575,7 +583,7 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 	p, px := d.painter, d.px
 	y := d.settingsPageHeading(dc, content, "编辑器", "字体、缩进与行号实时应用到所有 SQL 标签", pal)
 	w := content.Right - content.Left
-	fontR := box(content.Left, y, w-px(112), px(30))
+	fontR := box(content.Left, y, w-px(112), px(settingsControlH))
 	active := d.settingsDlg.hoverID == "font" || d.settingsDlg.fontMenuOpen
 	fill, border := pal.nav, pal.divider
 	if active {
@@ -599,27 +607,29 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 		s.dropdown.kind = "font"
 		s.dropdown.anchor = fontR
 	}
-	y += px(32)
+	y += px(settingsControlH)
 	if fb := fontFallbackLabel(d.settingsDlg.working); fb != "" {
+		y += px(6)
 		p.textLeft(dc, box(content.Left, y, w, px(16)), p.status, pal.warning,
 			"当前系统未安装 "+d.settingsDlg.working.EditorFont+"，实际回退至 "+fb)
 		y += px(16)
 	}
+	y += px(settingsItemGap)
 	d.settingsLabel(dc, content.Left, y, w, "字号", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "fontsize",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "fontsize",
 		[]settingsOption{{"12", "12"}, {"13", "13"}, {"14", "14"}, {"16", "16"}}, itoaSmall(d.settingsDlg.working.EditorFontSize), pal)
-	y += px(50)
+	y += d.settingsFieldStep()
 	d.settingsLabel(dc, content.Left, y, w, "Tab 缩进", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "tab",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "tab",
 		[]settingsOption{{"2 空格", "2"}, {"4 空格", "4"}}, itoaSmall(d.settingsDlg.working.TabWidth), pal)
-	y += px(50)
-	rowH := px(30)
+	y += d.settingsFieldStep()
+	rowH := px(settingsSwitchH)
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "linenumbers", "显示行号", d.settingsDlg.working.ShowLineNumbers, pal)
-	y += rowH
+	y += rowH + px(settingsItemGap)
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "autocomplete", "自动补全", d.settingsDlg.working.AutoComplete, pal)
-	y += rowH
+	y += rowH + px(settingsItemGap)
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "wordwrap", "自动换行", d.settingsDlg.working.WordWrap, pal)
-	y += rowH + px(4)
+	y += rowH + px(settingsItemGap)
 	if content.Bottom-y >= px(20) {
 		d.settingsCodePreview(dc, box(content.Left, y, w, min(px(80), content.Bottom-y)), pal)
 	}
@@ -681,24 +691,24 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 	y := d.settingsPageHeading(dc, content, "查询与结果", "超时、返回上限与 SQL 只读保护", pal)
 	w := content.Right - content.Left
 	d.settingsLabel(dc, content.Left, y, w, "执行超时", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "timeout",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "timeout",
 		[]settingsOption{{"30s", "30"}, {"60s", "60"}, {"120s", "120"}, {"300s", "300"}, {"600s", "600"}, {"不限", "-1"}},
 		itoaSmall(d.settingsDlg.working.TimeoutSec), pal)
-	y += px(60)
+	y += d.settingsFieldStep()
 	d.settingsLabel(dc, content.Left, y, w, "单次查询最大返回行数（防大表卡顿截断）", pal)
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "maxrows",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "maxrows",
 		[]settingsOption{{"500", "500"}, {"1,000", "1000"}, {"5,000", "5000"}, {"10,000", "10000"}, {"不限", "0"}},
 		itoaSmall(d.settingsDlg.working.MaxRows), pal)
-	y += px(50)
-	p.textLeft(dc, box(content.Left, y, w, px(30)), p.status, pal.text3,
+	y += d.settingsFieldHeight() + px(6)
+	p.textLeft(dc, box(content.Left, y, w, px(18)), p.status, pal.text3,
 		"结果集采用虚拟滚动渲染；超出上限时自动截断并在结果栏标注「已截断」。")
-	y += px(42)
+	y += px(18) + px(settingsItemGap)
 	d.settingsLabel(dc, content.Left, y, w, "SQL 只读保护", pal)
 	policy := d.settingsDlg.working.ReadOnlyPolicy
-	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "readonly",
+	d.settingsSegment(dc, box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH)), "readonly",
 		[]settingsOption{{"默认可写", "writable"}, {"默认只读", "readonly"}, {"强制锁定", "locked"}, {"关闭保护", "off"}},
 		string(policy), pal)
-	y += px(56)
+	y += d.settingsFieldHeight() + px(6)
 	hint := "默认策略用于新连接，已有连接保留各自的设置。"
 	switch policy {
 	case ReadOnlyForceLocked:
@@ -718,32 +728,32 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 // Measure and paint with identical wrapping, gaps and scrollbar clearance.
 func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal settingsPal, paint bool) int32 {
 	p, px := d.painter, d.px
-	w := max(1, content.Right-content.Left-px(18))
+	w := max(1, content.Right-content.Left)
 	content.Right = content.Left + w
 	working := d.settingsDlg.working
-	y := content.Top + px(48)
+	y := content.Top + px(settingsHeadingH)
 	if paint {
 		d.settingsPageHeading(dc, content, "SSH 与 SFTP", "终端外观、连接、监控、文件传输与日志", pal)
 	}
-	gap := px(14)
+	gap := px(settingsItemGap)
 	toggle := func(id, label string, on bool) {
 		if paint {
-			d.settingsToggle(dc, box(content.Left, y, w, px(34)), id, label, on, pal)
+			d.settingsToggle(dc, box(content.Left, y, w, px(settingsSwitchH)), id, label, on, pal)
 		}
-		y += px(34) + gap
+		y += px(settingsSwitchH) + gap
 	}
 	// toggleMuted 与 toggle 占位相同，仅标签使用弱化文字色（测量与绘制保持同一布局）。
 	toggleMuted := func(id, label string, on bool) {
 		if paint {
-			d.settingsToggleTone(dc, box(content.Left, y, w, px(34)), id, label, on, pal, pal.muted)
+			d.settingsToggleTone(dc, box(content.Left, y, w, px(settingsSwitchH)), id, label, on, pal, pal.muted)
 		}
-		y += px(34) + gap
+		y += px(settingsSwitchH) + gap
 	}
 	segment := func(label, id string, minWidth int32, opts []settingsOption, selected string) {
 		if paint {
 			d.settingsLabel(dc, content.Left, y, w, label, pal)
 		}
-		y += px(24)
+		y += px(settingsLabelStep)
 		cols := max(1, int(w/px(minWidth)))
 		rows := (len(opts) + cols - 1) / cols
 		cols = (len(opts) + rows - 1) / rows
@@ -752,9 +762,9 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 				y += px(6)
 			}
 			if paint {
-				d.settingsSegment(dc, box(content.Left, y, w, px(30)), id, opts[start:min(start+cols, len(opts))], selected, pal)
+				d.settingsSegment(dc, box(content.Left, y, w, px(settingsControlH)), id, opts[start:min(start+cols, len(opts))], selected, pal)
 			}
-			y += px(30)
+			y += px(settingsControlH)
 		}
 		y += gap
 	}
@@ -770,7 +780,7 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 					break
 				}
 			}
-			r := box(content.Left, y+px(24), w, px(30))
+			r := box(content.Left, y+px(settingsLabelStep), w, px(settingsControlH))
 			state := &d.settingsDlg
 			open := state.dropdown.open && state.dropdown.kind == id
 			fill, border := pal.nav, pal.divider
@@ -783,7 +793,7 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 			v4Chevron(dc, box(r.Right-px(26), r.Top+px(9), px(12), px(12)), open, pal.text3)
 			state.hits = append(state.hits, settingsHit{id: id, kind: "choice", rect: r})
 		}
-		y += px(24) + px(30) + gap
+		y += d.settingsFieldStep()
 	}
 	choice("终端配色", "termtheme")
 	choice("终端字体", "termfont")
@@ -804,9 +814,9 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 	toggle("sshremotemonitor", "自动开启远程监控", working.SSHRemoteMonitor)
 	segment("远程监控刷新间隔", "sshmonitor", 56, []settingsOption{{"3s", "3"}, {"5s", "5"}, {"10s", "10"}}, itoaSmall(working.SSHRemoteMonitorIntervalSec))
 	if paint {
-		d.settingsPathRow(dc, box(content.Left, y, w, px(46)), "download", "SFTP 下载目录", d.settingsDownloadDir(), pal)
+		d.settingsPathRow(dc, box(content.Left, y, w, d.settingsFieldHeight()), "download", "SFTP 下载目录", d.settingsDownloadDir(), pal)
 	}
-	y += px(46) + gap
+	y += d.settingsFieldStep()
 	toggle("sshlogauto", "自动录制新会话日志", working.SSHLogAutoRecord)
 	format := "clean"
 	if working.SSHLogRawANSI {
@@ -814,9 +824,9 @@ func (d *nativeWindow) settingsSSHLayout(dc uintptr, content wapi.RECT, pal sett
 	}
 	segment("日志格式", "sshlogformat", 96, []settingsOption{{"纯文本", "clean"}, {"原始 ANSI", "raw"}}, format)
 	if paint {
-		d.settingsPathRow(dc, box(content.Left, y, w, px(46)), "sshlog", "会话日志目录", d.settingsSSHLogDir(), pal)
+		d.settingsPathRow(dc, box(content.Left, y, w, d.settingsFieldHeight()), "sshlog", "会话日志目录", d.settingsSSHLogDir(), pal)
 	}
-	y += px(46) + gap
+	y += d.settingsFieldStep()
 	if paint {
 		aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
 		aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
@@ -831,24 +841,28 @@ func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal s
 	p, px := d.painter, d.px
 	y := d.settingsPageHeading(dc, content, "常规与存储", "启动、退出与本地文件位置", pal)
 	w := content.Right - content.Left
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "closeconfirm", "关闭程序前二次确认", d.settingsDlg.working.CloseConfirm, pal)
-	y += px(42)
-	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "multiinstance", "允许多开", d.settingsDlg.working.AllowMultipleInstances, pal)
-	y += px(44)
+	d.settingsToggle(dc, box(content.Left, y, w, px(settingsSwitchH)), "closeconfirm", "关闭程序前二次确认", d.settingsDlg.working.CloseConfirm, pal)
+	y += px(settingsSwitchH) + px(settingsItemGap)
+	d.settingsToggle(dc, box(content.Left, y, w, px(settingsSwitchH)), "multiinstance", "允许多开", d.settingsDlg.working.AllowMultipleInstances, pal)
+	y += px(settingsSwitchH) + px(settingsItemGap)
 	d.settingsLabel(dc, content.Left, y, w, "数据与存储路径", pal)
-	y += px(22)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "workspace", "工作区目录", d.workbenchDir(), pal)
-	y += px(56)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "settings", "配置文件 (settings.json)", settingsPath(), pal)
-	y += px(56)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.workbenchDir(), pal)
-	y += px(56)
+	y += px(settingsLabelStep)
+	d.settingsPathRow(dc, box(content.Left, y, w, d.settingsFieldHeight()), "workspace", "工作区目录", d.workbenchDir(), pal)
+	y += d.settingsFieldStep()
+	d.settingsPathRow(dc, box(content.Left, y, w, d.settingsFieldHeight()), "settings", "配置文件 (settings.json)", settingsPath(), pal)
+	y += d.settingsFieldStep()
+	d.settingsPathRow(dc, box(content.Left, y, w, d.settingsFieldHeight()), "audit", "审计日志目录", d.workbenchDir(), pal)
+	y += d.settingsFieldStep()
 	note := d.settingsWorkspaceNote()
-	noteH := max32(px(46), px(30)+wrappedTextHeight(dc, p.status, note, w-px(24)))
+	noteH := d.settingsNoteHeight(dc, w)
 	aaFillRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
 	p.textWrapped(dc, box(content.Left+px(12), y+px(24), w-px(24), noteH-px(28)), p.status, pal.text3, note)
+}
+
+func (d *nativeWindow) settingsNoteHeight(dc uintptr, w int32) int32 {
+	return max32(d.px(46), d.px(30)+wrappedTextHeight(dc, d.painter.status, d.settingsWorkspaceNote(), w-d.px(24)))
 }
 
 func (d *nativeWindow) settingsWorkspaceNote() string {

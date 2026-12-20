@@ -671,9 +671,8 @@ func (d *nativeWindow) settingsModalScroll(delta int32) {
 	if !s.open || delta == 0 {
 		return
 	}
-	viewport := s.content.Bottom - s.content.Top
-	natural := d.settingsPageHeight(s.page, s.content.Right-s.content.Left)
-	maxScroll := max32(0, natural-viewport)
+	// 使用最近绘制时按实际字体、换行和 DPI 测得的滚动范围。
+	maxScroll := int32(s.scrollbar.MaxPos)
 	step := d.px(54) * delta / 120
 	if step == 0 {
 		step = delta

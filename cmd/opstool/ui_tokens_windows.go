@@ -95,3 +95,13 @@ const (
 	// SSHRemoteMonitorStripHeight 是 SSH 终端内远程监控条的逻辑高度。
 	SSHRemoteMonitorStripHeight = 26
 )
+
+// 设置页垂直布局（96 DPI 逻辑像素）。
+const (
+	settingsHeadingH  = 56
+	settingsLabelStep = 18 + 6
+	settingsItemGap   = 16
+	settingsControlH  = 30
+	settingsSwitchH   = 34
+	settingsGutter    = 18
+)

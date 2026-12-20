@@ -389,3 +389,54 @@ func TestSettingsFormattingAndFontFallback(t *testing.T) {
 		t.Fatalf("fallback=%q", got)
 	}
 }
+
+func TestSettingsPageSpacingAndScroll(t *testing.T) {
+	surface := testOffscreenSurface(t, 2000)
+	for _, dpi := range []int32{96, 120, 144, 192} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			s := &d.settingsDlg
+			s.open = true
+			s.working = defaultSettings()
+			for page := 0; page < 5; page++ {
+				s.page = page
+				s.scroll = 0
+				paint := func() { d.settingsModalPaint(surface.dc, d.px(940), d.px(667)) }
+				paint()
+				var prev settingsHit
+				for _, hit := range s.hits {
+					switch hit.kind {
+					case "seg", "choice", "font", "toggle", "path":
+					default:
+						continue
+					}
+					if hit.rect.Right > s.content.Right-d.px(16) {
+						t.Fatalf("page %d: %s in scrollbar gutter", page, hit.id)
+					}
+					if prev.id != "" && hit.rect.Top != prev.rect.Top && hit.rect.Top-prev.rect.Bottom < d.px(16) {
+						t.Fatalf("page %d dpi %d: crowded %s and %s", page, dpi, prev.id, hit.id)
+					}
+					prev = hit
+				}
+				if prev.id == "" {
+					t.Fatalf("no settings on page %d", page)
+				}
+				s.scroll = 1 << 20
+				paint()
+				if s.scroll != int32(s.scrollbar.MaxPos) {
+					t.Fatalf("page %d: scroll mismatch", page)
+				}
+				found := false
+				for _, hit := range s.hits {
+					if hit.id == prev.id {
+						found = hit.rect.Top >= s.content.Top && hit.rect.Bottom <= s.content.Bottom && d.settingsModalHitAt(hit.rect.Left+1, hit.rect.Top+1).id == hit.id
+					}
+				}
+				if !found {
+					t.Fatalf("page %d: inaccessible %s", page, prev.id)
+				}
+			}
+			d.painter.release()
+		}
+	}
+}
