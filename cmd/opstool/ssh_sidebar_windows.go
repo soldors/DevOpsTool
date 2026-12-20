@@ -36,6 +36,7 @@ type sshRecentHost struct {
 type sshSidebarData struct {
 	Snippets        []sshSnippet
 	History         []sshRecentHost
+	HostGroups      []string `json:",omitempty"`
 	CollapsedGroups []string
 }
 
@@ -43,6 +44,7 @@ type sshSidebarState struct {
 	sshSidebarData
 	tab        int
 	filters    [3]string
+	newAnchor  wapi.RECT
 	view       wapi.RECT
 	historySel string
 	err        error
@@ -95,7 +97,7 @@ func (d *nativeWindow) updateSSHSidebar(next sshSidebarData) bool {
 			err = saveSSHJSON(filepath.Join(d.liveDataDir, "ssh_sidebar.json"), next)
 		}
 		if err != nil {
-			d.setToast("无法保存 SSH 片段和连接历史")
+			d.setToast("无法保存 SSH 侧栏配置")
 			return false
 		}
 	}

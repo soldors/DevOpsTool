@@ -21,6 +21,31 @@ func (d *nativeWindow) sshActiveSessions() bool {
 	return false
 }
 
+func (d *nativeWindow) openSSHNewMenu() {
+	r := d.app.ssh.sidebar.newAnchor
+	pt := wapi.POINT{X: r.Left, Y: r.Bottom + d.px(4)}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	d.openContextMenu([]explorerMenuEntry{
+		{label: "新建主机", kind: "new", icon: menuIconPlus},
+		{label: "新建分组", kind: "new-group", icon: menuIconFolder},
+	}, pt.X, pt.Y, func(choice string) { d.handleSSHHostMenu("", choice) })
+}
+
+func (d *nativeWindow) sshMoveGroupItems(host *sshHost) []explorerMenuEntry {
+	items := []explorerMenuEntry{}
+	for _, name := range append(d.app.ssh.sshGroupNames(), "") {
+		label := name
+		if label == "" {
+			label = "未分组"
+		}
+		current := strings.TrimSpace(host.Group) == name
+		items = append(items, explorerMenuEntry{label: label, kind: "move-group:" + name, checked: current, disabled: current})
+	}
+	return append(items, explorerMenuEntry{sep: true}, explorerMenuEntry{label: "新建分组并移入...", kind: "move-new", icon: menuIconPlus})
+}
+
 func (d *nativeWindow) sshHostMenu(host *sshHost) (string, []explorerMenuEntry) {
 	disconnect := explorerMenuEntry{label: "断开全部会话", kind: "disconnect", icon: menuIconDisconnect, disabled: !d.sshActiveSessions()}
 	if host == nil {
@@ -48,6 +73,7 @@ func (d *nativeWindow) sshHostMenu(host *sshHost) (string, []explorerMenuEntry) 
 		{label: "查看主机指纹", kind: "fingerprint", icon: menuIconInfo},
 		{sep: true},
 		sshMenuSection("管理"),
+		{label: "移动到分组", kind: "move-group", icon: menuIconFolder, children: d.sshMoveGroupItems(host)},
 		{label: "新建主机...", kind: "new", icon: menuIconPlus},
 		disconnect,
 		{sep: true},
@@ -143,6 +169,12 @@ func (d *nativeWindow) openSSHSidebarMenu(a action, x, y int32) {
 
 func (d *nativeWindow) handleSSHHostMenu(id, choice string) {
 	switch choice {
+	case "move-new":
+		d.showSSHGroupNameForm("", id)
+		return
+	case "new-group":
+		d.handleSSHGroupMenu("", "new-group")
+		return
 	case "new":
 		d.openSSHHostForm()
 	case "refresh":
@@ -160,6 +192,10 @@ func (d *nativeWindow) handleSSHHostMenu(id, choice string) {
 	}
 	host := d.sshHostByID(id)
 	if host == nil {
+		return
+	}
+	if name, ok := strings.CutPrefix(choice, "move-group:"); ok {
+		d.moveSSHHostToGroup(id, name, false)
 		return
 	}
 	switch choice {

@@ -554,7 +554,7 @@ func TestSSHP2GroupRightClickRenameAndNewGroup(t *testing.T) {
 	for _, item := range d.explorerMenu.items {
 		labels = append(labels, item.label)
 	}
-	if !slices.Equal(labels, []string{"重命名分组...", "新建该组主机..."}) {
+	if !slices.Equal(labels, []string{"重命名分组...", "新建该组主机...", "删除分组..."}) {
 		t.Fatalf("group menu items=%v", labels)
 	}
 	idx := slices.IndexFunc(d.explorerMenu.items, func(e explorerMenuEntry) bool { return e.kind == "new-in-group" })

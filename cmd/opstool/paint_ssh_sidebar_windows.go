@@ -33,7 +33,8 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		v4IconButton(d, dc, refresh, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
 		d.hits.addFocus(refresh, act("ssh-host-refresh", "", 0), "刷新主机")
 		v4IconButton(d, dc, add, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
-		d.hits.addFocus(add, act("ssh-host-new", "", 0), "新建主机")
+		s.sidebar.newAnchor = add
+		d.hits.addFocus(add, act("ssh-host-new", "", 0), "新建主机或分组")
 	case sshSidebarSnippets:
 		v4IconButton(d, dc, add, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
 		d.hits.addFocus(add, act("ssh-snippet-new", "", 0), "新建命令片段")
@@ -68,7 +69,9 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 		}
 		totalH := int32(0)
 		for _, g := range groups {
-			totalH += groupH
+			if !g.Flat {
+				totalH += groupH
+			}
 			if !g.Collapsed {
 				totalH += int32(len(g.Hosts)) * rowH
 			}
@@ -81,12 +84,14 @@ func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Pal
 		}
 		y := view.Top - int32(s.hostScroll)
 		for _, g := range groups {
-			if y+groupH > view.Top && y < view.Bottom {
+			if !g.Flat && y+groupH > view.Top && y < view.Bottom {
 				row := box(view.Left, y, view.Right-view.Left, groupH)
 				d.hits.addFocus(intersectRect(row, view), act("ssh-group", g.Name, 0), g.Label)
 				d.paintSSHGroupHeader(dc, row, g, pal)
 			}
-			y += groupH
+			if !g.Flat {
+				y += groupH
+			}
 			if g.Collapsed {
 				continue
 			}

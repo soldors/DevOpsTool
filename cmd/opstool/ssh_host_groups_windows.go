@@ -3,7 +3,7 @@ package main
 // ssh_host_groups_windows.go · 主机分组（折叠、搜索自动展开、重命名、按组新建）。
 //
 // 分组是主机记录上的自由文本（空串 = 未分组），折叠状态保存在 ssh_sidebar.json
-// 的 sshSidebarData.CollapsedGroups 中；分组本身不需要额外注册表。
+// 的 sshSidebarData.CollapsedGroups 中；HostGroups 保留空分组，旧工作区仍可从主机推导分组。
 
 import (
 	"slices"
@@ -17,6 +17,7 @@ type sshHostGroup struct {
 	Name      string // 原始分组名；空串表示未分组
 	Label     string // 显示名：未分组 / 分组名
 	Hosts     []int  // 组内主机索引（已按过滤词筛选）
+	Flat      bool   // 无自定义分组时省略标题
 	Collapsed bool
 }
 
@@ -46,6 +47,18 @@ func (s *sshState) sshHostGroups(needle string) []sshHostGroup {
 		}
 		groups[gi].Hosts = append(groups[gi].Hosts, hi)
 	}
+	names := s.sshGroupNames()
+	if len(names) == 0 && len(groups) == 1 {
+		groups[0].Flat = true
+		groups[0].Collapsed = false
+	}
+	if !searching {
+		for _, name := range names {
+			if _, ok := index[name]; !ok {
+				groups = append(groups, sshHostGroup{Name: name, Label: name, Collapsed: s.sshGroupCollapsed(name)})
+			}
+		}
+	}
 	return groups
 }
 
@@ -65,7 +78,9 @@ func (s *sshState) sshVisibleHostOrder() []int {
 func (s *sshState) sshHostRowOffset(hostIndex int) (top int, height int, ok bool) {
 	top = 0
 	for _, g := range s.sshHostGroups(s.hostFilter) {
-		top += sshGroupRowH
+		if !g.Flat {
+			top += sshGroupRowH
+		}
 		if g.Collapsed {
 			continue
 		}
@@ -99,46 +114,127 @@ func (d *nativeWindow) sshToggleGroup(name string) {
 	d.sshSetGroupCollapsed(name, !d.app.ssh.sshGroupCollapsed(name))
 }
 
-// sshRenameGroup 重命名分组：更新全部成员主机并原子落盘。
+func (s *sshState) sshGroupNames() []string {
+	var names []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name != "" && !seen[name] {
+			names = append(names, name)
+			seen[name] = true
+		}
+	}
+	for _, h := range s.hosts {
+		add(h.Group)
+	}
+	for _, name := range s.sidebar.HostGroups {
+		add(name)
+	}
+	return names
+}
+
+// 先保存目录，再提交有成员变化的主机列表。主机写入失败时回滚目录。
+func (d *nativeWindow) saveSSHGroupChange(next sshSidebarData, hosts []sshHost) bool {
+	s := &d.app.ssh
+	prev := s.sidebar.sshSidebarData
+	if hosts != nil && d.sshHostsErr != nil {
+		d.setToast("主机配置不可用，未更改分组")
+		return false
+	}
+	if !d.updateSSHSidebar(next) {
+		return false
+	}
+	if hosts != nil {
+		if err := d.saveSSHHostList(hosts); err != nil {
+			if !d.updateSSHSidebar(prev) {
+				d.setToast("主机保存失败，分组目录回滚失败，请刷新检查")
+			} else {
+				d.setToast("主机保存失败，未更改分组")
+			}
+			return false
+		}
+		s.hosts = hosts
+		if d.sshLive != nil {
+			d.sshLive.refreshHosts()
+		}
+	}
+	d.invalidate()
+	return true
+}
+
 func (d *nativeWindow) sshRenameGroup(oldName, newName string) bool {
+	if strings.TrimSpace(oldName) == "" || strings.TrimSpace(newName) == "" {
+		return false
+	}
+	return d.changeSSHGroup(oldName, newName)
+}
+
+// 空旧名表示新建，空新名表示解散分组。成员通过原有主机 ID 保持关联。
+func (d *nativeWindow) changeSSHGroup(oldName, newName string) bool {
 	oldName, newName = strings.TrimSpace(oldName), strings.TrimSpace(newName)
-	if oldName == "" || newName == "" {
+	s := &d.app.ssh
+	next := s.sidebar.sshSidebarData
+	next.HostGroups = s.sshGroupNames()
+	if oldName == "" && newName == "" || newName == "未分组" {
+		return false
+	}
+	if oldName != "" && !slices.Contains(next.HostGroups, oldName) {
 		return false
 	}
 	if oldName == newName {
 		return true
 	}
+	if slices.Contains(next.HostGroups, newName) {
+		return false
+	}
+	var hosts []sshHost
+	if oldName == "" {
+		next.HostGroups = append(next.HostGroups, newName)
+	} else {
+		i := slices.Index(next.HostGroups, oldName)
+		if newName == "" {
+			next.HostGroups = slices.Delete(next.HostGroups, i, i+1)
+		} else {
+			next.HostGroups[i] = newName
+		}
+		for i, h := range s.hosts {
+			if strings.TrimSpace(h.Group) == oldName {
+				if hosts == nil {
+					hosts = slices.Clone(s.hosts)
+				}
+				hosts[i].Group = newName
+			}
+		}
+	}
+	next.CollapsedGroups = slices.DeleteFunc(slices.Clone(next.CollapsedGroups), func(name string) bool { return name == oldName && oldName != "" || name == newName })
+	if oldName != "" && newName != "" && s.sshGroupCollapsed(oldName) {
+		next.CollapsedGroups = append(next.CollapsedGroups, newName)
+	}
+	return d.saveSSHGroupChange(next, hosts)
+}
+
+func (d *nativeWindow) moveSSHHostToGroup(id, name string, create bool) bool {
 	s := &d.app.ssh
-	next := slices.Clone(s.hosts)
-	changed := 0
-	for i := range next {
-		if strings.TrimSpace(next[i].Group) == oldName {
-			next[i].Group = newName
-			changed++
+	i := d.sshHostIndexByID(id)
+	next := s.sidebar.sshSidebarData
+	next.HostGroups = s.sshGroupNames()
+	if create {
+		if name == "" || name == "未分组" || slices.Contains(next.HostGroups, name) {
+			return false
 		}
+		next.HostGroups = append(next.HostGroups, name)
 	}
-	if changed == 0 {
+	if i < 0 || name != "" && !slices.Contains(next.HostGroups, name) {
 		return false
 	}
-	if err := d.saveSSHHostList(next); err != nil {
-		d.setToast("无法保存 SSH 主机，分组未重命名")
+	hosts := slices.Clone(s.hosts)
+	hosts[i].Group = name
+	next.CollapsedGroups = slices.DeleteFunc(slices.Clone(next.CollapsedGroups), func(v string) bool { return v == name })
+	if !d.saveSSHGroupChange(next, hosts) {
 		return false
 	}
-	s.hosts = next
-	// 折叠状态跟随分组名迁移。
-	if s.sshGroupCollapsed(oldName) {
-		sidebar := s.sidebar.sshSidebarData
-		sidebar.CollapsedGroups = slices.Clone(sidebar.CollapsedGroups)
-		sidebar.CollapsedGroups = slices.DeleteFunc(sidebar.CollapsedGroups, func(v string) bool { return v == oldName })
-		if !slices.Contains(sidebar.CollapsedGroups, newName) {
-			sidebar.CollapsedGroups = append(sidebar.CollapsedGroups, newName)
-		}
-		if !d.updateSSHSidebar(sidebar) {
-			s.sidebar.sshSidebarData = sidebar
-		}
-	}
-	d.setToast("已重命名分组：" + newName)
-	d.invalidate()
+	s.hostSel = i
+	d.sshEnsureHostVisible()
 	return true
 }
 
@@ -151,6 +247,7 @@ func (d *nativeWindow) sshGroupMenu(group string) (string, []explorerMenuEntry) 
 	return "分组 · " + label, []explorerMenuEntry{
 		{label: "重命名分组...", kind: "rename-group", icon: menuIconEdit, disabled: group == ""},
 		{label: "新建该组主机...", kind: "new-in-group", icon: menuIconPlus},
+		{label: "删除分组...", kind: "delete-group", icon: menuIconTrash, danger: true, disabled: group == ""},
 	}
 }
 
@@ -159,23 +256,59 @@ func (d *nativeWindow) handleSSHGroupMenu(group, choice string) {
 	switch choice {
 	case "new-in-group":
 		d.openSSHHostFormInGroup(group)
-	case "rename-group":
+
+	case "delete-group":
 		if group == "" {
 			return
 		}
-		d.showModalValidated(modalInput, "重命名分组", "分组 · "+group, group, "", false, "", "", "保存",
-			func(v string) string {
-				name := strings.TrimSpace(v)
-				if name == "" {
-					return "请输入分组名称"
-				}
-				if name == group {
-					return ""
-				}
-				if !d.sshRenameGroup(group, name) {
-					return "重命名失败，请检查分组是否存在"
-				}
-				return ""
-			}, nil)
+		d.showSSHDeleteConfirm("删除分组", "删除「"+group+"」？组内主机将移至未分组，保留全部主机和会话。", "删除", func() {
+			if d.changeSSHGroup(group, "") {
+				d.setToast("已删除分组，主机已保留")
+			}
+		})
+	case "rename-group":
+		if group != "" {
+			d.showSSHGroupNameForm(group, "")
+		}
+	case "new-group":
+		d.showSSHGroupNameForm("", "")
 	}
+}
+
+func (d *nativeWindow) showSSHGroupNameForm(group, moveID string) {
+	title, caption := "新建分组", "请输入分组名称"
+	if group != "" {
+		title, caption = "重命名分组", "分组 · "+group
+	}
+	if moveID != "" {
+		title = "新建分组并移入"
+	}
+	d.showModalValidated(modalInput, title, caption, group, "", false, "", "", "保存", func(v string) string {
+		name := strings.TrimSpace(v)
+		if name == "" {
+			return "请输入分组名称"
+		}
+		if name == "未分组" {
+			return "未分组为系统保留名称"
+		}
+		if name != group && slices.Contains(d.app.ssh.sshGroupNames(), name) {
+			return "分组名称已存在"
+		}
+		if moveID != "" {
+			if !d.moveSSHHostToGroup(moveID, name, true) {
+				return "无法移动主机，请检查工作区"
+			}
+			return ""
+		}
+		if !d.changeSSHGroup(group, name) {
+			return "无法保存分组，请检查工作区"
+		}
+		if group == "" {
+			if d.app.ssh.hostFilter != "" {
+				d.clearSidebarFilter(sidebarFilterSSH)
+			}
+			d.app.ssh.hostScroll = int(d.px(sshGroupRowH))*(1+len(d.app.ssh.sidebar.HostGroups)) + int(d.px(sshHostRowH))*len(d.app.ssh.hosts)
+		}
+		return ""
+	}, nil)
 }

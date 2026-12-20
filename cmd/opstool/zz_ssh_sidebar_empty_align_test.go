@@ -201,7 +201,7 @@ func TestSSHSidebarEmptyAlignGroupedMenusAndCredentialLifecycle(t *testing.T) {
 		if d.explorerMenu.header != "worker · SSH (密码)" {
 			t.Fatalf("wrong menu header: %q", d.explorerMenu.header)
 		}
-		want := []string{"连接", "连接终端", "新建会话", "测试连接", "编辑主机...", "复制 SSH 命令", "会话与工具", "SFTP 文件传输", "复制主机配置", "查看主机指纹", "管理", "新建主机...", "断开全部会话", "危险操作", "删除主机..."}
+		want := []string{"连接", "连接终端", "新建会话", "测试连接", "编辑主机...", "复制 SSH 命令", "会话与工具", "SFTP 文件传输", "复制主机配置", "查看主机指纹", "管理", "移动到分组", "新建主机...", "断开全部会话", "危险操作", "删除主机..."}
 		var got []string
 		for _, item := range d.explorerMenu.items {
 			if item.sep {

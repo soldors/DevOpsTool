@@ -729,16 +729,7 @@ func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32)
 
 // sshHostGroupOptions 返回快速选择列表：已存在分组（首次出现顺序）+ 未分组。
 func (d *nativeWindow) sshHostGroupOptions() []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, h := range d.app.ssh.hosts {
-		g := strings.TrimSpace(h.Group)
-		if g == "" || seen[g] {
-			continue
-		}
-		seen[g] = true
-		out = append(out, g)
-	}
+	out := d.app.ssh.sshGroupNames()
 	if len(out) >= 8 {
 		out = out[:7]
 	}
@@ -1014,6 +1005,9 @@ func (d *nativeWindow) sshHostModalSave() {
 	f.err = ""
 	f.tested = ""
 
+	if strings.TrimSpace(f.group) == "未分组" {
+		f.group = ""
+	}
 	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）。
 	// 编辑态下密码/口令留空表示「沿用已存凭据」，绝不用空值覆盖。
 	if err := sshJumpChainValid(d.app.ssh.hosts, firstNonEmptyString(f.editingHostID, f.name), strings.TrimSpace(f.jumpHostID)); err != nil {

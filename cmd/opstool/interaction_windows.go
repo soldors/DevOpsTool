@@ -2560,7 +2560,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-host-filter-clear":
 		d.clearSidebarFilter(sidebarFilterSSH)
 	case "ssh-host-new":
-		d.openSSHHostForm()
+		d.openSSHNewMenu()
 	case "ssh-term-focus":
 		d.sshFocusTerminalPaneByHit(a.n)
 	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
