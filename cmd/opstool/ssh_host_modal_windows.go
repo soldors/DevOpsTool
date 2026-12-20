@@ -91,17 +91,20 @@ func sshHostModalLabelW(px func(int32) int32) int32 { return px(96) }
 // sshHostModalWidth 返回卡片宽度（与新建数据库连接同宽）。
 func (d *nativeWindow) sshHostModalWidth() int32 { return d.px(560) }
 
-// 两种认证方式共用私钥表单的高度，切换时只替换凭据控件。
+// 三种认证方式共用私钥表单的高度，切换时只替换凭据控件。
 const (
-	sshHostHeader   = 56
-	sshHostFooter   = 60
-	sshHostRowStep  = 36
-	sshHostMetaRows = 2 // 分组 + 运行环境（独立于 sshHostModalRows，保持旧表单契约）
+	sshHostHeader  = 56
+	sshHostFooter  = 60
+	sshHostRowStep = 36
 )
 
 func (d *nativeWindow) sshHostModalDesiredHeight() int32 {
 	rows := len(sshHostModalRows(&sshHostForm{authMode: sshAuthKey}))
-	return d.px(sshHostHeader) + int32(rows+sshHostMetaRows)*d.px(sshHostRowStep) + d.px(16) + d.px(sshHostFooter)
+	rows++ // 分组
+	if d.app.ssh.hostForm.editingHostID != "" {
+		rows++ // 编辑时保留运行环境
+	}
+	return d.px(sshHostHeader) + int32(rows)*d.px(sshHostRowStep) + d.px(16) + d.px(sshHostFooter)
 }
 
 // sshHostModalLayout 返回卡片内布局（绘制与 EDIT 定位的唯一真源）。
@@ -140,8 +143,10 @@ func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 	}
 	metaTop := contentTop + int32(len(rows))*rowH
 	l.metaTops["group"] = metaTop
-	l.metaTops["env"] = metaTop + rowH
-	l.segRects["sshEnv"] = box(ph(24)+labelW, metaTop+rowH+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
+	if f.editingHostID != "" {
+		l.metaTops["env"] = metaTop + rowH
+		l.segRects["sshEnv"] = box(ph(24)+labelW, metaTop+rowH+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
+	}
 	return l
 }
 
@@ -873,7 +878,7 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 		}
 	}
 	// 运行环境分段
-	if rects, ok := m.connSegRects["sshEnv"]; ok {
+	if rects := m.connSegRects["sshEnv"]; d.app.ssh.hostForm.editingHostID != "" {
 		for i, r := range rects {
 			if !inside(r, x, y) {
 				continue

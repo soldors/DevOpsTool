@@ -262,17 +262,10 @@ func TestSSHP2GroupHostModalPersistence(t *testing.T) {
 	defer surface.release()
 	d3.sshHostModalLayout()
 	d3.paintSSHHostModal(surface.dc, box(0, 0, d3.modal.width, d3.modal.height))
-	envRects := d3.modal.connSegRects["sshEnv"]
-	if len(envRects) != 4 {
-		t.Fatalf("env segments=%d want 4", len(envRects))
+	if len(d3.modal.connSegRects["sshEnv"]) != 0 {
+		t.Fatal("新建主机不应显示运行环境")
 	}
-	r := envRects[2]
-	if !d3.sshHostModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
-		t.Fatal("env segment click not handled")
-	}
-	if f := &d3.app.ssh.hostForm; f.env != envDev || !f.envSet || f.envProd {
-		t.Fatalf("env segment click mismatch: env=%v set=%v prod=%v", f.env, f.envSet, f.envProd)
-	}
+	newHeight := d3.modal.height
 	pick := d3.sshHostGroupPickRect()
 	if !d3.sshHostModalClick((pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2) || !d3.modal.sshGroupPickerOpen {
 		t.Fatal("group picker did not open")
@@ -289,6 +282,24 @@ func TestSSHP2GroupHostModalPersistence(t *testing.T) {
 	if d3.app.ssh.hostForm.group != "生产" || d3.modal.sshGroupPickerOpen {
 		t.Fatalf("group quick choose failed: group=%q open=%v", d3.app.ssh.hostForm.group, d3.modal.sshGroupPickerOpen)
 	}
+	d3.openSSHHostEditForm("a")
+	d3.modal.height = d3.sshHostModalDesiredHeight()
+	if d3.modal.height-newHeight != d3.px(sshHostRowStep) {
+		t.Fatal("新建弹窗应减少一行高度")
+	}
+	d3.paintSSHHostModal(surface.dc, box(0, 0, d3.modal.width, d3.modal.height))
+	envRects := d3.modal.connSegRects["sshEnv"]
+	if len(envRects) != 4 {
+		t.Fatalf("env segments=%d want 4", len(envRects))
+	}
+	r := envRects[2]
+	if !d3.sshHostModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
+		t.Fatal("env segment click not handled")
+	}
+	if f := &d3.app.ssh.hostForm; f.env != envDev || !f.envSet || f.envProd {
+		t.Fatalf("env segment click mismatch: env=%v set=%v prod=%v", f.env, f.envSet, f.envProd)
+	}
+
 }
 
 // TestSSHP2SSHConfigImportPreviewConflictsSave 覆盖解析 → 预览 → 冲突去重 → 原子保存 → 无秘密。
