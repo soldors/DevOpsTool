@@ -149,6 +149,9 @@ func AggregateTopSQL(events []TraceEvent) []TopSQL {
 	idx := make(map[string]int, len(events))
 	out := make([]TopSQL, 0, len(events)/4+1)
 	for _, ev := range events {
+		if ev.OracleSample == "会话采样" {
+			continue
+		} // 同一执行会被反复观测，不能当作独立调用累加。
 		fp := Fingerprint(ev)
 		if fp == "" {
 			continue
@@ -167,10 +170,13 @@ func AggregateTopSQL(events []TraceEvent) []TopSQL {
 		}
 		t := &out[i]
 		calls := int64(1)
+		if ev.Engine == EngineOracle && ev.OracleSample != "" {
+			calls = ev.Executions
+		}
 		t.Calls += calls
 		t.TotalMS += ev.DurationMS
-		if ev.DurationMS > t.MaxMS {
-			t.MaxMS = ev.DurationMS
+		if ev.ComparisonMS() > t.MaxMS {
+			t.MaxMS = ev.ComparisonMS()
 		}
 		t.TotalLogical += maxInt64(ev.LogicalReads, ev.BufferGets)
 		if ev.Error {

@@ -22,13 +22,13 @@ func (f FilterSpec) Match(ev TraceEvent) bool {
 			return false
 		}
 	}
-	if f.SlowOnly && !ev.Slow && ev.DurationMS < f.SlowThreshold() {
+	if f.SlowOnly && !isSlowSample(ev, f.SlowThreshold()) {
 		return false
 	}
 	if f.ErrorOnly && !ev.Error && ev.Kind != KindError {
 		return false
 	}
-	if f.MinDurationMS > 0 && ev.DurationMS < f.MinDurationMS {
+	if f.MinDurationMS > 0 && ev.ComparisonMS() < f.MinDurationMS {
 		return false
 	}
 	if f.ExcludeSystem && isSystemNoise(ev) {
@@ -103,7 +103,7 @@ func CountSlow(events []TraceEvent, thresholdMS float64) int {
 	}
 	n := 0
 	for _, ev := range events {
-		if ev.Slow || ev.DurationMS >= thresholdMS {
+		if isSlowSample(ev, thresholdMS) {
 			n++
 		}
 	}
@@ -119,4 +119,11 @@ func CountErrors(events []TraceEvent) int {
 		}
 	}
 	return n
+}
+
+func isSlowSample(ev TraceEvent, threshold float64) bool {
+	if ev.Engine == EngineOracle {
+		return ev.ComparisonMS() >= threshold
+	}
+	return ev.Slow || ev.DurationMS >= threshold
 }

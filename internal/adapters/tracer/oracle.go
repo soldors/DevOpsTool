@@ -3,6 +3,7 @@ package tracer
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,27 +61,22 @@ func BuildOracleSQLQuery(cfg OracleConfig, useV bool) string {
 	instSel := "q.inst_id"
 	if useV {
 		table = "v$sql"
-		instSel = "0 AS inst_id"
+		instSel = "TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE')) AS inst_id"
 	}
-	limit := "FETCH FIRST " + strconv.Itoa(cfg.RowLimit) + " ROWS ONLY"
-	var b strings.Builder
-	b.WriteString(oracleMarkerComment(cfg.Marker))
-	fmt.Fprintf(&b, `SELECT %s, q.sql_id, q.child_number, q.plan_hash_value,
+	return oracleMarkerComment(cfg.Marker) + fmt.Sprintf(`SELECT * FROM (
+ SELECT %s, q.sql_id, q.child_number, q.plan_hash_value,
        q.executions, q.elapsed_time, q.cpu_time, q.application_wait_time,
        q.buffer_gets, q.disk_reads, q.rows_processed, q.fetches,
        q.last_active_time, q.module, q.action, q.service,
-       q.parsing_schema_name, q.username, q.machine, q.sql_fulltext
+       q.parsing_schema_name, q.first_load_time, RAWTOHEX(q.child_address) AS child_addr, q.sql_fulltext
   FROM %s q
  WHERE q.last_active_time >= SYSDATE - (%d / 86400)
    AND q.sql_id IS NOT NULL
    AND q.executions > 0
-   AND UPPER(NVL(q.module, '')) NOT LIKE UPPER('%s') || '%%'
-   AND q.sql_fulltext NOT LIKE '%%/* %s */%%'
-   AND q.sql_fulltext NOT LIKE '%%V$SQL%%'
-   AND q.sql_fulltext NOT LIKE '%%V$SESSION%%'
- ORDER BY q.last_active_time DESC
- %s`, instSel, table, cfg.LookbackSec, escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker), limit)
-	return b.String()
+   AND (q.module IS NULL OR UPPER(q.module) NOT LIKE UPPER('%s') || '%%')
+   AND q.sql_text NOT LIKE '%%/* %s */%%'
+ ORDER BY q.last_active_time DESC, q.sql_id, q.child_number
+ ) WHERE ROWNUM <= %d`, instSel, table, cfg.LookbackSec, escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker), cfg.RowLimit)
 }
 
 // BuildOracleSessionQuery 构造 V$SESSION 活跃实时查询。
@@ -90,28 +86,28 @@ func BuildOracleSessionQuery(cfg OracleConfig, useV bool, selfSID int64) string 
 	instSel, joinInst := "s.inst_id", "q.inst_id = s.inst_id AND "
 	if useV {
 		sess, sqlTable = "v$session", "v$sql"
-		instSel, joinInst = "0 AS inst_id", ""
+		instSel, joinInst = "TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE')) AS inst_id", ""
 	}
-	self := ""
+	// Pool connections can change between polls. Exclude the actual sampling connection.
+	self := "s.sid <> TO_NUMBER(SYS_CONTEXT('USERENV','SID'))"
 	if selfSID > 0 {
-		self = fmt.Sprintf("\n   AND s.sid <> %d", selfSID)
+		self = fmt.Sprintf("s.sid <> %d", selfSID)
 	}
-	return oracleMarkerComment(cfg.Marker) + fmt.Sprintf(
-		`SELECT %s, s.sid, s.serial#, s.status, s.username, s.machine, s.program,
+	if !useV {
+		self = "(" + self + " OR s.inst_id <> TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE')))"
+	}
+	return oracleMarkerComment(cfg.Marker) + fmt.Sprintf(`SELECT %s, s.sid, s.serial#, s.status, s.username, s.machine, s.program,
        s.module, s.action, s.service_name, s.event, s.wait_class, s.state,
-       s.seconds_in_wait, s.blocking_instance, s.blocking_session,
-       s.sql_id, s.sql_child_number, s.last_call_et,
-       q.cpu_time, q.elapsed_time, q.buffer_gets, q.disk_reads,
-       q.rows_processed, q.sql_fulltext
-  FROM %s s
-  LEFT JOIN %s q ON %sq.sql_id = s.sql_id
-                AND q.child_number = NVL(s.sql_child_number, 0)
- WHERE UPPER(NVL(s.program, '')) NOT LIKE UPPER('%s') || '%%'
-   AND UPPER(NVL(s.module, '')) NOT LIKE UPPER('%s') || '%%'
-   AND UPPER(NVL(s.action, '')) NOT LIKE UPPER('%s') || '%%'
-   AND s.type = 'USER'%s
- ORDER BY 1, 2`, instSel, sess, sqlTable, joinInst,
-		escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker), self)
+       s.seconds_in_wait, s.blocking_instance, CASE WHEN s.blocking_session_status='VALID' THEN s.blocking_session END,
+       s.sql_id, s.sql_child_number,
+       CASE WHEN s.sql_exec_start IS NOT NULL THEN GREATEST(0, (SYSDATE-s.sql_exec_start)*86400) ELSE s.last_call_et END,
+       s.schemaname, s.sql_exec_id, s.client_identifier, s.osuser,
+       s.process, q.sql_fulltext
+ FROM %s s LEFT JOIN %s q ON %sq.sql_id = s.sql_id AND q.child_number = s.sql_child_number
+ WHERE s.type = 'USER' AND s.status = 'ACTIVE' AND %s
+ AND (s.module IS NULL OR UPPER(s.module) NOT LIKE UPPER('%s') || '%%')
+ AND (q.sql_text IS NULL OR q.sql_text NOT LIKE '%%/* %s */%%')
+ ORDER BY 1, 2`, instSel, sess, sqlTable, joinInst, self, escapeLiteral(cfg.Marker), escapeLiteral(cfg.Marker))
 }
 
 // BuildOracleSelfSIDQuery 取当前会话 SID（用于防回环）。
@@ -119,17 +115,28 @@ const BuildOracleSelfSIDQuery = `SELECT TO_NUMBER(SYS_CONTEXT('USERENV','SID')) 
 
 // BuildOracleBindQuery 构造绑定变量捕获查询。
 func BuildOracleBindQuery(sqlID string, child int, useAll bool) string {
+	return oracleBindQuery(sqlID, int64(child), useAll, 0)
+}
+func oracleBindQuery(sqlID string, child int64, useAll bool, instance int64) string {
+	scope := ""
+	if instance > 0 {
+		col := "b.inst_id"
+		if !useAll {
+			col = "TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE'))"
+		}
+		scope = " AND " + col + " = " + itoa(instance)
+	}
 	table := "gv$sql_bind_capture"
 	if !useAll {
 		table = "v$sql_bind_capture"
 	}
 	return fmt.Sprintf(`SELECT b.sql_id, b.child_number, b.name, b.position, b.datatype,
-       b.datatype_string, b.value_string, b.last_captured
+       b.datatype_string, b.value_string, TO_CHAR(b.last_captured,'YYYY-MM-DD HH24:MI:SS'), b.was_captured
   FROM %s b
  WHERE b.sql_id = '%s'
    AND b.child_number = %d
-   AND b.position > 0
- ORDER BY b.position`, table, escapeLiteral(sqlID), child)
+   AND b.position > 0%s
+ ORDER BY b.position`, table, escapeLiteral(sqlID), child, scope)
 }
 
 // BuildOracleLockedObjectQuery 构造被锁对象查询（用于给阻塞链补充对象信息）。
@@ -184,7 +191,17 @@ func parseOracleBindRows(rows [][]string) []Param {
 		if name == "" {
 			name = ":" + strconv.FormatInt(pos, 10)
 		}
-		out = append(out, Param{Name: name, Type: typ, Value: oracleBindValue(code, row[6])})
+		value := oracleBindValue(code, row[6])
+		if len(row) > 8 && !strings.EqualFold(row[8], "YES") {
+			value = "未捕获"
+		} else if len(row) > 8 && row[6] == "" {
+			value = "NULL 或不可显示"
+		}
+		var captured string
+		if len(row) > 7 {
+			captured = cleanField(row[7])
+		}
+		out = append(out, Param{Name: name, Type: typ, Value: value, CapturedAt: captured})
 	}
 	return out
 }
@@ -195,8 +212,8 @@ func oracleBindValue(code int64, raw string) string {
 	if v == "" {
 		return "NULL"
 	}
-	if len(v) > 256 {
-		v = v[:256] + "…"
+	if chars := []rune(v); len(chars) > 256 {
+		v = string(chars[:256]) + "…"
 	}
 	switch code {
 	case 2, 100, 101: // NUMBER / BINARY_FLOAT / BINARY_DOUBLE
@@ -214,6 +231,7 @@ type oracleSQLKey struct {
 }
 
 type oracleSQLSnap struct {
+	cursor    string
 	exec      int64
 	elapsedUS int64
 	cpuUS     int64
@@ -283,88 +301,47 @@ func (d *oracleSQLDiffer) Diff(rows []oracleSQLRow, now time.Time, interval time
 		cur, k := r.snap, r.key
 		old, seen := d.prev[k]
 		next[k] = cur
-		if !seen {
-			ev := r.ev
-			ev.DurationMS = float64(cur.elapsedUS) / 1000
-			ev.CPUMS = float64(cur.cpuUS) / 1000
-			ev.BufferGets = cur.gets
-			ev.LogicalReads = cur.gets
-			ev.DiskReads = cur.reads
-			ev.PhysicalReads = cur.reads
-			ev.RowCount = cur.rows
-			ev.At = now
-			ev.Slow = ev.DurationMS >= cfg.SlowMS
-			ev.Fingerprint = Fingerprint(ev)
-			d.since++
-			ev.ID = "or:new:" + itoa(d.since)
-			out = append(out, ev) // 真新游标：上报累计值，不做差值
-			continue
-		}
 		delta := cur.sub(old)
-		if delta.exec < 0 || delta.elapsedUS < 0 {
-			ev := r.ev
-			ev.DurationMS = float64(cur.elapsedUS) / 1000
-			ev.CPUMS = float64(cur.cpuUS) / 1000
-			ev.At = now
-			ev.Slow = ev.DurationMS >= cfg.SlowMS
-			ev.Fingerprint = Fingerprint(ev)
-			d.since++
-			ev.ID = "or:reset:" + itoa(d.since)
-			out = append(out, ev) // 计数回退（child 重建/统计刷新）：报净值，不报负数
+		prefix := "exec"
+		ev := r.ev
+		ev.OracleSample = "增量"
+		if !seen || delta.exec < 0 || delta.elapsedUS < 0 || delta.cpuUS < 0 || delta.gets < 0 || delta.reads < 0 || delta.rows < 0 || old.cursor != cur.cursor {
+			// A newly observed cursor can predate the trace. Do not describe lifetime totals as per-poll deltas.
+			delta = cur
+			prefix = "new"
+			ev.OracleSample = "游标累计"
+		} else if delta.empty() {
 			continue
-		}
-		if delta.empty() {
-			continue // 零增量：同一 SQL 不重复上报的唯一判据
-		}
-		switch {
-		case delta.exec > 0:
-			ev := r.ev
-			ev.DurationMS = float64(delta.elapsedUS) / 1000
-			ev.CPUMS = float64(delta.cpuUS) / 1000
-			ev.BufferGets = delta.gets
-			ev.LogicalReads = delta.gets
-			ev.DiskReads = delta.reads
-			ev.PhysicalReads = delta.reads
-			ev.RowCount = delta.rows
-			ev.At = now
-			ev.Slow = ev.DurationMS >= cfg.SlowMS
-			ev.Fingerprint = Fingerprint(ev)
-			d.since++
-			ev.ID = "or:exec:" + itoa(d.since)
-			out = append(out, ev)
-		case delta.exec == 0 && delta.elapsedUS > 0:
-			// 单次长执行：executions 不变、耗时在涨；节流并回滚基线以免丢增量。
-			if last, ok := d.lastEmit[k]; ok && now.Sub(last) < interval && delta.elapsedUS < 200000 {
-				next[k] = old
-				continue
+		} else if delta.exec == 0 {
+			prefix = "io"
+			if delta.elapsedUS > 0 {
+				prefix = "long"
+				if last, ok := d.lastEmit[k]; ok && now.Sub(last) < interval && delta.elapsedUS < 200000 {
+					next[k] = old
+					continue
+				}
+				d.lastEmit[k] = now
 			}
-			d.lastEmit[k] = now
-			ev := r.ev
-			ev.DurationMS = float64(delta.elapsedUS) / 1000
-			ev.CPUMS = float64(delta.cpuUS) / 1000
-			ev.BufferGets = delta.gets
-			ev.BufferGets = delta.gets
-			ev.LogicalReads = delta.gets
-			ev.DiskReads = delta.reads
-			ev.PhysicalReads = delta.reads
-			ev.At = now
-			ev.Slow = true
-			ev.Fingerprint = Fingerprint(ev)
-			d.since++
-			ev.ID = "or:long:" + itoa(d.since)
-			out = append(out, ev)
-		default:
-			ev := r.ev
-			ev.BufferGets = delta.gets
-			ev.LogicalReads = delta.gets
-			ev.DiskReads = delta.reads
-			ev.PhysicalReads = delta.reads
-			ev.RowCount = delta.rows
-			ev.At = now
-			ev.Fingerprint = Fingerprint(ev)
-			d.since++
-			ev.ID = "or:io:" + itoa(d.since)
-			out = append(out, ev)
+		}
+		ev.Executions = delta.exec
+		ev.DurationMS = float64(delta.elapsedUS) / 1000
+		if ev.Executions > 0 {
+			ev.AvgDurationMS = ev.DurationMS / float64(ev.Executions)
+		}
+		ev.CPUMS = float64(delta.cpuUS) / 1000
+		ev.BufferGets, ev.LogicalReads = delta.gets, delta.gets
+		ev.DiskReads, ev.PhysicalReads = delta.reads, delta.reads
+		ev.RowCount = delta.rows
+		ev.At = now
+		ev.Slow = ev.ComparisonMS() >= cfg.SlowMS
+		ev.Fingerprint = Fingerprint(ev)
+		d.since++
+		ev.ID = "or:" + prefix + ":" + itoa(d.since)
+		out = append(out, ev)
+	}
+	for k := range d.lastEmit {
+		if _, ok := next[k]; !ok {
+			delete(d.lastEmit, k)
 		}
 	}
 	d.prev = next
@@ -395,35 +372,67 @@ type oracleSessionRow struct {
 	child       int64
 	lastCallET  int64
 	sqlText     string
-	cpuUS       int64
-	elapsedUS   int64
-	gets        int64
-	reads       int64
-	rows        int64
+	schema      string
+	execID      string
+	clientID    string
+	osUser      string
+	process     string
 }
 
-// BuildBlockerChains 用 V$SESSION 的 blocking_session 构建 阻塞者→等待者 链。
+type oracleSID struct{ inst, sid int64 }
+
+func oracleChains(rows []oracleSessionRow) map[oracleSID]string {
+	byID := make(map[oracleSID]oracleSessionRow, len(rows))
+	for _, r := range rows {
+		byID[oracleSID{r.inst, r.sid}] = r
+	}
+	out := map[oracleSID]string{}
+	for id, r := range byID {
+		if r.blockSID <= 0 {
+			continue
+		}
+		seen := map[oracleSID]bool{}
+		var parts []string
+		for cur := id; cur.sid > 0; {
+			if seen[cur] {
+				parts = append(parts, "环路")
+				break
+			}
+			if len(parts) >= 64 {
+				parts = append(parts, "…")
+				break
+			}
+			seen[cur] = true
+			label := "SID " + itoa(cur.sid)
+			if cur.inst > 0 {
+				label += "@" + itoa(cur.inst)
+			}
+			node, ok := byID[cur]
+			if ok {
+				label += " · " + oracleSessionLabel(node)
+			}
+			parts = append(parts, label)
+			if !ok {
+				break
+			}
+			inst := node.blockInst
+			if inst <= 0 {
+				inst = cur.inst
+			}
+			cur = oracleSID{inst, node.blockSID}
+		}
+		slices.Reverse(parts)
+		out[id] = strings.Join(parts, " → ")
+	}
+	return out
+}
+
 func BuildBlockerChains(rows []oracleSessionRow) []string {
-	bySID := make(map[int64]oracleSessionRow, len(rows))
-	for _, r := range rows {
-		bySID[r.sid] = r
-	}
 	var out []string
-	for _, r := range rows {
-		if r.blockSID == 0 || r.blockSID == r.sid {
-			continue
-		}
-		blocker, ok := bySID[r.blockSID]
-		if !ok {
-			// 阻塞者不在本帧快照里：仍给出方向，但不编造细节。
-			out = append(out, fmt.Sprintf("SID %d → SID %d（%s）", r.blockSID, r.sid, r.waitEvent))
-			continue
-		}
-		out = append(out, fmt.Sprintf("SID %d · %s → SID %d · %s（%s，等待 %ds）",
-			blocker.sid, oracleSessionLabel(blocker), r.sid, oracleSessionLabel(r),
-			r.waitEvent, r.secondsWait))
+	for _, chain := range oracleChains(rows) {
+		out = append(out, chain)
 	}
-	sortStringsStable(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -446,14 +455,6 @@ func oracleSessionLabel(r oracleSessionRow) string {
 	return strings.Join(parts, " · ")
 }
 
-func sortStringsStable(list []string) {
-	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && list[j] < list[j-1]; j-- {
-			list[j], list[j-1] = list[j-1], list[j]
-		}
-	}
-}
-
 // ---------- 引擎 ----------
 
 // OracleEngine 是 Oracle 追踪引擎（V$SQL 增量 / V$SESSION 活跃双模式）。
@@ -463,16 +464,16 @@ type OracleEngine struct {
 	secrets core.Secrets
 	cfg     OracleConfig
 
-	mu        sync.Mutex
-	running   bool
-	mode      Mode
-	notice    string
-	lastErr   error
-	useV      bool // GV$ 不可用时降级到 V$
-	differ    *oracleSQLDiffer
-	selfSID   int64
-	seq       int64
-	sessionEv bool
+	mu             sync.Mutex
+	running        bool
+	mode           Mode
+	notice         string
+	clientDisabled bool
+	clientLocal    bool
+	useV           bool // GV$ 不可用时降级到 V$
+	differ         *oracleSQLDiffer
+
+	seq int64
 }
 
 // NewOracleEngine 创建 Oracle 追踪引擎。
@@ -505,35 +506,20 @@ func (e *OracleEngine) SetMode(m Mode) {
 	e.mode = m
 }
 
-// Start 启动采集：探测自身 SID，准备差值基线。
+// Start validates the primary view before advertising a running trace.
 func (e *OracleEngine) Start(ctx context.Context) error {
-	sid, err := e.probeSelfSID(ctx)
-	if err != nil {
-		// 探测失败不影响采集：退化为仅靠标记串防回环。
-		e.mu.Lock()
-		e.notice = "无法读取当前会话 SID（SYS_CONTEXT），已仅按语句标记防回环。"
-		e.mu.Unlock()
-	}
 	e.mu.Lock()
-	e.selfSID = sid
 	e.running = true
+	e.notice = ""
+	e.clientDisabled = false
+	e.clientLocal = false
 	e.differ = newOracleSQLDiffer(10 * time.Minute)
 	e.mu.Unlock()
-	// 先跑一次同步采样建立基线（不产生事件），避免首帧把历史累计值当成增量。
-	_, _ = e.Poll(ctx)
-	return nil
-}
-
-func (e *OracleEngine) probeSelfSID(ctx context.Context) (int64, error) {
-	var sid int64
-	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildOracleSelfSIDQuery,
-		func(cols []string, row []string) error {
-			if len(row) > 0 {
-				sid = parseI(row[0])
-			}
-			return nil
-		})
-	return sid, err
+	_, err := e.Poll(ctx)
+	if err != nil {
+		e.Stop(ctx)
+	}
+	return err
 }
 
 // Stop 停止采集（Oracle 侧无常驻服务端对象，仅复位状态）。
@@ -552,10 +538,40 @@ func (e *OracleEngine) Poll(ctx context.Context) ([]TraceEvent, error) {
 	if !running {
 		return nil, nil
 	}
+	poll := e.pollSQL
 	if mode == ModeSessionV {
-		return e.pollSessions(ctx, useV)
+		poll = e.pollSessions
 	}
-	return e.pollSQL(ctx, useV)
+	events, err := poll(ctx, useV)
+	if !useV && shouldFallbackToV(err) && ctx.Err() == nil {
+		events, err = poll(ctx, true)
+		if err == nil {
+			e.mu.Lock()
+			e.useV = true
+			e.notice = "GV$ 不可用，当前仅采集本实例 V$ 视图"
+			e.mu.Unlock()
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if isOraclePermissionError(err) {
+		hint := "缺少动态视图权限，请 DBA 核对 GRANT SELECT ON SYS.V_$SQL"
+		if mode == ModeSessionV {
+			hint += " 及 SYS.V_$SESSION 的读取权限"
+		}
+		e.mu.Lock()
+		e.notice = hint
+		e.mu.Unlock()
+		return nil, fmt.Errorf("%s (%w)", hint, err)
+	}
+	if err == nil && mode == ModeSQLV && len(events) > 0 {
+		e.addOracleClients(ctx, events)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+	}
+	return events, err
 }
 
 func (e *OracleEngine) pollSQL(ctx context.Context, useV bool) ([]TraceEvent, error) {
@@ -564,45 +580,35 @@ func (e *OracleEngine) pollSQL(ctx context.Context, useV bool) ([]TraceEvent, er
 	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildOracleSQLQuery(e.cfg, useV),
 		func(cols []string, row []string) error {
 			if len(row) < 20 {
-				return nil
+				return fmt.Errorf("V$SQL 返回列不足: %d", len(row))
 			}
 			r := oracleSQLRow{
 				key: oracleSQLKey{inst: parseI(row[0]), sqlID: strings.TrimSpace(row[1]), child: parseI(row[2])},
 				snap: oracleSQLSnap{
-					exec: parseI(row[4]), elapsedUS: parseI(row[5]), cpuUS: parseI(row[6]),
+					cursor: row[17] + "/" + row[18], exec: parseI(row[4]), elapsedUS: parseI(row[5]), cpuUS: parseI(row[6]),
 					appWaitUS: parseI(row[7]), gets: parseI(row[8]), reads: parseI(row[9]),
 					rows: parseI(row[10]), lastAt: now,
 				},
 				ev: TraceEvent{
-					Engine:     EngineOracle,
-					Kind:       KindSQL,
-					SQLID:      strings.TrimSpace(row[1]),
-					Database:   strings.TrimSpace(row[15]),
-					Schema:     cleanField(row[16]),
-					Login:      cleanField(row[17]),
-					ClientHost: cleanField(row[18]),
-					Module:     cleanField(row[13]),
-					AppName:    cleanField(row[14]),
-					SQL:        strings.TrimSpace(row[19]),
+					Engine:      EngineOracle,
+					Kind:        KindSQL,
+					SQLID:       strings.TrimSpace(row[1]),
+					Database:    strings.TrimSpace(row[15]),
+					Schema:      cleanField(row[16]),
+					InstanceID:  parseI(row[0]),
+					ChildNumber: parseI(row[2]),
+					Module:      cleanField(row[13]),
+					SQL:         strings.TrimSpace(row[19]),
 				},
 			}
-			r.ev.SessionID = r.key.sqlID + "/" + strconv.FormatInt(r.key.child, 10)
+
+			if action := cleanField(row[14]); action != "" {
+				r.ev.Raw = map[string]string{"ACTION": action}
+			}
 			rows = append(rows, r)
 			return nil
 		})
 	if err != nil {
-		if isOraclePermissionError(err) {
-			e.mu.Lock()
-			e.notice = "追踪失败：当前账号无权访问 V$SQL / V$SESSION 等动态性能视图。请 DBA 执行：GRANT SELECT ON SYS.V_$SQL, SYS.V_$SESSION, SYS.V_$SQL_BIND_CAPTURE TO <账号>;（RAC 需同时授予 SYS.GV_$ 对应视图，或 GRANT SELECT_CATALOG_ROLE）"
-			e.mu.Unlock()
-			return nil, err
-		}
-		if !useV && shouldFallbackToV(err) {
-			e.mu.Lock()
-			e.useV = true
-			e.notice = "GV$ 视图不可用，已降级为 V$ 单实例视图。"
-			e.mu.Unlock()
-		}
 		return nil, err
 	}
 	e.mu.Lock()
@@ -612,15 +618,12 @@ func (e *OracleEngine) pollSQL(ctx context.Context, useV bool) ([]TraceEvent, er
 }
 
 func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEvent, error) {
-	e.mu.Lock()
-	selfSID := e.selfSID
-	e.mu.Unlock()
 	rows := make([]oracleSessionRow, 0, 64)
 	now := time.Now()
-	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildOracleSessionQuery(e.cfg, useV, selfSID),
+	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildOracleSessionQuery(e.cfg, useV, 0),
 		func(cols []string, row []string) error {
-			if len(row) < 24 {
-				return nil
+			if len(row) < 25 {
+				return fmt.Errorf("V$SESSION 返回列不足: %d", len(row))
 			}
 			rows = append(rows, oracleSessionRow{
 				inst: parseI(row[0]), sid: parseI(row[1]), serial: parseI(row[2]),
@@ -630,8 +633,7 @@ func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEven
 				state: cleanField(row[12]), secondsWait: parseI(row[13]),
 				blockInst: parseI(row[14]), blockSID: parseI(row[15]),
 				sqlID: cleanField(row[16]), child: parseI(row[17]), lastCallET: parseI(row[18]),
-				cpuUS: parseI(row[19]), elapsedUS: parseI(row[20]),
-				gets: parseI(row[21]), reads: parseI(row[22]), rows: parseI(row[23]),
+				schema: cleanField(row[19]), execID: cleanField(row[20]), clientID: cleanField(row[21]), osUser: cleanField(row[22]), process: cleanField(row[23]),
 				sqlText: strings.TrimSpace(row[24]),
 			})
 			return nil
@@ -640,40 +642,39 @@ func (e *OracleEngine) pollSessions(ctx context.Context, useV bool) ([]TraceEven
 		return nil, err
 	}
 	out := make([]TraceEvent, 0, len(rows))
+	chains := oracleChains(rows)
 	for _, r := range rows {
-		if r.sid == selfSID && selfSID > 0 {
+		if !strings.EqualFold(r.status, "ACTIVE") {
 			continue
 		}
 		ev := TraceEvent{
-			Engine:        EngineOracle,
-			Kind:          KindSQL,
-			At:            now,
-			DurationMS:    float64(r.lastCallET) * 1000, // V$SESSION 是秒
-			CPUMS:         float64(r.cpuUS) / 1000,
-			BufferGets:    r.gets,
-			LogicalReads:  r.gets,
-			DiskReads:     r.reads,
-			PhysicalReads: r.reads,
-			RowCount:      r.rows,
-			Schema:        r.username,
-			Login:         r.username,
-			ClientHost:    r.machine,
-			Module:        r.module,
-			AppName:       r.program,
-			SQLID:         r.sqlID,
-			SQL:           r.sqlText,
-			SessionID:     strconv.FormatInt(r.sid, 10),
-			WaitType:      r.waitEvent,
-			SPID:          r.sid,
+			Engine:       EngineOracle,
+			Kind:         KindSQL,
+			At:           now,
+			DurationMS:   float64(r.lastCallET) * 1000, // V$SESSION 是秒
+			InstanceID:   r.inst,
+			ChildNumber:  r.child,
+			Database:     r.service,
+			OracleSample: "会话采样",
+			Schema:       r.schema,
+			Login:        r.username,
+			ClientHost:   r.machine,
+			Module:       r.module,
+			AppName:      r.program,
+			SQLID:        r.sqlID,
+			SQL:          r.sqlText,
+			SessionID:    strconv.FormatInt(r.sid, 10),
+			WaitType:     r.waitEvent,
+			SPID:         r.sid,
 		}
+		ev.Raw = map[string]string{"SERIAL#": itoa(r.serial), "SQL_EXEC_ID": r.execID, "ACTION": r.action, "CLIENT_IDENTIFIER": r.clientID, "OSUSER": r.osUser, "PROCESS": r.process, "WAIT_CLASS": r.waitClass, "STATE": r.state, "SECONDS_IN_WAIT": itoa(r.secondsWait)}
 		if r.blockSID > 0 {
 			ev.Kind = KindLock
-			ev.Blocker = "SID " + strconv.FormatInt(r.blockSID, 10)
+			ev.Blocker = chains[oracleSID{r.inst, r.sid}]
 		}
-		if strings.Contains(strings.ToUpper(r.waitEvent), "DEADLOCK") {
-			ev.Kind = KindDeadlock
+		if !strings.EqualFold(r.state, "WAITING") {
+			ev.WaitType = ""
 		}
-		ev.Error = strings.EqualFold(r.status, "ERROR")
 		ev.Slow = ev.DurationMS >= e.cfg.SlowMS
 		ev.Fingerprint = Fingerprint(ev)
 		e.mu.Lock()
@@ -701,6 +702,5 @@ func shouldFallbackToV(err error) bool {
 		return false
 	}
 	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "ora-00942") || strings.Contains(msg, "ora-00904") ||
-		strings.Contains(msg, "ora-01031") || strings.Contains(msg, "invalid identifier")
+	return isOraclePermissionError(err) || strings.Contains(msg, "ora-02030")
 }

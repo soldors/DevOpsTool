@@ -15,7 +15,7 @@ func CSVHeader() []string {
 		"时间", "引擎", "类型", "耗时(ms)", "CPU(ms)",
 		"逻辑读/缓冲读", "物理读/磁盘读", "写入", "影响行数",
 		"数据库", "Schema", "SPID/SID", "客户端主机", "应用/Module", "登录名",
-		"SQL_ID", "等待类型", "异常", "SQL",
+		"SQL_ID", "等待类型", "异常", "采样口径", "实例", "执行次数", "平均耗时(ms)", "阻塞链", "SQL",
 	}
 }
 
@@ -62,6 +62,14 @@ func csvRow(ev TraceEvent) []string {
 	if ev.Error {
 		abnormal = "是"
 	}
+	inst, exec, avg := "", "", ""
+	if ev.InstanceID > 0 {
+		inst = itoa(ev.InstanceID)
+	}
+	if ev.Executions > 0 {
+		exec = itoa(ev.Executions)
+		avg = formatFloat(ev.ComparisonMS(), 3)
+	}
 	return []string{
 		ev.At.Format("2006-01-02 15:04:05.000"),
 		string(ev.Engine),
@@ -80,8 +88,7 @@ func csvRow(ev TraceEvent) []string {
 		ev.Login,
 		ev.SQLID,
 		ev.WaitType,
-		abnormal,
-		ev.SQL,
+		abnormal, ev.OracleSample, inst, exec, avg, ev.Blocker, ev.SQL,
 	}
 }
 

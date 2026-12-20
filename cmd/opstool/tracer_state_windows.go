@@ -13,7 +13,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"opstool/internal/adapters/tracer"
@@ -30,11 +30,14 @@ const (
 	tracerStopped
 	tracerReplay
 	tracerFailed
+	tracerStarting
 )
 
 // label 返回状态胶囊文案。
 func (s tracerRunStatus) label() string {
 	switch s {
+	case tracerStarting:
+		return "连接中"
 	case tracerRecording:
 		return "录制中"
 	case tracerPaused:
@@ -91,9 +94,10 @@ type tracerSession struct {
 	lastLen     int64
 	replay      []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
 
-	mu      sync.Mutex
-	cancel  context.CancelFunc
-	polling bool
+	paused atomic.Bool
+	cancel context.CancelFunc
+	runCtx context.Context
+	binds  oracleBindView
 }
 
 // ratePerSec 返回最近一批事件的速率估计。
@@ -290,20 +294,6 @@ type tracerErr string
 
 func (e tracerErr) Error() string { return string(e) }
 
-func tracerErrText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
-// statusSnapshot 线程安全读取状态（后台轮询读、UI 线程写）。
-func (s *tracerSession) statusSnapshot() tracerRunStatus {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.status
-}
-
 // tracerEngineFor 为标签创建真实采集引擎；无 live 环境时返回错误（由调用方提示）。
 func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mode tracer.Mode,
 	filter tracer.FilterSpec) (tracerSessionEngine, core.Target, core.Secrets, error) {
@@ -381,82 +371,131 @@ func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, s
 
 // tracerStart 启动（或恢复）采集并开启后台轮询。
 func (d *nativeWindow) tracerStart(sess *tracerSession) {
-	if sess == nil {
+	if sess == nil || sess.status == tracerStarting || sess.status == tracerRecording {
 		return
+	}
+	if sess.impl != nil {
+		d.tracerStop(sess)
 	}
 	impl, _, _, err := d.tracerEngineFor(sess.assetID, sess.engine, sess.mode, sess.filter)
 	if err != nil {
 		sess.status = tracerFailed
-		sess.lastErr = tracerErrText(err)
+		sess.lastErr = err.Error()
 		d.invalidate()
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	sess.impl = impl
-	sess.cancel = cancel
+	sess.impl, sess.cancel, sess.runCtx = impl, cancel, ctx
+	sess.paused.Store(false)
 	sess.started = time.Now()
-	if err := impl.Start(ctx); err != nil {
-		sess.status = tracerFailed
-		sess.lastErr = tracerErrText(err)
-		cancel()
+	sess.notice, sess.lastErr = "", ""
+	if sess.engine == tracer.EngineOracle {
+		sess.status = tracerStarting
 		d.invalidate()
+		go func() {
+			probe, done := context.WithTimeout(ctx, 15*time.Second)
+			defer done()
+			err := impl.Start(probe)
+			d.postToUI(func() { d.tracerStarted(sess, ctx, impl, err) })
+		}()
+		return
+	}
+	d.tracerStarted(sess, ctx, impl, impl.Start(ctx))
+}
+
+func (d *nativeWindow) tracerStarted(sess *tracerSession, ctx context.Context, impl tracerSessionEngine, err error) {
+	if ctx.Err() != nil || sess.runCtx != ctx {
+		return
+	}
+	if err != nil {
+		d.tracerFailure(sess, err)
 		return
 	}
 	sess.notice = impl.Notice()
+	if sess.notice != "" {
+		d.setToast(sess.notice)
+	}
 	sess.mode = impl.Mode()
 	sess.status = tracerRecording
-	sess.lastErr = ""
 	sess.lastTick, sess.lastLen = time.Time{}, sess.ring.Total()
 	d.tracerPollLoop(sess, ctx, impl)
 	d.invalidate()
 }
 
-// tracerPollLoop 后台轮询：新事件写入环形缓冲并立即请求重绘（16ms 合并节流）。
+func (d *nativeWindow) tracerFailure(sess *tracerSession, err error) {
+	d.tracerStop(sess)
+	sess.status = tracerFailed
+	sess.lastErr = err.Error()
+	d.setToast(sess.connName + " 采集失败：" + sess.lastErr)
+	d.invalidate()
+}
+
+// Only the UI thread publishes batches. A stopped or replaced run cannot update its successor.
 func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, impl tracerSessionEngine) {
-	sess.mu.Lock()
-	if sess.polling {
-		sess.mu.Unlock()
-		return
-	}
-	sess.polling = true
-	sess.mu.Unlock()
+	oracle := sess.engine == tracer.EngineOracle
 	interval := 800 * time.Millisecond
+	if oracle {
+		interval = time.Second
+	}
 	go func() {
-		defer func() {
-			sess.mu.Lock()
-			sess.polling = false
-			sess.mu.Unlock()
-		}()
+		previousNotice := impl.Notice()
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
-		pending := false
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
 			}
-			if sess.statusSnapshot() != tracerRecording {
+			if sess.paused.Load() {
 				continue
 			}
-			events, err := impl.Poll(ctx)
-			if err != nil {
-				d.postToUI(func() {
-					if sess.status == tracerRecording {
+			pollCtx := ctx
+			var done context.CancelFunc
+			if oracle {
+				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
+			}
+			events, err := impl.Poll(pollCtx)
+			if done != nil {
+				done()
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			notice := impl.Notice()
+			if err == nil && len(events) == 0 && notice == previousNotice {
+				continue
+			}
+			previousNotice = notice
+			d.postToUI(func() {
+				if ctx.Err() != nil || sess.runCtx != ctx {
+					return
+				}
+				if err != nil {
+					if oracle {
+						d.tracerFailure(sess, err)
+					} else {
 						sess.lastErr = err.Error()
+						d.invalidate()
 					}
+					return
+				}
+				if notice != "" && notice != sess.notice {
+					sess.notice = notice
+					d.setToast(notice)
+				}
+				if len(events) > 0 && sess.status == tracerRecording {
+					if oracle {
+						for i := range events {
+							events[i].ID = itoa64(sess.started.UnixNano()) + "/" + events[i].ID
+						}
+					}
+					sess.ring.Append(events...)
 					d.invalidate()
-				})
-				continue
-			}
-			if len(events) == 0 {
-				continue
-			}
-			sess.ring.Append(events...)
-			pending = true
-			if pending {
-				pending = false
-				d.postToUI(func() { d.invalidate() })
+				}
+			})
+			if oracle && err != nil {
+				return
 			}
 		}
 	}()
@@ -467,6 +506,7 @@ func (d *nativeWindow) tracerPause(sess *tracerSession) {
 	if sess == nil || sess.status != tracerRecording {
 		return
 	}
+	sess.paused.Store(true)
 	sess.status = tracerPaused
 	d.invalidate()
 }
@@ -476,10 +516,14 @@ func (d *nativeWindow) tracerResume(sess *tracerSession) {
 	if sess == nil {
 		return
 	}
+	if sess.status == tracerStarting {
+		return
+	}
 	if sess.impl == nil {
 		d.tracerStart(sess)
 		return
 	}
+	sess.paused.Store(false)
 	sess.status = tracerRecording
 	sess.lastTick = time.Time{}
 	d.invalidate()
@@ -494,6 +538,8 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	cancel := sess.cancel
 	sess.impl = nil
 	sess.cancel = nil
+	sess.runCtx = nil
+	sess.binds = oracleBindView{}
 	if impl != nil {
 		ctx, done := context.WithTimeout(context.Background(), 8*time.Second)
 		_ = impl.Stop(ctx)
@@ -632,7 +678,7 @@ func tracerViewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bool {
 	if f.SQLID != "" && (strings.EqualFold(f.SQLID, ev.SessionID) || ev.SPID != 0 && strconv.FormatInt(ev.SPID, 10) == f.SQLID) {
 		f.SQLID = ""
 	}
-	if f.SlowOnly && f.SlowMS > 0 {
+	if ev.Engine != tracer.EngineOracle && f.SlowOnly && f.SlowMS > 0 {
 		ev.Slow = ev.DurationMS >= f.SlowMS
 	}
 	return f.Match(ev)

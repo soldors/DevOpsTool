@@ -467,6 +467,8 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 	}
 	if engine == tracer.EngineOracle {
 		base = append(base,
+			tracerColumn{key: "exec", label: "次数", w: px(56), right: true},
+			tracerColumn{key: "avg", label: "均耗(ms)", w: px(82), right: true},
 			tracerColumn{key: "gets", label: "缓冲读", w: px(80), right: true},
 			tracerColumn{key: "reads", label: "磁盘读", w: px(74), right: true},
 			tracerColumn{key: "schema", label: "Schema", w: px(96)},
@@ -567,7 +569,9 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 	if len(events) == 0 {
 		msg := "等待事件…"
 		sub := "双击左侧连接即可开始采集"
-		if sess.ring.Len() > 0 || len(sess.replay) > 0 {
+		if sess.status == tracerStarting {
+			msg, sub = "正在验证采集权限…", "首次采样成功后开始录制"
+		} else if sess.ring.Len() > 0 || len(sess.replay) > 0 {
 			msg, sub = "没有匹配的事件", "调整筛选条件后再试"
 		} else if sess.status == tracerStopped || sess.status == tracerIdle {
 			msg, sub = "追踪已停止", "点击工具栏「开始」继续采集，或关闭标签"
@@ -623,21 +627,35 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 	case "dur":
 		text = formatFloat1(ev.DurationMS)
 		switch {
-		case ev.Error || ev.DurationMS >= 2000:
+		case ev.Error || ev.ComparisonMS() >= 2000:
 			ink = c.Danger
-		case ev.DurationMS >= 500:
+		case ev.ComparisonMS() >= 500:
 			ink = c.Warning
+		}
+	case "exec":
+		if ev.Executions > 0 {
+			text = itoa64(ev.Executions)
+		}
+	case "avg":
+		if ev.Executions > 0 {
+			text = formatFloat1(ev.ComparisonMS())
 		}
 	case "cpu":
 		text = formatFloat1(ev.CPUMS)
 	case "reads":
-		if ev.Engine == tracer.EngineOracle {
-			text = itoa64(ev.BufferGets)
+		if ev.OracleSample == "会话采样" {
+			text = "—"
+		} else if ev.Engine == tracer.EngineOracle {
+			text = itoa64(ev.DiskReads)
 		} else {
 			text = itoa64(ev.LogicalReads)
 		}
 	case "gets":
-		text = itoa64(ev.BufferGets)
+		if ev.OracleSample == "会话采样" {
+			text = "—"
+		} else {
+			text = itoa64(ev.BufferGets)
+		}
 	case "db":
 		text = ev.Database
 		ink = c.Muted
@@ -737,7 +755,15 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	lineH := px(18)
 	// 执行摘要行。
 	summary := tracer.EventTime(ev.At) + " · " + string(ev.Kind) + " · " + formatFloat1(ev.DurationMS) + "ms"
-	if ev.SPID != 0 {
+	if ev.Engine == tracer.EngineOracle {
+		summary += " · " + ev.OracleSample + " · 实例 " + itoa64(ev.InstanceID)
+		if ev.Executions > 0 {
+			summary += " · " + itoa64(ev.Executions) + " 次 · 平均 " + formatFloat1(ev.ComparisonMS()) + " ms"
+		}
+		if ev.SPID != 0 {
+			summary += " · SID " + itoa64(ev.SPID)
+		}
+	} else if ev.SPID != 0 {
 		summary += " · SPID " + itoa64(ev.SPID)
 	}
 	if ev.SQLID != "" {
@@ -813,6 +839,10 @@ func (d *nativeWindow) paintTracerParams(dc uintptr, r wapi.RECT, events []trace
 		p.textCenter(dc, box(r.Left, r.Top+px(30), r.Right-r.Left, px(20)), p.table, pal.Text3, "选择上方事件查看绑定参数")
 		return
 	}
+	if ev.Engine == tracer.EngineOracle {
+		d.paintOracleParams(dc, r, ev)
+		return
+	}
 	pad := px(14)
 	lineH := px(20)
 	y := r.Top + px(10)
@@ -862,6 +892,12 @@ func (d *nativeWindow) paintTracerParams(dc uintptr, r wapi.RECT, events []trace
 func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
 	top := d.tracerTopSQL()
+	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+		if sess.mode == tracer.ModeSessionV && len(top) == 0 {
+			p.textCenter(dc, r, p.table, pal.Text3, "活跃会话为即时采样。请使用 V$SQL 增量模式统计执行次数和平均耗时。")
+			return
+		}
+	}
 	headerH := px(28)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), pal.Surface2)
 	cols := []struct {
@@ -876,6 +912,9 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 		{"总逻辑读", px(96), true},
 		{"异常", px(56), true},
 		{"SQL 摘要", 0, false},
+	}
+	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+		cols[3].label = "峰值均耗"
 	}
 	fixed := int32(0)
 	for _, c := range cols {
@@ -968,6 +1007,11 @@ func (d *nativeWindow) paintTracerBlocking(dc uintptr, r wapi.RECT, events []tra
 	pad := px(14)
 	lineH := px(20)
 	y := r.Top + px(10)
+	if ev.Engine == tracer.EngineOracle && ev.OracleSample != "" {
+		text := "等待事件  " + firstNonEmpty(ev.WaitType, "无") + "   阻塞链（阻塞者 → 等待者）  " + firstNonEmpty(ev.Blocker, "无")
+		d.paintOracleLines(dc, r, wrapTracerText(dc, p.table, text, r.Right-r.Left-2*pad))
+		return
+	}
 	if ev.Deadlock != nil {
 		p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.bodyStrong, d.painter.col().Danger, "死锁阻塞链")
 		y += lineH

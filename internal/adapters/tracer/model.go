@@ -57,9 +57,10 @@ const (
 
 // Param 是一个绑定参数/过程参数。
 type Param struct {
-	Name  string
-	Type  string
-	Value string
+	Name       string
+	Type       string
+	Value      string
+	CapturedAt string `json:"capturedAt,omitempty"`
 }
 
 // DeadlockVictim 描述死锁中的一个参与者。
@@ -89,8 +90,13 @@ type TraceEvent struct {
 	Kind   EventKind `json:"kind"`
 	At     time.Time `json:"at"`
 
-	DurationMS float64 `json:"durationMs"`
-	CPUMS      float64 `json:"cpuMs"`
+	Executions    int64   `json:"executions,omitempty"`
+	AvgDurationMS float64 `json:"avgDurationMs,omitempty"`
+	InstanceID    int64   `json:"instanceId,omitempty"`
+	ChildNumber   int64   `json:"childNumber,omitempty"`
+	OracleSample  string  `json:"oracleSample,omitempty"`
+	DurationMS    float64 `json:"durationMs"`
+	CPUMS         float64 `json:"cpuMs"`
 
 	LogicalReads  int64 `json:"logicalReads"`
 	BufferGets    int64 `json:"bufferGets"`
@@ -125,6 +131,14 @@ type TraceEvent struct {
 	Error    bool           `json:"error"`
 	Slow     bool           `json:"slow"`
 	Deadlock *DeadlockChain `json:"deadlock,omitempty"`
+}
+
+// ComparisonMS uses the average for multi-execution intervals, keeping the total for aggregation.
+func (e TraceEvent) ComparisonMS() float64 {
+	if e.Engine == EngineOracle && e.Executions > 0 {
+		return e.DurationMS / float64(e.Executions)
+	}
+	return e.DurationMS
 }
 
 // Summary 返回表格里显示的单行 SQL 摘要（压平空白、截断到 n 个字符）。

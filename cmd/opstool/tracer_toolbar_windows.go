@@ -63,7 +63,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 
 	x = d.paintTracerStatusPill(dc, x, y, h, sess)
 	x = d.tracerToolBtn(dc, x, y, h, "开始", act("tracer-start", "", 0),
-		sess != nil && sess.status != tracerRecording)
+		sess != nil && sess.status != tracerRecording && sess.status != tracerStarting)
 	if sess != nil && sess.status == tracerPaused {
 		x = d.tracerToolBtn(dc, x, y, h, "继续", act("tracer-resume", "", 0), true)
 	} else {
@@ -71,7 +71,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 			sess != nil && sess.status == tracerRecording)
 	}
 	x = d.tracerToolBtn(dc, x, y, h, "停止", act("tracer-stop", "", 0),
-		sess != nil && (sess.status == tracerRecording || sess.status == tracerPaused))
+		sess != nil && (sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerPaused))
 
 	if sess != nil {
 		// 采集模式下拉（录制中禁用）。
@@ -80,7 +80,7 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 		if x+modeW <= rightLimit {
 			modeR := box(x, y, modeW, h)
 			drawSelect(dc, p, d.painter.col(), modeR, modeLabel,
-				sess.status == tracerRecording, d.hoverIn(modeR))
+				sess.status == tracerRecording || sess.status == tracerStarting, d.hoverIn(modeR))
 			d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
 			x = modeR.Right + px(8)
 		}
@@ -493,7 +493,7 @@ func (d *nativeWindow) openTracerToolbarMoreMenu() {
 	modeLabel, modeDisabled := "不可用", true
 	if sess != nil {
 		modeLabel = tracer.ModeLabel(sess.engine, sess.mode)
-		modeDisabled = sess.status == tracerRecording
+		modeDisabled = sess.status == tracerRecording || sess.status == tracerStarting
 	}
 	hasData := sess != nil && sess.ring.Len() > 0
 	items := []explorerMenuEntry{

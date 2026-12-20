@@ -168,6 +168,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		if sess := s.activeSession(); sess != nil {
 			d.memoryDropped(sess.ring.SQLBytes(), false)
 			sess.ring.Clear()
+			sess.binds = oracleBindView{}
 			s.selected = 0
 			d.invalidate()
 		}
@@ -181,9 +182,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-mode-set":
 		if sess := s.activeSession(); sess != nil {
-			if sess.status == tracerRecording {
+			if sess.status == tracerRecording || sess.status == tracerStarting {
 				d.setToast("录制中不可切换采集模式，请先停止")
 				return true
+			}
+			if sess.impl != nil {
+				d.tracerStop(sess)
 			}
 			sess.mode = tracer.Mode(a.a)
 			sess.status = tracerStopped
@@ -304,7 +308,11 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 			d.invalidate()
 		}
 		return true
+	case "tracer-oracle-binds":
+		d.readOracleBindings()
+		return true
 	case "tracer-detail-tab":
+		s.view.sql.Pos = 0
 		s.detailTab = a.n
 		d.invalidate()
 		return true
@@ -642,7 +650,7 @@ func (d *nativeWindow) openTracerModeMenu() {
 	if sess == nil {
 		return
 	}
-	if sess.status == tracerRecording {
+	if sess.status == tracerRecording || sess.status == tracerStarting {
 		d.setToast("录制中不可切换采集模式，请先停止")
 		return
 	}

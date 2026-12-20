@@ -1,0 +1,133 @@
+package main
+
+import (
+	"context"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+	"opstool/internal/adapters/tracer"
+)
+
+type oracleBindView struct {
+	id      string
+	loading bool
+	message string
+	params  []tracer.Param
+}
+
+type oracleBindReader interface {
+	ReadBindings(context.Context, tracer.TraceEvent) ([]tracer.Param, error)
+}
+
+func (d *nativeWindow) readOracleBindings() {
+	s := d.app.tracer.activeSession()
+	if s == nil || s.binds.loading || s.runCtx == nil {
+		return
+	}
+	reader, ok := s.impl.(oracleBindReader)
+	if !ok {
+		return
+	}
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok || ev.SQLID == "" {
+		return
+	}
+	run := s.runCtx
+	s.binds = oracleBindView{id: ev.ID, loading: true, message: "正在读取…"}
+	d.app.tracer.view.sql.Pos = 0
+	d.invalidate()
+	go func() {
+		ctx, cancel := context.WithTimeout(run, 6*time.Second)
+		defer cancel()
+		params, err := reader.ReadBindings(ctx, ev)
+		d.postToUI(func() {
+			if run.Err() != nil || s.runCtx != run || s.binds.id != ev.ID {
+				return
+			}
+			s.binds = oracleBindView{id: ev.ID, params: params}
+			if err != nil {
+				s.binds.message = err.Error()
+			} else if len(params) == 0 {
+				s.binds.message = "此游标没有可用的绑定采样"
+			}
+			d.invalidate()
+		})
+	}()
+}
+
+func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.TraceEvent) {
+	s := d.app.tracer.activeSession()
+	if s == nil {
+		return
+	}
+	p, px, pal := d.painter, d.px, d.ws()
+	if r.Bottom-r.Top < px(28) {
+		return
+	}
+	x := r.Left + px(14)
+	msg := "数据库历史采样，仅本页显示，可能与本次执行不同"
+	if _, ok := s.impl.(oracleBindReader); ok && ev.SQLID != "" && s.runCtx != nil {
+		btn := box(x, r.Top+px(2), px(116), px(24))
+		p.textCenter(dc, btn, p.table, pal.Accent, "读取绑定采样")
+		if !s.binds.loading {
+			d.hits.addFocus(btn, act("tracer-oracle-binds", "", 0), "读取绑定采样")
+		}
+		x = btn.Right + px(8)
+	} else {
+		msg = "绑定采样需在录制或暂停时选中带 SQL_ID 的事件"
+	}
+	p.textLeft(dc, box(x, r.Top+px(2), max(0, r.Right-x-px(14)), px(24)), p.status, pal.Text3, msg)
+	r.Top += px(26)
+	w := r.Right - r.Left - px(28)
+	if w <= 0 {
+		return
+	}
+	var lines []string
+	add := func(v string) { lines = append(lines, wrapTracerText(dc, p.table, v, w)...) }
+	if s.binds.id == ev.ID && ev.ID != "" {
+		if s.binds.message != "" {
+			add(s.binds.message)
+		}
+		for _, param := range s.binds.params {
+			add(param.Name + "   " + param.Type + "   " + param.Value + "   " + param.CapturedAt)
+		}
+	}
+	add("实例 " + itoa64(ev.InstanceID) + "   SID " + firstNonEmpty(ev.SessionID, "—") + "   SQL_ID " + ev.SQLID + "   子游标 " + itoa64(ev.ChildNumber))
+	add("用户 " + firstNonEmpty(ev.Login, "—") + "   客户端 " + firstNonEmpty(ev.ClientHost, "—") + "   程序 " + firstNonEmpty(ev.AppName, "—"))
+	add("服务 " + ev.Database + "   Schema " + ev.Schema + "   Module " + ev.Module)
+	if ev.Raw["ACTION"] != "" {
+		add("Action " + ev.Raw["ACTION"])
+	}
+	if ev.OracleSample == "会话采样" {
+		add("SERIAL# " + ev.Raw["SERIAL#"] + "   SQL_EXEC_ID " + ev.Raw["SQL_EXEC_ID"] + "   OS 用户 " + ev.Raw["OSUSER"] + "   进程 " + ev.Raw["PROCESS"])
+		add("活动时长 " + formatFloat1(ev.DurationMS) + " ms   等待 " + firstNonEmpty(ev.WaitType, "无"))
+	} else {
+		add(ev.OracleSample + "   CPU " + formatFloat1(ev.CPUMS) + " ms   缓冲读 " + itoa64(ev.BufferGets) + "   磁盘读 " + itoa64(ev.DiskReads) + "   行数 " + itoa64(ev.RowCount))
+		add("客户端取自当前或上一条 SQL 匹配的会话，仅供参考。多会话或无匹配时留空。")
+	}
+	if s.notice != "" {
+		add(s.notice)
+	}
+	d.paintOracleLines(dc, r, lines)
+}
+
+func (d *nativeWindow) paintOracleLines(dc uintptr, r wapi.RECT, lines []string) {
+	px, p := d.px, d.painter
+	y, h := r.Top+px(4), px(20)
+	count := int((r.Bottom - y) / h)
+	if count <= 0 {
+		return
+	}
+	bar := &d.app.tracer.view.sql
+	bar.Vertical = true
+	bar.SetDPI(d.dpi)
+	bar.SetMetrics(int64(count), int64(len(lines)), bar.Pos)
+	if bar.Visible {
+		bar.SetTrack(box(r.Right-px(10), y, px(10), r.Bottom-y))
+		d.drawTraceBars(dc, bar)
+	}
+	for i := int(bar.Pos); i < min(int(bar.Pos)+count, len(lines)); i++ {
+		p.textLeft(dc, box(r.Left+px(14), y, r.Right-r.Left-px(28), h), p.table, d.ws().Text, lines[i])
+		y += h
+	}
+}
