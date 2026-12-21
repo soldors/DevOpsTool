@@ -21,7 +21,7 @@
 1. 右键本机进程 →「本机 OCI 实时追踪（无需库权限）」，或双击进程后确认。确认框会明确提示：将向目标进程挂载本机 OCI 追踪模块，记录 SQL 原文与绑定变量原文；停止时仅静默停采、不卸载目标进程内模块；保存快照或导出前请检查敏感信息。默认焦点在取消。
 2. 64 位 OpsTool 直接向 64 位目标进程注入 `opstool_ocihook_amd64.dll`；向 32 位（WoW64）进程则调用极简 32 位助手 `opstool_ociinject_386.exe` 加载 `opstool_ocihook_386.dll`。32 位 OpsTool 仅能注入 32 位目标。已注入的同一 PID 不会重复加载模块：再次开始追踪只创建新的引导映射与管道，已驻留 DLL 读取新管道名并恢复上报。
 3. 模块通过 MinHook 挂钩已加载的 `oci.dll` 标量导出：环境字符集、登录/会话上下文、`OCIStmtPrepare*`、`OCIBindByName*/ByPos*`、`OCIStmtExecute`、`OCIStmtFetch*`、`OCITransCommit/Rollback` 与句柄释放。绑定元信息只在 Bind 阶段保存；执行前在原函数调用之外经 SEH 保护读取绑定指针，单值上限 4 KiB、最多 128 个参数，覆盖字符/整数/浮点/Oracle NUMBER/DATE，LOB/游标显示占位文本。SQL 上限 32 KiB，命中凭据关键字或超限时省略原文。
-4. DLL 把 `SQL_EXEC`、`FETCH_DONE`、`TX_EVENT`、`HEARTBEAT` 帧放入固定 2048 槽队列，由控制线程经 `\\.\pipe\OpsTool.OCITrace.<opsPID>.<targetPID>.<随机16位hex>` 异步回传；管道与 `Local\OpsTool.OCIBoot.<targetPID>` 引导映射均只允许当前用户 SID，并设置中等完整性标签拒绝低完整性写入。HELLO 携带协议版本、架构与 PID。
+4. DLL 把 `SQL_EXEC`、`FETCH_DONE`、`TX_EVENT`、`HEARTBEAT` 帧放入固定 2048 槽队列，由控制线程经 `\\.\pipe\OpsTool.OCITrace.<opsPID>.<targetPID>.<随机16位hex>` 异步回传；管道与 `Local\OpsTool.OCIBoot.<targetPID>` 引导映射均只允许当前用户 SID，并设置中等完整性标签（NWNR）拒绝低完整性进程读写。HELLO 携带协议版本、架构与 PID。
 5. 标签中的事件来源为「本机 OCI」，含 SQL、绑定参数名/类型/值、执行耗时与行数（SELECT 的 Fetch 行数会回填）、`ORA-` 错误码/消息以及 COMMIT/ROLLBACK 边界。每个执行事件 ClientPID 固定为目标 PID，不依赖服务端会话视图。仅本机客户端列表中的进程可进入；进程退出或管道 EOF 时标签平滑转为「已停止」并提示「目标进程已退出，追踪已停止」，不会标红为采集失败。
 6. 停止、关闭标签、正常退出或在「设置 → 本机 Oracle」关闭总开关/修改程序名单时，都会下发 `CMD_STOP`：DLL 只清空状态表并断开管道，**不调用 `FreeLibraryAndExitThread`**，不卸载目标进程内的模块；停止后目标进程继续运行。暂停只停止工作台处理事件，管道/读取缓冲中已有少量事件可能在继续后补显，之后只显示新到的事件。
 7. 注入失败时（权限不足、PPL/受保护进程、杀软拦截、跨架构或目标未加载 `oci.dll`）会给出中文原因，状态栏保留「改用数据库会话视图追踪」降级按钮；该入口沿用已有 Oracle 连接和 `ModeSessionV` 采样，不需要注入。没有可用 Oracle 连接时可先添加连接再试。

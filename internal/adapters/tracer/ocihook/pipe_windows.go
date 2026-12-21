@@ -41,14 +41,14 @@ func currentUserSID() (string, error) {
 }
 
 // currentUserOnlySDDL grants the current user full access and attaches a
-// medium-integrity mandatory label with NW (no-write-up), so low-integrity
-// processes owned by the same user cannot write to the object.
+// medium-integrity mandatory label with NWNR (no-write-up and no-read-up), so
+// low-integrity processes owned by the same user cannot read or write the object.
 func currentUserOnlySDDL() (string, error) {
 	sid, err := currentUserSID()
 	if err != nil {
 		return "", err
 	}
-	return "D:P(A;;GA;;;" + sid + ")S:(ML;;NW;;;ME)", nil
+	return "D:P(A;;GA;;;" + sid + ")S:(ML;;NWNR;;;ME)", nil
 }
 
 func makeSecurityDescriptor() (*windows.SECURITY_DESCRIPTOR, error) {
@@ -280,5 +280,5 @@ func sddlHasCurrentUserOnly(sddl string) bool {
 			return false
 		}
 	}
-	return strings.Contains(upper, ";ME)")
+	return strings.Contains(upper, ";ME)") && strings.Contains(upper, ";NWNR;")
 }

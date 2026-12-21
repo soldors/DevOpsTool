@@ -291,7 +291,7 @@ func (e *Engine) readLoop() {
 			e.mu.Lock()
 			e.readErr = err
 			if !e.stopped {
-				if isGracefulPipeClose(err) {
+				if isGracefulPipeClose(err) || !processAlive(e.cfg.PID) {
 					e.finished = true
 					e.notice = "目标进程已退出，追踪已停止"
 				} else {
@@ -318,10 +318,23 @@ func isGracefulPipeClose(err error) bool {
 func (e *Engine) protocolError() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.readErr != nil && !isGracefulPipeClose(e.readErr) && !e.stopped {
+	if e.readErr != nil && !isGracefulPipeClose(e.readErr) && !e.stopped && !e.finished {
 		return fmt.Errorf("OCI Hook 协议或管道错误: %w", e.readErr)
 	}
 	return nil
+}
+
+func processAlive(pid uint32) bool {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var code uint32
+	if err := windows.GetExitCodeProcess(h, &code); err != nil {
+		return false
+	}
+	return code == 259 // STILL_ACTIVE
 }
 
 // Stop sends CMD_STOP, clears the native state tables and disconnects the
@@ -501,8 +514,8 @@ processed:
 	return events, nil
 }
 
-// ReadBindings is intentionally not implemented: ModeLocalOCI already holds
-// complete binding values on each TraceEvent and needs no server round-trip.
+// ReadBindings is not needed: ModeLocalOCI already holds complete binding
+// values on each TraceEvent and needs no server round-trip.
 
 // DebugState is a small read-only snapshot for tests.
 func (e *Engine) DebugState() (hello Hello, finished bool, notice string) {
