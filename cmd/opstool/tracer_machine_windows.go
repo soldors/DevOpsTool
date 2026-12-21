@@ -122,6 +122,13 @@ func (s *tracerSession) appendScopedTraceBatch(events []tracer.TraceEvent, polic
 	if !policy.permitsSession(s) {
 		return
 	}
+	// OCI Hook events come from the exact target process already pinned by the
+	// pipe/session; they have no V$SESSION PROCESS column and must not be
+	// filtered by the database-sampling scope logic.
+	if s.mode == tracer.ModeLocalOCI {
+		s.ring.Append(events...)
+		return
+	}
 	if s.machine == nil {
 		s.ring.Append(events...)
 		return

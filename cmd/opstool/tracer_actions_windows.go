@@ -56,6 +56,11 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 			c.cancel()
 		}
 		return true
+	case "tracer-oci-fallback":
+		if sess := s.activeSession(); sess != nil && sess.mode == tracer.ModeLocalOCI && sess.client.pid != 0 {
+			d.openOCIClient(sess.client)
+		}
+		return true
 	case "tracer-import-trc":
 		d.importOracleTrace()
 		return true
@@ -261,7 +266,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-mode-set":
 		if sess := s.activeSession(); sess != nil {
-			if sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle {
+			if sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.mode == tracer.ModeLocalOCI {
 				return true
 			}
 			if sess.status == tracerRecording || sess.status == tracerStarting {
@@ -683,7 +688,22 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 		return false
 	}
 	h, ok := d.hits.at(x, y)
-	if !ok || (h.action.kind != "tracer-target" && h.action.kind != "tracer-target-menu") {
+	if !ok {
+		return false
+	}
+	if h.action.kind == "tracer-client" {
+		st := &d.app.tracer
+		if h.action.a == "self" || h.action.n < 0 || h.action.n >= len(st.oci.rows) ||
+			st.oci.rows[h.action.n].label() != h.action.a {
+			return false
+		}
+		st.oci.selected = st.oci.rows[h.action.n]
+		st.oci.self = false
+		d.invalidate()
+		d.openTracerClientMenu(st.oci.selected, x, y)
+		return true
+	}
+	if h.action.kind != "tracer-target" && h.action.kind != "tracer-target-menu" {
 		return false
 	}
 	d.openTracerTargetMenu(h.action, x, y)
@@ -754,7 +774,7 @@ func (d *nativeWindow) tracerMenuAnchor() (int32, int32) {
 // openTracerModeMenu 打开采集模式下拉。
 func (d *nativeWindow) openTracerModeMenu() {
 	sess := d.app.tracer.activeSession()
-	if sess == nil || sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle {
+	if sess == nil || sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.mode == tracer.ModeLocalOCI {
 		return
 	}
 	if sess.status == tracerRecording || sess.status == tracerStarting {

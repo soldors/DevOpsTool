@@ -407,6 +407,10 @@ func (d *nativeWindow) tracerStart(sess *tracerSession) {
 		d.startLocalOracle(sess)
 		return
 	}
+	if sess.mode == tracer.ModeLocalOCI {
+		d.startLocalOCIClientTrace(sess)
+		return
+	}
 	if sess.impl != nil {
 		d.tracerStop(sess)
 	}
@@ -480,6 +484,23 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				return
 			case <-ticker.C:
 			}
+			if sess.mode == tracer.ModeLocalOCI {
+				if fin, ok := impl.(interface{ Finished() bool }); ok && fin.Finished() {
+					notice := impl.Notice()
+					d.postToUI(func() {
+						if ctx.Err() != nil || sess.runCtx != ctx {
+							return
+						}
+						sess.status = tracerStopped
+						if notice != "" {
+							sess.notice = notice
+							d.setToast(notice)
+						}
+						d.invalidate()
+					})
+					return
+				}
+			}
 			if sess.paused.Load() {
 				continue
 			}
@@ -489,7 +510,27 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
 			events, err := impl.Poll(pollCtx)
-			if sess.client.pid != 0 && !sess.client.alive() {
+			if sess.mode == tracer.ModeLocalOCI {
+				if fin, ok := impl.(interface{ Finished() bool }); ok && fin.Finished() {
+					notice := impl.Notice()
+					if done != nil {
+						done()
+					}
+					d.postToUI(func() {
+						if ctx.Err() != nil || sess.runCtx != ctx {
+							return
+						}
+						sess.status = tracerStopped
+						if notice != "" {
+							sess.notice = notice
+							d.setToast(notice)
+						}
+						d.invalidate()
+					})
+					return
+				}
+			}
+			if sess.mode != tracer.ModeLocalOCI && sess.client.pid != 0 && !sess.client.alive() {
 				err = tracerErr("客户端已退出或不可访问，请刷新本机客户端")
 			}
 			if done != nil {

@@ -1,0 +1,228 @@
+// mock_client.cpp - loops realistic OCI calls against the sibling oci.dll
+// (mock_oci.cpp by default). Used for real injection end-to-end tests.
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <string>
+#include "../include/oci_minimal.h"
+
+namespace {
+HMODULE g_oci = nullptr;
+fn_OCIEnvNlsCreate pEnvNls = nullptr;
+fn_OCILogon pLogon = nullptr;
+fn_OCIStmtPrepare pPrepare = nullptr;
+fn_OCIStmtPrepare2 pPrepare2 = nullptr;
+fn_OCIBindByName pBindByName = nullptr;
+fn_OCIBindByName2 pBindByName2 = nullptr;
+fn_OCIBindByPos pBindByPos = nullptr;
+fn_OCIBindByPos2 pBindByPos2 = nullptr;
+fn_OCIStmtExecute pExecute = nullptr;
+fn_OCIStmtFetch pFetch = nullptr;
+fn_OCIStmtFetch2 pFetch2 = nullptr;
+fn_OCITransCommit pCommit = nullptr;
+fn_OCITransRollback pRollback = nullptr;
+fn_OCIStmtRelease pRelease = nullptr;
+fn_OCIHandleFree pFree = nullptr;
+fn_OCIErrorGet pErrorGet = nullptr;
+
+volatile LONG g_stopFlag = 0;
+LONG g_iterations = 0;
+
+template <typename T> bool load(T& fn, const char* name) {
+    fn = (T)GetProcAddress(g_oci, name);
+    return fn != nullptr;
+}
+
+void record_iteration() { InterlockedIncrement(&g_iterations); }
+
+DWORD WINAPI worker(LPVOID arg) {
+    int tid = (int)(intptr_t)arg;
+    OCIEnv* env = nullptr;
+    OCISvcCtx* svc = nullptr;
+    OCIError* err = (OCIError*)0x1;
+    pEnvNls(&env, 0, nullptr, nullptr, nullptr, nullptr, 0, nullptr, OCI_CHARSET_AL32UTF8, 0);
+    pLogon(env, err, &svc, (const OraText*)"scott", 5, (const OraText*)"tiger", 5, (const OraText*)"ORCLPDB1", 8);
+    if (!env || !svc) return 1;
+
+    const char* baseSql = "SELECT empno, ename FROM emp WHERE empno = :empno AND ename = :ename AND :maybe IS NULL";
+    OCIStmt* persistent = (OCIStmt*)(uintptr_t)(0x2000 + tid);
+    int iteration = 0;
+    while (!g_stopFlag) {
+        if (iteration > 0 && iteration % 8 == 0) {
+            // Periodically create a fresh service context so an already-running
+            // client can be injected and still expose login/db metadata.
+            OCISvcCtx* fresh = nullptr;
+            if (pLogon(env, err, &fresh, (const OraText*)"scott", 5, (const OraText*)"tiger", 5,
+                       (const OraText*)"ORCLPDB1", 8) == OCI_SUCCESS && fresh) svc = fresh;
+        }
+        int id = 7000 + tid * 100 + iteration;
+        char ename[32];
+        _snprintf_s(ename, sizeof(ename), _TRUNCATE, "user%d", id);
+        sb4 idVal = id;
+        sb2 indMaybe = -1;
+        OCIStmt* stmt = nullptr;
+        bool release = false;
+        if (iteration & 1) {
+            if (pPrepare2(svc, &stmt, err, (const OraText*)baseSql, (ub4)strlen(baseSql), nullptr, 0, 0, 0) != OCI_SUCCESS) break;
+            release = true;
+        } else {
+            stmt = persistent;
+            pPrepare(stmt, err, (const OraText*)baseSql, (ub4)strlen(baseSql), 0, 0);
+        }
+        OCIBind* bind = nullptr;
+        ub2 indlen = 0;
+        ub2 alen = 0;
+        switch (iteration & 3) {
+        case 0:
+            pBindByName(stmt, &bind, err, (const OraText*)":empno", 6, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(stmt, &bind, err, (const OraText*)":ename", 6, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0);
+            pBindByName(stmt, &bind, err, (const OraText*)":maybe", 6, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
+            break;
+        case 1:
+            pBindByName2(stmt, &bind, err, (const OraText*)":empno", 6, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+            pBindByName2(stmt, &bind, err, (const OraText*)":ename", 6, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0, 0, 0);
+            pBindByName2(stmt, &bind, err, (const OraText*)":maybe", 6, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+            break;
+        case 2:
+            pBindByPos(stmt, &bind, err, 1, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByPos(stmt, &bind, err, 2, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0);
+            pBindByPos(stmt, &bind, err, 3, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
+            break;
+        default:
+            pBindByPos2(stmt, &bind, err, 1, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+            pBindByPos2(stmt, &bind, err, 2, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0, 0, 0);
+            pBindByPos2(stmt, &bind, err, 3, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+            break;
+        }
+        (void)indlen;
+        sword rc = pExecute(svc, stmt, err, 0, 0, nullptr, nullptr, 0);
+        if (rc == OCI_SUCCESS) {
+            for (int f = 0; f < 8; ++f) {
+                if ((iteration & 1) == 0) rc = pFetch(stmt, err, 5, 0, 0);
+                else rc = pFetch2(stmt, err, 5, 0, 0, 0);
+                if (rc != OCI_SUCCESS) break;
+            }
+        }
+        if (release) pRelease(stmt, err, nullptr, 0, 0);
+        if (iteration % 3 == 0) pCommit(svc, err, 0);
+        else if (iteration % 3 == 1) pRollback(svc, err, 0);
+
+        // DML with numeric NUMBER bind and a cursor-like bind, using a stable pointer.
+        OCIStmt* dml = (OCIStmt*)(uintptr_t)(0x3000 + tid);
+        const char* upd = "UPDATE emp SET sal = :sal WHERE empno = :empno";
+        pPrepare(dml, err, (const OraText*)upd, (ub4)strlen(upd), 0, 0);
+        unsigned char numBytes[3] = {194, 2, 24}; // Oracle NUMBER 123
+        pBindByName(dml, &bind, err, (const OraText*)":sal", 4, numBytes, sizeof(numBytes), SQLT_NUM, nullptr, &indlen, nullptr, 0, nullptr, 0);
+        pBindByPos(dml, &bind, err, 2, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+        pExecute(svc, dml, err, 1, 0, nullptr, nullptr, 0);
+
+        // Error + OCIErrorGet path.
+        OCIStmt* bad = (OCIStmt*)(uintptr_t)(0x4000 + tid);
+        const char* errSql = "SELECT FAIL_NOW FROM dual";
+        pPrepare(bad, err, (const OraText*)errSql, (ub4)strlen(errSql), 0, 0);
+        if (pExecute(svc, bad, err, 0, 0, nullptr, nullptr, 0) != OCI_SUCCESS) {
+            OraText msg[512] = {0}; sb4 code = 0;
+            if (pErrorGet) pErrorGet(err, 1, nullptr, &code, msg, sizeof(msg), OCI_HTYPE_ERROR);
+        }
+        // Wild pointer: the hook must catch the access violation via SEH and never crash.
+        OCIStmt* wild = (OCIStmt*)(uintptr_t)(0x5000 + tid);
+        const char* wildSql = "SELECT :wild FROM dual";
+        pPrepare(wild, err, (const OraText*)wildSql, (ub4)strlen(wildSql), 0, 0);
+        pBindByName(wild, &bind, err, (const OraText*)":wild", 5, (void*)(uintptr_t)0x20, 32, SQLT_CHR, nullptr, nullptr, nullptr, 0, nullptr, 0);
+        pExecute(svc, wild, err, 0, 0, nullptr, nullptr, 0);
+
+        // Warning return code.
+        OCIStmt* warn = (OCIStmt*)(uintptr_t)(0x6000 + tid);
+        const char* warnSql = "WARN_SELECT 1 FROM dual";
+        pPrepare(warn, err, (const OraText*)warnSql, (ub4)strlen(warnSql), 0, 0);
+        pExecute(svc, warn, err, 0, 0, nullptr, nullptr, 0);
+
+        if ((iteration & 3) == 0) {
+            OCIStmt* probe = (OCIStmt*)(uintptr_t)(0x7000 + tid);
+            const char* probeSql = "DECODE_PROBE";
+            pPrepare(probe, err, (const OraText*)probeSql, (ub4)strlen(probeSql), 0, 0);
+            unsigned char decBytes[4] = {194, 2, 24, 46}; // 123.45
+            unsigned char negBytes[3] = {61, 100, 78};    // -123
+            unsigned char dateBytes[7] = {120, 124, 1, 2, 4, 5, 6}; // 2024-01-02 03:04:05
+            float bf = 1.5f;
+            double bd = 2.25;
+            unsigned int uin = 4000000000u;
+            double dummy = 0;
+            ub2 probeAlen = 0;
+            pBindByName(probe, &bind, err, (const OraText*)":dec", 4, decBytes, sizeof(decBytes), SQLT_NUM, nullptr, &probeAlen, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":neg", 4, negBytes, sizeof(negBytes), SQLT_NUM, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":date", 5, dateBytes, sizeof(dateBytes), SQLT_DAT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":bf", 3, &bf, sizeof(bf), SQLT_BFLOAT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":dbl", 4, &bd, sizeof(bd), SQLT_BDOUBLE, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":uin", 4, &uin, sizeof(uin), SQLT_UIN, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":lob", 4, &dummy, 8, SQLT_CLOB, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":cur", 4, &dummy, 8, SQLT_RSET, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":unk", 4, &dummy, 8, (ub2)999, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            const char* utf8 = "\xE4\xB8\xAD\xE6\x96\x87";
+            pBindByName(probe, &bind, err, (const OraText*)":utf", 4, (void*)utf8, 6, SQLT_CHR, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pExecute(svc, probe, err, 1, 0, nullptr, nullptr, 0);
+        }
+
+        record_iteration();
+        ++iteration;
+        Sleep(4);
+    }
+    pFree(env, OCI_HTYPE_ENV);
+    return 0;
+}
+
+const char* arg_value(int argc, char** argv, const char* name, const char* def) {
+    for (int i = 1; i + 1 < argc; ++i) if (strcmp(argv[i], name) == 0) return argv[i + 1];
+    return def;
+}
+}
+
+int main(int argc, char** argv) {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    wchar_t* slash = wcsrchr(exe, L'\\');
+    if (slash) slash[1] = 0;
+    std::wstring dll(exe);
+    dll += L"oci.dll";
+    g_oci = LoadLibraryW(dll.c_str());
+    if (!g_oci) return 2;
+    pEnvNls = (fn_OCIEnvNlsCreate)GetProcAddress(g_oci, "OCIEnvNlsCreate");
+    pLogon = (fn_OCILogon)GetProcAddress(g_oci, "OCILogon");
+    pPrepare = (fn_OCIStmtPrepare)GetProcAddress(g_oci, "OCIStmtPrepare");
+    pPrepare2 = (fn_OCIStmtPrepare2)GetProcAddress(g_oci, "OCIStmtPrepare2");
+    pBindByName = (fn_OCIBindByName)GetProcAddress(g_oci, "OCIBindByName");
+    pBindByName2 = (fn_OCIBindByName2)GetProcAddress(g_oci, "OCIBindByName2");
+    pBindByPos = (fn_OCIBindByPos)GetProcAddress(g_oci, "OCIBindByPos");
+    pBindByPos2 = (fn_OCIBindByPos2)GetProcAddress(g_oci, "OCIBindByPos2");
+    pExecute = (fn_OCIStmtExecute)GetProcAddress(g_oci, "OCIStmtExecute");
+    pFetch = (fn_OCIStmtFetch)GetProcAddress(g_oci, "OCIStmtFetch");
+    pFetch2 = (fn_OCIStmtFetch2)GetProcAddress(g_oci, "OCIStmtFetch2");
+    pCommit = (fn_OCITransCommit)GetProcAddress(g_oci, "OCITransCommit");
+    pRollback = (fn_OCITransRollback)GetProcAddress(g_oci, "OCITransRollback");
+    pRelease = (fn_OCIStmtRelease)GetProcAddress(g_oci, "OCIStmtRelease");
+    pFree = (fn_OCIHandleFree)GetProcAddress(g_oci, "OCIHandleFree");
+    pErrorGet = (fn_OCIErrorGet)GetProcAddress(g_oci, "OCIErrorGet");
+    if (!pEnvNls || !pLogon || !pPrepare || !pPrepare2 || !pBindByName || !pBindByName2 ||
+        !pBindByPos || !pBindByPos2 || !pExecute || !pFetch || !pFetch2 || !pCommit ||
+        !pRollback || !pRelease || !pFree || !pErrorGet) return 3;
+
+    int seconds = atoi(arg_value(argc, argv, "--seconds", "30"));
+    int workers = atoi(arg_value(argc, argv, "--workers", "3"));
+    if (workers < 1) workers = 1;
+    if (workers > 8) workers = 8;
+    HANDLE threads[8];
+    for (int i = 0; i < workers; ++i) threads[i] = CreateThread(nullptr, 0, worker, (LPVOID)(intptr_t)i, 0, nullptr);
+    DWORD start = GetTickCount();
+    while ((GetTickCount() - start) < (DWORD)seconds * 1000) {
+        Sleep(50);
+        if (arg_value(argc, argv, "--stop-file", nullptr)) {
+            // Optional early stop is not required by tests; they terminate the process.
+        }
+    }
+    InterlockedExchange(&g_stopFlag, 1);
+    for (int i = 0; i < workers; ++i) { WaitForSingleObject(threads[i], 3000); CloseHandle(threads[i]); }
+    return 0;
+}

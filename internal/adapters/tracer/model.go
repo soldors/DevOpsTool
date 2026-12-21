@@ -202,6 +202,7 @@ const (
 
 	// Oracle
 	ModeLocalOracle Mode = "oracle-opstool"
+	ModeLocalOCI    Mode = "oracle-oci" // 本机 OCI Hook（客户端进程内拦截）
 	ModeTraceFile   Mode = "oracle-trc"
 	ModeSQLV        Mode = "vsql"     // V$SQL 增量统计
 	ModeSessionV    Mode = "vsession" // V$SESSION 活跃实时
@@ -218,6 +219,9 @@ func ModeLabel(e Engine, m Mode) string {
 	case EngineOracle:
 		if m == ModeLocalOracle {
 			return "OpsTool 本机"
+		}
+		if m == ModeLocalOCI {
+			return "本机 OCI"
 		}
 		if m == ModeTraceFile {
 			return "SQL Trace 文件"

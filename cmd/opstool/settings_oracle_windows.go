@@ -80,6 +80,10 @@ func (p localOraclePolicy) permitsSession(s *tracerSession) bool {
 	if s.mode == tracer.ModeLocalOracle {
 		return p.allows(oracleSelfName)
 	}
+	if s.mode == tracer.ModeLocalOCI {
+		// 用户关闭总开关或把目标程序移出白名单/加入黑名单时，立即停采并下发 CMD_STOP。
+		return p.allows(s.client.name)
+	}
 	if s.client.pid != 0 {
 		return p.allows(s.client.name)
 	}

@@ -70,6 +70,16 @@ func (d *nativeWindow) paintOracleDiagnosticBar(dc uintptr, r wapi.RECT, s *trac
 			text = "已淘汰 " + itoa64(n) + " 条旧记录 · " + text
 		}
 	}
+	if s.mode == tracer.ModeLocalOCI && s.status != tracerReplay {
+		if s.status == tracerFailed {
+			text = "OCI Hook 失败：" + firstNonEmpty(s.lastErr, "注入或连接失败") + " · 可改用免注入的数据库会话视图"
+		} else {
+			text = "本机 OCI Hook · 客户端进程内拦截 · SQL/绑定变量原文可能含敏感数据"
+		}
+		if s.status == tracerFailed || s.status == tracerStopped || s.status == tracerIdle {
+			button("改用数据库会话视图追踪", "tracer-oci-fallback", pal.Accent)
+		}
+	}
 	if s.tracePath != "" {
 		text = s.tracePath
 	}
@@ -105,6 +115,10 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 		{label: "停止 SQL Trace", kind: "stop", disabled: st.capture == nil},
 		{label: "复制服务端跟踪文件路径", kind: "path", disabled: s.tracePath == ""},
 		{label: "导入 .trc 文件…", kind: "import", disabled: st.importing},
+	}
+	if s.mode == tracer.ModeLocalOCI {
+		items[0].label, items[0].disabled = "查看缓存执行计划（本机 OCI 不可用）", true
+		items[1].label, items[1].disabled = "当前锁定对象（本机 OCI 不可用）", true
 	}
 	x, y := d.tracerToolbarAnchor("tracer-oracle-menu")
 	d.openTitledContextMenu("Oracle 诊断", items, x, y, func(kind string) {

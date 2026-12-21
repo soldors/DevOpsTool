@@ -68,6 +68,24 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 		d.paintOracleLines(dc, r, []string{"OpsTool · PID " + itoa(ev.ClientPID) + " · " + ev.Raw["result"], "数据库 " + ev.Database + " · Schema " + ev.Schema, "读取行数 " + itoa64(ev.RowCount) + " · 未采集绑定值", "耗时为客户端请求耗时，包含连接和结果读取时间。"})
 		return
 	}
+	if s.mode == tracer.ModeLocalOCI {
+		lines := []string{
+			"本机 OCI Hook · PID " + itoa(ev.ClientPID) + " · " + firstNonEmpty(ev.AppName, "—") + " @ " + firstNonEmpty(ev.ClientHost, "—"),
+			"用户 " + firstNonEmpty(ev.Login, "—") + " · 服务 " + firstNonEmpty(ev.Database, "—") + " · 行数 " + itoa64(ev.RowCount) + " · 耗时 " + formatFloat1(ev.DurationMS) + " ms",
+			"执行前读取的绑定变量原文；可能包含敏感数据，保存快照或导出前请检查。",
+		}
+		if ev.Raw["message"] != "" {
+			lines = append(lines, "错误："+ev.Raw["message"])
+		}
+		if len(ev.Params) == 0 {
+			lines = append(lines, "该语句没有绑定参数（或参数已被截断/无法读取）。")
+		}
+		for _, prm := range ev.Params {
+			lines = append(lines, prm.Name+"   "+prm.Type+"   "+prm.Value)
+		}
+		d.paintOracleLines(dc, r, lines)
+		return
+	}
 	x := r.Left + px(14)
 	msg := "数据库历史采样，仅本页显示，可能与本次执行不同"
 	if _, ok := s.impl.(oracleBindReader); ok && ev.SQLID != "" && s.runCtx != nil {

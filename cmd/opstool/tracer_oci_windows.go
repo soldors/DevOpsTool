@@ -269,7 +269,7 @@ func (d *nativeWindow) tracerTargetDoubleClick(x, y int32) bool {
 		if o.self {
 			d.requestLocalOracle()
 		} else if o.selected.pid != 0 {
-			d.openOCIClient(o.selected)
+			d.requestLocalOCIClient(o.selected)
 		}
 		return true
 	}
