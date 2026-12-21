@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +61,7 @@ type Engine struct {
 	hello     Hello
 	pending   map[uint64]*heldEvent
 	startedAt time.Time
+	readerOn  bool
 }
 
 var ErrTargetExited = errors.New("ocihook: 目标进程已退出，追踪已停止")
@@ -178,6 +181,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		}
 	}
 
+	e.mu.Lock()
+	e.readerOn = true
+	e.mu.Unlock()
 	go e.readLoop()
 	// HELLO must arrive before Start reports success.
 	helloTimeout := time.NewTimer(5 * time.Second)
@@ -222,9 +228,11 @@ func (e *Engine) readLoop() {
 			e.mu.Lock()
 			e.readErr = err
 			if !e.stopped {
-				e.finished = true
-				if e.notice == "" || !strings.Contains(e.notice, "已停止") {
+				if isGracefulPipeClose(err) {
+					e.finished = true
 					e.notice = "目标进程已退出，追踪已停止"
+				} else {
+					e.notice = "OCI Hook 协议或管道错误：" + err.Error()
 				}
 			}
 			e.mu.Unlock()
@@ -238,6 +246,21 @@ func (e *Engine) readLoop() {
 	}
 }
 
+func isGracefulPipeClose(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, os.ErrClosed) ||
+		errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) ||
+		errors.Is(err, windows.ERROR_NO_DATA)
+}
+
+func (e *Engine) protocolError() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.readErr != nil && !isGracefulPipeClose(e.readErr) && !e.stopped {
+		return fmt.Errorf("OCI Hook 协议或管道错误: %w", e.readErr)
+	}
+	return nil
+}
+
 // Stop sends CMD_STOP, clears the native state tables and disconnects the
 // pipe. It NEVER unloads the hook DLL from the target process.
 func (e *Engine) Stop(ctx context.Context) error {
@@ -249,6 +272,7 @@ func (e *Engine) Stop(ctx context.Context) error {
 	}
 	e.stopped = true
 	e.notice = "追踪已停止"
+	readerOn := e.readerOn
 	file, pipe, boot := e.pipe, e.pipe, e.boot
 	e.mu.Unlock()
 	if file != nil && file.file != nil {
@@ -263,11 +287,13 @@ func (e *Engine) Stop(ctx context.Context) error {
 	if boot != nil {
 		boot.close()
 	}
-	select {
-	case <-e.done:
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(2 * time.Second):
+	if readerOn {
+		select {
+		case <-e.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
 	}
 	return nil
 }
@@ -314,6 +340,20 @@ func (e *Engine) processFrames(frames []Frame, now time.Time) []tracer.TraceEven
 				}
 				out = append(out, h.ev)
 				delete(e.pending, fd.ExecSeq)
+			} else {
+				// The execution event was already emitted (e.g. a long-running
+				// fetch outlived the short hold window). Return a lightweight
+				// backfill marker; cmd/opstool applies it to the ring entry by ID.
+				out = append(out, tracer.TraceEvent{
+					Engine: tracer.EngineOracle, Kind: tracer.KindSQL, OracleSample: "本机 OCI",
+					At: time.Unix(0, fd.TimestampUnixNs), RowCount: fd.RowCount,
+					DurationMS: float64(fd.FetchDurationUS) / 1000.0,
+					Raw: map[string]string{
+						"ociBackfillID":         fmt.Sprintf("oci:%d", fd.ExecSeq),
+						"ociBackfillRows":       strconv.FormatInt(fd.RowCount, 10),
+						"ociBackfillDurationUS": strconv.FormatUint(fd.FetchDurationUS, 10),
+					},
+				})
 			}
 		case FrameTxEvent:
 			tx, err := DecodeTxEvent(f.Body)
@@ -375,6 +415,9 @@ drained:
 		}
 	}
 processed:
+	if err := e.protocolError(); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	events := e.processFrames(frames, now)
 	if len(events) == 0 {

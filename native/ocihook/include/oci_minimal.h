@@ -50,6 +50,7 @@ typedef struct OCISnapshot OCISnapshot;
 #define OCI_ATTR_SESSION 5
 #define OCI_ATTR_ROW_COUNT 9
 #define OCI_ATTR_STMT_TYPE 24
+#define OCI_ATTR_USERNAME 31
 
 #define OCI_STMT_SELECT 1
 #define OCI_STMT_UPDATE 2

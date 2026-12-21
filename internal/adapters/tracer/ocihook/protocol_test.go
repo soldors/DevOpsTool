@@ -118,6 +118,15 @@ func TestProtocolMalformed(t *testing.T) {
 	if _, err := DecodeSQLExec(0, body); err == nil {
 		t.Fatal("absurd bind count accepted")
 	}
+	body = make([]byte, 0, 100)
+	for i := 0; i < 7; i++ {
+		add(0)
+	}
+	body = append(body, make([]byte, 4+4*4)...)
+	body = append(body, 129, 0, 0, 0)
+	if _, err := DecodeSQLExec(0, body); err == nil {
+		t.Fatal("129 bind count accepted")
+	}
 }
 
 func TestSQLConversionSanitizeAndFields(t *testing.T) {
@@ -147,6 +156,13 @@ func TestSQLConversionSanitizeAndFields(t *testing.T) {
 	}
 	if ev.Fingerprint == "" || ev.Slow {
 		t.Fatalf("fingerprint/slow: %+v", ev)
+	}
+	if ev.Executions != 1 {
+		t.Fatalf("OCI exec event must count as one execution for Top SQL, got %d", ev.Executions)
+	}
+	truncated := ConvertSQLExec(FlagTruncatedSQL, SQLExec{SQL: strings.Repeat("x", 32<<10)}, ConvertOptions{})
+	if truncated.SQL != "[SQL 超过 32 KiB，已省略]" {
+		t.Fatalf("native truncated SQL flag not reflected in SQL text: %q", truncated.SQL)
 	}
 	slow := ConvertSQLExec(0, SQLExec{SQL: "select 1", DurationUS: 600000}, ConvertOptions{})
 	if !slow.Slow {

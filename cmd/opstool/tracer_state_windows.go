@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"opstool/internal/adapters/tracer"
+	"opstool/internal/adapters/tracer/ocihook"
 	"opstool/internal/core"
 )
 
@@ -319,6 +320,18 @@ func (e tracerErr) Error() string { return string(e) }
 // tracerEngineFor 为标签创建真实采集引擎；无 live 环境时返回错误（由调用方提示）。
 func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mode tracer.Mode,
 	filter tracer.FilterSpec, recentIdle bool) (tracerSessionEngine, core.Target, core.Secrets, error) {
+	if mode == tracer.ModeLocalOCI {
+		sess := d.app.tracer.activeSession()
+		if sess == nil || sess.mode != tracer.ModeLocalOCI || sess.client.pid == 0 {
+			return nil, core.Target{}, core.Secrets{}, tracerErr("找不到本机 OCI 追踪目标，请从本机客户端列表重新选择进程。")
+		}
+		host := sess.host
+		if host == "" {
+			host = currentOracleMachine().host
+		}
+		return ocihook.NewEngine(ocihook.Config{PID: sess.client.pid, AppName: sess.client.name, Host: host}),
+			core.Target{}, core.Secrets{}, nil
+	}
 	if d.live == nil || d.live.assets == nil {
 		return nil, core.Target{}, core.Secrets{}, errTracerNoLive
 	}
@@ -564,8 +577,29 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				if len(events) > 0 && sess.status == tracerRecording {
 					if oracle {
 						for i := range events {
+							if backID := events[i].Raw["ociBackfillID"]; backID != "" {
+								id := itoa64(sess.started.UnixNano()) + "/" + backID
+								rows, _ := strconv.ParseInt(events[i].Raw["ociBackfillRows"], 10, 64)
+								fetchUS, _ := strconv.ParseUint(events[i].Raw["ociBackfillDurationUS"], 10, 64)
+								sess.ring.UpdateByID(id, func(ev *tracer.TraceEvent) {
+									ev.RowCount = rows
+									ev.DurationMS += float64(fetchUS) / 1000.0
+									if ev.DurationMS >= 500 {
+										ev.Slow = true
+									}
+								})
+								events[i].ID = ""
+								continue
+							}
 							events[i].ID = itoa64(sess.started.UnixNano()) + "/" + events[i].ID
 						}
+						kept := events[:0]
+						for _, ev := range events {
+							if ev.ID != "" {
+								kept = append(kept, ev)
+							}
+						}
+						events = kept
 					}
 					sess.appendScopedTraceBatch(events, d.app.settings.LocalOracle)
 					d.invalidate()
@@ -630,6 +664,9 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 		ctx, done := context.WithTimeout(context.Background(), 8*time.Second)
 		_ = impl.Stop(ctx)
 		done()
+	}
+	if sess.mode == tracer.ModeLocalOCI && sess.status != tracerReplay {
+		sess.notice = "追踪已停止"
 	}
 	if cancel != nil {
 		cancel()

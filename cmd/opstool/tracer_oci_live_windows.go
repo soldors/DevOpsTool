@@ -107,6 +107,9 @@ func (d *nativeWindow) openLocalOCIClient(c ociClient) {
 	st.view.selectedID = ""
 	st.follow = true
 	st.advancedOpen = false
+	// 新标签从不带其它数据库会话的筛选开始，避免旧的主机/关键字条件遮住
+	// 新捕获的本机 OCI 事件；用户仍可在本标签中随时重新筛选。
+	st.filter = tracer.FilterSpec{}
 	d.tracerFilterChanged()
 	d.tracerStart(sess)
 }

@@ -146,6 +146,12 @@ void state_record_exec(void* stmt, uint64_t seq, int64_t rowCount) {
     it->second.rowCount = rowCount;
 }
 
+void state_set_stmt_svc(void* stmt, void* svc) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto it = g_stmts.find(stmt);
+    if (it != g_stmts.end() && svc) it->second.svc = svc;
+}
+
 void state_add_fetch(void* stmt, uint64_t fetchUs, int64_t rowCount) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto it = g_stmts.find(stmt);
@@ -189,12 +195,41 @@ void state_erase_stmt(void* stmt) {
 void state_erase_svc(void* svc) {
     std::lock_guard<std::mutex> lock(g_mu);
     g_svcs.erase(svc);
-    g_servers.erase(svc);
+    for (auto it = g_stmts.begin(); it != g_stmts.end();) {
+        if (it->second.svc == svc) it = g_stmts.erase(it);
+        else ++it;
+    }
 }
 
 void state_erase_env(void* env) {
     std::lock_guard<std::mutex> lock(g_mu);
     g_envs.erase(env);
+    std::vector<void*> removedSvcs;
+    for (auto it = g_svcs.begin(); it != g_svcs.end();) {
+        if (it->second.env == env) {
+            removedSvcs.push_back(it->first);
+            it = g_svcs.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = g_stmts.begin(); it != g_stmts.end();) {
+        bool drop = false;
+        if (it->second.svc == nullptr) {
+            drop = true; // an env owns statements even before their first execute
+        } else {
+            for (void* svc : removedSvcs) {
+                if (it->second.svc == svc) { drop = true; break; }
+            }
+        }
+        if (drop) it = g_stmts.erase(it);
+        else ++it;
+    }
+}
+
+void state_erase_server(void* server) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    g_servers.erase(server);
 }
 
 void state_clear_all() {

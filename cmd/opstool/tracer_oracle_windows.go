@@ -77,6 +77,9 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 		if ev.Raw["message"] != "" {
 			lines = append(lines, "错误："+ev.Raw["message"])
 		}
+		if ev.Raw["bindsTruncated"] == "1" {
+			lines = append(lines, "绑定参数超过 128 个或超出单帧上限，已截断。")
+		}
 		if len(ev.Params) == 0 {
 			lines = append(lines, "该语句没有绑定参数（或参数已被截断/无法读取）。")
 		}

@@ -643,6 +643,14 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 	}
 	if s := d.app.tracer.activeSession(); s != nil && s.mode == tracer.ModeLocalOracle {
 		base = append(base, tracerColumn{key: "clientpid", label: "PID", w: px(70)}, tracerColumn{key: "db", label: "数据库", w: px(106)}, tracerColumn{key: "clientstate", label: "结果", w: px(84)})
+	} else if s != nil && s.mode == tracer.ModeLocalOCI {
+		base = append(base,
+			tracerColumn{key: "clientpid", label: "PID", w: px(70)},
+			tracerColumn{key: "app", label: "程序", w: px(140)},
+			tracerColumn{key: "db", label: "服务", w: px(110)},
+			tracerColumn{key: "rows", label: "行数", w: px(64), right: true},
+			tracerColumn{key: "clientstate", label: "结果", w: px(84)},
+		)
 	} else if s != nil && s.mode == tracer.ModeSessionV {
 		base = append(base, tracerColumn{key: "sid", label: "SID", w: px(60)}, tracerColumn{key: "machine", label: "客户端主机", w: px(144)}, tracerColumn{key: "app", label: "程序", w: px(114)}, tracerColumn{key: "module", label: "Module", w: px(110)}, tracerColumn{key: "sqlid", label: "SQL_ID", w: px(108)})
 	} else if engine == tracer.EngineOracle {
@@ -762,6 +770,8 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		}
 		if sess.status == tracerRecording && sess.engine == tracer.EngineOracle {
 			switch {
+			case sess.mode == tracer.ModeLocalOCI && sess.ring.Len() == 0:
+				msg, sub = "等待本机 OCI 调用", "请在目标进程执行 Oracle 操作；本机 OCI Hook 会实时显示 SQL、绑定变量、耗时与事务"
 			case sess.machine != nil && sess.ring.Len() == 0:
 				msg, sub = "等待本机活跃会话", "请在本机执行查询。短 SQL 可能漏采，中间件连接显示的是服务器主机名"
 			case sess.mode == tracer.ModeSQLV && (s.filter.ClientIP != "" || s.filter.ClientHost != ""):
@@ -868,6 +878,9 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = itoa(ev.ClientPID)
 	case "clientstate":
 		text = ev.Raw["result"]
+	case "rows":
+		text = itoa64(ev.RowCount)
+		ink = c.Muted
 	case "app":
 		text = ev.AppName
 		ink = c.Muted

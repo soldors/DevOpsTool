@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"opstool/internal/adapters/tracer"
+	"opstool/internal/adapters/tracer/ocihook"
 	"opstool/internal/core"
 )
 
@@ -57,7 +58,7 @@ func (d *nativeWindow) startLocalOracle(s *tracerSession) {
 }
 
 var localORA = regexp.MustCompile("ORA-[0-9]{5}")
-var localSensitive = regexp.MustCompile(`(?i)\b(identified|password|credential|secret|token)\b`)
+var localSensitive = ocihook.LocalSensitive
 
 func (st *tracerState) beginLocalSQL(id string, target core.Target, sql string) {
 	if target.Driver != core.DriverOracle || id == "" || sql == "" {

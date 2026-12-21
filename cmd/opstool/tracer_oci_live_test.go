@@ -124,6 +124,29 @@ func TestOCILocalParamsPaintHasNoServerBindButton(t *testing.T) {
 	}
 }
 
+func TestOCILocalOverviewColumnsAndEngineFactory(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
+		status: tracerStopped, ring: tracer.NewRing(8), client: ociClient{name: "demo.exe", pid: 4321}}
+	d.app.tracer = newTracerState()
+	d.app.tracer.sessions = []*tracerSession{sess}
+	d.app.tracer.active = 0
+	labels := map[string]bool{}
+	for _, c := range d.tracerColumns(tracer.EngineOracle) {
+		labels[c.label] = true
+	}
+	for _, want := range []string{"PID", "程序", "服务", "行数", "结果"} {
+		if !labels[want] {
+			t.Fatalf("ModeLocalOCI overview missing %q column: %+v", want, labels)
+		}
+	}
+	eng, _, _, err := d.tracerEngineFor("", tracer.EngineOracle, tracer.ModeLocalOCI, tracer.FilterSpec{}, false)
+	if err != nil || eng == nil || eng.Mode() != tracer.ModeLocalOCI {
+		t.Fatalf("ModeLocalOCI engine factory failed without live DB: eng=%v err=%v", eng, err)
+	}
+}
+
 func ociLiveTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := xshellWindow(t)

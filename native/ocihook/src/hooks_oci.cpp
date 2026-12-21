@@ -114,7 +114,7 @@ sword __cdecl Hook_OCIEnvCreate(OCIEnv** envpp, ub4 mode, dvoid* ctxp,
     fn_OCIEnvCreate orig = g_api.OCIEnvCreate;
     if (!orig) return OCI_ERROR;
     sword rc = orig(envpp, mode, ctxp, malocfp, ralocfp, mfreefp, xtramemsz, usrmempp);
-    if (rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) {
+    if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load()) {
         OCIEnv* env = nullptr;
         if (envpp && ocit_safe_read(envpp, &env, sizeof(env))) state_record_env(env, 0, 0);
     }
@@ -128,7 +128,7 @@ sword __cdecl Hook_OCIEnvNlsCreate(OCIEnv** envpp, ub4 mode, dvoid* ctxp,
     fn_OCIEnvNlsCreate orig = g_api.OCIEnvNlsCreate;
     if (!orig) return OCI_ERROR;
     sword rc = orig(envpp, mode, ctxp, malocfp, ralocfp, mfreefp, xtramemsz, usrmempp, charset, ncharset);
-    if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && envpp) {
+    if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && envpp && g_recording.load()) {
         OCIEnv* env = nullptr;
         if (ocit_safe_read(envpp, &env, sizeof(env))) state_record_env(env, charset, ncharset);
     }
@@ -199,11 +199,24 @@ sword __cdecl Hook_OCISessionBegin(OCISvcCtx* svcctx, OCIError* errhp, OCISessio
     if (!orig) return OCI_ERROR;
     sword rc = orig(svcctx, errhp, session, credt, mode);
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load() && svcctx && g_api.OCIAttrGet) {
+        std::string user;
+        if (session) {
+            OraText buf[256] = {0};
+            ub4 sz = sizeof(buf);
+            if (g_api.OCIAttrGet(session, OCI_HTYPE_SESSION, buf, &sz, OCI_ATTR_USERNAME, errhp) == OCI_SUCCESS && sz > 0) {
+                size_t n = sz > sizeof(buf) ? sizeof(buf) : sz;
+                while (n > 0 && buf[n - 1] == 0) --n;
+                user = utf8_from_oracle(buf, n, 0);
+            }
+        }
         OCIServer* server = nullptr;
         ub4 sz = sizeof(server);
+        std::string db;
         if (g_api.OCIAttrGet(svcctx, OCI_HTYPE_SVCCTX, &server, &sz, OCI_ATTR_SERVER, errhp) == OCI_SUCCESS && server) {
-            std::string db = state_server(server);
-            if (!db.empty()) state_record_login(svcctx, std::string(), db);
+            db = state_server(server);
+        }
+        if (!user.empty() || !db.empty()) {
+            state_record_login(svcctx, user, db);
         }
     }
     return rc;
@@ -334,6 +347,7 @@ sword __cdecl Hook_OCIStmtExecute(OCISvcCtx* svcctx, OCIStmt* stmt, OCIError* er
         if (g_api.OCIAttrGet(stmt, OCI_HTYPE_STMT, &rows, &sz, OCI_ATTR_ROW_COUNT, errhp) == OCI_SUCCESS) rowCount = (int64_t)rows;
     }
     uint64_t seq = g_seq.fetch_add(1);
+    state_set_stmt_svc(stmt, svcctx);
     state_record_exec(stmt, seq, rowCount);
 
     std::vector<uint8_t> body;
@@ -349,11 +363,22 @@ sword __cdecl Hook_OCIStmtExecute(OCISvcCtx* svcctx, OCIStmt* stmt, OCIError* er
     put_str(body, svc.database);
     put_str(body, sql);
     put_str(body, oraMsg);
-    put_u32(body, (uint32_t)binds.size());
+    size_t countPos = body.size();
+    put_u32(body, 0);
+    size_t emittedBinds = 0;
     for (size_t i = 0; i < binds.size(); ++i) {
+        size_t need = 12 + binds[i].name.size() + values[i].first.size() + values[i].second.size();
+        if (body.size() + need > (size_t)OCIT_MAX_BODY) {
+            bindsTruncated = true;
+            break;
+        }
         put_str(body, binds[i].name);
         put_str(body, values[i].first);
         put_str(body, values[i].second);
+        ++emittedBinds;
+    }
+    for (int j = 0; j < 4; ++j) {
+        body[countPos + j] = (uint8_t)((emittedBinds >> (8 * j)) & 0xFF);
     }
     uint16_t flags = 0;
     if (sqlTruncated) flags |= OCIT_FLAG_TRUNCATED_SQL;
@@ -451,6 +476,7 @@ sword __cdecl Hook_OCIHandleFree(dvoid* handle, ub4 type) {
         if (type == OCI_HTYPE_STMT) { flush_fetch(handle); state_erase_stmt(handle); }
         else if (type == OCI_HTYPE_SVCCTX) state_erase_svc(handle);
         else if (type == OCI_HTYPE_ENV) state_erase_env(handle);
+        else if (type == OCI_HTYPE_SERVER) state_erase_server(handle);
     }
     return orig(handle, type);
 }

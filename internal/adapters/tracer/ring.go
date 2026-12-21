@@ -103,6 +103,23 @@ func (r *Ring) Clear() {
 	r.total = 0
 }
 
+// UpdateByID mutates the retained event with the given ID, if present. The
+// callback runs while the ring write lock is held and must not re-enter Ring.
+func (r *Ring) UpdateByID(id string, fn func(*TraceEvent)) bool {
+	if r == nil || id == "" || fn == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := range r.items {
+		if r.items[i].ID == id {
+			fn(&r.items[i])
+			return true
+		}
+	}
+	return false
+}
+
 // Capacity 返回容量上限。
 func (r *Ring) Capacity() int {
 	if r == nil {

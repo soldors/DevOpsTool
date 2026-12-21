@@ -125,7 +125,13 @@ func createBootRegionNamed(name string, targetPID uint32, pipeName string) (*boo
 		return nil, err
 	}
 	h, err := windows.CreateFileMapping(windows.InvalidHandle, &sa, windows.PAGE_READWRITE, 0, bootRegionSize, namePtr)
-	if err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+		if h != 0 {
+			_ = windows.CloseHandle(h)
+		}
+		return nil, fmt.Errorf("ocihook: 引导映射 %s 已存在（可能已有其他追踪会话使用该目标）", name)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if h == 0 {

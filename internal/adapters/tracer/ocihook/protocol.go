@@ -402,7 +402,7 @@ func DecodeSQLExec(flags uint16, body []byte) (SQLExec, error) {
 	if err != nil {
 		return e, err
 	}
-	if n > 4096 { // protocol sanity bound before allocation
+	if n > MaxBinds {
 		return e, fmt.Errorf("ocihook: implausible bind count %d", n)
 	}
 	if int(n) > len(body)/6+1 { // each bind has at least three u32 length fields
@@ -509,12 +509,15 @@ type ConvertOptions struct {
 
 func ConvertSQLExec(flags uint16, e SQLExec, opt ConvertOptions) tracer.TraceEvent {
 	sql, _ := sanitizeLocalSQL(e.SQL)
+	if flags&FlagTruncatedSQL != 0 {
+		sql = "[SQL 超过 32 KiB，已省略]"
+	}
 	ev := tracer.TraceEvent{
 		Engine: tracer.EngineOracle, Kind: tracer.KindSQL,
 		OracleSample: "本机 OCI", ClientPID: opt.TargetPID, AppName: opt.AppName, ClientHost: opt.Host,
 		Login: e.Login, Database: e.Database, SQL: sql, RowCount: e.RowCount,
-		DurationMS: float64(e.DurationUS) / 1000.0,
-		At:         time.Unix(0, e.TimestampUnixNs),
+		DurationMS: float64(e.DurationUS) / 1000.0, Executions: 1,
+		At: time.Unix(0, e.TimestampUnixNs),
 	}
 	if ev.At.IsZero() || e.TimestampUnixNs == 0 {
 		ev.At = time.Now()
@@ -580,7 +583,7 @@ func ConvertTxEvent(e TxEvent, opt ConvertOptions) tracer.TraceEvent {
 		Engine: tracer.EngineOracle, Kind: kind, OracleSample: "本机 OCI",
 		ClientPID: opt.TargetPID, AppName: opt.AppName, ClientHost: opt.Host,
 		Login: e.Login, Database: e.Database, SQL: sql,
-		DurationMS: float64(e.DurationUS) / 1000.0, At: time.Unix(0, e.TimestampUnixNs),
+		DurationMS: float64(e.DurationUS) / 1000.0, Executions: 1, At: time.Unix(0, e.TimestampUnixNs),
 		Raw: map[string]string{"result": "OK"},
 	}
 	if e.TimestampUnixNs == 0 {

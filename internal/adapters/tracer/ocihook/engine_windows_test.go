@@ -5,6 +5,7 @@ package ocihook
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,10 +131,8 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 			if err := e.Start(ctx); err != nil {
 				t.Fatalf("Start: %v", err)
 			}
-			reported := false
 			evs := pollUntil(t, e, 8*time.Second, func(evs []tracer.TraceEvent) bool {
 				var gotSelect, gotUpdate, gotErr, gotTx, gotWild, gotDecode bool
-				var errLogged, wildLogged bool
 				for _, ev := range evs {
 					sql := strings.TrimSpace(ev.SQL)
 					switch {
@@ -146,18 +145,10 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 							gotUpdate = true
 						}
 					case strings.HasPrefix(sql, "SELECT FAIL_NOW"):
-						if !errLogged {
-							errLogged = true
-							t.Logf("ERR EVENT %+v raw=%+v", ev, ev.Raw)
-						}
 						if ev.Error && ev.Raw["message"] != "" && strings.Contains(ev.Raw["message"], "ORA-00942") {
 							gotErr = true
 						}
 					case strings.HasPrefix(sql, "SELECT :wild"):
-						if !wildLogged {
-							wildLogged = true
-							t.Logf("WILD EVENT %+v", ev)
-						}
 						if len(ev.Params) == 1 && strings.Contains(ev.Params[0].Value, "无法读取") {
 							gotWild = true
 						}
@@ -176,10 +167,6 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 							}
 						}
 					}
-				}
-				if !reported && gotSelect && gotUpdate && gotErr && gotWild && gotDecode {
-					reported = true
-					t.Logf("predicate flags: select=%v update=%v err=%v wild=%v tx=%v count=%d", gotSelect, gotUpdate, gotErr, gotWild, gotTx, len(evs))
 				}
 				return gotSelect && gotUpdate && gotErr && gotTx && gotWild && gotDecode
 			})
@@ -280,4 +267,45 @@ func TestEngineTargetExitIsGraceful(t *testing.T) {
 		t.Fatalf("target exit notice=%q", n)
 	}
 	_ = e.Stop(context.Background())
+}
+
+func TestFetchBackfillMarkerWhenExecAlreadyEmitted(t *testing.T) {
+	e := NewEngine(Config{PID: 1, PollHold: time.Millisecond})
+	raw, _ := EncodeSQLExec(SQLExec{Seq: 77, TimestampUnixNs: time.Now().UnixNano(), SQL: "select 1 from dual"})
+	sf, err := DecodeFrameBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if evs := e.processFrames([]Frame{sf}, now); len(evs) != 0 {
+		t.Fatalf("SELECT should be held briefly, got %d", len(evs))
+	}
+	evs := e.processFrames(nil, now.Add(time.Second))
+	if len(evs) != 1 || evs[0].ID != "oci:77" {
+		t.Fatalf("held SELECT not released: %+v", evs)
+	}
+	fd, _ := DecodeFrameBytes(EncodeFetchDone(FetchDone{ExecSeq: 77, RowCount: 12, FetchDurationUS: 2500, TimestampUnixNs: now.UnixNano()}))
+	bevs := e.processFrames([]Frame{fd}, now.Add(2*time.Second))
+	if len(bevs) != 1 || bevs[0].Raw["ociBackfillID"] != "oci:77" ||
+		bevs[0].Raw["ociBackfillRows"] != "12" || bevs[0].Raw["ociBackfillDurationUS"] != "2500" {
+		t.Fatalf("late FETCH_DONE did not yield backfill marker: %+v", bevs)
+	}
+}
+
+func TestProtocolErrorIsNotMistakenForTargetExit(t *testing.T) {
+	if isGracefulPipeClose(ErrFrameTooLarge) || isGracefulPipeClose(ErrBadVersion) {
+		t.Fatal("protocol violations must not be classified as graceful pipe close")
+	}
+	if !isGracefulPipeClose(io.EOF) {
+		t.Fatal("EOF must be treated as target exit")
+	}
+	e := NewEngine(Config{})
+	e.readErr = ErrFrameTooLarge
+	if err := e.protocolError(); err == nil || !strings.Contains(err.Error(), "协议") {
+		t.Fatalf("protocol error not reported: %v", err)
+	}
+	e.readErr = io.EOF
+	if err := e.protocolError(); err != nil {
+		t.Fatalf("EOF should be graceful: %v", err)
+	}
 }

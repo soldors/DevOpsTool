@@ -37,4 +37,10 @@ func TestPipeAndMappingACL(t *testing.T) {
 	if !sddlHasCurrentUserOnly(sddl) {
 		t.Fatalf("boot mapping ACL not current-user only: %s", sddl)
 	}
+	// A second mapping with the same target-local name must be rejected rather
+	// than silently inheriting an existing object's security descriptor.
+	if dup, err := createBootRegionNamed(bootName, 0, name); err == nil {
+		dup.close()
+		t.Fatal("duplicate boot mapping name was accepted")
+	}
 }
