@@ -23,7 +23,7 @@
 3. 模块通过 MinHook 挂钩已加载的 `oci.dll` 标量导出：环境字符集、登录/会话上下文、`OCIStmtPrepare*`、`OCIBindByName*/ByPos*`、`OCIStmtExecute`、`OCIStmtFetch*`、`OCITransCommit/Rollback` 与句柄释放。绑定元信息只在 Bind 阶段保存；执行前在原函数调用之外经 SEH 保护读取绑定指针，单值上限 4 KiB、最多 128 个参数，覆盖字符/整数/浮点/Oracle NUMBER/DATE，LOB/游标显示占位文本。SQL 上限 32 KiB，命中凭据关键字或缺省时省略原文。
 4. DLL 把 `SQL_EXEC`、`FETCH_DONE`、`TX_EVENT`、`HEARTBEAT` 帧放入固定 2048 槽队列，由控制线程经 `\\.\pipe\OpsTool.OCITrace.<opsPID>.<targetPID>.<随机16位hex>` 异步回传；管道与 `Local\OpsTool.OCIBoot.<targetPID>` 引导映射均只允许当前用户 SID，并设置中等完整性标签拒绝低完整性写入。HELLO 携带协议版本、架构与 PID。
 5. 标签中的事件来源为「本机 OCI」，含 SQL、绑定参数名/类型/值、执行耗时与行数（SELECT 的 Fetch 行数会回填）、`ORA-` 错误码/消息以及 COMMIT/ROLLBACK 边界。每个执行事件 ClientPID 固定为目标 PID，不依赖服务端会话视图。仅本机客户端列表中的进程可进入；进程退出或管道 EOF 时标签平滑转为「已停止」并提示「目标进程已退出，追踪已停止」，不会标红为采集失败。
-6. 停止、暂停所属采集、关闭标签、正常退出或在「设置 → 本机 Oracle」关闭总开关/修改程序名单时，都会下发 `CMD_STOP`：DLL 只清空状态表并断开管道，**不调用 `FreeLibraryAndExitThread`**，不卸载目标进程内的模块。暂停期间不读取管道，继续后只显示新到的数据；停止后目标进程继续运行。
+6. 停止、关闭标签、正常退出或在「设置 → 本机 Oracle」关闭总开关/修改程序名单时，都会下发 `CMD_STOP`：DLL 只清空状态表并断开管道，**不调用 `FreeLibraryAndExitThread`**，不卸载目标进程内的模块；停止后目标进程继续运行。暂停只停止工作台处理事件，管道/读取缓冲中已有少量事件可能在继续后补显，之后只显示新到的事件。
 7. 注入失败时（权限不足、PPL/受保护进程、杀软拦截、跨架构或目标未加载 `oci.dll`）会给出中文原因，状态栏保留「改用数据库会话视图追踪」降级按钮；该入口沿用已有 Oracle 连接和 `ModeSessionV` 采样，不需要注入。没有可用 Oracle 连接时可先添加连接再试。
 
 已知限制：需要目标进程已加载 Oracle OCI 客户端（`oci.dll`）且与 OpsTool 权限相当；PPL/系统保护进程与部分安全软件会拒绝注入；Hook 只采集已安装 Hook 之后发生的 OCI 调用，注入前已存在的连接登录信息可能为空，已有连接池再次登录后补全；非标自定义 OCI 封装、直接静态链接客户端、OCI 调用被内联/转发、数组绑定只记录第一项、绑定字符集不是 UTF-16/UTF-8/GBK 时需要以真实 Oracle Instant Client（11g/12c/19c）复核；Oracle NUMBER/DATE 解码和 `OCIStmtPrepare2`/`OCIStmtFetch2` 等签名以标准 OCI 头为准，需在真实 11g/12c/19c 客户端上做兼容性验证。本机 Hook 数据仅显示在当前标签，不写入业务记录；保存快照/导出 CSV 前请确认敏感数据范围。
@@ -47,4 +47,3 @@
 3. 核对列表的「客户端主机」「程序」「Module」和 SID。应用名可按程序或 Module 模糊匹配。客户端主机按 Oracle 的 MACHINE 字段识别，支持域前缀和主机全名。没有实际 IP 时，本机地址可用本机名辅助匹配，无法确定具体出口网卡。相同短主机名可能冲突。
 4. 只保留匹配的会话采样。刚转为空闲且距上一次调用结束不超过 3 秒的会话，可补充上一条 SQL。它的时间为观察时间，耗时显示为横线。连续快速执行、中间件连接池、缺少客户端信息或共享主机名时无法保证逐条追踪或唯一归属。
 5. 若无数据，在普通「活跃会话」模式下清空高级筛选，查看 Oracle 实际报告的主机名和程序名。中间件代为连接时通常只能定位到中间件。
-
