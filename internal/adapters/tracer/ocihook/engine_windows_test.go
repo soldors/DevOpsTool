@@ -132,7 +132,7 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 				t.Fatalf("Start: %v", err)
 			}
 			evs := pollUntil(t, e, 8*time.Second, func(evs []tracer.TraceEvent) bool {
-				var gotSelect, gotUpdate, gotErr, gotTx, gotWild, gotDecode bool
+				var gotSelect, gotUpdate, gotErr, gotTx, gotWild, gotDecode, gotBig bool
 				for _, ev := range evs {
 					sql := strings.TrimSpace(ev.SQL)
 					switch {
@@ -166,9 +166,13 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 								gotDecode = false
 							}
 						}
+					case strings.HasPrefix(sql, "BIG_PROBE"):
+						if ev.Raw["bindsTruncated"] == "1" && len(ev.Params) > 0 && len(ev.Params) < 128 {
+							gotBig = true
+						}
 					}
 				}
-				return gotSelect && gotUpdate && gotErr && gotTx && gotWild && gotDecode
+				return gotSelect && gotUpdate && gotErr && gotTx && gotWild && gotDecode && gotBig
 			})
 			var selectSeen, nullSeen, loginSeen, txSeen bool
 			for _, ev := range evs {
@@ -216,7 +220,6 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 			}
 			// A stopped DLL must be quiet; then a fresh engine on the same PID
 			// must reattach by only providing a new pipe/boot mapping.
-			time.Sleep(250 * time.Millisecond)
 			e2 := NewEngine(cfg)
 			ctx2, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel2()
@@ -231,6 +234,21 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 				t.Fatalf("hook module duplicated after reattach: %d", n)
 			}
 			if err := e2.Stop(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			// The original Engine instance is reusable after Stop as well.
+			ctx3, cancel3 := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel3()
+			if err := e.Start(ctx3); err != nil {
+				t.Fatalf("same Engine reattach Start: %v", err)
+			}
+			if evs3 := pollUntil(t, e, 6*time.Second, func(evs []tracer.TraceEvent) bool { return len(evs) > 0 }); len(evs3) == 0 {
+				t.Fatal("no events captured after same-Engine reattach")
+			}
+			if n := countHookModules(t, pid, ta); n != 1 {
+				t.Fatalf("hook module duplicated after same-Engine reattach: %d", n)
+			}
+			if err := e.Stop(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -307,5 +325,27 @@ func TestProtocolErrorIsNotMistakenForTargetExit(t *testing.T) {
 	e.readErr = io.EOF
 	if err := e.protocolError(); err != nil {
 		t.Fatalf("EOF should be graceful: %v", err)
+	}
+}
+
+func TestPollFlushesFinalHeldBatchOnTargetExit(t *testing.T) {
+	e := NewEngine(Config{PID: 1, PollHold: time.Hour})
+	raw, _ := EncodeSQLExec(SQLExec{Seq: 9, TimestampUnixNs: time.Now().UnixNano(), SQL: "select final from dual"})
+	sf, err := DecodeFrameBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.mu.Lock()
+	e.started = true
+	e.finished = true
+	e.mu.Unlock()
+	e.frames <- sf
+	close(e.done)
+	evs, err := e.Poll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].ID != "oci:9" || evs[0].SQL != "select final from dual" {
+		t.Fatalf("final held batch lost on exit: %+v", evs)
 	}
 }

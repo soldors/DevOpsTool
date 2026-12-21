@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -23,6 +24,8 @@ var (
 )
 
 const bootRegionSize = 4096
+
+var errBootMappingExists = errors.New("ocihook: guide mapping already exists")
 
 func currentUserSID() (string, error) {
 	tok, err := windows.OpenCurrentProcessToken()
@@ -104,6 +107,7 @@ func pipeNameFor(opsPID int, targetPID uint32, token string) string {
 }
 
 type bootRegion struct {
+	mu         sync.Mutex
 	name       string
 	generation uint64
 	mapping    windows.Handle
@@ -129,7 +133,7 @@ func createBootRegionNamed(name string, targetPID uint32, pipeName string) (*boo
 		if h != 0 {
 			_ = windows.CloseHandle(h)
 		}
-		return nil, fmt.Errorf("ocihook: 引导映射 %s 已存在（可能已有其他追踪会话使用该目标）", name)
+		return nil, fmt.Errorf("%w: %s（可能已有其他追踪会话使用该目标）", errBootMappingExists, name)
 	}
 	if err != nil {
 		return nil, err
@@ -183,6 +187,8 @@ func (b *bootRegion) close() {
 	if b == nil {
 		return
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.view != 0 {
 		_ = windows.UnmapViewOfFile(b.view)
 		b.view = 0
@@ -194,6 +200,7 @@ func (b *bootRegion) close() {
 }
 
 type pipeEndpoint struct {
+	mu     sync.Mutex
 	name   string
 	handle windows.Handle
 	file   *os.File
@@ -225,9 +232,10 @@ func (p *pipeEndpoint) close() {
 	if p == nil {
 		return
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if p.file != nil {
 		_ = p.file.Close()
-		p.file = nil
 		p.handle = 0
 	} else if p.handle != 0 && p.handle != windows.InvalidHandle {
 		_ = windows.CloseHandle(p.handle)

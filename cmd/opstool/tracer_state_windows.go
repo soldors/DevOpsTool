@@ -489,6 +489,13 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 	}
 	go func() {
 		previousNotice := impl.Notice()
+		ociFinished := func() bool {
+			if sess.mode != tracer.ModeLocalOCI {
+				return false
+			}
+			fin, ok := impl.(interface{ Finished() bool })
+			return ok && fin.Finished()
+		}
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -497,8 +504,8 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				return
 			case <-ticker.C:
 			}
-			if sess.mode == tracer.ModeLocalOCI {
-				if fin, ok := impl.(interface{ Finished() bool }); ok && fin.Finished() {
+			if sess.paused.Load() {
+				if ociFinished() {
 					notice := impl.Notice()
 					d.postToUI(func() {
 						if ctx.Err() != nil || sess.runCtx != ctx {
@@ -513,8 +520,6 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					})
 					return
 				}
-			}
-			if sess.paused.Load() {
 				continue
 			}
 			pollCtx := ctx
@@ -523,26 +528,9 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
 			events, err := impl.Poll(pollCtx)
-			if sess.mode == tracer.ModeLocalOCI {
-				if fin, ok := impl.(interface{ Finished() bool }); ok && fin.Finished() {
-					notice := impl.Notice()
-					if done != nil {
-						done()
-					}
-					d.postToUI(func() {
-						if ctx.Err() != nil || sess.runCtx != ctx {
-							return
-						}
-						sess.status = tracerStopped
-						if notice != "" {
-							sess.notice = notice
-							d.setToast(notice)
-						}
-						d.invalidate()
-					})
-					return
-				}
-			}
+			// 目标进程退出/管道 EOF 时 Poll 仍会返回关闭前缓冲的最后一批
+			// 事件；必须先把 events 发布再转为已停止，不能提前 return。
+			finished := ociFinished()
 			if sess.mode != tracer.ModeLocalOCI && sess.client.pid != 0 && !sess.client.alive() {
 				err = tracerErr("客户端已退出或不可访问，请刷新本机客户端")
 			}
@@ -553,7 +541,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				return
 			}
 			notice := impl.Notice()
-			if err == nil && len(events) == 0 && notice == previousNotice {
+			if err == nil && len(events) == 0 && notice == previousNotice && !finished {
 				continue
 			}
 			previousNotice = notice
@@ -604,8 +592,16 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					sess.appendScopedTraceBatch(events, d.app.settings.LocalOracle)
 					d.invalidate()
 				}
+				if finished {
+					sess.status = tracerStopped
+					if notice != "" {
+						sess.notice = notice
+						d.setToast(notice)
+					}
+					d.invalidate()
+				}
 			})
-			if oracle && err != nil {
+			if finished || (oracle && err != nil) {
 				return
 			}
 		}

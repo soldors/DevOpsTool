@@ -17,11 +17,14 @@ import (
 )
 
 type ociTestEngine struct {
-	mu        sync.Mutex
-	mode      tracer.Mode
-	notice    string
-	finished  bool
-	stopCalls int
+	mu           sync.Mutex
+	mode         tracer.Mode
+	notice       string
+	finished     bool
+	stopCalls    int
+	pollEvents   []tracer.TraceEvent
+	polls        int
+	finishOnPoll bool
 }
 
 func (e *ociTestEngine) Start(context.Context) error { return nil }
@@ -31,7 +34,17 @@ func (e *ociTestEngine) Stop(context.Context) error {
 	e.mu.Unlock()
 	return nil
 }
-func (e *ociTestEngine) Poll(context.Context) ([]tracer.TraceEvent, error) { return nil, nil }
+func (e *ociTestEngine) Poll(context.Context) ([]tracer.TraceEvent, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.polls++
+	evs := e.pollEvents
+	e.pollEvents = nil
+	if e.finishOnPoll {
+		e.finished = true
+	}
+	return evs, nil
+}
 func (e *ociTestEngine) Mode() tracer.Mode {
 	if e.mode == "" {
 		return tracer.ModeLocalOCI
@@ -96,6 +109,47 @@ func TestOCILocalPolicyChangeStopsSession(t *testing.T) {
 	}
 	if !exclude.permitsSession(&tracerSession{mode: tracer.ModeLocalOCI, client: ociClient{name: "other.exe", pid: 1}}) {
 		t.Fatal("exclude-list policy must permit unrelated process")
+	}
+}
+
+func TestOCILocalFinalBatchBeforeTargetExit(t *testing.T) {
+	d := xshellWindow(t)
+	t.Cleanup(d.painter.release)
+	d.app.tracer = newTracerState()
+	eng := &ociTestEngine{
+		notice: "目标进程已退出，追踪已停止", finishOnPoll: true,
+		pollEvents: []tracer.TraceEvent{{ID: "oci:1", Engine: tracer.EngineOracle, Kind: tracer.KindSQL,
+			OracleSample: "本机 OCI", SQL: "select 1 from dual", RowCount: 1}},
+	}
+	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
+		status: tracerRecording, ring: tracer.NewRing(8), started: time.Now()}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sess.runCtx = ctx
+	d.tracerPollLoop(sess, ctx, eng)
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		d.eventMu.Lock()
+		fns := d.pending
+		d.pending = nil
+		d.eventMu.Unlock()
+		for _, fn := range fns {
+			fn()
+		}
+		if sess.status == tracerStopped {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if sess.status != tracerStopped {
+		t.Fatalf("target exit did not stop session: %v", sess.status)
+	}
+	if sess.ring.Len() != 1 {
+		t.Fatalf("final event batch before target exit was lost: len=%d", sess.ring.Len())
+	}
+	evs := sess.ring.Snapshot()
+	if want := itoa64(sess.started.UnixNano()) + "/oci:1"; evs[0].ID != want {
+		t.Fatalf("final event ID=%q want %q", evs[0].ID, want)
 	}
 }
 

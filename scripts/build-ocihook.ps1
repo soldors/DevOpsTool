@@ -50,10 +50,6 @@ function Invoke-NativeBuild([string]$cfg, [string]$vcvars, [string]$arch) {
     $cmd += 'if errorlevel 1 exit /b 11'
     $cmd += "cl $common /LD /Fe:`"$buildRoot\\$hookName`" /Fo:`"$buildRoot\\`" $($hookSrc -join ' ') $($minhook -join ' ') /link /OUT:`"$buildRoot\\$hookName`" /PDB:NONE /IGNORE:4099 user32.lib advapi32.lib"
     $cmd += 'if errorlevel 1 exit /b 12'
-    if ($arch -eq '386') {
-        $cmd += "cl $common /Fe:`"$buildRoot\\opstool_ociinject_386.exe`" /Fo:`"$buildRoot\\`" injector32\\main.cpp /link /SUBSYSTEM:CONSOLE /PDB:NONE"
-        $cmd += 'if errorlevel 1 exit /b 13'
-    }
     $mockCommon = '/nologo /O2 /MT /EHa /std:c++17 /utf-8 /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DUNICODE /D_UNICODE /Iinclude'
     $cmd += "cl $mockCommon /LD /Fe:`"$buildRoot\\mock\\oci.dll`" /Fo:`"$mockDir\\`" test\\mock_oci.cpp /link /OUT:`"$buildRoot\\mock\\oci.dll`" /PDB:NONE /IMPLIB:`"$mockDir\\oci.lib`" user32.lib"
     $cmd += 'if errorlevel 1 exit /b 14'
@@ -71,9 +67,6 @@ function Invoke-NativeBuild([string]$cfg, [string]$vcvars, [string]$arch) {
     if ($code -ne 0) { throw "ocihook native build failed for ${arch} (exit $code)" }
     $hookOut = Join-Path $buildRoot $hookName
     Copy-Item -LiteralPath $hookOut -Destination (Join-Path $assets $arch) -Force
-    if ($arch -eq 'amd64') {
-        Copy-Item -LiteralPath (Join-Path $native 'build\386\opstool_ociinject_386.exe') -Destination (Join-Path $assets 'amd64') -Force
-    }
     Copy-Item -LiteralPath (Join-Path $mockDir 'oci.dll') -Destination (Join-Path $testdata $arch) -Force
     Copy-Item -LiteralPath (Join-Path $mockDir 'mock_client.exe') -Destination (Join-Path $testdata $arch) -Force
     # Static CRT audit: these imports must be absent.
@@ -84,6 +77,31 @@ function Invoke-NativeBuild([string]$cfg, [string]$vcvars, [string]$arch) {
     Write-Output "built $arch hook: $((Get-Item -LiteralPath $hookOut).Length) bytes"
 }
 
+function Build-Injector {
+    $injectorDir = Join-Path $native 'build\injector'
+    $output = Join-Path $injectorDir 'opstool_ociinject_386.exe'
+    New-Item -ItemType Directory -Force -Path $injectorDir, (Join-Path $assets 'amd64') | Out-Null
+    $cmd = @()
+    $cmd += '@echo off'
+    $cmd += "cd /d `"$native`""
+    $cmd += "call `"$vcvars32`" >nul"
+    $cmd += 'if errorlevel 1 exit /b 21'
+    $cmd += "cl $common /Fe:`"$output`" /Fo:`"$injectorDir\\`" injector32\\main.cpp /link /SUBSYSTEM:CONSOLE /PDB:NONE"
+    $cmd += 'if errorlevel 1 exit /b 22'
+    $cmd += 'exit /b 0'
+    $cmdPath = Join-Path $injectorDir 'build_injector.cmd'
+    Set-Content -LiteralPath $cmdPath -Value $cmd -Encoding ASCII
+    Push-Location $native
+    try {
+        & cmd.exe /d /c "`"$cmdPath`""
+        $code = $LASTEXITCODE
+    } finally { Pop-Location }
+    if ($code -ne 0) { throw "32-bit injector build failed (exit $code)" }
+    Copy-Item -LiteralPath $output -Destination (Join-Path $assets 'amd64') -Force
+    Write-Output "built 32-bit injector: $((Get-Item -LiteralPath $output).Length) bytes"
+}
+
+if ($targets -contains 'amd64') { Build-Injector }
 foreach ($arch in $targets) {
     if ($arch -eq 'amd64') { Invoke-NativeBuild 'amd64' $vcvars64 'amd64' }
     else { Invoke-NativeBuild '386' $vcvars32 '386' }

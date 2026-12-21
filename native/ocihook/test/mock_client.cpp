@@ -165,6 +165,24 @@ DWORD WINAPI worker(LPVOID arg) {
             pExecute(svc, probe, err, 1, 0, nullptr, nullptr, 0);
         }
 
+        if ((iteration & 31) == 0) {
+            // 128 bind values of 4 KiB exceed the 256 KiB frame budget; the hook
+            // must truncate the bind list with the truncatedBinds flag and must
+            // never emit an oversized frame that disrupts the pipe.
+            OCIStmt* big = (OCIStmt*)(uintptr_t)(0x8000 + tid);
+            const char* bigSql = "BIG_PROBE";
+            pPrepare(big, err, (const OraText*)bigSql, (ub4)strlen(bigSql), 0, 0);
+            char bigBuf[4096];
+            memset(bigBuf, 'A', sizeof(bigBuf));
+            char name[24];
+            for (int i = 0; i < 128; ++i) {
+                _snprintf_s(name, sizeof(name), _TRUNCATE, ":b%d", i);
+                pBindByName(big, &bind, err, (const OraText*)name, (sb4)strlen(name),
+                            bigBuf, sizeof(bigBuf), SQLT_CHR, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            }
+            pExecute(svc, big, err, 1, 0, nullptr, nullptr, 0);
+        }
+
         record_iteration();
         ++iteration;
         Sleep(4);

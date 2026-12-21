@@ -245,7 +245,7 @@ sword __cdecl Hook_OCIStmtPrepare2(OCISvcCtx* svcctx, OCIStmt** stmtpp, OCIError
     fn_OCIStmtPrepare2 orig = g_api.OCIStmtPrepare2;
     if (!orig) return OCI_ERROR;
     sword rc = orig(svcctx, stmtpp, errhp, sql, sql_len, tag, taglen, language, mode);
-    if (g_recording.load() && rc == OCI_SUCCESS && stmtpp) {
+    if (g_recording.load() && (rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && stmtpp) {
         OCIStmt* stmt = nullptr;
         if (ocit_safe_read(stmtpp, &stmt, sizeof(stmt))) record_prepare(stmt, sql, sql_len, svcctx, rc);
     }

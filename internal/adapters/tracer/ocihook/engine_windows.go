@@ -110,12 +110,29 @@ func (e *Engine) Start(ctx context.Context) error {
 	}
 	e.mu.Lock()
 	if e.started {
-		e.mu.Unlock()
-		return errors.New("OCI Hook 追踪已经启动")
+		if !e.stopped {
+			e.mu.Unlock()
+			return errors.New("OCI Hook 追踪已经启动")
+		}
+		// Re-use the same Engine after Stop (e.g. the user starts the same PID
+		// again). The old reader has exited; only a fresh pipe/boot generation is
+		// needed, the target-side DLL stays loaded.
+		e.started, e.stopped, e.finished, e.readErr, e.readerOn = false, false, false, nil, false
+		e.notice, e.hello = "", Hello{}
+		e.pending = map[uint64]*heldEvent{}
+		e.frames = make(chan Frame, 256)
+		e.done = make(chan struct{})
+		e.stopCh = make(chan struct{})
+		e.doneOnce, e.stopOnce = sync.Once{}, sync.Once{}
 	}
 	e.started = true
 	e.startedAt = time.Now()
 	e.mu.Unlock()
+	aborted := func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.stopped
+	}
 
 	token, err := randomToken16()
 	if err != nil {
@@ -129,23 +146,57 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("创建本机 OCI 控制管道失败: %w", err)
 	}
+	e.mu.Lock()
+	if e.stopped {
+		e.mu.Unlock()
+		ep.close()
+		return context.Canceled
+	}
 	e.pipe = ep
+	e.mu.Unlock()
 
 	var boot *bootRegion
-	if e.cfg.BootRegionName != "" {
-		boot, err = createBootRegionNamed(e.cfg.BootRegionName, e.cfg.PID, pipeName)
-	} else {
-		boot, err = createBootRegion(e.cfg.PID, pipeName)
+	bootDeadline := time.Now().Add(1500 * time.Millisecond)
+	for {
+		if e.cfg.BootRegionName != "" {
+			boot, err = createBootRegionNamed(e.cfg.BootRegionName, e.cfg.PID, pipeName)
+		} else {
+			boot, err = createBootRegion(e.cfg.PID, pipeName)
+		}
+		if err == nil || !errors.Is(err, errBootMappingExists) || time.Now().After(bootDeadline) {
+			break
+		}
+		// A previous session's DLL control thread may still hold the old
+		// Local\ mapping for one polling tick. Wait for it to disappear rather
+		// than inheriting an object we did not create ourselves.
+		select {
+		case <-ctx.Done():
+			ep.close()
+			return ctx.Err()
+		case <-e.stopCh:
+			ep.close()
+			return context.Canceled
+		case <-time.After(25 * time.Millisecond):
+		}
 	}
 	if err != nil {
 		ep.close()
 		return fmt.Errorf("创建 OCI Hook 引导映射失败: %w", err)
 	}
+	e.mu.Lock()
+	if e.stopped {
+		e.mu.Unlock()
+		ep.close()
+		boot.close()
+		return context.Canceled
+	}
 	e.boot = boot
+	e.mu.Unlock()
 
 	connectCh := make(chan error, 1)
+	connectHandle := ep.handle
 	go func() {
-		err := windows.ConnectNamedPipe(ep.handle, nil)
+		err := windows.ConnectNamedPipe(connectHandle, nil)
 		if err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
 			connectCh <- err
 			return
@@ -158,6 +209,11 @@ func (e *Engine) Start(ctx context.Context) error {
 		boot.close()
 		return err
 	}
+	if aborted() {
+		ep.close()
+		boot.close()
+		return context.Canceled
+	}
 	timeout := e.cfg.ConnectTimeout
 	if timeout <= 0 {
 		timeout = 8 * time.Second
@@ -169,6 +225,10 @@ func (e *Engine) Start(ctx context.Context) error {
 		ep.close()
 		boot.close()
 		return ctx.Err()
+	case <-e.stopCh:
+		ep.close()
+		boot.close()
+		return context.Canceled
 	case <-timer.C:
 		ep.close()
 		boot.close()
@@ -193,6 +253,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		case <-ctx.Done():
 			e.Stop(context.Background())
 			return ctx.Err()
+		case <-e.stopCh:
+			e.Stop(context.Background())
+			return context.Canceled
 		case <-helloTimeout.C:
 			e.Stop(context.Background())
 			return errors.New("Hook DLL 已连接但未发送 HELLO 握手")
@@ -275,7 +338,7 @@ func (e *Engine) Stop(ctx context.Context) error {
 	readerOn := e.readerOn
 	file, pipe, boot := e.pipe, e.pipe, e.boot
 	e.mu.Unlock()
-	if file != nil && file.file != nil {
+	if readerOn && file != nil && file.file != nil {
 		_, _ = file.file.Write(EncodeControl(FrameCmdStop))
 	}
 	e.stopOnce.Do(func() { close(e.stopCh) })
@@ -420,14 +483,16 @@ processed:
 	}
 	now := time.Now()
 	events := e.processFrames(frames, now)
-	if len(events) == 0 {
-		// Release held SELECTs whose fetch summary did not arrive in time.
+	finished := e.Finished()
+	if len(events) == 0 || finished {
+		// Release held SELECTs whose fetch summary did not arrive in time. On a
+		// graceful target exit release all of them so the final batch is not lost.
 		hold := e.cfg.PollHold
 		if hold <= 0 {
 			hold = 400 * time.Millisecond
 		}
 		for seq, h := range e.pending {
-			if now.Sub(h.at) >= hold {
+			if finished || now.Sub(h.at) >= hold {
 				events = append(events, h.ev)
 				delete(e.pending, seq)
 			}
