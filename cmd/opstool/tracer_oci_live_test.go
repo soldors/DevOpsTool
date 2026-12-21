@@ -127,6 +127,7 @@ func TestOCILocalParamsPaintHasNoServerBindButton(t *testing.T) {
 func ociLiveTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := xshellWindow(t)
+	t.Cleanup(d.painter.release)
 	d.app.module = moduleTrace
 	d.app.tracer = newTracerState()
 	d.app.tracer.enabled = true
