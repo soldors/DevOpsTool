@@ -202,7 +202,9 @@ const (
 
 	// Oracle
 	ModeLocalOracle Mode = "oracle-opstool"
-	ModeLocalOCI    Mode = "oracle-oci" // 本机 OCI Hook（客户端进程内拦截）
+	ModeLocalOCI    Mode = "oracle-oci"   // 本机 OCI Hook（客户端进程内拦截）
+	ModeOracleSniff Mode = "oracle-sniff" // 网卡嗅探（管理员，SIO_RCVALL）
+	ModeOracleProxy Mode = "oracle-proxy" // 本机 TNS 转发代理（普通权限）
 	ModeTraceFile   Mode = "oracle-trc"
 	ModeSQLV        Mode = "vsql"     // V$SQL 增量统计
 	ModeSessionV    Mode = "vsession" // V$SESSION 活跃实时
@@ -222,6 +224,12 @@ func ModeLabel(e Engine, m Mode) string {
 		}
 		if m == ModeLocalOCI {
 			return "本机 OCI"
+		}
+		if m == ModeOracleSniff {
+			return "网络嗅探"
+		}
+		if m == ModeOracleProxy {
+			return "TNS 代理"
 		}
 		if m == ModeTraceFile {
 			return "SQL Trace 文件"

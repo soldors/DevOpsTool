@@ -80,6 +80,21 @@ func (d *nativeWindow) paintOracleDiagnosticBar(dc uintptr, r wapi.RECT, s *trac
 			button("改用数据库会话视图追踪", "tracer-oci-fallback", pal.Accent)
 		}
 	}
+	if isTracerNetMode(s.mode) && s.status != tracerReplay {
+		switch s.mode {
+		case tracer.ModeOracleSniff:
+			text = "网络嗅探 · 仅捕获非回环明文 TNS 流量 · 需要管理员权限 · 不作自动落盘"
+		case tracer.ModeOracleProxy:
+			text = "TNS 代理 · 监听 " + d.tracerNetListenAddr(s) + " · 客户端改连此地址即可抓包"
+			button("复制监听地址", "tracer-net-copy", pal.Accent)
+		}
+		if s.notice != "" {
+			text = s.notice
+		}
+		if s.status == tracerFailed {
+			text = "网络追踪失败：" + firstNonEmpty(s.lastErr, "启动失败") + " · " + text
+		}
+	}
 	if s.tracePath != "" {
 		text = s.tracePath
 	}
@@ -119,6 +134,14 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 	if s.mode == tracer.ModeLocalOCI {
 		items[0].label, items[0].disabled = "查看缓存执行计划（本机 OCI 不可用）", true
 		items[1].label, items[1].disabled = "当前锁定对象（本机 OCI 不可用）", true
+	}
+	if isTracerNetMode(s.mode) {
+		label := "（网络嗅探不可用）"
+		if s.mode == tracer.ModeOracleProxy {
+			label = "（TNS 代理不可用）"
+		}
+		items[0].label, items[0].disabled = "查看缓存执行计划"+label, true
+		items[1].label, items[1].disabled = "当前锁定对象"+label, true
 	}
 	x, y := d.tracerToolbarAnchor("tracer-oracle-menu")
 	d.openTitledContextMenu("Oracle 诊断", items, x, y, func(kind string) {

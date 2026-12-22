@@ -25,6 +25,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	}
 	s := &d.app.tracer
 	switch a.kind {
+	case "tracer-net-entry":
+		d.openTracerNetConfig(a.a, "")
+		return true
+	case "tracer-net-copy":
+		d.copyTracerNetListenAddr()
+		return true
 	case "tracer-oracle-machine":
 		d.openOracleMachine()
 		return true
@@ -636,6 +642,10 @@ func (d *nativeWindow) tracerOpenInSQLEditor() {
 // tracerOpenExplain 切至 SQL 模块并对该语句查看执行计划。
 func (d *nativeWindow) tracerOpenExplain() {
 	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+		if isTracerNetMode(sess.mode) {
+			d.setToast("网络追踪模式不支持服务端执行计划，请改用本机 OCI 或数据库会话模式")
+			return
+		}
 		d.oracleReadDiagnostic(sess, false)
 		return
 	}
@@ -735,6 +745,10 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 		d.openTracerClientMenu(st.oci.selected, x, y)
 		return true
 	}
+	if h.action.kind == "tracer-net-entry" {
+		d.openTracerNetContextMenu(h.action, x, y)
+		return true
+	}
 	if h.action.kind != "tracer-target" && h.action.kind != "tracer-target-menu" {
 		return false
 	}
@@ -764,6 +778,9 @@ func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {
 		items = append(items, explorerMenuEntry{label: "⏸ 暂停 / ■ 停止当前追踪", kind: "stop",
 			icon: menuIconRefresh, disabled: true})
 	}
+	if target.engine == tracer.EngineOracle {
+		items = append(items, explorerMenuEntry{label: "▶ 启动 TNS 代理追踪…", kind: "tnsproxy", icon: menuIconPlay})
+	}
 	items = append(items,
 		explorerMenuEntry{sep: true},
 		sshMenuSection("联动"),
@@ -788,6 +805,8 @@ func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {
 			for _, sess := range s.sessionsOf(assetID) {
 				d.tracerStop(sess)
 			}
+		case "tnsproxy":
+			d.openTracerNetConfig("proxy", assetID)
 		case "edit", "explorer":
 			d.dispatch(act("tracer-edit-asset", assetID, 0))
 		}
@@ -807,6 +826,9 @@ func (d *nativeWindow) tracerMenuAnchor() (int32, int32) {
 func (d *nativeWindow) openTracerModeMenu() {
 	sess := d.app.tracer.activeSession()
 	if sess == nil || sess.status == tracerReplay || sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.mode == tracer.ModeLocalOCI {
+		return
+	}
+	if isTracerNetMode(sess.mode) {
 		return
 	}
 	if sess.status == tracerRecording || sess.status == tracerStarting {

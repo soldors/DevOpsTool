@@ -261,6 +261,9 @@ func (d *nativeWindow) tracerTargetDoubleClick(x, y int32) bool {
 	switch a.kind {
 	case "tracer-target":
 		return d.tracerDispatch(act("tracer-target-open", a.a, a.n))
+	case "tracer-net-entry":
+		d.openTracerNetConfig(a.a, "")
+		return true
 	case "tracer-client":
 		if !d.tracerDispatch(a) {
 			return false

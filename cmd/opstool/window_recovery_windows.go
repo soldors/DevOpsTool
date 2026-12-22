@@ -96,6 +96,7 @@ func (d *nativeWindow) activeModalHWND() uintptr {
 		hwnd uintptr
 	}{
 		{d.confirm.open, d.confirm.hwnd},
+		{d.netCfg.open, d.netCfg.hwnd},
 		{d.snippetConfirm.open, d.snippetConfirm.hwnd},
 		{d.snippetDlg.open, d.snippetDlg.hwnd},
 		{d.snippetMgr.open, d.snippetMgr.hwnd},
@@ -117,6 +118,9 @@ func (d *nativeWindow) activeModalBackdrop() uintptr {
 	}
 	if d.confirm.open && d.confirm.hwnd != 0 && wapi.IsWindow(d.confirm.hwnd) {
 		return d.confirm.backdrop
+	}
+	if d.netCfg.open && d.netCfg.hwnd != 0 && wapi.IsWindow(d.netCfg.hwnd) {
+		return d.netCfg.backdrop
 	}
 	if d.snippetDlg.open && d.snippetDlg.hwnd != 0 && wapi.IsWindow(d.snippetDlg.hwnd) {
 		return d.snippetDlg.backdrop

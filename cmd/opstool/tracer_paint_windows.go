@@ -172,6 +172,12 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		if policy.showsSelf() && strings.Contains("opstool.exe 本机 sql 当前进程 仅本机 oracle", kw) {
 			card("local", -1)
 		}
+		if kw == "" || strings.Contains(tracerNetSniffSearch, kw) {
+			rows = append(rows, traceSideRow{group: "net", index: 0, height: px(tracerTargetRowH)})
+		}
+		if kw == "" || strings.Contains(tracerNetProxySearch, kw) {
+			rows = append(rows, traceSideRow{group: "net", index: 1, height: px(tracerTargetRowH)})
+		}
 		count := len(rows) - n - 1
 		rows[n].title = "本机客户端 (" + itoa(count) + ")"
 		if s.oci.loading {
@@ -213,6 +219,10 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 			label.Left += px(24)
 			p.textLeft(dc, label, p.bodyStrong, pal.Text2, item.title)
 			d.hits.addFocus(row, act("tracer-group", item.group, 0), item.title)
+			continue
+		}
+		if item.group == "net" {
+			d.paintTracerNetEntry(dc, row, item.index)
 			continue
 		}
 		if item.group == "local" {
@@ -643,7 +653,7 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 	}
 	if s := d.app.tracer.activeSession(); s != nil && s.mode == tracer.ModeLocalOracle {
 		base = append(base, tracerColumn{key: "clientpid", label: "PID", w: px(70)}, tracerColumn{key: "db", label: "数据库", w: px(106)}, tracerColumn{key: "clientstate", label: "结果", w: px(84)})
-	} else if s != nil && s.mode == tracer.ModeLocalOCI {
+	} else if s != nil && (s.mode == tracer.ModeLocalOCI || isTracerNetMode(s.mode)) {
 		base = append(base,
 			tracerColumn{key: "clientpid", label: "PID", w: px(70)},
 			tracerColumn{key: "app", label: "程序", w: px(140)},
@@ -772,6 +782,10 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 			switch {
 			case sess.mode == tracer.ModeLocalOCI && sess.ring.Len() == 0:
 				msg, sub = "等待本机 OCI 调用", "请在目标进程执行 Oracle 操作；本机 OCI Hook 会实时显示 SQL、绑定变量、耗时与事务"
+			case sess.mode == tracer.ModeOracleSniff && sess.ring.Len() == 0:
+				msg, sub = "等待网络嗅探事件", "请使用客户端执行 Oracle 查询；仅捕获非回环明文 TNS 流量，需要管理员权限"
+			case sess.mode == tracer.ModeOracleProxy && sess.ring.Len() == 0:
+				msg, sub = "等待 TNS 代理连接", "客户端请改连 "+d.tracerNetListenAddr(sess)+" 后执行 Oracle 查询"
 			case sess.machine != nil && sess.ring.Len() == 0:
 				msg, sub = "等待本机活跃会话", "请在本机执行查询。短 SQL 可能漏采，中间件连接显示的是服务器主机名"
 			case sess.mode == tracer.ModeSQLV && (s.filter.ClientIP != "" || s.filter.ClientHost != ""):

@@ -19,6 +19,7 @@ import (
 
 	"opstool/internal/adapters/tracer"
 	"opstool/internal/adapters/tracer/ocihook"
+	"opstool/internal/adapters/tracer/tnsnet"
 	"opstool/internal/core"
 )
 
@@ -105,6 +106,7 @@ type tracerSession struct {
 	binds     oracleBindView
 	diag      oracleDiagnosticView
 	tracePath string
+	netCfg    *tnsnet.Config
 }
 
 func (s *tracerSession) eventCount() int {
@@ -425,6 +427,10 @@ func (d *nativeWindow) tracerStart(sess *tracerSession) {
 		d.startLocalOCIClientTrace(sess)
 		return
 	}
+	if isTracerNetMode(sess.mode) {
+		d.startTracerNetSession(sess)
+		return
+	}
 	if sess.impl != nil {
 		d.tracerStop(sess)
 	}
@@ -525,14 +531,14 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 			}
 			pollCtx := ctx
 			var done context.CancelFunc
-			if oracle && sess.mode != tracer.ModeLocalOCI {
+			if oracle && sess.mode != tracer.ModeLocalOCI && !isTracerNetMode(sess.mode) {
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
 			events, err := impl.Poll(pollCtx)
 			// 目标进程退出/管道 EOF 时 Poll 仍会返回关闭前缓冲的最后一批
 			// 事件；必须先把 events 发布再转为已停止，不能提前 return。
 			finished := ociFinished()
-			if sess.mode != tracer.ModeLocalOCI && sess.client.pid != 0 && !sess.client.alive() {
+			if sess.mode != tracer.ModeLocalOCI && !isTracerNetMode(sess.mode) && sess.client.pid != 0 && !sess.client.alive() {
 				err = tracerErr("客户端已退出或不可访问，请刷新本机客户端")
 			}
 			if done != nil {
@@ -561,7 +567,9 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				}
 				if notice != "" && notice != sess.notice {
 					sess.notice = notice
-					d.setToast(notice)
+					if !isTracerNetMode(sess.mode) || strings.Contains(notice, "检测到加密连接") {
+						d.setToast(notice)
+					}
 				}
 				if len(events) > 0 && sess.status == tracerRecording {
 					if oracle {
@@ -619,6 +627,9 @@ func (d *nativeWindow) tracerPause(sess *tracerSession) {
 	}
 	sess.pendingSQL = nil
 	sess.paused.Store(true)
+	if pr, ok := sess.impl.(interface{ Pause() }); ok {
+		pr.Pause()
+	}
 	sess.status = tracerPaused
 	d.invalidate()
 }
@@ -636,6 +647,9 @@ func (d *nativeWindow) tracerResume(sess *tracerSession) {
 		return
 	}
 	sess.paused.Store(false)
+	if pr, ok := sess.impl.(interface{ Resume() }); ok {
+		pr.Resume()
+	}
 	sess.status = tracerRecording
 	sess.lastTick = time.Time{}
 	d.invalidate()
@@ -664,6 +678,9 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	}
 	if sess.mode == tracer.ModeLocalOCI && sess.status != tracerReplay {
 		sess.notice = "追踪已停止"
+	}
+	if isTracerNetMode(sess.mode) && sess.status != tracerReplay {
+		sess.notice = "网络追踪已停止"
 	}
 	if cancel != nil {
 		cancel()

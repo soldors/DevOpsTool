@@ -129,6 +129,21 @@ func (s *tracerSession) appendScopedTraceBatch(events []tracer.TraceEvent, polic
 		s.ring.Append(events...)
 		return
 	}
+	if isTracerNetMode(s.mode) {
+		for _, ev := range events {
+			name := oracleProgramName(ev.AppName)
+			if name == "" {
+				// 未识别出 .exe 名：仅监控模式跳过，排除模式/全部模式保留。
+				if policy.Mode == "include" {
+					continue
+				}
+			} else if !policy.allows(name) {
+				continue
+			}
+			s.ring.Append(ev)
+		}
+		return
+	}
 	if s.machine == nil {
 		s.ring.Append(events...)
 		return

@@ -354,6 +354,12 @@ func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		return 0
 	case 0x0202: // WM_LBUTTONUP：点击遮罩关闭
 		if d != nil {
+			if d.netCfg.open && d.netCfg.backdrop == hwnd {
+				if time.Since(d.netCfg.openedAt) > 300*time.Millisecond {
+					d.closeTracerNetConfig()
+				}
+				return 0
+			}
 			if d.snippetDlg.open && d.snippetDlg.backdrop == hwnd {
 				if d.snippetDlg.owner == d.modalOwnerHWND() {
 					d.closeSnippetDialog()

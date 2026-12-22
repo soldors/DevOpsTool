@@ -220,6 +220,7 @@ type nativeWindow struct {
 	workspaceInstance       int
 	workspaceDir            string
 	activation              workspaceActivationState
+	netCfg                  tracerNetConfigState
 	focusAfterPaint         action
 	objectSearch            objectSearchField
 	apiURL                  apiURLGeometry
@@ -1433,6 +1434,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		if d.settingsDlg.open {
 			d.closeSettings()
+			return 0
+		}
+		if d.netCfg.open {
+			d.closeTracerNetConfig()
 			return 0
 		}
 		if d.modal.open {

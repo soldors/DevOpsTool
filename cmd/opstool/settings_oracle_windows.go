@@ -84,6 +84,11 @@ func (p localOraclePolicy) permitsSession(s *tracerSession) bool {
 		// 用户关闭总开关或把目标程序移出白名单/加入黑名单时，立即停采并下发 CMD_STOP。
 		return p.allows(s.client.name)
 	}
+	if isTracerNetMode(s.mode) {
+		// 网络模式覆盖多个客户端进程，会话级只服从总开关；逐事件按 AppName
+		// 套用同一 include/exclude 白黑名单规则（见 appendScopedTraceBatch）。
+		return !p.Disabled
+	}
 	if s.client.pid != 0 {
 		return p.allows(s.client.name)
 	}

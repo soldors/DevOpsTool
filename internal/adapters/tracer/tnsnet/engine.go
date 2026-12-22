@@ -1,0 +1,272 @@
+package tnsnet
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"opstool/internal/adapters/tracer"
+	"opstool/internal/adapters/tracer/ocihook"
+)
+
+const encryptedNoticeText = "检测到加密连接，网络层无法解析明文 SQL，请改用本机 OCI 模式"
+const eventQueueSize = 2048
+
+// Config includes both the sniffer (ServerPort/Addresses) and proxy
+// (ListenPort/TargetHost/TargetPort/Service) options. Unused fields are
+// ignored by each engine.
+type Config struct {
+	Mode       tracer.Mode // optional; informational when using the unified constructor
+	ServerPort int
+	Addresses  []string
+	ListenPort int
+	TargetHost string
+	TargetPort int
+	Service    string
+}
+
+// SnifferConfig / ProxyConfig are aliases for callers that prefer mode-specific
+// names; both engines consume the same Config.
+type SnifferConfig = Config
+type ProxyConfig = Config
+
+// SnifferEngine is the tracerSessionEngine implementation for raw-socket
+// packet capture (Windows only, requires administrator privileges).
+type SnifferEngine struct {
+	cfg       Config
+	mu        sync.Mutex
+	raw       *sniffer
+	events    chan tracer.TraceEvent
+	stopOnce  sync.Once
+	paused    atomic.Bool
+	encrypted atomic.Bool
+	captured  atomic.Int64
+	dropped   atomic.Int64
+}
+
+func NewSnifferEngine(cfg Config) *SnifferEngine {
+	if cfg.ServerPort <= 0 {
+		cfg.ServerPort = 1521
+	}
+	return &SnifferEngine{cfg: cfg, events: make(chan tracer.TraceEvent, eventQueueSize)}
+}
+
+func (e *SnifferEngine) Start(ctx context.Context) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.raw != nil {
+		return nil
+	}
+	raw, err := startSniffer(e.cfg, e.enqueue, func() { e.encrypted.Store(true) })
+	if err != nil {
+		return err
+	}
+	e.raw = raw
+	return nil
+}
+
+func (e *SnifferEngine) Stop(ctx context.Context) error {
+	e.stopOnce.Do(func() {
+		e.mu.Lock()
+		raw := e.raw
+		e.mu.Unlock()
+		if raw != nil {
+			raw.stop()
+		}
+	})
+	return nil
+}
+
+func (e *SnifferEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error) {
+	return drainNonBlocking(e.events), nil
+}
+
+func (e *SnifferEngine) Mode() tracer.Mode { return tracer.ModeOracleSniff }
+
+func (e *SnifferEngine) Notice() string {
+	if e.encrypted.Load() {
+		return encryptedNoticeText
+	}
+	e.mu.Lock()
+	raw := e.raw
+	e.mu.Unlock()
+	if raw == nil {
+		return "网络嗅探未启动"
+	}
+	st := raw.snapshot()
+	return fmt.Sprintf("网络嗅探 · 网卡 %d · 端口 %d · 命中分段 %d · 捕获 SQL %d",
+		st.sockets, st.serverPort, st.portSegments, e.captured.Load())
+}
+
+func (e *SnifferEngine) Pause()  { e.paused.Store(true) }
+func (e *SnifferEngine) Resume() { e.paused.Store(false) }
+
+func (e *SnifferEngine) enqueue(ev tracer.TraceEvent) {
+	if e.paused.Load() {
+		return
+	}
+	select {
+	case e.events <- ev:
+		e.captured.Add(1)
+	default:
+		e.dropped.Add(1)
+	}
+}
+
+// ProxyEngine is the tracerSessionEngine implementation for the local
+// 127.0.0.1 TNS forwarding proxy (works as a normal user).
+type ProxyEngine struct {
+	cfg       Config
+	mu        sync.Mutex
+	proxy     *proxy
+	events    chan tracer.TraceEvent
+	stopOnce  sync.Once
+	paused    atomic.Bool
+	encrypted atomic.Bool
+	captured  atomic.Int64
+	dropped   atomic.Int64
+}
+
+func NewProxyEngine(cfg Config) *ProxyEngine {
+	if cfg.TargetPort <= 0 {
+		cfg.TargetPort = 1521
+	}
+	return &ProxyEngine{cfg: cfg, events: make(chan tracer.TraceEvent, eventQueueSize)}
+}
+
+func (e *ProxyEngine) Start(ctx context.Context) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.proxy != nil {
+		return nil
+	}
+	p, err := startProxy(e.cfg, e.enqueue, func() { e.encrypted.Store(true) })
+	if err != nil {
+		return err
+	}
+	e.proxy = p
+	return nil
+}
+
+func (e *ProxyEngine) Stop(ctx context.Context) error {
+	e.stopOnce.Do(func() {
+		e.mu.Lock()
+		p := e.proxy
+		e.mu.Unlock()
+		if p != nil {
+			p.stop()
+		}
+	})
+	return nil
+}
+
+func (e *ProxyEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error) {
+	return drainNonBlocking(e.events), nil
+}
+
+func (e *ProxyEngine) Mode() tracer.Mode { return tracer.ModeOracleProxy }
+
+func (e *ProxyEngine) Notice() string {
+	if e.encrypted.Load() {
+		return encryptedNoticeText
+	}
+	e.mu.Lock()
+	p := e.proxy
+	e.mu.Unlock()
+	if p == nil {
+		return "TNS 代理未启动"
+	}
+	st := p.snapshot()
+	return fmt.Sprintf("TNS 代理 监听 %s → %s:%d · 活跃 %d / 累计 %d · 捕获 SQL %d",
+		st.listen, st.targetHost, st.targetPort, st.active, st.accepted, e.captured.Load())
+}
+
+// ListenAddr is the actual bound address (useful when ListenPort was 0).
+func (e *ProxyEngine) ListenAddr() string {
+	e.mu.Lock()
+	p := e.proxy
+	e.mu.Unlock()
+	if p == nil {
+		return ""
+	}
+	return p.listenAddr
+}
+
+func (e *ProxyEngine) Pause()  { e.paused.Store(true) }
+func (e *ProxyEngine) Resume() { e.paused.Store(false) }
+
+func (e *ProxyEngine) enqueue(ev tracer.TraceEvent) {
+	if e.paused.Load() {
+		return
+	}
+	select {
+	case e.events <- ev:
+		e.captured.Add(1)
+	default:
+		e.dropped.Add(1)
+	}
+}
+
+func drainNonBlocking(ch <-chan tracer.TraceEvent) []tracer.TraceEvent {
+	var out []tracer.TraceEvent
+	for len(out) < 512 {
+		select {
+		case ev := <-ch:
+			out = append(out, ev)
+		default:
+			return out
+		}
+	}
+	return out
+}
+
+// buildNetworkEvent converts one parsed SQL into the OpsTool TraceEvent
+// contract. It reuses the OCI hook's 32 KiB truncation and sensitive SQL
+// omission policy and never writes raw traffic to disk.
+func buildNetworkEvent(mode tracer.Mode, sql string, params []tracer.Param, durationMS float64, now time.Time,
+	clientHost string, pid uint32, appName, service, route string) tracer.TraceEvent {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if len(sql) > ocihook.SQLLimit {
+		sql = "[SQL 超过 32 KiB，已省略]"
+	} else if ocihook.LocalSensitive.MatchString(sql) {
+		sql = "[可能包含凭据，已省略 SQL]"
+	}
+	kind := tracer.KindSQL
+	upper := strings.ToUpper(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(sql), ";")))
+	switch upper {
+	case "COMMIT":
+		kind = tracer.EventKind("COMMIT")
+	case "ROLLBACK":
+		kind = tracer.EventKind("ROLLBACK")
+	}
+	sample := "网络嗅探"
+	if mode == tracer.ModeOracleProxy {
+		sample = "TNS 代理"
+	}
+	raw := map[string]string{"route": route}
+	if service != "" {
+		raw["service"] = service
+	}
+	ev := tracer.TraceEvent{
+		Engine: tracer.EngineOracle, Kind: kind, At: now, DurationMS: durationMS,
+		Executions: 1, OracleSample: sample, SQL: sql, Params: params,
+		ClientHost: clientHost, ClientIP: clientHost, ClientPID: int(pid),
+		AppName: appName, Database: service, Raw: raw,
+	}
+	if durationMS >= 500 {
+		ev.Slow = true
+	}
+	ev.Fingerprint = tracer.Fingerprint(ev)
+	return ev
+}

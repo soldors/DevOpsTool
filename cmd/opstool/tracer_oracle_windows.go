@@ -89,6 +89,24 @@ func (d *nativeWindow) paintOracleParams(dc uintptr, r wapi.RECT, ev tracer.Trac
 		d.paintOracleLines(dc, r, lines)
 		return
 	}
+	if isTracerNetMode(s.mode) {
+		lines := []string{
+			"Oracle " + tracer.ModeLabel(s.engine, s.mode) + " · PID " + itoa(ev.ClientPID) + " · " + firstNonEmpty(ev.AppName, "未识别程序") + " @ " + firstNonEmpty(ev.ClientHost, "—"),
+			"服务 " + firstNonEmpty(ev.Database, "—") + " · 耗时 " + formatFloat1(ev.DurationMS) + " ms · 流向 " + firstNonEmpty(ev.Raw["route"], "—"),
+			"网络层解析 SQL 与绑定变量；可能包含敏感数据，保存快照或导出前请检查。",
+		}
+		if s.notice != "" {
+			lines = append(lines, s.notice)
+		}
+		if len(ev.Params) == 0 {
+			lines = append(lines, "该语句没有解析到绑定参数（网络层仅解析可识别的 TTC 绑定记录）。")
+		}
+		for _, prm := range ev.Params {
+			lines = append(lines, prm.Name+"   "+prm.Type+"   "+prm.Value)
+		}
+		d.paintOracleLines(dc, r, lines)
+		return
+	}
 	x := r.Left + px(14)
 	msg := "数据库历史采样，仅本页显示，可能与本次执行不同"
 	if _, ok := s.impl.(oracleBindReader); ok && ev.SQLID != "" && s.runCtx != nil {
