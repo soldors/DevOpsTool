@@ -346,6 +346,8 @@ type tracerDetailActionDef struct {
 
 var tracerDetailActionDefs = []tracerDetailActionDef{
 	{"tracer-copy-sql", "⧉", "复制 SQL"},
+	{"tracer-copy-sql-params", "⧉", "复制带参 SQL"},
+	{"tracer-sql-preview-toggle", "⇄", "原文/带参"},
 	{"tracer-format", "≡", "格式化"},
 	{"tracer-open-sql", "↗", "在 SQL 编辑器中打开"},
 	{"tracer-explain", "◫", "查看执行计划"},
@@ -521,10 +523,12 @@ func (d *nativeWindow) openTracerDetailMoreMenu() {
 		return
 	}
 	icons := map[string]int{
-		"tracer-copy-sql": menuIconCopy,
-		"tracer-format":   menuIconFormat,
-		"tracer-open-sql": menuIconCode,
-		"tracer-explain":  menuIconTable,
+		"tracer-copy-sql":           menuIconCopy,
+		"tracer-copy-sql-params":    menuIconCopy,
+		"tracer-sql-preview-toggle": menuIconFormat,
+		"tracer-format":             menuIconFormat,
+		"tracer-open-sql":           menuIconCode,
+		"tracer-explain":            menuIconTable,
 	}
 	items := make([]explorerMenuEntry, 0, len(tracerDetailActionDefs))
 	for _, a := range tracerDetailActionDefs {

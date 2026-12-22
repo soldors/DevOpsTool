@@ -52,26 +52,37 @@ bool send_heartbeat(HANDLE pipe) {
     return write_all(pipe, f.data(), f.size());
 }
 
-void drain_queue(HANDLE pipe) {
+bool drain_queue(HANDLE pipe, bool* wroteAny) {
     std::vector<uint8_t> frame;
+    bool any = false;
     int guard = 0;
     while (queue_pop(frame) && guard++ < 512) {
-        if (!write_all(pipe, frame.data(), frame.size())) return;
+        if (!write_all(pipe, frame.data(), frame.size())) return false;
+        any = true;
     }
+    if (wroteAny) *wroteAny = any;
+    return true;
 }
 
-void serve(HANDLE pipe) {
+// The event pipe is DLL -> OpsTool (write only here). Commands come from the
+// separate control pipe (read only here). Keeping ReadFile and WriteFile on
+// distinct synchronous handles avoids the kernel serializing a blocking read
+// against every heartbeat/event write.
+void serve(HANDLE pipe, HANDLE control) {
+    ULONGLONG lastWrite = GetTickCount64();
     for (;;) {
         if (g_stop.load()) return;
-        drain_queue(pipe);
+        bool wrote = false;
+        if (!drain_queue(pipe, &wrote)) return;
+        if (wrote) lastWrite = GetTickCount64();
         DWORD avail = 0;
-        if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &avail, nullptr)) return;
+        if (!PeekNamedPipe(control, nullptr, 0, nullptr, &avail, nullptr)) return;
         if (avail >= sizeof(OcitHeader)) {
             OcitHeader h{};
-            if (!read_exact(pipe, &h, sizeof(h))) return;
+            if (!read_exact(control, &h, sizeof(h))) return;
             if (h.magic != OCIT_MAGIC || h.version != OCIT_VERSION || h.bodyLen > OCIT_MAX_BODY) return;
             std::vector<uint8_t> body(h.bodyLen);
-            if (h.bodyLen && !read_exact(pipe, body.data(), h.bodyLen)) return;
+            if (h.bodyLen && !read_exact(control, body.data(), h.bodyLen)) return;
             if (h.frameType == OCIT_CMD_STOP) {
                 hooks_set_recording(false);
                 state_clear_all();
@@ -82,7 +93,14 @@ void serve(HANDLE pipe) {
                 hooks_set_recording(true);
             } else if (h.frameType == OCIT_CMD_PING) {
                 if (!send_heartbeat(pipe)) return;
+                lastWrite = GetTickCount64();
             }
+        }
+        // Idle keepalive: there may be no SQL frames for a long time. Send a
+        // heartbeat every two seconds even when the target is completely idle.
+        if (GetTickCount64() - lastWrite >= 2000) {
+            if (!send_heartbeat(pipe)) return;
+            lastWrite = GetTickCount64();
         }
         Sleep(15);
     }
@@ -120,14 +138,21 @@ DWORD WINAPI control_main(LPVOID) {
                 lastGeneration = gen;
                 if (!installed) installed = hooks_install_once();
                 if (installed) {
-                    HANDLE pipe = CreateFileW(pipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                    wchar_t controlName[260];
+                    _snwprintf_s(controlName, _countof(controlName), _TRUNCATE, L"%ls.ctl", pipeName);
+                    HANDLE pipe = CreateFileW(pipeName, GENERIC_WRITE, 0, nullptr,
                                               OPEN_EXISTING, 0, nullptr);
                     if (pipe != INVALID_HANDLE_VALUE) {
-                        queue_reset();
-                        state_clear_all();
-                        hooks_set_recording(true);
-                        bool ok = send_hello(pipe);
-                        if (ok) serve(pipe);
+                        HANDLE control = CreateFileW(controlName, GENERIC_READ, 0, nullptr,
+                                                     OPEN_EXISTING, 0, nullptr);
+                        if (control != INVALID_HANDLE_VALUE) {
+                            queue_reset();
+                            state_clear_all();
+                            hooks_set_recording(true);
+                            bool ok = send_hello(pipe);
+                            if (ok) serve(pipe, control);
+                            CloseHandle(control);
+                        }
                         hooks_set_recording(false);
                         state_clear_all();
                         queue_reset();

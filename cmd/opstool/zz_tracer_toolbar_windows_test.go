@@ -60,6 +60,7 @@ func tracerToolbarPeerKinds() map[string]bool {
 func tracerDetailPeerKinds() map[string]bool {
 	return map[string]bool{
 		"tracer-detail-tab": true, "tracer-copy-sql": true, "tracer-format": true,
+		"tracer-copy-sql-params": true, "tracer-sql-preview-toggle": true,
 		"tracer-open-sql": true, "tracer-explain": true, "tracer-detail-more": true,
 	}
 }
@@ -373,7 +374,7 @@ func TestTracerToolbarDetailMoreMenuActions(t *testing.T) {
 		t.Fatal("详情更多菜单未打开")
 	}
 	kinds := tracerFilterMenuKinds(d)
-	for _, kind := range []string{"tracer-copy-sql", "tracer-format", "tracer-open-sql", "tracer-explain"} {
+	for _, kind := range []string{"tracer-copy-sql", "tracer-copy-sql-params", "tracer-sql-preview-toggle", "tracer-format", "tracer-open-sql", "tracer-explain"} {
 		if _, ok := kinds[kind]; !ok {
 			t.Fatalf("详情更多菜单缺少 %s: %v", kind, kinds)
 		}

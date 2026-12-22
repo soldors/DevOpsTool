@@ -29,6 +29,10 @@ fn_OCIErrorGet pErrorGet = nullptr;
 
 volatile LONG g_stopFlag = 0;
 LONG g_iterations = 0;
+int g_preLoginWaitMs = 0;
+int g_idleAfter = -1;
+int g_idleMs = 0;
+char g_readyFile[600] = {0};
 
 template <typename T> bool load(T& fn, const char* name) {
     fn = (T)GetProcAddress(g_oci, name);
@@ -45,6 +49,11 @@ DWORD WINAPI worker(LPVOID arg) {
     pEnvNls(&env, 0, nullptr, nullptr, nullptr, nullptr, 0, nullptr, OCI_CHARSET_AL32UTF8, 0);
     pLogon(env, err, &svc, (const OraText*)"scott", 5, (const OraText*)"tiger", 5, (const OraText*)"ORCLPDB1", 8);
     if (!env || !svc) return 1;
+    if (tid == 0 && g_readyFile[0]) {
+        FILE* f = fopen(g_readyFile, "wb");
+        if (f) { fputs("ready", f); fclose(f); }
+    }
+    if (g_preLoginWaitMs > 0) Sleep((DWORD)g_preLoginWaitMs);
 
     const char* baseSql = "SELECT empno, ename FROM emp WHERE empno = :empno AND ename = :ename AND :maybe IS NULL";
     OCIStmt* persistent = (OCIStmt*)(uintptr_t)(0x2000 + tid);
@@ -185,6 +194,9 @@ DWORD WINAPI worker(LPVOID arg) {
 
         record_iteration();
         ++iteration;
+        if (g_idleAfter >= 0 && iteration == g_idleAfter && g_idleMs > 0) {
+            Sleep((DWORD)g_idleMs);
+        }
         Sleep(4);
     }
     pFree(env, OCI_HTYPE_ENV);
@@ -231,6 +243,12 @@ int main(int argc, char** argv) {
     int workers = atoi(arg_value(argc, argv, "--workers", "3"));
     if (workers < 1) workers = 1;
     if (workers > 8) workers = 8;
+    g_preLoginWaitMs = atoi(arg_value(argc, argv, "--pre-login-wait-ms", "0"));
+    g_idleAfter = atoi(arg_value(argc, argv, "--idle-after", "-1"));
+    g_idleMs = atoi(arg_value(argc, argv, "--idle-ms", "0"));
+    if (const char* rf = arg_value(argc, argv, "--ready-file", nullptr)) {
+        _snprintf_s(g_readyFile, sizeof(g_readyFile), _TRUNCATE, "%s", rf);
+    }
     HANDLE threads[8];
     for (int i = 0; i < workers; ++i) threads[i] = CreateThread(nullptr, 0, worker, (LPVOID)(intptr_t)i, 0, nullptr);
     DWORD start = GetTickCount();

@@ -248,7 +248,7 @@ func ociLiveTestWindow(t *testing.T) *nativeWindow {
 	return d
 }
 
-func startOCITestMock(t *testing.T) ociClient {
+func startOCITestMock(t *testing.T, extra ...string) ociClient {
 	t.Helper()
 	dir := t.TempDir()
 	for _, name := range []string{"oci.dll", "mock_client.exe"} {
@@ -260,7 +260,11 @@ func startOCITestMock(t *testing.T) ociClient {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command(filepath.Join(dir, "mock_client.exe"), "--seconds", "12", "--workers", "2")
+	args := []string{"--seconds", "12", "--workers", "2"}
+	if len(extra) > 0 {
+		args = extra
+	}
+	cmd := exec.Command(filepath.Join(dir, "mock_client.exe"), args...)
 	cmd.SysProcAttr = &windows.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -373,4 +377,144 @@ func TestOCILocalConfirmReuseMenuAndLiveTracking(t *testing.T) {
 	}
 	sess.impl = nil // already stopped; keep cleanup from issuing another stop
 	_ = st
+}
+
+func ociTestEventHasParamValue(ev tracer.TraceEvent, value string) bool {
+	for _, p := range ev.Params {
+		if p.Value == value {
+			return true
+		}
+	}
+	return false
+}
+
+// TestOCILocalIdleStaysRecordingPastPollTimeout is the UI-level regression
+// for the reported "OCI Hook 失败：context deadline exceeded": one mock worker
+// emits two SQL iterations, sleeps 22s with no SQL, then emits the next batch.
+// The real Engine and real tracerPollLoop must stay in recording state and the
+// second batch must arrive intact.
+func TestOCILocalIdleStaysRecordingPastPollTimeout(t *testing.T) {
+	c := startOCITestMock(t, "--seconds", "40", "--workers", "1",
+		"--pre-login-wait-ms", "3000", "--idle-after", "2", "--idle-ms", "22000")
+	d := ociLiveTestWindow(t)
+	st := &d.app.tracer
+	sess := &tracerSession{
+		id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
+		connName: c.label() + " · OCI Hook", client: c, status: tracerIdle,
+		ring: tracer.NewRing(2048), host: currentOracleMachine().host,
+	}
+	st.sessions, st.active, st.enabled = []*tracerSession{sess}, 0, true
+	st.machine = currentOracleMachine()
+	d.startLocalOCIClientTrace(sess)
+	if !drainUntil(t, d, func() bool { return sess.status == tracerRecording }, 12*time.Second) {
+		t.Fatalf("ModeLocalOCI did not start: status=%v err=%q notice=%q", sess.status, sess.lastErr, sess.notice)
+	}
+	has := func(value string) bool {
+		for _, ev := range sess.ring.Snapshot() {
+			if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+				ociTestEventHasParamValue(ev, value) {
+				return true
+			}
+		}
+		return false
+	}
+	if !drainUntil(t, d, func() bool { return has("7001") }, 12*time.Second) {
+		t.Fatalf("first idle-test batch missing: status=%v err=%q notice=%q events=%d",
+			sess.status, sess.lastErr, sess.notice, sess.ring.Len())
+	}
+	idleStart := time.Now()
+	for time.Since(idleStart) < 21*time.Second {
+		d.drainPending()
+		if sess.status != tracerRecording {
+			t.Fatalf("idle target left recording after %v: status=%v err=%q notice=%q",
+				time.Since(idleStart), sess.status, sess.lastErr, sess.notice)
+		}
+		if strings.Contains(strings.ToLower(sess.lastErr), "deadline") || strings.Contains(sess.lastErr, "失败") {
+			t.Fatalf("idle target was marked failed: %q", sess.lastErr)
+		}
+		if has("7002") {
+			t.Fatalf("second batch arrived after only %v", time.Since(idleStart))
+		}
+		time.Sleep(120 * time.Millisecond)
+	}
+	if time.Since(idleStart) < 20*time.Second {
+		t.Fatal("idle observation was shorter than 20 seconds")
+	}
+	if !drainUntil(t, d, func() bool { return has("7002") }, 10*time.Second) {
+		t.Fatalf("second batch after idle missing: status=%v err=%q notice=%q events=%d",
+			sess.status, sess.lastErr, sess.notice, sess.ring.Len())
+	}
+	if sess.status != tracerRecording || strings.Contains(strings.ToLower(sess.lastErr), "deadline") {
+		t.Fatalf("session failed after idle: status=%v err=%q", sess.status, sess.lastErr)
+	}
+	var second tracer.TraceEvent
+	for _, ev := range sess.ring.Snapshot() {
+		if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+			ociTestEventHasParamValue(ev, "7002") {
+			second = ev
+			break
+		}
+	}
+	if second.RowCount != 12 || len(second.Params) < 3 {
+		t.Fatalf("second batch not complete: rows=%d params=%d", second.RowCount, len(second.Params))
+	}
+}
+
+func TestOCILocalSQLDetailShowsParamsAndPreview(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
+		status: tracerStopped, ring: tracer.NewRing(8)}
+	ev := tracer.TraceEvent{
+		ID: "oci:1", Engine: tracer.EngineOracle, Kind: tracer.KindSQL, OracleSample: "本机 OCI",
+		SQL: "SELECT empno FROM emp WHERE empno = :empno AND ename = :ename", DurationMS: 1.5, RowCount: 1,
+		Params: []tracer.Param{
+			{Name: ":empno", Type: "INT", Value: "7369"},
+			{Name: ":ename", Type: "STRING", Value: "O'Brien"},
+		},
+	}
+	sess.ring.Append(ev)
+	d.app.tracer = newTracerState()
+	d.app.tracer.sessions = []*tracerSession{sess}
+	d.app.tracer.active = 0
+	d.app.tracer.selected = 0
+	surface := testOffscreenSurface(t, 900)
+	defer surface.release()
+	rect := box(0, 0, d.px(700), d.px(100))
+	d.app.tracer.view.detail = rect
+	d.paintTracerSQLDetail(surface.dc, rect, d.tracerVisibleEvents())
+	bar := &d.app.tracer.view.sql
+	if !bar.Visible || bar.Content < 5 {
+		t.Fatalf("SQL detail did not append scrollable bind block: visible=%v content=%d viewport=%d",
+			bar.Visible, bar.Content, bar.Viewport)
+	}
+	// The new header actions expose both copy-with-params and preview toggle.
+	d.hits.reset()
+	head := box(0, 0, d.px(1400), d.px(34))
+	d.paintTracerDetailHeader(surface.dc, head)
+	var copyParams, toggle bool
+	for _, h := range d.hits.regions {
+		switch h.action.kind {
+		case "tracer-copy-sql-params":
+			copyParams = true
+		case "tracer-sql-preview-toggle":
+			toggle = true
+		}
+	}
+	if !copyParams || !toggle {
+		t.Fatalf("SQL detail header missing parameter actions: copy=%v toggle=%v", copyParams, toggle)
+	}
+	d.tracerToggleSQLPreview()
+	if !d.app.tracer.sqlPreview {
+		t.Fatal("preview toggle did not enable parameterized SQL preview")
+	}
+	d.app.tracer.view.sql.Pos = 0
+	d.paintTracerSQLDetail(surface.dc, rect, d.tracerVisibleEvents())
+	if content := d.app.tracer.view.sql.Content; content < 5 {
+		t.Fatalf("parameterized preview lost bind block: content=%d", content)
+	}
+	d.scrollTracer(rect.Left+20, rect.Top+20, -120, false)
+	if d.app.tracer.view.sql.Pos <= 0 {
+		t.Fatal("mouse wheel did not scroll parameterized SQL detail")
+	}
 }

@@ -24,6 +24,18 @@ func TestPipeAndMappingACL(t *testing.T) {
 	if !sddlHasCurrentUserOnly(sddl) || !strings.Contains(strings.ToUpper(sddl), strings.ToUpper(sid)) {
 		t.Fatalf("pipe ACL not current-user only: %s", sddl)
 	}
+	ctrl, err := createControlPipeEndpoint(controlPipeNameFor(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ctrl.close()
+	sddl, err = objectSDDL(ctrl.handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sddlHasCurrentUserOnly(sddl) {
+		t.Fatalf("control pipe ACL not current-user only: %s", sddl)
+	}
 	bootName := fmt.Sprintf(`Local\OpsTool.OCIBoot.test.%d`, os.Getpid())
 	boot, err := createBootRegionNamed(bootName, 0, name)
 	if err != nil {

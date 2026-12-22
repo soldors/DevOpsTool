@@ -48,6 +48,7 @@ typedef struct OCISnapshot OCISnapshot;
 
 #define OCI_ATTR_SERVER 4
 #define OCI_ATTR_SESSION 5
+#define OCI_ATTR_DBNAME 8
 #define OCI_ATTR_ROW_COUNT 9
 #define OCI_ATTR_STMT_TYPE 24
 #define OCI_ATTR_USERNAME 31

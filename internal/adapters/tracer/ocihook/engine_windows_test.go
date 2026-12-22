@@ -349,3 +349,172 @@ func TestPollFlushesFinalHeldBatchOnTargetExit(t *testing.T) {
 		t.Fatalf("final held batch lost on exit: %+v", evs)
 	}
 }
+
+func eventParam(ev tracer.TraceEvent, name string) string {
+	for _, p := range ev.Params {
+		if strings.EqualFold(p.Name, name) {
+			return p.Value
+		}
+	}
+	return ""
+}
+
+func hasEmpEvent(evs []tracer.TraceEvent, empno string) bool {
+	for _, ev := range evs {
+		if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") {
+			for _, p := range ev.Params {
+				if p.Value == empno {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// TestEngineIdleSurvivesPastPollWindow reproduces the reported idle failure:
+// a first batch of SQL is followed by >20s without any SQL, then a second
+// batch. Poll must be non-blocking and the independent reader lifetime must
+// survive cancellation of the Start/handshake probe context.
+func TestEngineIdleSurvivesPastPollWindow(t *testing.T) {
+	if runtime.GOARCH != "amd64" {
+		t.Skip("uses amd64 mock client")
+	}
+	pid := startMockClient(t, "amd64", "--seconds", "38", "--workers", "1", "--pre-login-wait-ms", "2500",
+		"--idle-after", "2", "--idle-ms", "22000")
+	e := NewEngine(Config{PID: pid, AppName: "mock_client.exe", Host: "testhost"})
+	startCtx, startCancel := context.WithTimeout(context.Background(), 12*time.Second)
+	if err := e.Start(startCtx); err != nil {
+		startCancel()
+		t.Fatalf("Start: %v", err)
+	}
+	// The UI's Start probe context is canceled immediately after Start
+	// returns; the reader must keep using the Engine-owned context.
+	startCancel()
+	defer func() { _ = e.Stop(context.Background()) }()
+
+	poll := func() []tracer.TraceEvent {
+		pctx, pcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		began := time.Now()
+		evs, err := e.Poll(pctx)
+		pcancel()
+		if err != nil {
+			t.Fatalf("Poll during idle returned error (must be non-blocking/nil): %v", err)
+		}
+		if elapsed := time.Since(began); elapsed > 2*time.Second {
+			t.Fatalf("Poll blocked for %v; must immediately drain memory queue", elapsed)
+		}
+		return evs
+	}
+	var all []tracer.TraceEvent
+	waitFor := func(want string, timeout time.Duration) bool {
+		deadline := time.Now().Add(timeout)
+		for time.Now().Before(deadline) {
+			all = append(all, poll()...)
+			if hasEmpEvent(all, want) {
+				return true
+			}
+			if e.Finished() {
+				return false
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return false
+	}
+	if !waitFor("7001", 10*time.Second) {
+		t.Fatalf("first batch missing: finished=%v notice=%q events=%d", e.Finished(), e.Notice(), len(all))
+	}
+	idleStart := time.Now()
+	for time.Since(idleStart) < 21*time.Second {
+		all = append(all, poll()...)
+		if e.Finished() {
+			t.Fatalf("engine finished during idle: notice=%q elapsed=%v", e.Notice(), time.Since(idleStart))
+		}
+		if n := e.Notice(); strings.Contains(strings.ToLower(n), "deadline") || strings.Contains(n, "失败") {
+			t.Fatalf("idle target produced failure notice %q", n)
+		}
+		if hasEmpEvent(all, "7002") {
+			t.Fatalf("second batch arrived after only %v; mock did not idle >20s", time.Since(idleStart))
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if time.Since(idleStart) < 20*time.Second {
+		t.Fatal("idle window was shorter than 20 seconds")
+	}
+	if !waitFor("7002", 8*time.Second) {
+		t.Fatalf("second batch after idle missing: finished=%v notice=%q events=%d", e.Finished(), e.Notice(), len(all))
+	}
+	var second tracer.TraceEvent
+	for _, ev := range all {
+		if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") {
+			for _, p := range ev.Params {
+				if p.Value == "7002" {
+					second = ev
+				}
+			}
+			if second.ID != "" {
+				break
+			}
+		}
+	}
+	if second.RowCount != 12 || len(second.Params) < 3 {
+		t.Fatalf("second batch not complete: rows=%d params=%d", second.RowCount, len(second.Params))
+	}
+	if e.Finished() {
+		t.Fatal("engine should still be recording after second batch")
+	}
+	if e.HeartbeatCount() < 5 || e.LastHeartbeat().IsZero() {
+		t.Fatalf("idle heartbeat was not received: count=%d last=%v", e.HeartbeatCount(), e.LastHeartbeat())
+	}
+	if n := e.Notice(); strings.Contains(strings.ToLower(n), "deadline") {
+		t.Fatalf("unexpected deadline notice: %q", n)
+	}
+}
+
+// TestEnginePreexistingSessionIdentityLazyLookup logs in before Hook
+// installation, then verifies OCIAttrGet lazily fills Login/Database.
+func TestEnginePreexistingSessionIdentityLazyLookup(t *testing.T) {
+	if runtime.GOARCH != "amd64" {
+		t.Skip("uses amd64 mock client")
+	}
+	ready := filepath.Join(t.TempDir(), "prelogin.ready")
+	pid := startMockClient(t, "amd64", "--seconds", "12", "--workers", "1",
+		"--pre-login-wait-ms", "3000", "--ready-file", ready)
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("mock did not report pre-hook login")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	e := NewEngine(Config{PID: pid, AppName: "mock_client.exe", Host: "testhost"})
+	sctx, scancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer scancel()
+	if err := e.Start(sctx); err != nil {
+		t.Fatalf("Start after pre-login: %v", err)
+	}
+	defer func() { _ = e.Stop(context.Background()) }()
+	evs := pollUntil(t, e, 10*time.Second, func(evs []tracer.TraceEvent) bool {
+		for _, ev := range evs {
+			if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+				eventParam(ev, ":empno") == "7000" {
+				return true
+			}
+		}
+		return false
+	})
+	var first tracer.TraceEvent
+	for _, ev := range evs {
+		if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+			eventParam(ev, ":empno") == "7000" {
+			first = ev
+			break
+		}
+	}
+	if first.Login != "scott" || first.Database != "ORCLPDB1" {
+		t.Fatalf("pre-existing session metadata not lazily completed: login=%q database=%q", first.Login, first.Database)
+	}
+}

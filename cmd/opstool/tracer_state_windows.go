@@ -159,6 +159,7 @@ type tracerState struct {
 	splitDrag  bool
 	detailTab  int
 	selected   int
+	sqlPreview bool // SQL 详情：以带参预览显示绑定占位符
 	follow     bool
 	sortCol    int
 	sortDir    int
@@ -524,7 +525,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 			}
 			pollCtx := ctx
 			var done context.CancelFunc
-			if oracle {
+			if oracle && sess.mode != tracer.ModeLocalOCI {
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
 			events, err := impl.Poll(pollCtx)

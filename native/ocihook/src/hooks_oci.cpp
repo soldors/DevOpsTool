@@ -145,6 +145,50 @@ static std::string decode_client_text(const void* text, ub4 len, ub2 charset) {
     return utf8_from_oracle(&buf[0], n, charset);
 }
 
+// OCIAttrGet is called through the original pointer, never a hook; keep the
+// faulting call isolated in a POD-only helper so /EHa can unwind safely.
+static bool seh_ocia_attr_get(dvoid* handle, ub4 htype, dvoid* valuep, ub4* sizep, ub4 attr, OCIError* errhp) {
+    if (!handle || !valuep || !g_api.OCIAttrGet) return false;
+    __try {
+        return g_api.OCIAttrGet(handle, htype, valuep, sizep, attr, errhp) == OCI_SUCCESS;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+static std::string attr_text_string(dvoid* handle, ub4 htype, ub4 attr, OCIError* errhp, ub2 charset) {
+    OraText buf[512] = {0};
+    ub4 sz = sizeof(buf);
+    if (!seh_ocia_attr_get(handle, htype, buf, &sz, attr, errhp) || sz == 0) return std::string();
+    size_t n = sz > sizeof(buf) ? sizeof(buf) : sz;
+    while (n > 0 && buf[n - 1] == 0) --n;
+    return utf8_from_oracle(buf, n, charset);
+}
+
+// Existing sessions may have been logged in before the DLL was injected.
+// Probe each missing identity field once via the original OCIAttrGet and cache
+// the answer in the service table. Errors/empty values are ignored safely.
+static void lazy_acquire_svc_identity(OCISvcCtx* svcctx, OCIError* errhp) {
+    if (!svcctx || !g_api.OCIAttrGet) return;
+    bool probeLogin = false, probeDatabase = false;
+    if (!state_claim_svc_identity_probe(svcctx, &probeLogin, &probeDatabase)) return;
+    std::string login, database;
+    ub2 charset = state_env(state_svc(svcctx).env).charset;
+    if (probeLogin) {
+        void* session = nullptr;
+        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &session, nullptr, OCI_ATTR_SESSION, errhp) && session) {
+            login = attr_text_string(session, OCI_HTYPE_SESSION, OCI_ATTR_USERNAME, errhp, charset);
+        }
+    }
+    if (probeDatabase) {
+        OCIServer* server = nullptr;
+        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &server, nullptr, OCI_ATTR_SERVER, errhp) && server) {
+            database = attr_text_string(server, OCI_HTYPE_SERVER, OCI_ATTR_DBNAME, errhp, charset);
+        }
+    }
+    if (!login.empty() || !database.empty()) state_record_login(svcctx, login, database);
+}
+
 sword __cdecl Hook_OCILogon(OCIEnv* env, OCIError* errhp, OCISvcCtx** svcpp,
     const OraText* username, ub4 uname_len, const OraText* password, ub4 passwd_len,
     const OraText* dbname, ub4 dbname_len) {
@@ -311,6 +355,7 @@ sword __cdecl Hook_OCIStmtExecute(OCISvcCtx* svcctx, OCIStmt* stmt, OCIError* er
     if (!orig) return OCI_ERROR;
     if (!g_recording.load()) return orig(svcctx, stmt, errhp, iters, rowoff, snap, defn, mode);
 
+    if (g.entered) lazy_acquire_svc_identity(svcctx, errhp);
     flush_fetch(stmt);
     SvcInfo svc = state_svc(svcctx);
     ub2 charset = state_env(svc.env).charset;

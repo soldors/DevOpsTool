@@ -13,6 +13,8 @@ struct SvcInfo {
     void* env = nullptr;
     std::string login;
     std::string database;
+    bool loginProbed = false;
+    bool databaseProbed = false;
 };
 
 struct FetchSnapshot {
@@ -29,6 +31,9 @@ SvcInfo state_svc(void* svc);
 void state_record_server(void* server, const std::string& dblink);
 std::string state_server(void* server);
 void state_record_login(void* svc, const std::string& login, const std::string& database);
+// Claims the one-time identity probe for an existing/pre-hook service context.
+// Outputs whether username/service still need to be queried via OCIAttrGet.
+bool state_claim_svc_identity_probe(void* svc, bool* probeLogin, bool* probeDatabase);
 
 void state_prepare(void* stmt, const void* sql, size_t len, void* svc);
 void state_bind(void* stmt, const BindMeta& bind);

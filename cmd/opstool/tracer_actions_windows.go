@@ -412,6 +412,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-copy-sql":
 		d.tracerCopySQL()
 		return true
+	case "tracer-copy-sql-params":
+		d.tracerCopySQLWithParams()
+		return true
+	case "tracer-sql-preview-toggle":
+		d.tracerToggleSQLPreview()
+		return true
 	case "tracer-format":
 		d.tracerFormatSQL()
 		return true
@@ -508,6 +514,41 @@ func (d *nativeWindow) tracerCopySQL() {
 	}
 }
 
+// tracerCopySQLWithParams 复制把绑定占位符展开为 Oracle 字面量后的 SQL。
+func (d *nativeWindow) tracerCopySQLWithParams() {
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok {
+		d.setToast("请先选择一条事件")
+		return
+	}
+	sql := ev.SQL
+	toast := "该事件没有绑定参数，已复制 SQL"
+	if len(ev.Params) > 0 {
+		sql = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		toast = "已复制带参 SQL"
+	}
+	if clipboardWriter(d.hwnd, sql) {
+		d.setToast(toast)
+	}
+}
+
+// tracerToggleSQLPreview 在 SQL 详情中切换原始 SQL 与带参预览。
+func (d *nativeWindow) tracerToggleSQLPreview() {
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok {
+		d.setToast("请先选择一条事件")
+		return
+	}
+	if len(ev.Params) == 0 {
+		d.setToast("该事件没有绑定参数")
+		return
+	}
+	s := &d.app.tracer
+	s.sqlPreview = !s.sqlPreview
+	s.view.sql.Pos = 0
+	d.invalidate()
+}
+
 // tracerFormatSQL 复用 SQL 模块的格式化函数美化 SQL。
 func (d *nativeWindow) tracerFormatSQL() {
 	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
@@ -565,19 +606,10 @@ func (d *nativeWindow) tracerOpenInSQLEditor() {
 		d.setToast("请先选择一条事件")
 		return
 	}
+	// 带参数事件优先直接带入展开后的可执行 SQL，而不是把绑定值只放在注释里。
 	body := ev.SQL
 	if len(ev.Params) > 0 {
-		var b strings.Builder
-		b.WriteString("-- 绑定参数：")
-		for i, prm := range ev.Params {
-			if i > 0 {
-				b.WriteString("; ")
-			}
-			b.WriteString(prm.Name + "(" + prm.Type + ") = " + prm.Value)
-		}
-		b.WriteString("\n")
-		b.WriteString(body)
-		body = b.String()
+		body = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 	}
 	d.switchModule(moduleSQL)
 	// 绑定连接上下文：新建查询标签并写入 SQL。

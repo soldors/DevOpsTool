@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -271,8 +272,9 @@ __declspec(dllexport) sword __cdecl OCIErrorGet(dvoid*, ub4 recordno, OraText*, 
 }
 
 __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* valuep, ub4* sizep, ub4 attr, OCIError*) {
-    if (!valuep || !sizep) return OCI_ERROR;
+    if (!valuep) return OCI_ERROR;
     if (htype == OCI_HTYPE_STMT && attr == OCI_ATTR_ROW_COUNT) {
+        if (!sizep) return OCI_ERROR;
         StmtMock* s = stmt_of(handle);
         if (!s) return OCI_ERROR;
         *(ub4*)valuep = s->rowCount;
@@ -283,16 +285,39 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         std::lock_guard<std::mutex> lock(g_mu);
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
-        static int dummyServer;
-        if (!it->second->server) it->second->server = &dummyServer;
+        if (!it->second->server) it->second->server = it->second;
         *(void**)valuep = it->second->server;
-        *sizep = sizeof(void*);
+        if (sizep) *sizep = sizeof(void*);
         return OCI_SUCCESS;
     }
     if (htype == OCI_HTYPE_SVCCTX && attr == OCI_ATTR_SESSION) {
-        static int dummySession;
-        *(void**)valuep = &dummySession;
-        *sizep = sizeof(void*);
+        std::lock_guard<std::mutex> lock(g_mu);
+        auto it = g_svcs.find(handle);
+        if (it == g_svcs.end()) return OCI_ERROR;
+        *(void**)valuep = it->second;
+        if (sizep) *sizep = sizeof(void*);
+        return OCI_SUCCESS;
+    }
+    if (htype == OCI_HTYPE_SESSION && attr == OCI_ATTR_USERNAME) {
+        if (!sizep) return OCI_ERROR;
+        std::lock_guard<std::mutex> lock(g_mu);
+        auto it = g_svcs.find(handle);
+        if (it == g_svcs.end()) return OCI_ERROR;
+        const std::string& s = it->second->login;
+        size_t n = s.size() < (size_t)*sizep ? s.size() : (size_t)*sizep;
+        if (n) memcpy(valuep, s.data(), n);
+        *sizep = (ub4)n;
+        return OCI_SUCCESS;
+    }
+    if (htype == OCI_HTYPE_SERVER && attr == OCI_ATTR_DBNAME) {
+        if (!sizep) return OCI_ERROR;
+        std::lock_guard<std::mutex> lock(g_mu);
+        auto it = g_svcs.find(handle);
+        if (it == g_svcs.end()) return OCI_ERROR;
+        const std::string& s = it->second->db;
+        size_t n = s.size() < (size_t)*sizep ? s.size() : (size_t)*sizep;
+        if (n) memcpy(valuep, s.data(), n);
+        *sizep = (ub4)n;
         return OCI_SUCCESS;
     }
     return OCI_ERROR;

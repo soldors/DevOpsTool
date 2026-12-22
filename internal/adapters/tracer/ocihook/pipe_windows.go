@@ -106,6 +106,10 @@ func pipeNameFor(opsPID int, targetPID uint32, token string) string {
 	return fmt.Sprintf(`\\.\pipe\OpsTool.OCITrace.%d.%d.%s`, opsPID, targetPID, token)
 }
 
+// controlPipeNameFor returns the reverse-direction pipe name for a trace pipe.
+// The native side derives "pipeName + .ctl"; keep both sides in sync.
+func controlPipeNameFor(pipeName string) string { return pipeName + ".ctl" }
+
 type bootRegion struct {
 	mu         sync.Mutex
 	name       string
@@ -158,7 +162,7 @@ func createBootRegionNamed(name string, targetPID uint32, pipeName string) (*boo
 		windows.CloseHandle(h)
 		return nil, err
 	}
-	if len(chars) == 0 || len(chars) > 256 {
+	if len(chars) == 0 || len(chars)+len(".ctl") > 256 {
 		_ = windows.UnmapViewOfFile(view)
 		windows.CloseHandle(h)
 		return nil, fmt.Errorf("ocihook: pipe name too long (%d UTF-16 chars)", len(chars))
@@ -206,7 +210,7 @@ type pipeEndpoint struct {
 	file   *os.File
 }
 
-func createPipeEndpoint(pipeName string) (*pipeEndpoint, error) {
+func createPipeEndpointWithAccess(pipeName string, access uint32) (*pipeEndpoint, error) {
 	sa, err := securityAttributesForCurrentUser()
 	if err != nil {
 		return nil, err
@@ -215,7 +219,7 @@ func createPipeEndpoint(pipeName string) (*pipeEndpoint, error) {
 	if err != nil {
 		return nil, err
 	}
-	const access = windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_FIRST_PIPE_INSTANCE
+	access |= windows.FILE_FLAG_FIRST_PIPE_INSTANCE
 	const mode = windows.PIPE_TYPE_BYTE | windows.PIPE_READMODE_BYTE | windows.PIPE_WAIT | windows.PIPE_REJECT_REMOTE_CLIENTS
 	h, err := windows.CreateNamedPipe(namePtr, access, mode, 1, 256<<10, 256<<10, 0, &sa)
 	if err != nil {
@@ -226,6 +230,20 @@ func createPipeEndpoint(pipeName string) (*pipeEndpoint, error) {
 	}
 	f := os.NewFile(uintptr(h), "ocihook-pipe")
 	return &pipeEndpoint{name: pipeName, handle: h, file: f}, nil
+}
+
+// createPipeEndpoint creates the DLL -> OpsTool event pipe. It is inbound only
+// on the Go side: the DLL owns the write end and Go only reads from it.
+func createPipeEndpoint(pipeName string) (*pipeEndpoint, error) {
+	return createPipeEndpointWithAccess(pipeName, windows.PIPE_ACCESS_INBOUND)
+}
+
+// createControlPipeEndpoint creates the OpsTool -> DLL command pipe. It is
+// outbound only on the Go side: Go only writes commands and the DLL only reads.
+// Keeping the directions on separate synchronous handles avoids a duplex
+// handle being blocked in ReadFile while another thread tries WriteFile.
+func createControlPipeEndpoint(pipeName string) (*pipeEndpoint, error) {
+	return createPipeEndpointWithAccess(pipeName, windows.PIPE_ACCESS_OUTBOUND)
 }
 
 func (p *pipeEndpoint) close() {

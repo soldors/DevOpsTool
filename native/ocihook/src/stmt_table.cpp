@@ -73,6 +73,21 @@ void state_record_login(void* svc, const std::string& login, const std::string& 
     if (!database.empty()) info.database = database;
 }
 
+bool state_claim_svc_identity_probe(void* svc, bool* probeLogin, bool* probeDatabase) {
+    if (probeLogin) *probeLogin = false;
+    if (probeDatabase) *probeDatabase = false;
+    if (!svc) return false;
+    std::lock_guard<std::mutex> lock(g_mu);
+    SvcInfo& info = g_svcs[svc];
+    bool needLogin = info.login.empty() && !info.loginProbed;
+    bool needDatabase = info.database.empty() && !info.databaseProbed;
+    if (needLogin) info.loginProbed = true;
+    if (needDatabase) info.databaseProbed = true;
+    if (probeLogin) *probeLogin = needLogin;
+    if (probeDatabase) *probeDatabase = needDatabase;
+    return needLogin || needDatabase;
+}
+
 void state_prepare(void* stmt, const void* sql, size_t len, void* svc) {
     if (!stmt) return;
     std::lock_guard<std::mutex> lock(g_mu);

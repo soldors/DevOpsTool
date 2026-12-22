@@ -959,9 +959,16 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []trac
 	}
 }
 
-// paintTracerSQLDetail 等宽展示完整 SQL。
+type sqlDetailLine struct {
+	text string
+	kind uint8 // 0=SQL, 1=绑定位标题, 2=绑定参数, 3=错误
+}
+
+// paintTracerSQLDetail 等宽展示完整 SQL，并在其下方紧凑列出绑定参数。
+// 用户可在标题栏切换原文/带参预览，无需切到「绑定参数 / 上下文」页签。
 func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
 	p, pal, px := d.painter, d.ws(), d.px
+	s := &d.app.tracer
 	ev, ok := d.tracerSelectedEvent(events)
 	if !ok {
 		p.textCenter(dc, box(r.Left, r.Top+px(30), r.Right-r.Left, px(20)), p.table, pal.Text3, "选择上方事件查看完整 SQL")
@@ -992,12 +999,33 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	if ev.SQLID != "" {
 		summary += " · " + ev.SQLID
 	}
+	preview := s.sqlPreview && len(ev.Params) > 0
+	if preview {
+		summary += " · 带参预览"
+	}
 	p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.status, d.painter.col().Muted, summary)
 	y += lineH + px(6)
-	lines := wrapTracerText(dc, p.code, ev.SQL, r.Right-r.Left-pad*2)
-	errorStart := len(lines)
+	width := r.Right - r.Left - pad*2
+	text := ev.SQL
+	if preview {
+		text = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+	}
+	lines := make([]sqlDetailLine, 0, 8)
+	add := func(v string, kind uint8) {
+		for _, line := range wrapTracerText(dc, p.code, v, width) {
+			lines = append(lines, sqlDetailLine{text: line, kind: kind})
+		}
+	}
+	add(text, 0)
+	if len(ev.Params) > 0 {
+		lines = append(lines, sqlDetailLine{})
+		add("绑定参数（"+itoa(len(ev.Params))+"）", 1)
+		for _, prm := range ev.Params {
+			add(prm.Name+" = "+prm.Value+" ("+prm.Type+")", 2)
+		}
+	}
 	if ev.Error && ev.Raw["message"] != "" {
-		lines = append(lines, wrapTracerText(dc, p.code, "错误："+ev.Raw["message"], r.Right-r.Left-pad*2)...)
+		add("错误："+ev.Raw["message"], 3)
 	}
 	count := int((r.Bottom - y - px(4)) / lineH)
 	if count <= 0 {
@@ -1012,11 +1040,17 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 		d.drawTraceBars(dc, bar)
 	}
 	for i := int(bar.Pos); i < min(len(lines), int(bar.Pos)+count); i++ {
-		ink := pal.Text
-		if i >= errorStart {
+		ln := lines[i]
+		font, ink := p.code, pal.Text
+		switch ln.kind {
+		case 1:
+			font, ink = p.status, p.col().Muted
+		case 2:
+			ink = pal.Text
+		case 3:
 			ink = p.col().Danger
 		}
-		p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, lineH), p.code, ink, lines[i])
+		p.textLeft(dc, box(r.Left+pad, y, width, lineH), font, ink, ln.text)
 		y += lineH
 	}
 }
