@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -21,6 +22,7 @@ const (
 )
 
 type confirmPopup struct {
+	openedAt        time.Time
 	keyboardOK      bool
 	ownerWasEnabled bool
 	restoreHwnd     uintptr // 关闭后优先还原焦点的子窗（如远端编辑器）
@@ -184,7 +186,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		return
 	}
 	d.confirm = confirmPopup{hwnd: hwnd, backdrop: backdrop, open: true, kind: kind, title: title, message: message,
-		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height,
+		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height, openedAt: time.Now(),
 		ownerWasEnabled: wapi.GetWindowLongPtrW(d.hwnd, windowStyle)&int(xcc.WS_DISABLED) == 0}
 	confirmOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)

@@ -153,6 +153,30 @@ func TestOCILocalFinalBatchBeforeTargetExit(t *testing.T) {
 	}
 }
 
+func TestOCILocalConfirmIgnoresTrailingBackdropMouseUp(t *testing.T) {
+	d := ociLiveTestWindow(t)
+	accepted := false
+	d.showConfirmWith("本机 OCI 实时追踪", "挂载本机 OCI 追踪模块", "开始追踪", func() { accepted = true })
+	if !d.confirm.open || d.confirm.backdrop == 0 {
+		t.Fatal("confirm dialog did not open with a backdrop")
+	}
+	// After WM_LBUTTONDBLCLK opens the modal, the trailing WM_LBUTTONUP of the
+	// double-click lands on the backdrop (the main window is disabled).
+	wapi.SendMessageW(d.confirm.backdrop, wapi.WM_LBUTTONUP, 0, 0)
+	if !d.confirm.open {
+		t.Fatal("trailing mouse-up dismissed the freshly opened confirm dialog")
+	}
+	if accepted {
+		t.Fatal("dismissed confirmation must not accept")
+	}
+	// A deliberate later click on the backdrop still cancels.
+	d.confirm.openedAt = time.Now().Add(-time.Second)
+	wapi.SendMessageW(d.confirm.backdrop, wapi.WM_LBUTTONUP, 0, 0)
+	if d.confirm.open {
+		t.Fatal("deliberate backdrop click after the guard window did not close")
+	}
+}
+
 func TestOCILocalParamsPaintHasNoServerBindButton(t *testing.T) {
 	d := uiGateWindow(96, false)
 	defer d.painter.release()

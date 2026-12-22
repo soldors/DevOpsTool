@@ -363,7 +363,14 @@ func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 			if d.modal.open {
 				d.closeModal()
 			} else if d.confirm.open {
-				d.closeConfirm()
+				// A confirm opened from WM_LBUTTONDBLCLK still receives the
+				// trailing WM_LBUTTONUP. Because the main window is disabled,
+				// that up lands on the newly-created backdrop and used to
+				// dismiss the dialog immediately. Ignore backdrop releases
+				// racing with the opening; later intentional clicks still close.
+				if time.Since(d.confirm.openedAt) > 300*time.Millisecond {
+					d.closeConfirm()
+				}
 			}
 			return 0
 		}
