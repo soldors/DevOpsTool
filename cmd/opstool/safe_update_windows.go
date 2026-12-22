@@ -243,6 +243,7 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 	if d == nil || d.hwnd == 0 || st == nil || !ensureModalClass(d.instance) {
 		return
 	}
+	d.ensureMainWindowVisibleForModal()
 	d.closeModal()
 	d.clearToast()
 	var client wapi.RECT
@@ -261,6 +262,8 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 	}
 	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
 	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, height)
+	cardLocal = box(x-origin.X, y-origin.Y, width, height)
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {

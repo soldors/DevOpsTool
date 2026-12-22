@@ -479,11 +479,14 @@ func (d *nativeWindow) showPopup() {
 	if d.popup != 0 {
 		return
 	}
+	d.ensureMainWindowVisibleForModal()
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
 	width, height := d.px(432), d.px(185)
+	x, y := clampRectToMonitorWork(d.hwnd, (owner.Left+owner.Right-width)/2,
+		(owner.Top+owner.Bottom-height)/2, width, height)
 	popup := wapi.CreateWindowEx(0, nativeClass, "说明", xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
-		(owner.Left+owner.Right-width)/2, (owner.Top+owner.Bottom-height)/2, width, height, d.hwnd, 0, d.instance, 0)
+		x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if popup == 0 {
 		return
 	}

@@ -129,6 +129,7 @@ func (d *nativeWindow) openSettings() {
 		}
 		return
 	}
+	d.ensureMainWindowVisibleForModal()
 	d.closeModal()
 	d.clearToast()
 	if !ensureSettingsClass(d.instance) {
@@ -156,6 +157,7 @@ func (d *nativeWindow) openSettings() {
 	if cw <= 0 || ch <= 0 {
 		return
 	}
+	pt.X, pt.Y = clampRectToMonitorWork(d.hwnd, pt.X, pt.Y, cw, ch)
 	d.settingsDlg = settingsModalState{
 		open: true, working: initial, page: 0,
 		width: cw, height: ch, originX: pt.X, originY: pt.Y,

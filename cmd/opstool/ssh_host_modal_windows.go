@@ -533,6 +533,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	if d.hwnd == 0 || !ensureModalClass(d.instance) {
 		return // 无窗口（纯逻辑测试）：仅保留表单状态
 	}
+	d.ensureMainWindowVisibleForModal()
 	d.hideSidebarFilterEdits()
 	d.closeModal()
 	if d.settingsDlg.open {
@@ -557,6 +558,8 @@ func (d *nativeWindow) openSSHHostModal() {
 	}
 	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
 	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, height)
+	cardLocal = box(x-origin.X, y-origin.Y, width, height)
 
 	// 半透明暗色遮罩：底层 SSH 工作区保持可见。
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
@@ -1136,6 +1139,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 	if d.hwnd == 0 || !ensureModalClass(d.instance) {
 		return false
 	}
+	d.ensureMainWindowVisibleForModal()
 	d.hideSidebarFilterEdits()
 	d.closeModal()
 	if d.settingsDlg.open {
@@ -1158,6 +1162,8 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 	}
 	cardLocal := box((cw-width)/2, (ch-h)/2, width, h)
 	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, h)
+	cardLocal = box(x-origin.X, y-origin.Y, width, h)
 
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)

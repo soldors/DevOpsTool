@@ -21,6 +21,18 @@ const (
 	confirmReadOnly      uint8 = 9
 )
 
+// confirmActivatable reports whether the confirm card participates in keyboard
+// activation and focus. Exit/close confirmations (1,2,6) must be activatable
+// so they can never become an off-screen, no-activate ghost together with a
+// disabled main window.
+func confirmActivatable(kind uint8) bool {
+	switch kind {
+	case 1, 2, 6, confirmDefaultCancel, confirmReadOnly:
+		return true
+	}
+	return false
+}
+
 type confirmPopup struct {
 	openedAt        time.Time
 	keyboardOK      bool
@@ -125,6 +137,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	}
 	d.closeConfirm()
 	d.clearToast()
+	d.ensureMainWindowVisibleForModal()
 	width := d.px(380)
 	dc, _, _ := getDCW.Call(d.hwnd)
 	if dc == 0 {
@@ -137,16 +150,20 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
 	y := main.Top + (main.Bottom-main.Top-height)/2
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, height)
 	ensureModalClass(d.instance)
 	var client wapi.RECT
 	wapi.GetClientRect(d.hwnd, &client)
 	var origin wapi.POINT
 	wapi.ClientToScreen(d.hwnd, &origin)
-	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
-		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
+	var backdrop uintptr
+	if client.Right > 0 && client.Bottom > 0 {
+		backdrop = wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
+			0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
+	}
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
-		cardLocal := box((client.Right-width)/2, (client.Bottom-height)/2, width, height)
+		cardLocal := box(x-origin.X, y-origin.Y, width, height)
 		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
 			pixels := popupPixels(buf)
 			DrawSoftShadow(pixels, client.Right, client.Bottom, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
@@ -170,7 +187,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		showWindowNative.Call(backdrop, 4)
 	}
 	exStyle := xcc.WS_EX_(0x08000000 | 0x00000080)
-	activate := kind == confirmDefaultCancel || kind == confirmReadOnly
+	activate := confirmActivatable(kind)
 	if activate {
 		exStyle = 0x00000080
 		d.hideSidebarFilterEdits()
@@ -202,11 +219,14 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 func (d *nativeWindow) closeConfirm() {
 	if d.confirm.hwnd != 0 {
 		hwnd, backdrop := d.confirm.hwnd, d.confirm.backdrop
-		restoreFocus := d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly
+		restoreFocus := confirmActivatable(d.confirm.kind)
 		ownerWasEnabled := d.confirm.ownerWasEnabled
 		restoreHwnd := d.confirm.restoreHwnd
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
+		if d.hwnd != 0 && ownerWasEnabled {
+			d.restoreMainWindowBeforeDestroy()
+		}
 		showWindowNative.Call(hwnd, 0)
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
 		if backdrop != 0 {
@@ -215,15 +235,15 @@ func (d *nativeWindow) closeConfirm() {
 			releasePopupBuffer(backdrop)
 		}
 		if d.hwnd != 0 && ownerWasEnabled {
-			enableWindow.Call(d.hwnd, 1)
 			if restoreFocus {
 				if restoreHwnd != 0 && wapi.IsWindow(restoreHwnd) {
 					wapi.SetFocus(restoreHwnd)
 				} else {
 					d.restoreFocus()
 				}
-				d.invalidate()
 			}
+			d.reassertMainWindowAfterDestroy()
+			d.invalidate()
 		}
 	}
 }
@@ -344,7 +364,7 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0014:
 		return 1
 	case 0x0021:
-		if d != nil && (d.confirm.notice != nil || d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly) {
+		if d != nil && (d.confirm.notice != nil || confirmActivatable(d.confirm.kind)) {
 			return 1 // MA_ACTIVATE
 		}
 		return 3
@@ -385,7 +405,7 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x0100:
-		if d != nil && (d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly) {
+		if d != nil && confirmActivatable(d.confirm.kind) {
 			switch wParam {
 			case vkEscape:
 				d.closeConfirm()
@@ -396,7 +416,7 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					d.closeConfirm()
 				}
 			case vkTabKey, 0x25, 0x27:
-				if d.confirm.kind == confirmDefaultCancel {
+				if d.confirm.kind != confirmReadOnly {
 					d.confirm.keyboardOK = !d.confirm.keyboardOK
 					invalidatePopup(hwnd, nil)
 				}
@@ -405,7 +425,7 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 	case 0x0202:
 		if d != nil {
-			if d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly {
+			if confirmActivatable(d.confirm.kind) {
 				x, y := msgX(lParam), msgY(lParam)
 				switch {
 				case inside(d.confirm.okRect, x, y):

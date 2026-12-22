@@ -60,14 +60,20 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(opts); err != nil {
-		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
 			var inUse *workspaceInUseError
 			if errors.As(err, &inUse) {
+				if wakeExistingWorkspaceInstance(inUse.dir) {
+					return
+				}
+				fmt.Fprintln(os.Stderr, err)
 				showWorkspaceInUse(inUse, opts)
 			} else {
+				fmt.Fprintln(os.Stderr, err)
 				showStartupNotice(windowTitle, err.Error(), opts)
 			}
+		} else {
+			fmt.Fprintln(os.Stderr, err)
 		}
 		os.Exit(1)
 	}

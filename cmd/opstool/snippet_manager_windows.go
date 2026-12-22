@@ -114,11 +114,14 @@ func (d *nativeWindow) openSnippetManager() {
 	if !ensureSnippetManagerClass(d.instance) {
 		return
 	}
+	d.ensureMainWindowVisibleForModal()
 	d.closeContextMenu()
 	d.dismissSQLCompletion()
 	d.clearToast()
 	w, h := d.px(snippetMgrWidth), d.px(snippetMgrHeight)
 	rect := d.snippetManagerCenter(w, h)
+	x, y := clampRectToMonitorWork(d.hwnd, rect.Left, rect.Top, w, h)
+	rect = box(x, y, w, h)
 	hwnd := wapi.CreateWindowEx(xcc.WS_EX_TOOLWINDOW, "OpsToolSnippetManager", "SQL 快捷输入",
 		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, rect.Left, rect.Top, w, h, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {

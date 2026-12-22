@@ -63,6 +63,7 @@ func (d *nativeWindow) initStartupWorkspace(dir string, allowMultiple bool) (lea
 	if err != nil {
 		return nil, err
 	}
+	d.workspaceDir = dir
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("无法创建工作区目录：%w", err)
 	}

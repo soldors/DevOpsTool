@@ -176,6 +176,9 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	if d == nil || owner == 0 || !ensureSnippetDialogClass(d.instance) {
 		return
 	}
+	if d.hwnd != 0 {
+		d.ensureMainWindowVisibleForModal()
+	}
 	d.closeSnippetDialog()
 	d.clearToast()
 	d.closeContextMenu()
@@ -234,6 +237,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	if y+layout.height > work.Bottom-d.px(8) {
 		y = work.Bottom - d.px(8) - layout.height
 	}
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, layout.width, layout.height)
 	ensureModalClass(d.instance)
 	var client wapi.RECT
 	wapi.GetClientRect(owner, &client)

@@ -218,6 +218,8 @@ type nativeWindow struct {
 	taskCenterDetailHitRect wapi.RECT
 	liveDataDir             string // -live 数据目录（SSH 主机持久化）
 	workspaceInstance       int
+	workspaceDir            string
+	activation              workspaceActivationState
 	focusAfterPaint         action
 	objectSearch            objectSearchField
 	apiURL                  apiURLGeometry
@@ -293,6 +295,7 @@ func runNative(opts startOptions) error {
 		d.dpi = opts.forceDPI
 	}
 	d.baseDPI = d.dpi
+	allowMultiple := false
 	if opts.verificationMode() {
 		d.app = newAppState()
 		d.authProv = newMockAuthProvider()
@@ -300,6 +303,7 @@ func runNative(opts startOptions) error {
 		d.mock.emitToUI = d.postToUI
 	} else {
 		settings := loadSettingsFile(settingsPath())
+		allowMultiple = settings.AllowMultipleInstances
 		lease, err := d.initStartupWorkspace(opts.dataDir, settings.AllowMultipleInstances)
 		if err != nil {
 			return err
@@ -359,6 +363,11 @@ func runNative(opts startOptions) error {
 			wapi.DestroyWindow(d.hwnd)
 		}
 		return err
+	}
+	if !opts.verificationMode() && !allowMultiple && d.workspaceInstance == 1 && d.workspaceDir != "" {
+		if err := d.startWorkspaceActivationListener(d.workspaceDir); err == nil {
+			defer d.stopWorkspaceActivationListener()
+		}
 	}
 	loadUIConfig(d)
 	d.loadSQLStores()
@@ -1062,6 +1071,19 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if active {
 			d.updateWindowShadow()
 		}
+	case 0x001C: // WM_ACTIVATEAPP
+		if wParam != 0 {
+			d.bringActiveModalToFront()
+		}
+		return 0
+	case 0x0112: // WM_SYSCOMMAND
+		if wParam&0xFFF0 == 0xF120 { // SC_RESTORE
+			// Let the system restore first; then bring any owned modal/backdrop
+			// back to the visible work area on the next UI turn.
+			d.postToUI(func() { d.bringActiveModalToFront() })
+		}
+	case 0x007E: // WM_DISPLAYCHANGE
+		d.recoverAfterDisplayChange()
 	case wmDWMCompositionChanged:
 		d.updateWindowShadow()
 	case wapi.WM_MOVE:
@@ -1417,11 +1439,28 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.closeModal()
 			return 0
 		}
+		if d.confirm.open {
+			if d.confirm.kind == 2 || d.confirm.kind == 6 {
+				// Repeated taskbar Close while the exit confirmation is open:
+				// re-center and activate the existing confirm, never create an
+				// orphan or swallow the click silently.
+				d.bringActiveModalToFront()
+				return 0
+			}
+			d.closeConfirm()
+			return 0
+		}
+		if d.popup != 0 {
+			d.closePopup()
+			return 0
+		}
 		if !d.closeConfirmed && (hasGridDraft || d.anyDirtySessions()) {
+			d.ensureMainWindowVisibleForModal()
 			d.beginDirtyExit()
 			return 0
 		}
 		if !d.closeConfirmed && !d.smoke && d.app != nil && d.app.settings.CloseConfirm {
+			d.ensureMainWindowVisibleForModal()
 			d.showConfirm(6, "退出 OpsTool", "确定要退出 OpsTool 吗？", "退出", 0)
 			return 0
 		}
@@ -1430,6 +1469,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.stopWorkspaceActivationListener()
 		d.tracerStopAllOnExit()
 		d.home.ready = false
 		d.home.mon.Stop()

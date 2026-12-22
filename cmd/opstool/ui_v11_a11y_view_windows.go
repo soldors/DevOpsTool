@@ -10,7 +10,6 @@ import (
 var (
 	uiaWindowEnabled = windows.NewLazySystemDLL("user32.dll").NewProc("IsWindowEnabled")
 	uiaNativeFocus   = windows.NewLazySystemDLL("user32.dll").NewProc("GetFocus")
-	uiaIsIconic      = windows.NewLazySystemDLL("user32.dll").NewProc("IsIconic")
 )
 
 type uiaSQLRegions struct {
@@ -55,8 +54,7 @@ func (d *nativeWindow) uiaAllowsActions() bool {
 		return false
 	}
 	enabled, _, _ := uiaWindowEnabled.Call(d.hwnd)
-	iconic, _, _ := uiaIsIconic.Call(d.hwnd)
-	return enabled != 0 && iconic == 0
+	return enabled != 0 && !isWindowMinimized(d.hwnd)
 }
 
 func (d *nativeWindow) uiaVisibleItems(client wapi.RECT, origin wapi.POINT) []uiaItem {
