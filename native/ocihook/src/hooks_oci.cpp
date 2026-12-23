@@ -227,20 +227,36 @@ static std::string attr_text_string(dvoid* handle, ub4 htype, ub4 attr, OCIError
 // the answer in the service table. Errors/empty values are ignored safely.
 static void lazy_acquire_svc_identity(OCISvcCtx* svcctx, OCIError* errhp) {
     if (!svcctx || !g_api.OCIAttrGet) return;
+    // A null error handle is tolerated: attribute probing is skipped (safe degrade).
+    if (!errhp) return;
     bool probeLogin = false, probeDatabase = false;
     if (!state_claim_svc_identity_probe(svcctx, &probeLogin, &probeDatabase)) return;
     std::string login, database;
     ub2 charset = state_env(state_svc(svcctx).env).charset;
     if (probeLogin) {
         void* session = nullptr;
-        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &session, nullptr, OCI_ATTR_SESSION, errhp) && session) {
+        ub4 sz = (ub4)sizeof(void*);
+        // Real 32-bit oci.dll reads/writes sizep for these pointer attributes;
+        // a null sizep commonly fails or leaves the pointer untouched.
+        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &session, &sz, OCI_ATTR_SESSION, errhp) && session) {
             login = attr_text_string(session, OCI_HTYPE_SESSION, OCI_ATTR_USERNAME, errhp, charset);
+            if (login.empty()) {
+                login = attr_text_string(session, OCI_HTYPE_SESSION, OCI_ATTR_CURRENT_SCHEMA, errhp, charset);
+            }
         }
     }
     if (probeDatabase) {
         OCIServer* server = nullptr;
-        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &server, nullptr, OCI_ATTR_SERVER, errhp) && server) {
-            database = attr_text_string(server, OCI_HTYPE_SERVER, OCI_ATTR_DBNAME, errhp, charset);
+        ub4 sz = (ub4)sizeof(void*);
+        if (seh_ocia_attr_get(svcctx, OCI_HTYPE_SVCCTX, &server, &sz, OCI_ATTR_SERVER, errhp) && server) {
+            // Many clients leave OCI_ATTR_DBNAME empty on the OCIServer; fall
+            // back to the external/internal name attributes as real oci.h does.
+            static const ub4 serverAttrs[] = {OCI_ATTR_DBNAME, OCI_ATTR_EXTERNAL_NAME, OCI_ATTR_INTERNAL_NAME};
+            for (ub4 attr : serverAttrs) {
+                database = attr_text_string(server, OCI_HTYPE_SERVER, attr, errhp, charset);
+                if (!database.empty()) break;
+            }
+            if (database.empty()) database = state_server(server);
         }
     }
     if (!login.empty() || !database.empty()) state_record_login(svcctx, login, database);

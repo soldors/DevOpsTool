@@ -66,10 +66,18 @@ func (d *nativeWindow) requestLocalOCIClient(c ociClient) {
 		d.invalidate()
 		return
 	}
+	if d.app.tracer.ociConfirmedThisRun {
+		d.openLocalOCIClient(c)
+		d.setToast("已附加本机 OCI 追踪：" + c.name)
+		return
+	}
 	msg := "将向 " + c.name + "（PID " + itoa64(int64(c.pid)) + "）挂载本机 OCI 追踪模块，直接从客户端进程记录 SQL 原文、绑定变量原文、耗时、行数与事务边界。" +
 		"这些内容可能包含敏感数据，请在保存快照、复制或导出前检查。" +
 		"停止追踪时仅向模块下发静默停采，不卸载目标进程内的模块；无需管理员权限。"
-	d.showConfirmWith("本机 OCI 实时追踪", msg, "开始追踪", func() { d.openLocalOCIClient(c) })
+	d.showConfirmAccent("本机 OCI 实时追踪", msg, "开始追踪", func() {
+		d.app.tracer.ociConfirmedThisRun = true
+		d.openLocalOCIClient(c)
+	})
 }
 
 // openLocalOCIClient 打开 ModeLocalOCI 标签并启动引擎（确认之后）。

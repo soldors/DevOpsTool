@@ -105,6 +105,9 @@ func tracerAdvancedCount(f tracer.FilterSpec) int {
 	if f.ErrorOnly {
 		n++
 	}
+	if f.HideNoise {
+		n++
+	}
 	return n
 }
 
@@ -184,6 +187,8 @@ func (d *nativeWindow) openTracerSlowMenu() {
 		{label: "仅慢查询", kind: "tracer-slow-only", checked: s.filter.SlowOnly,
 			shortcut: "≥" + itoa64(int64(s.filter.SlowThreshold())) + "ms"},
 		{label: "仅错误 / 异常", kind: "tracer-slow-error", checked: s.filter.ErrorOnly},
+		{sep: true},
+		{label: "隐藏 COMMIT / 探测语句", kind: "tracer-slow-noise", checked: s.filter.HideNoise},
 	}
 	x, y := d.tracerToolbarAnchor("tracer-slow-toggle")
 	d.openTitledContextMenu("仅慢/错", items, x, y, func(kind string) {
@@ -452,6 +457,14 @@ func (d *nativeWindow) tracerSetSlowFilter(mode string) {
 	d.tracerFilterChanged()
 }
 
+// tracerSetHideNoise 切换「隐藏 COMMIT / 探测语句」并立即生效（不中断录制）。
+func (d *nativeWindow) tracerSetHideNoise(on bool) {
+	s := &d.app.tracer
+	s.filter.HideNoise = on
+	s.advancedDraft.HideNoise = on
+	d.tracerFilterChanged()
+}
+
 // tracerSetMinDuration 立即更新耗时快筛；不联动慢查询阈值。
 func (d *nativeWindow) tracerSetMinDuration(ms float64) {
 	if d == nil {
@@ -546,6 +559,7 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 		sshMenuSection("耗时与状态"),
 		{label: "仅过程 / PL/SQL / RPC", kind: "tracer-adv-procedures", checked: f.ProceduresOnly},
 		{label: "仅锁等待与死锁", kind: "tracer-adv-locks", checked: f.LocksOnly},
+		{label: "隐藏 COMMIT / 探测语句", kind: "tracer-adv-noise", checked: f.HideNoise},
 		{label: "最小耗时", kind: "tracer-adv-duration", shortcut: tracerThresholdText(f.MinDurationMS),
 			children: []explorerMenuEntry{
 				{label: "不限", kind: "tracer-adv-dur-0", checked: f.MinDurationMS <= 0},

@@ -37,12 +37,13 @@ func TestOCIGroupedSidebar(t *testing.T) {
 			c := ociClient{name: "demo.exe", pid: 75}
 			st.oci.update([]ociClient{c})
 			paint()
-			if h := tracerHits(d); h["tracer-client"] != 1 || h["tracer-engine-filter"] != 4 || h["tracer-group"] != 2 || d.explorerMenu.open {
+			// 3 groups: 数据库连接 / 本机客户端 / 网络捕获 (独立分组)
+			if h := tracerHits(d); h["tracer-client"] != 1 || h["tracer-engine-filter"] != 4 || h["tracer-group"] != 3 || d.explorerMenu.open {
 				t.Fatalf("missing client cards: %v", h)
 			}
 			d.tracerDispatch(act("tracer-engine-filter", "local", 0))
 			paint()
-			if h := tracerHits(d); h["tracer-target"] != 0 || h["tracer-group"] != 1 {
+			if h := tracerHits(d); h["tracer-target"] != 0 || h["tracer-group"] != 2 {
 				t.Fatal("local filter")
 			}
 			st.search = "75"

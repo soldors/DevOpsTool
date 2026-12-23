@@ -65,6 +65,12 @@ bool starts_with_ci(const std::string& s, const char* p) {
     }
     return true;
 }
+
+bool mock_empty_username() {
+    char v[8] = {0};
+    DWORD n = GetEnvironmentVariableA("OPS_OCI_MOCK_EMPTY_USERNAME", v, (DWORD)sizeof(v));
+    return n > 0 && v[0] != '0';
+}
 }
 
 extern "C" {
@@ -284,20 +290,22 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         return OCI_SUCCESS;
     }
     if (htype == OCI_HTYPE_SVCCTX && attr == OCI_ATTR_SERVER) {
+        if (!sizep) return OCI_ERROR; // real OCI requires a non-null size pointer
         std::lock_guard<std::mutex> lock(g_mu);
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
         if (!it->second->server) it->second->server = it->second;
         *(void**)valuep = it->second->server;
-        if (sizep) *sizep = sizeof(void*);
+        *sizep = sizeof(void*);
         return OCI_SUCCESS;
     }
     if (htype == OCI_HTYPE_SVCCTX && attr == OCI_ATTR_SESSION) {
+        if (!sizep) return OCI_ERROR;
         std::lock_guard<std::mutex> lock(g_mu);
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
         *(void**)valuep = it->second;
-        if (sizep) *sizep = sizeof(void*);
+        *sizep = sizeof(void*);
         return OCI_SUCCESS;
     }
     if (htype == OCI_HTYPE_SESSION && attr == OCI_ATTR_USERNAME) {
@@ -305,6 +313,12 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         std::lock_guard<std::mutex> lock(g_mu);
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
+        if (mock_empty_username()) {
+            // Fallback path: username unavailable, CURRENT_SCHEMA must answer.
+            *(const OraText**)valuep = "";
+            *sizep = 0;
+            return OCI_SUCCESS;
+        }
         const std::string& s = it->second->login;
         // Real OCI text attributes use OraText**: store the internal pointer
         // and byte length, never copy into a caller stack buffer.
@@ -312,7 +326,30 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         *sizep = (ub4)s.size();
         return OCI_SUCCESS;
     }
+    if (htype == OCI_HTYPE_SESSION && attr == OCI_ATTR_CURRENT_SCHEMA) {
+        if (!sizep) return OCI_ERROR;
+        std::lock_guard<std::mutex> lock(g_mu);
+        auto it = g_svcs.find(handle);
+        if (it == g_svcs.end()) return OCI_ERROR;
+        static thread_local std::string schema;
+        schema = it->second->login;
+        for (char& c : schema) {
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+        }
+        *(const OraText**)valuep = schema.data();
+        *sizep = (ub4)schema.size();
+        return OCI_SUCCESS;
+    }
     if (htype == OCI_HTYPE_SERVER && attr == OCI_ATTR_DBNAME) {
+        if (!sizep) return OCI_ERROR;
+        // Most clients leave DBNAME empty on OCIServer; the hook must fall
+        // back to EXTERNAL_NAME / INTERNAL_NAME.
+        static const std::string empty;
+        *(const OraText**)valuep = empty.data();
+        *sizep = 0;
+        return OCI_SUCCESS;
+    }
+    if (htype == OCI_HTYPE_SERVER && (attr == OCI_ATTR_EXTERNAL_NAME || attr == OCI_ATTR_INTERNAL_NAME)) {
         if (!sizep) return OCI_ERROR;
         std::lock_guard<std::mutex> lock(g_mu);
         auto it = g_svcs.find(handle);

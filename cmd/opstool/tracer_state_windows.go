@@ -155,7 +155,7 @@ type tracerState struct {
 	engineFilter                         string // ""=全部 / "ms" / "or" / "local"
 	targetsView                          wapi.RECT
 	targetOffset, targetMax, targetWheel int
-	dbClosed, localClosed                bool
+	dbClosed, localClosed, netClosed     bool
 	hostSel                              int
 
 	templates []tracerTemplate
@@ -181,6 +181,9 @@ type tracerState struct {
 	noticeToast     string
 	capture         *oracleCapture
 	importing       bool
+	// ociConfirmedThisRun 仅本次进程生命周期有效：首次同意 OCI Hook 安全告知后，
+	// 后续附加其他本机进程无需重复确认（不持久化，重启恢复首次告知）。
+	ociConfirmedThisRun bool
 }
 
 func newTracerState() tracerState {
@@ -485,7 +488,7 @@ func (d *nativeWindow) tracerStarted(sess *tracerSession, ctx context.Context, i
 		return
 	}
 	sess.notice = impl.Notice()
-	if sess.notice != "" {
+	if sess.notice != "" && (!isTracerNetMode(sess.mode) || strings.Contains(sess.notice, "检测到加密连接")) {
 		d.setToast(sess.notice)
 	}
 	sess.mode = impl.Mode()
@@ -602,6 +605,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					if !isTracerNetMode(sess.mode) || strings.Contains(notice, "检测到加密连接") {
 						d.setToast(notice)
 					}
+					d.invalidate()
 				}
 				if len(recovered) > 0 {
 					d.app.tracer.viewCache = nil
@@ -637,6 +641,9 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 						events = kept
 					}
 					sess.appendScopedTraceBatch(events, d.app.settings.LocalOracle)
+					if d.app.tracer.activeSession() == sess && d.app.tracer.selected < 0 && sess.ring.Len() > 0 {
+						d.app.tracer.selected = 0
+					}
 					d.invalidate()
 				}
 				if finished {
@@ -720,11 +727,13 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 		_ = impl.Stop(ctx)
 		done()
 	}
-	if sess.mode == tracer.ModeLocalOCI && sess.status != tracerReplay {
-		sess.notice = "追踪已停止"
-	}
-	if isTracerNetMode(sess.mode) && sess.status != tracerReplay {
-		sess.notice = "网络追踪已停止"
+	if (sess.mode == tracer.ModeLocalOCI || isTracerNetMode(sess.mode)) && sess.status != tracerReplay {
+		prev := strings.TrimSpace(sess.notice)
+		if prev != "" && !strings.HasPrefix(prev, "已停止 · ") {
+			sess.notice = "已停止 · " + prev
+		} else if prev == "" {
+			sess.notice = "已停止"
+		}
 	}
 	if cancel != nil {
 		cancel()
@@ -836,7 +845,7 @@ func sameTracerFilter(a, b tracer.FilterSpec) bool {
 		a.ClientIP == b.ClientIP && a.Login == b.Login && a.SQLID == b.SQLID &&
 		a.MinDurationMS == b.MinDurationMS && a.Keyword == b.Keyword &&
 		a.ExcludeSystem == b.ExcludeSystem && a.SlowOnly == b.SlowOnly &&
-		a.ErrorOnly == b.ErrorOnly && a.SlowMS == b.SlowMS &&
+		a.ErrorOnly == b.ErrorOnly && a.HideNoise == b.HideNoise && a.SlowMS == b.SlowMS &&
 		slices.Equal(a.Databases, b.Databases) && slices.Equal(a.ExcludeDBs, b.ExcludeDBs)
 }
 

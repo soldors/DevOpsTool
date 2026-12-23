@@ -177,6 +177,7 @@ type FilterSpec struct {
 	ExcludeSystem bool    `json:"excludeSystem,omitempty"`
 	SlowOnly      bool    `json:"slowOnly,omitempty"`
 	ErrorOnly     bool    `json:"errorOnly,omitempty"`
+	HideNoise     bool    `json:"hideNoise,omitempty"`
 	SlowMS        float64 `json:"slowMs,omitempty"` // 慢查询阈值，默认 500
 }
 
