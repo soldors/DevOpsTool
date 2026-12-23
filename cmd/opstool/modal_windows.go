@@ -439,32 +439,11 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
 		0x80000000, origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
-		if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
-			pixels := popupPixels(buf)
-			DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
-			// 卡片先在遮罩层画一层同色底，卡片窗口首帧未绘制时也不会露出主窗。
-			cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := max(0, cardLocal.Top); yy < min(ch, cardLocal.Bottom); yy++ {
-				for xx := max(0, cardLocal.Left); xx < min(cw, cardLocal.Right); xx++ {
-					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
-						pixels[yy*cw+xx] = cardFill
-					}
-				}
-			}
-			dst := wapi.POINT{X: origin.X, Y: origin.Y}
-			size := settingsSize{CX: cw, CY: ch}
-			src := wapi.POINT{}
-			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
-			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
-				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
-			// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
-			if kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport {
-				retainFormCorners(backdrop, buf, cardLocal, d.px(RadiusModal))
-			} else {
-				releasePopupBuffer(backdrop)
-			}
-		}
+		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
+		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport
+		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
@@ -476,6 +455,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 	editY := int32(d.px(108))
 	if kind == modalSearch {
 		editY = d.px(82)
@@ -523,25 +503,23 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
-	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4) // SW_SHOWNOACTIVATE
-	}
-	// 首帧防闪白：先把完整卡片内容画进持久离屏 DIB，再一次性亮出窗口，
-	// 最后同步 RedrawWindow。绝不让窗口先以空白客户区显示（DWM 会补白，
-	// 造成「新建表」等弹窗打开瞬间 ~0.5s 纯白闪烁）。
-	preRendered := popupRenderOffscreen(hwnd, width, height, func(memDC uintptr) {
-		if memDC != 0 {
-			d.paintModal(memDC)
-		}
-	})
-	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
 	if snippetEdit != 0 {
 		editSubclass.Call(snippetEdit, syscall.NewCallback(modalEditProc), 1, hwnd)
 	}
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
 		showWindowNative.Call(edit, 5)
+	}
+	enableWindow.Call(d.hwnd, 0)
+	// 首帧防闪白：先把完整卡片内容画进持久离屏 DIB，再与遮罩同帧原子亮出，
+	// 最后同步 RedrawWindow。绝不让窗口先以空白客户区显示。
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(memDC uintptr) {
+		if memDC != 0 {
+			d.paintModal(memDC)
+		}
+	})
+	showModalPairAtomically(hwnd, backdrop, x, y, width, height, preRendered, true)
+	if edit != 0 {
 		wapi.SetFocus(edit)
 	}
 	wapi.SetForegroundWindow(hwnd)
@@ -622,16 +600,17 @@ func (d *nativeWindow) closeModal() {
 			d.restoreMainWindowBeforeDestroy()
 			modalCloseRecord("raise-main")
 		}
+		// 先把卡片与遮罩同一批隐藏，避免销毁 hwnd（含多个 EDIT 子窗）耗时期间
+		// 遮罩层单独留在屏幕上形成空卡片/灰底残影。
+		hideModalPairAtomically(hwnd, backdrop)
 		if hwnd != 0 {
 			modalCloseRecord("destroy-dialog")
-			showWindowNative.Call(hwnd, 0) // SW_HIDE：先隐藏再销毁，避免残影抢前台
 			modalOwners.Delete(hwnd)
 			destroyWindowW.Call(hwnd)
 			releasePopupBuffer(hwnd)
 		}
 		if backdrop != 0 {
 			modalCloseRecord("destroy-backdrop")
-			showWindowNative.Call(backdrop, 0)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 			releasePopupBuffer(backdrop)
@@ -2011,22 +1990,94 @@ func (d *nativeWindow) showModalValidated(kind modalKind, title, subtitle, value
 func (d *nativeWindow) showAssetFormFirstFrame(hwnd, backdrop uintptr, x, y int32) {
 	w, h := d.modal.width, d.modal.height
 	ready := popupRenderOffscreen(hwnd, w, h, d.paintModal)
-	if backdrop != 0 {
+	showModalPairAtomically(hwnd, backdrop, x, y, w, h, ready, true)
+}
+
+// showModalPairFirstFrame 在离屏预绘卡片首帧后，把卡片与遮罩同帧原子亮出。
+// 所有“遮罩 + 卡片”双窗口模态打开路径都必须走这里或其同源入口。
+func (d *nativeWindow) showModalPairFirstFrame(hwnd, backdrop uintptr, x, y, w, h int32, activate bool, paint func(dc uintptr)) {
+	if hwnd == 0 {
+		return
+	}
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(memDC uintptr) {
+		if memDC != 0 && paint != nil {
+			paint(memDC)
+		}
+	})
+	showModalPairAtomically(hwnd, backdrop, x, y, w, h, preRendered, activate)
+}
+
+// showModalPairAtomically 是“遮罩 + 卡片”双窗口模态显示的唯一 SSOT。
+//
+// 调用前：遮罩已完成 UpdateLayeredWindow，卡片已完成 popupRenderOffscreen，
+// 两层均已 disableWindowTransitions，需要在首帧出现的子 EDIT 已定位并可见。
+// 本函数用 BeginDeferWindowPos 在同一批原子提交中同时显示两层并锁定 Z 序：
+// 卡片位于 HWND_TOP，遮罩紧随其正下方。批量失败时退化为先显示卡片，再把
+// 遮罩用 SetWindowPos 放到卡片下方（不再单独提前显示遮罩）。
+func showModalPairAtomically(hwnd, backdrop uintptr, x, y, w, h int32, preRendered, activate bool) {
+	if hwnd == 0 {
+		return
+	}
+	flags := swpShowWindow
+	if !activate {
+		flags |= swpNoActivate
+	}
+	if preRendered {
+		flags |= popupSwinNoRedraw
+	}
+	if backdrop == 0 {
+		popupShowFirstFrame(hwnd, x, y, w, h, preRendered, activate)
+		return
+	}
+	batch, _, _ := beginDeferWindowPos.Call(2)
+	if batch != 0 {
+		batch, _, _ = deferWindowPos.Call(batch, backdrop, hwnd, 0, 0, 0, 0,
+			swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
+	}
+	if batch != 0 {
+		batch, _, _ = deferWindowPos.Call(batch, hwnd, hwndTop, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+	}
+	if batch != 0 {
+		if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {
+			if preRendered {
+				popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+			} else {
+				invalidatePopup(hwnd, nil)
+			}
+			return
+		}
+	}
+	// 批量调用失败：先显示卡片，再把遮罩放到卡片正下方。
+	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, activate)
+	modalSetWindowPos.Call(backdrop, hwnd, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
+}
+
+// hideModalPairAtomically 在同一个 Z 序提交批次里隐藏卡片与遮罩，让两层在
+// 同一 DWM 帧从屏幕上消失。调用前需完成主窗使能与前台恢复。两层不可见后，
+// 调用方再按既有顺序 DestroyWindow(hwnd) 与 DestroyWindow(backdrop)。
+func hideModalPairAtomically(hwnd, backdrop uintptr) {
+	const hideFlags = uintptr(0x0080 | 0x0010 | 0x0002 | 0x0001 | 0x0004) // SWP_HIDEWINDOW|NOACTIVATE|NOMOVE|NOSIZE|NOZORDER
+	if hwnd == 0 && backdrop == 0 {
+		return
+	}
+	if hwnd != 0 && backdrop != 0 {
 		batch, _, _ := beginDeferWindowPos.Call(2)
 		if batch != 0 {
-			const keepBounds = 0x0001 | 0x0002 // SWP_NOSIZE | SWP_NOMOVE
-			batch, _, _ = deferWindowPos.Call(batch, backdrop, 0, 0, 0, 0, 0, keepBounds|popupSwinNoActivate|popupSwinShowWindow)
+			batch, _, _ = deferWindowPos.Call(batch, hwnd, 0, 0, 0, 0, 0, hideFlags)
 		}
 		if batch != 0 {
-			batch, _, _ = deferWindowPos.Call(batch, hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), popupSwinShowWindow|popupSwinNoRedraw)
+			batch, _, _ = deferWindowPos.Call(batch, backdrop, 0, 0, 0, 0, 0, hideFlags)
 		}
 		if batch != 0 {
 			if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {
-				popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
 				return
 			}
 		}
-		showWindowNative.Call(backdrop, 4)
 	}
-	popupShowFirstFrame(hwnd, x, y, w, h, ready, true)
+	if hwnd != 0 {
+		showWindowNative.Call(hwnd, 0)
+	}
+	if backdrop != 0 {
+		showWindowNative.Call(backdrop, 0)
+	}
 }

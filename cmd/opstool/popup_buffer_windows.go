@@ -215,6 +215,42 @@ func popupMarkOpaque(buf *popupBuffer) {
 	}
 }
 
+// modalBackdropProbe is an optional test-only observer invoked with the
+// pixels just before they are submitted to the layered backdrop window.
+var modalBackdropProbe func(hwnd uintptr, pixels []uint32, w, h int32, card wapi.RECT)
+
+// submitModalBackdrop 绘制半透明遮罩与卡片外围软阴影，并通过
+// UpdateLayeredWindow 一次性提交给分层遮罩窗。cardLocal 内部刻意保持透明：
+// 卡片窗会在同一帧自行绘制不透明表面；若这里预填 pal.Surface，一旦两层显隐
+// 相差一帧，屏幕中央就会闪出纯白空卡片或留下白板残影。
+func (d *nativeWindow) submitModalBackdrop(backdrop uintptr, cardLocal wapi.RECT, cw, ch, dstX, dstY int32, keepCorners bool) {
+	if backdrop == 0 || d == nil {
+		return
+	}
+	buf := popupBackBuffer(backdrop, cw, ch)
+	if buf == nil {
+		return
+	}
+	pixels := popupPixels(buf)
+	DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
+	if modalBackdropProbe != nil {
+		snapshot := make([]uint32, int(cw)*int(ch))
+		copy(snapshot, pixels)
+		modalBackdropProbe(backdrop, snapshot, cw, ch, cardLocal)
+	}
+	dst := wapi.POINT{X: dstX, Y: dstY}
+	size := settingsSize{CX: cw, CY: ch}
+	src := wapi.POINT{}
+	blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
+	settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
+		buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+	if keepCorners {
+		retainFormCorners(backdrop, buf, cardLocal, d.px(RadiusModal))
+	} else {
+		releasePopupBuffer(backdrop)
+	}
+}
+
 // popupRenderOffscreen 在窗口显示前把完整首帧画进持久 DIB。
 func popupRenderOffscreen(hwnd uintptr, w, h int32, draw func(memDC uintptr)) bool {
 	buf := popupBackBuffer(hwnd, w, h)

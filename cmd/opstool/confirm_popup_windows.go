@@ -162,29 +162,10 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 			0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
 	}
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		cardLocal := box(x-origin.X, y-origin.Y, width, height)
-		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
-			pixels := popupPixels(buf)
-			DrawSoftShadow(pixels, client.Right, client.Bottom, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
-			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
-				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
-					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
-						pixels[yy*client.Right+xx] = fill
-					}
-				}
-			}
-			dst := wapi.POINT{X: origin.X, Y: origin.Y}
-			size := settingsSize{CX: client.Right, CY: client.Bottom}
-			src := wapi.POINT{}
-			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
-			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
-				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
-			// 分层窗口持有已提交画面，普通弹窗无需保留源位图。
-			releasePopupBuffer(backdrop)
-		}
-		showWindowNative.Call(backdrop, 4)
+		d.submitModalBackdrop(backdrop, cardLocal, client.Right, client.Bottom, origin.X, origin.Y, false)
 	}
 	exStyle := xcc.WS_EX_(0x08000000 | 0x00000080)
 	activate := confirmActivatable(kind)
@@ -209,7 +190,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintConfirm(mem) })
-	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, activate)
+	showModalPairAtomically(hwnd, backdrop, x, y, width, height, preRendered, activate)
 	enableWindow.Call(d.hwnd, 0)
 	if activate {
 		wapi.SetFocus(hwnd)
@@ -227,8 +208,11 @@ func (d *nativeWindow) closeConfirm() {
 		if d.hwnd != 0 && ownerWasEnabled {
 			d.restoreMainWindowBeforeDestroy()
 		}
-		showWindowNative.Call(hwnd, 0)
-		compPostMessage.Call(hwnd, 0x0010, 0, 0)
+		hideModalPairAtomically(hwnd, backdrop)
+		if hwnd != 0 {
+			destroyWindowW.Call(hwnd)
+			releasePopupBuffer(hwnd)
+		}
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)

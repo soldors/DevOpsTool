@@ -112,6 +112,7 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
 	}
@@ -125,6 +126,7 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 
 	title := "新建隧道"
 	if strings.TrimSpace(initial.ID) != "" {
@@ -143,13 +145,9 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 	editSubclass.Call(hwnd, syscall.NewCallback(tunnelFormCardSubclass), tunnelFormSubclass, hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(RadiusModal))
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, width, height, func(dc uintptr) {
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, width, height, true, func(dc uintptr) {
 		d.paintTunnelFormModal(s, dc)
 	})
-	d.tunnelFormRelayoutEdits(s)
 	if edit := s.edits["name"]; edit != 0 {
 		wapi.SetFocus(edit)
 	} else {

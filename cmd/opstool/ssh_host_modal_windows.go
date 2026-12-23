@@ -565,6 +565,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
@@ -578,6 +579,7 @@ func (d *nativeWindow) openSSHHostModal() {
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalSSHHost, title: "新建 SSH 主机", pressed: -1, hover: -1,
@@ -590,7 +592,6 @@ func (d *nativeWindow) openSSHHostModal() {
 	modalOwners.Store(hwnd, d)
 	enableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
-	d.sshHostRelayoutEdits()
 	if len(d.modal.sshEdits) > 0 && d.modal.sshEdits[0] != 0 {
 		wapi.SetFocus(d.modal.sshEdits[0])
 	}
@@ -1168,6 +1169,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
@@ -1181,6 +1183,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 		}
 		return false
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: h, open: true,
 		kind: kind, title: title, pressed: -1, hover: -1,
@@ -1192,10 +1195,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, h, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, width, h, func(dc uintptr) {
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, width, h, true, func(dc uintptr) {
 		d.paintModal(dc)
 	})
 	return true

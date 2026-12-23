@@ -177,6 +177,7 @@ func (d *nativeWindow) openSettings() {
 		return
 	}
 	d.settingsDlg.hwnd = hwnd
+	disableWindowTransitions(hwnd)
 	settingsOwners.Store(hwnd, d)
 	settingsEnable.Call(d.hwnd, 0)
 	// 设置窗走 UpdateLayeredWindow（自带完整离屏缓冲），首帧不会闪白；

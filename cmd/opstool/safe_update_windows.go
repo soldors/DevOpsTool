@@ -267,6 +267,7 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
 	}
@@ -279,6 +280,7 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalSafeUpdate, title: "安全编辑数据 (UPDATE)", pressed: -1, hover: -1, safeUpdate: st,
@@ -286,16 +288,13 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 	d.safeBuildEdits()
 	// 首帧前把原生 EDIT 摆到 SET/WHERE 行真实位置（否则全部堆在左上角）。
 	d.safeLayoutEdits()
+	d.safeShowEdits()
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, d.modal.width, d.modal.height, true, func(dc uintptr) {
 		d.paintModal(dc)
 	})
-	d.safeShowEdits()
 	wapi.SetForegroundWindow(hwnd)
 	// 异步加载列元数据。
 	d.safeUpdateLoadColumns(st)

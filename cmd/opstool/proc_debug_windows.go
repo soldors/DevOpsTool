@@ -177,6 +177,7 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
 	}
@@ -189,6 +190,7 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalProcDebug, title: "执行存储过程", pressed: -1, hover: -1, proc: st,
@@ -200,10 +202,7 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	d.procLayoutEdits()
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, d.modal.width, d.modal.height, true, func(dc uintptr) {
 		d.paintModal(dc)
 	})
 	wapi.SetForegroundWindow(hwnd)

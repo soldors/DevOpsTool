@@ -246,27 +246,10 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
 		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, owner, 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		cardLocal := box(x-origin.X, y-origin.Y, layout.width, layout.height)
-		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
-			pixels := popupPixels(buf)
-			DrawSoftShadow(pixels, client.Right, client.Bottom, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
-			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
-				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
-					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
-						pixels[yy*client.Right+xx] = fill
-					}
-				}
-			}
-			dst := wapi.POINT{X: origin.X, Y: origin.Y}
-			size := settingsSize{CX: client.Right, CY: client.Bottom}
-			src := wapi.POINT{}
-			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
-			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
-				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
-			releasePopupBuffer(backdrop)
-		}
+		d.submitModalBackdrop(backdrop, cardLocal, client.Right, client.Bottom, origin.X, origin.Y, false)
 	}
 	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",
 		0x80000000|0x04000000, x, y, layout.width, layout.height, owner, 0, d.instance, 0)
@@ -329,11 +312,8 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
 	enableWindow.Call(owner, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	// 首帧防闪白：先离屏预绘，再一次性亮出。
-	d.showModalFirstFrame(hwnd, x, y, layout.width, layout.height, func(dc uintptr) {
+	// 首帧防闪白：先离屏预绘，再与遮罩同帧原子亮出。
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, layout.width, layout.height, true, func(dc uintptr) {
 		d.paintSnippetDialog(dc)
 	})
 	if fromManager && triggerEdit != 0 {
@@ -518,6 +498,7 @@ func (d *nativeWindow) closeSnippetDialog() {
 	if m.owner != 0 && wapi.IsWindow(m.owner) {
 		enableWindow.Call(m.owner, 1)
 	}
+	hideModalPairAtomically(m.hwnd, m.backdrop)
 	snippetDialogOwners.Delete(m.hwnd)
 	destroyWindowW.Call(m.hwnd)
 	releasePopupBuffer(m.hwnd)

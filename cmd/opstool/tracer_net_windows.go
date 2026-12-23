@@ -190,6 +190,7 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
 		0x80000000, origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
 	}
@@ -204,12 +205,10 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 		st.open = false
 		return false
 	}
+	disableWindowTransitions(hwnd)
 	st.hwnd = hwnd
 	st.backdrop = backdrop
 	tracerNetOwners.Store(hwnd, d)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4) // SW_SHOWNOACTIVATE
-	}
 	for i, er := range st.edits {
 		edit := d.createFlatEdit(hwnd, editAutoHScroll, flatEditUI)
 		if edit == 0 {
@@ -220,13 +219,10 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 		showWindowNative.Call(edit, 5)
 		st.editHwnds = append(st.editHwnds, edit)
 	}
-	pre := popupRenderOffscreen(hwnd, width, st.height, func(mem uintptr) {
-		if mem != 0 {
-			d.paintTracerNetConfig(mem)
-		}
-	})
-	popupShowFirstFrame(hwnd, x, y0, width, st.height, pre, true)
 	enableWindow.Call(d.hwnd, 0)
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y0, width, st.height, true, func(mem uintptr) {
+		d.paintTracerNetConfig(mem)
+	})
 	if len(st.editHwnds) > 0 {
 		wapi.SetFocus(st.editHwnds[0])
 	} else {
@@ -255,13 +251,12 @@ func (d *nativeWindow) closeTracerNetConfig() {
 		modalEnableWindow.Call(d.hwnd, 1)
 		d.restoreMainWindowBeforeDestroy()
 	}
+	hideModalPairAtomically(hwnd, backdrop)
 	if hwnd != 0 {
-		showWindowNative.Call(hwnd, 0)
 		destroyWindowW.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 0)
 		modalOwners.Delete(backdrop)
 		destroyWindowW.Call(backdrop)
 		releasePopupBuffer(backdrop)

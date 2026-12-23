@@ -345,6 +345,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
 	}
@@ -357,6 +358,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 		}
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalScopeFilter, title: "筛选对象", pressed: -1, hover: -1, scopeFilter: st,
@@ -365,21 +367,20 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	edit := d.createFlatEditID(hwnd, editAutoHScroll, flatEditUI, scopeFilterEditID)
 	d.modal.edit = edit
 	d.scopeFilterApply()
-	modalOwners.Store(hwnd, d)
-	applyPopupRegion(hwnd, width, height, d.px(10))
-	enableWindow.Call(d.hwnd, 0)
-	if backdrop != 0 {
-		showWindowNative.Call(backdrop, 4)
-	}
-	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
-		d.paintModal(dc)
-	})
 	l := d.scopeFilterLayoutOf()
 	d.scopeFilterLayoutCalc(l)
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(scopeFilterEditProc), 21, hwnd)
 		d.layoutFlatSingleLineEdit(edit, l.search, flatEditUI, 0)
 		showWindowNative.Call(edit, 5)
+	}
+	modalOwners.Store(hwnd, d)
+	applyPopupRegion(hwnd, width, height, d.px(10))
+	enableWindow.Call(d.hwnd, 0)
+	d.showModalPairFirstFrame(hwnd, backdrop, x, y, d.modal.width, d.modal.height, true, func(dc uintptr) {
+		d.paintModal(dc)
+	})
+	if edit != 0 {
 		wapi.SetFocus(edit)
 	}
 	wapi.SetForegroundWindow(hwnd)

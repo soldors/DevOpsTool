@@ -101,6 +101,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
 		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
 	}
@@ -115,6 +116,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		// 保持 d.conn 供无窗口测试/后续逻辑读取，不置空。
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalConn, title: cd.title, pressed: -1, hover: -1,
@@ -124,10 +126,12 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	// 首帧前必须先算出布局并把原生 EDIT 摆到正确位置，否则 6 个输入框会
 	// 全部堆在卡片左上角 (0,0) 的 10×26 像素里，看起来像"隐形输入框"。
 	d.connRelayoutModalEdits()
+	// 子 EDIT 在隐藏父窗内先完成布局并置 SW_SHOW，随父窗同帧显现，
+	// 避免卡片亮出后再逐个定位输入框造成首帧空白。
+	d.connShowModalEdits()
 	modalOwners.Store(hwnd, d)
 	enableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
-	d.connShowModalEdits()
 	if len(d.modal.connEdits) > 0 {
 		wapi.SetFocus(d.modal.connEdits[0])
 	}
@@ -136,31 +140,9 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 
 // paintModalBackdrop 复用统一遮罩 + 3-Pass 投影缓存；供打开与高度重排共享。
 func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT, cw, ch int32, keepCorners bool) {
-	if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
-		pixels := popupPixels(buf)
-		DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
-		cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-		for yy := max(0, cardLocal.Top); yy < min(ch, cardLocal.Bottom); yy++ {
-			for xx := max(0, cardLocal.Left); xx < min(cw, cardLocal.Right); xx++ {
-				if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
-					pixels[yy*cw+xx] = cardFill
-				}
-			}
-		}
-		var origin wapi.POINT
-		wapi.ClientToScreen(d.hwnd, &origin)
-		dst := wapi.POINT{X: origin.X, Y: origin.Y}
-		size := settingsSize{CX: cw, CY: ch}
-		src := wapi.POINT{}
-		blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
-		settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
-			buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
-		if keepCorners {
-			retainFormCorners(backdrop, buf, cardLocal, d.px(RadiusModal))
-		} else {
-			releasePopupBuffer(backdrop)
-		}
-	}
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 }
 
 // ---------- 原生 EDIT 生命周期 ----------
