@@ -49,6 +49,14 @@ func (e *OracleEngine) ReadDiagnostic(ctx context.Context, ev TraceEvent, locks 
 			q = fmt.Sprintf(`SELECT q.plan_hash_value,q.id,q.depth,q.operation,q.options,q.object_owner,q.object_name,q.cost,q.cardinality,q.access_predicates,q.filter_predicates
  FROM %ssql_plan q WHERE %s=%d AND q.sql_id='%s' AND q.child_number=%d ORDER BY q.id`, prefix, instance, ev.InstanceID, escapeLiteral(ev.SQLID), ev.ChildNumber)
 		}
+		if con := ev.Raw["CON_ID"]; con != "" {
+			heading += " · CON_ID " + con
+			q = oracleScopeQuery(q, "q", ev)
+			if locks {
+				q = strings.Replace(q, "ON o.object_id", "ON l.con_id=TO_NUMBER(SYS_CONTEXT('USERENV','CON_ID')) AND o.object_id", 1)
+				q = strings.Replace(q, "WHERE ", "WHERE l.con_id=q.con_id AND ", 1)
+			}
+		}
 		lines := []string{heading}
 		_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, oracleMarkerComment(e.cfg.Marker)+q, func(_ []string, row []string) error {
 			if len(lines) >= 2000 {
@@ -100,6 +108,7 @@ func (e *OracleEngine) ReadDiagnostic(ctx context.Context, ev TraceEvent, locks 
 }
 
 type OracleRank struct {
+	Scope                    string
 	SQLID, SQL               string
 	Calls, Slow, Reads, Gets int64
 	Elapsed, CPU             float64
@@ -119,6 +128,12 @@ func RankOracle(events []TraceEvent, metric string, threshold float64) []OracleR
 		g := groups[key]
 		if g == nil {
 			g = &OracleRank{SQLID: ev.SQLID, SQL: ev.Summary(110)}
+			if ev.InstanceID > 0 {
+				g.Scope = " · 实例 " + itoa(ev.InstanceID)
+			}
+			if con := ev.Raw["CON_ID"]; con != "" {
+				g.Scope += " · CON_ID " + con
+			}
 			groups[key] = g
 		}
 		g.Calls += ev.Executions

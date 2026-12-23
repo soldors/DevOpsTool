@@ -38,7 +38,9 @@ func (m oracleMachine) isHost(value string) bool {
 		return false
 	}
 	short, _, _ := strings.Cut(value, ".")
-	return strings.EqualFold(value, m.host) || strings.EqualFold(short, m.host)
+	local := oracleMachineName(m.host)
+	localShort, _, _ := strings.Cut(local, ".")
+	return strings.EqualFold(value, local) || (short == value || local == localShort) && strings.EqualFold(short, localShort)
 }
 
 func (m oracleMachine) isIP(value string) bool {

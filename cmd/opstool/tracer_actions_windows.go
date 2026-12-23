@@ -282,7 +282,18 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 			if sess.impl != nil {
 				d.tracerStop(sess)
 			}
-			sess.mode = tracer.Mode(a.a)
+			next := tracer.Mode(a.a)
+			if sess.engine == tracer.EngineOracle && next != sess.mode && (next == tracer.ModeSessionV || next == tracer.ModeSQLV) {
+				if sess.alternateOracleRing == nil {
+					sess.alternateOracleRing = tracer.NewRing(tracer.DefaultRingCapacity)
+				}
+				sess.ring, sess.alternateOracleRing = sess.alternateOracleRing, sess.ring
+				sess.diag = oracleDiagnosticView{}
+				sess.binds = oracleBindView{}
+				sess.notice, sess.lastErr = "", ""
+				d.tracerFilterChanged()
+			}
+			sess.mode = next
 			sess.status = tracerStopped
 			d.invalidate()
 		}
@@ -333,6 +344,14 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		"tracer-adv-edit-app", "tracer-adv-edit-client", "tracer-adv-edit-ip", "tracer-adv-edit-login",
 		"tracer-adv-edit-sqlid", "tracer-adv-edit-slowms":
 		d.tracerEditAdvancedField(strings.TrimPrefix(a.kind, "tracer-adv-edit-"))
+		return true
+	case "tracer-adv-procedures":
+		s.advancedDraft.ProceduresOnly = !s.advancedDraft.ProceduresOnly
+		d.reopenTracerAdvanced()
+		return true
+	case "tracer-adv-locks":
+		s.advancedDraft.LocksOnly = !s.advancedDraft.LocksOnly
+		d.reopenTracerAdvanced()
 		return true
 	case "tracer-adv-toggle-system":
 		s.advancedDraft.ExcludeSystem = !s.advancedDraft.ExcludeSystem
@@ -394,6 +413,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		s.view.selectedID = ""
 		s.selected = a.n
 		s.follow = false
+		d.autoOracleBindings()
 		d.invalidate()
 		return true
 	case "tracer-top-row":
@@ -413,6 +433,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		}
 		s.view.sql.Pos = 0
 		s.detailTab = a.n
+		d.autoOracleBindings()
 		d.invalidate()
 		return true
 	case "tracer-copy-sql":
@@ -667,7 +688,12 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 	}
 	target := targets[min(s.hostSel, len(targets)-1)]
 	s.filter = tpl.Filter
-	d.tracerOpenTab(target.assetID, tpl.Filter, true)
+	if tab := d.tracerOpenTab(target.assetID, tpl.Filter, false); tab != nil {
+		if tab.engine == tracer.EngineOracle && tpl.Filter.LocksOnly {
+			tab.mode = tracer.ModeSessionV
+		}
+		d.tracerStart(tab)
+	}
 	d.setToast("已按模板「" + tpl.Name + "」启动追踪")
 }
 

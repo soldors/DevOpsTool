@@ -790,6 +790,9 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 				msg, sub = "等待本机活跃会话", "请在本机执行查询。短 SQL 可能漏采，中间件连接显示的是服务器主机名"
 			case sess.mode == tracer.ModeSQLV && (s.filter.ClientIP != "" || s.filter.ClientHost != ""):
 				sub = "共享 SQL 可能没有唯一客户端，请点击上方「本机会话」"
+			case sess.mode == tracer.ModeSessionV && s.filter.ClientHost != "":
+				msg = "尚未匹配到该主机的会话"
+				sub = "请核对 Oracle 返回的客户端主机。短 SQL 可能漏采，中间件连接显示服务器名。"
 			case s.filter.ClientIP != "":
 				sub = "Oracle 通常只提供主机名，请核对客户端主机条件"
 			}
@@ -836,7 +839,7 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = tracer.EventTime(ev.At)
 		ink = c.Muted
 	case "kind":
-		text = string(ev.Kind)
+		text = tracer.OracleCommand(ev)
 		ink = tracerKindColor(c, ev.Kind)
 	case "dur":
 		if ev.OracleSample == tracer.OraclePreviousSample {
@@ -992,7 +995,7 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	y := r.Top + px(10)
 	lineH := px(18)
 	// 执行摘要行。
-	summary := tracer.EventTime(ev.At) + " · " + string(ev.Kind) + " · " + formatFloat1(ev.DurationMS) + "ms"
+	summary := tracer.EventTime(ev.At) + " · " + tracer.OracleCommand(ev) + " · " + formatFloat1(ev.DurationMS) + "ms"
 	if ev.Engine == tracer.EngineOracle {
 		if ev.OracleSample == tracer.OraclePreviousSample {
 			summary = tracer.EventTime(ev.At) + " · 耗时未知"
@@ -1021,6 +1024,9 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	y += lineH + px(6)
 	width := r.Right - r.Left - pad*2
 	text := ev.SQL
+	if text == "" && ev.Engine == tracer.EngineOracle && (ev.OracleSample == "增量" || ev.OracleSample == "游标累计") {
+		text = "尚未取得完整 SQL 正文，已保留游标计数。可在「Oracle 诊断 → 采集完整性」查看补取状态。"
+	}
 	if preview {
 		text = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 	}
@@ -1514,6 +1520,13 @@ func (d *nativeWindow) paintTracerSearch(dc uintptr, r wapi.RECT, kind string) {
 }
 func (d *nativeWindow) tracerFilterChanged() {
 	s := &d.app.tracer
+	for _, sess := range s.sessions {
+		if sess.mode == tracer.ModeSessionV && sess.machine == nil {
+			if oe, ok := sess.impl.(*tracer.OracleEngine); ok {
+				oe.SetRecentHost(oracleMachineName(s.filter.ClientHost))
+			}
+		}
+	}
 	s.scroll, s.selected = 0, -1
 	s.view.selectedID = ""
 	s.view.sql.Pos = 0

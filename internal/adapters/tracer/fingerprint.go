@@ -113,6 +113,9 @@ func Fingerprint(ev TraceEvent) string {
 		return ev.Fingerprint
 	}
 	if ev.SQLID != "" {
+		if ev.Engine == EngineOracle && (ev.InstanceID != 0 || ev.Raw["CON_ID"] != "") {
+			return "sqlid:" + ev.SQLID + "@" + itoa(ev.InstanceID) + "/" + ev.Raw["CON_ID"]
+		}
 		return "sqlid:" + ev.SQLID
 	}
 	if n := Normalize(ev.SQL); n != "" {

@@ -11,6 +11,12 @@ import (
 // 服务端下推条件由引擎在 SQL 里完成，这里只处理 Keyword / ExcludeSystem /
 // SlowOnly / ErrorOnly / 以及阈值兜底，保证即使引擎未下推也能正确筛选。
 func (f FilterSpec) Match(ev TraceEvent) bool {
+	if f.ProceduresOnly && !IsProcedureEvent(ev) {
+		return false
+	}
+	if f.LocksOnly && ev.Kind != KindLock && ev.Kind != KindDeadlock && ev.Blocker == "" && !strings.HasPrefix(strings.ToLower(ev.WaitType), "enq:") {
+		return false
+	}
 	if f.ClientIP != "" {
 		ip := ev.ClientIP
 		if ip == "" {
@@ -48,7 +54,7 @@ func matchKeyword(ev TraceEvent, kw string) bool {
 	needle := strings.ToLower(kw)
 	for _, field := range []string{
 		ev.SQL, ev.Database, ev.Schema, ev.SessionID, ev.AppName, ev.Module,
-		ev.ClientHost, ev.ClientIP, ev.Login, ev.SQLID, ev.WaitType, ev.Blocker,
+		ev.Raw["XID"], ev.Raw["PROGRAM_NAME"], ev.Raw["CURRENT_NAME"], ev.Raw["ENTRY_NAME"], ev.Raw["CLIENT_IDENTIFIER"], ev.ClientHost, ev.ClientIP, ev.Login, ev.SQLID, ev.WaitType, ev.Blocker,
 		strconv.FormatInt(ev.SPID, 10),
 	} {
 		if field != "" && strings.Contains(strings.ToLower(field), needle) {
