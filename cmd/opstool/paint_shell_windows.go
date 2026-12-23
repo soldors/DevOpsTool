@@ -88,7 +88,13 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		toggleLabel = "详情侧栏仅 SQL 模块可用"
 	}
 	d.hits.addFocus(toggleR, act("toggle-drawer", "", 0), toggleLabel)
-	for i, r := range d.topBarModules(bar, themeButton.Left) {
+	tabs := d.topBarModules(bar, themeButton.Left)
+	// 品牌区与模块导航之间的淡色竖分割线（14px 高，不参与命中/几何）。
+	brandRight := iconR.Right + px(9) + px(64)
+	if tabs[0].Left > brandRight+px(8) {
+		p.vLine(dc, tabs[0].Left-px(8), bar.Top+(bar.Bottom-bar.Top-px(14))/2, px(14), c.Border)
+	}
+	for i, r := range tabs {
 		w := r.Right - r.Left
 		if w <= 0 {
 			break
@@ -120,9 +126,10 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 			p.textLeft(dc, box(textLeft, r.Top, textRight-textLeft, r.Bottom-r.Top), font, txtColor, topBarLabels[m])
 		}
 		if active {
-			// 原型 ::after：左右内缩 9、底部留 3、高 2
+			// 圆角胶囊指示条：左右内缩 9、底部留 5、高约 2.5px。
 			insetX := min(px(9), w/4)
-			p.fillRect(dc, box(r.Left+insetX, r.Bottom-px(5), w-2*insetX, px(2)), c.Accent)
+			pillH := max(1, int32(math.Round(2.5*float64(d.dpi)/96)))
+			aaFillRoundRect(dc, p, box(r.Left+insetX, r.Bottom-px(5), max(0, w-2*insetX), pillH), max(1, pillH/2), c.Accent)
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 	}
@@ -433,12 +440,12 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	if mb, ok := processMemoryMB(); ok {
 		mem = fmt.Sprintf("内存 %d MB", mb)
 	}
-	vw := textWidth(dc, p.status, appVersionLabel)
-	mw := textWidth(dc, p.status, mem)
-	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.status, c.Muted, appVersionLabel)
+	vw := textWidth(dc, p.tableMono, appVersionLabel)
+	mw := textWidth(dc, p.tableMono, mem)
+	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.tableMono, c.Muted, appVersionLabel)
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
-	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.status, c.Muted, mem)
+	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.tableMono, c.Muted, mem)
 }
 
 func (d *nativeWindow) traceStatusBarSummary() (string, bool) {

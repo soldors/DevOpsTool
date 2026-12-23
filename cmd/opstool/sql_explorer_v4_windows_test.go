@@ -93,7 +93,7 @@ func TestV4PanelGeometry(t *testing.T) {
 func TestV4PaletteTokens(t *testing.T) {
 	light := v4PaletteFor(false)
 	if light.Surface != 0xFFFFFF || light.Accent != 0x4F46E5 || light.AccentSoft != 0xEDEEFF ||
-		light.Text != 0x111827 || light.Text3 != 0x6B7280 || light.Border != 0xD8DEE9 {
+		light.Text != 0x0F172A || light.Text3 != 0x475569 || light.Border != 0xD8DEE9 {
 		t.Fatalf("light palette mismatch: %+v", light)
 	}
 	dark := v4PaletteFor(true)

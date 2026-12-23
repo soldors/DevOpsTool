@@ -64,7 +64,7 @@ func TestNativeFontRequestsClearType(t *testing.T) {
 	var spec logFontW
 	getObject := gdi32.NewProc("GetObjectW")
 	n, _, _ := getObject.Call(font, unsafe.Sizeof(spec), uintptr(unsafe.Pointer(&spec)))
-	if n != unsafe.Sizeof(spec) || spec.quality != 5 {
-		t.Fatalf("font metadata bytes=%d quality=%d, want CLEARTYPE_QUALITY", n, spec.quality)
+	if n != unsafe.Sizeof(spec) || (spec.quality != 4 && spec.quality != 5 && spec.quality != 6) || spec.quality != defaultFontQuality {
+		t.Fatalf("font metadata bytes=%d quality=%d, want default natural ClearType (%d)", n, spec.quality, defaultFontQuality)
 	}
 }

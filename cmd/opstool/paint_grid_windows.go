@@ -327,21 +327,29 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		row := order[i]
 		identity := resultRowIdentity(res, s.id, row)
 		lineR := box(r.Left, y, body.Right-r.Left, rowH)
+		dataLine := box(dataLeft, y, max(0, body.Right-dataLeft), rowH)
 		inRowSel := hasSel && s.view.selMode != selCell && i >= r0 && i <= r1
 		if inRowSel {
-			p.fillRect(dc, lineR, c.Selected)
+			p.fillRect(dc, dataLine, c.Selected)
 		} else if d.hoverIn(lineR) {
-			p.fillRect(dc, lineR, c.Hover)
+			p.fillRect(dc, dataLine, c.Hover)
 		} else if i%2 == 1 {
-			// 极浅交替行底色，提升宽表横向扫读；选中/悬停行优先覆盖。
-			p.fillRect(dc, lineR, blendColor(c.Canvas, c.Text, 0.03))
+			// 克制斑马纹：偶数行使用 GridStripe 极浅底色；选中/悬停行优先覆盖。
+			p.fillRect(dc, dataLine, c.GridStripe)
 		}
-		// 冻结行号列。
+		// 冻结行号列：独立 EditorGutter 槽底 + 选中行左侧 2px 强调竖条。
+		p.fillRect(dc, box(r.Left, y, indexW-1, rowH), c.EditorGutter)
+		if hasSel && i >= r0 && i <= r1 {
+			p.fillRect(dc, box(r.Left, y, max(1, px(2)), rowH), c.Accent)
+		}
 		p.textRight(dc, box(r.Left+px(8), y, indexW-px(16), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
 		for ci := firstCol; ci < lastCol && ci < len(res.columns); ci++ {
 			col := res.columns[ci]
 			cell := box(body.Left-scrollX+int32(colOffsets[ci]), y, widths[ci], rowH)
 			if cell.Right > body.Left && cell.Left < body.Right {
+				if cell.Left > body.Left {
+					drawCrispVLine(p, dc, cell.Left, y, rowH, c.SoftBorder)
+				}
 				vis := box(max(cell.Left, body.Left)+px(16), y,
 					min(cell.Right, body.Right)-max(cell.Left, body.Left)-px(20), rowH)
 				// 选区底色必须先画，避免覆盖文字。
@@ -365,13 +373,16 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 				}
 				if isNull {
-					font := p.table
-					if s.editTable != nil {
-						if italic := d.gridNullFont(); italic != 0 {
-							font = italic
-						}
+					// 紧凑圆角 NULL 小标签：与空字符串一眼区分。
+					const nullLabel = "NULL"
+					tw := textWidth(dc, p.tableMono, nullLabel)
+					pillW := min(max(0, vis.Right-vis.Left), tw+px(12))
+					if pillW > 0 {
+						pillH := min(vis.Bottom-vis.Top-px(4), px(18))
+						pill := box(vis.Left, vis.Top+(vis.Bottom-vis.Top-pillH)/2, pillW, pillH)
+						aaFillRoundRect(dc, p, pill, px(4), c.NullBadgeBg)
+						p.textCenter(dc, pill, p.tableMono, c.Text3, nullLabel)
 					}
-					p.textLeft(dc, vis, font, c.Muted, "NULL")
 				} else {
 					switch col.typ {
 					case colNumber:

@@ -123,8 +123,12 @@ func TestUISpecGate(t *testing.T) {
 				for _, h := range p.fontHandles() {
 					var font logFontW
 					n, _, _ := getObject.Call(h, unsafe.Sizeof(font), uintptr(unsafe.Pointer(&font)))
-					if n != unsafe.Sizeof(font) || (font.weight != 400 && font.weight != 700) || font.quality != 5 {
+					qualityOK := font.quality == 4 || font.quality == 5 || font.quality == 6
+					if n != unsafe.Sizeof(font) || (font.weight != 400 && font.weight != 700) || !qualityOK {
 						t.Fatalf("%d DPI font %#x bytes=%d weight=%d quality=%d", dpi, h, n, font.weight, font.quality)
+					}
+					if font.quality != defaultFontQuality {
+						t.Fatalf("%d DPI default painter quality=%d, want %d", dpi, font.quality, defaultFontQuality)
 					}
 				}
 			}()

@@ -29,12 +29,16 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 	w := r.Right - r.Left
 	if len(rows) == 0 {
 		title := "暂无审计记录"
+		detail := "运行查询或操作后，执行结果会自动记录在这里。"
+		region := r
 		if len(d.app.history) > 0 {
 			title = "没有匹配的审计记录"
+			detail = "调整筛选条件后再试。"
+			region.Bottom = max(r.Top+px(120), r.Bottom-px(76))
 		}
-		p.textCenter(dc, box(r.Left, (r.Top+r.Bottom)/2-px(30), w, px(26)), p.panelTitle, c.Muted, title)
+		drawRichEmptyState(dc, p, c, region, title, detail, "", px, nil)
 		if len(d.app.history) > 0 {
-			d.auditButton(dc, box(r.Left+w/2-px(52), (r.Top+r.Bottom)/2, px(104), px(28)), "重置筛选", "audit-reset", "")
+			d.auditButton(dc, box(r.Left+w/2-px(52), (r.Top+r.Bottom)/2+px(26), px(104), px(28)), "重置筛选", "audit-reset", "")
 		}
 		return
 	}
@@ -91,6 +95,11 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 			p.textCenter(dc, b, p.tableHead, c.Text, name)
 		}
 	}
+	for i := 1; i < len(cols); i++ {
+		if widths[i] > 0 {
+			drawCrispVLine(p, dc, cols[i].Left, r.Top, hh, c.SoftBorder)
+		}
+	}
 	y += hh
 	rh := d.preferenceRowHeight(tableRowHeight)
 	for i, h := range rows {
@@ -99,10 +108,15 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 			p.fillRect(dc, row, c.Selected)
 		} else if d.hoverIn(row) {
 			p.fillRect(dc, row, c.Hover)
+		} else if i%2 == 1 {
+			p.fillRect(dc, row, c.GridStripe)
 		}
 		for j, b := range cols {
 			if widths[j] == 0 {
 				continue
+			}
+			if j > 0 {
+				drawCrispVLine(p, dc, b.Left, y, rh, c.SoftBorder)
 			}
 			b.Top, b.Bottom = y, y+rh
 			switch j {

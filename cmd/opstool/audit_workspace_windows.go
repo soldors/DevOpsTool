@@ -113,10 +113,15 @@ func (d *nativeWindow) auditButton(dc uintptr, r wapi.RECT, label, kind, value s
 
 func (d *nativeWindow) auditBadge(dc uintptr, r wapi.RECT, label string, bg, fg uint32) {
 	p, px := d.painter, d.px
-	w := min(r.Right-r.Left, max(px(32), textWidth(dc, p.status, label)+px(14)))
-	badge := box((r.Left+r.Right-w)/2, (r.Top+r.Bottom-px(19))/2, w, px(19))
-	aaFillRoundRect(dc, p, badge, px(9), bg)
-	p.textCenter(dc, badge, p.status, fg, label)
+	h := min(r.Bottom-r.Top, px(20))
+	tw := textWidth(dc, p.status, label)
+	w := min(r.Right-r.Left, max(px(40), px(18)+tw))
+	badge := box((r.Left+r.Right-w)/2, (r.Top+r.Bottom-h)/2, w, h)
+	aaFillRoundRect(dc, p, badge, h/2, bg)
+	dotD := max(4, px(5))
+	dotX := badge.Left + px(8) + dotD/2
+	aaCircleFill(dc, dotX, (badge.Top+badge.Bottom)/2, max(2, dotD/2)-1, fg)
+	p.textLeft(dc, box(dotX+dotD/2+px(5), badge.Top, max(0, badge.Right-(dotX+dotD/2+px(5))-px(6)), badge.Bottom-badge.Top), p.status, fg, label)
 }
 
 func auditTotals(rows []historyEntry) map[string]int {

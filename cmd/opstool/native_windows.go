@@ -343,7 +343,7 @@ func runNative(opts startOptions) error {
 	d.app.inspector = opts.inspector
 	d.app.api.detailsOpen = opts.inspector && d.app.module == moduleAPI
 	d.startSize = opts.size
-	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.painter = newNativePainterWithQuality(d.dpi, d.app.theme, fontRenderingQuality(d.app.settings.FontRendering))
 	dumpFontResolutions()
 	defer func() {
 		d.cancelExport()
@@ -363,6 +363,9 @@ func runNative(opts startOptions) error {
 			wapi.DestroyWindow(d.hwnd)
 		}
 		return err
+	}
+	if opts.forceDPI <= 0 {
+		d.syncWindowDPI()
 	}
 	if !opts.verificationMode() && !allowMultiple && d.workspaceInstance == 1 && d.workspaceDir != "" {
 		if err := d.startWorkspaceActivationListener(d.workspaceDir); err == nil {
@@ -513,15 +516,57 @@ func workbenchWindowStyle() xcc.WS_ {
 		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN | xcc.WS_CLIPSIBLINGS
 }
 
-// onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
-// 重设编辑器配色，并按系统建议矩形调整窗口尺寸，保持子窗与命中区域对齐。
-func (d *nativeWindow) onDpiChanged(lParam uintptr) {
+// syncWindowDPI corrects the painter DPI against the actual monitor hosting
+// the created window when -forcedpi was not requested.
+func (d *nativeWindow) syncWindowDPI() {
+	if d == nil || d.hwnd == 0 {
+		return
+	}
+	actual := windowDPI(d.hwnd)
+	if actual <= 0 {
+		return
+	}
+	d.baseDPI = max(96, actual)
+	scale := 100
+	if d.app != nil {
+		scale = d.app.settings.UIScale
+	}
+	next := max(96, (d.baseDPI*int32(scale)+50)/100)
+	if next == d.dpi {
+		return
+	}
+	d.dpi = next
+	gDPI = next
+	d.painter.rebuildFonts(next)
+	d.releaseSSHPreferenceFont()
+	d.refreshSidebarFilterFonts()
+	for _, pane := range d.panes {
+		if pane != nil {
+			pane.ApplyTheme(d.app.theme.dark, next)
+		}
+	}
+	d.relayout()
+}
+
+// onDpiChanged 处理 WM_DPICHANGED：优先采纳 wParam 下发的目标显示器 DPI，
+// 按 UIScale 计算生效 DPI，重建字体并重排布局。
+func (d *nativeWindow) onDpiChanged(wParam, lParam uintptr) {
 	// 建议的新窗口矩形位于 lParam。
 	if suggested := messagePointer[wapi.RECT](lParam); suggested != nil {
 		wapi.MoveWindow(d.hwnd, suggested.Left, suggested.Top,
 			suggested.Right-suggested.Left, suggested.Bottom-suggested.Top, true)
 	}
-	newDPI := systemDPI()
+	rawDPI := int32(uint16(wParam & 0xFFFF))
+	if rawDPI <= 0 {
+		rawDPI = windowDPI(d.hwnd)
+	}
+	rawDPI = max(96, rawDPI)
+	d.baseDPI = rawDPI
+	scale := 100
+	if d.app != nil {
+		scale = d.app.settings.UIScale
+	}
+	newDPI := max(96, (rawDPI*int32(scale)+50)/100)
 	if newDPI != d.dpi {
 		d.dpi = newDPI
 		gDPI = newDPI
@@ -1142,7 +1187,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		d.refreshUIA()
 	case wmDpiChanged:
-		d.onDpiChanged(lParam)
+		d.onDpiChanged(wParam, lParam)
 		return 0
 	case wapi.WM_GETMINMAXINFO:
 		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))

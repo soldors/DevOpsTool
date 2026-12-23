@@ -390,14 +390,18 @@ func (d *nativeWindow) paintAssetTile(dc uintptr, r wapi.RECT, a asset) {
 	p, px := d.painter, d.px
 	c := p.col()
 	l := assetCardLayoutFor(r, a, a.readOnly, px)
-	border, stroke := c.Border, int32(1)
+	border, stroke := c.CardBorder, int32(1)
 	if d.app.assetSelection == a.id {
 		border, stroke = c.Accent, (px(3)+1)/2
 	} else if d.hoverIn(r) {
-		border = d.ideSidePanel().BorderStrong
+		border = c.CardHoverBorder
 	}
-	aaFillRoundRect(dc, p, r, px(8), c.Panel)
+	aaFillRoundRect(dc, p, r, px(8), c.CardSurface)
 	aaStrokeRoundRect(dc, p, r, px(8), border, stroke)
+	if d.app.theme.dark {
+		p.hLine(dc, r.Left+px(8), r.Top+1, max(0, r.Right-r.Left-2*px(8)), c.CardTopHighlight)
+	}
+	p.hLine(dc, r.Left+px(8), r.Bottom-1, max(0, r.Right-r.Left-2*px(8)), c.CardBottomEdge)
 	if assetRectValid(l.production) {
 		aaFillRoundRect(dc, p, box(r.Left+stroke, r.Top+px(7), px(3), assetRectH(r)-px(14)), px(2), c.Danger)
 		drawMiniBadge(dc, p, c, l.production, "生产", c.Danger)
@@ -441,15 +445,20 @@ func (d *nativeWindow) paintAssetTile(dc uintptr, r wapi.RECT, a asset) {
 	if a.kind == moduleAPI {
 		drawMiniBadge(dc, p, c, l.status, label, c.Accent)
 	} else {
-		bg, fg, dot := c.Raised, c.Muted, c.DisabledText
+		bg, fg := c.Raised, c.Muted
 		if tone == assetStatusSuccess {
-			bg, fg, dot = c.SuccessBg, c.Success, c.Success
+			bg, fg = c.SuccessBg, c.Success
 		}
-		b := l.status
-		aaFillRoundRect(dc, p, b, px(5), bg)
-		aaCircleFill(dc, b.Left+px(10), (b.Top+b.Bottom)/2, px(3), dot)
-		b.Left += px(18)
-		p.textLeft(dc, b, p.status, fg, label)
+		// 统一 20px 全圆状态胶囊 + 左侧 5px 语义小圆点。
+		h := min(l.status.Bottom-l.status.Top, px(20))
+		tw := textWidth(dc, p.status, label)
+		w := min(l.status.Right-l.status.Left, max(px(40), px(18)+tw))
+		b := box(l.status.Right-w, l.status.Top+(l.status.Bottom-l.status.Top-h)/2, w, h)
+		aaFillRoundRect(dc, p, b, h/2, bg)
+		dotD := max(4, px(5))
+		dotX := b.Left + px(8) + dotD/2
+		aaCircleFill(dc, dotX, (b.Top+b.Bottom)/2, max(2, dotD/2)-1, fg)
+		p.textLeft(dc, box(dotX+dotD/2+px(5), b.Top, max(0, b.Right-(dotX+dotD/2+px(5))-px(6)), b.Bottom-b.Top), p.status, fg, label)
 	}
 	if addr := assetAddressText(a); addr != "" {
 		b := l.address

@@ -25,6 +25,7 @@ func TestPaneContrastNativeDivider(t *testing.T) {
 					t.Fatal(err)
 				}
 				pane := d.panes[s.id]
+				pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 				edge := d.px(1100)
 				client := box(0, 0, edge, d.px(760))
 				frame, pixels, ok := newIconBitmap(0, edge)

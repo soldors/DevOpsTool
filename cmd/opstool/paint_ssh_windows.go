@@ -124,7 +124,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	// 会话标签栏 + 明确的「新建主机」动作。
 	tabH := px(sessionBarHeight)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), pal.Surface2)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), c.TabStripBg)
 	p.hLine(dc, r.Left, r.Top+tabH-1, r.Right-r.Left, pal.Border)
 	newW := px(104)
 	newR := box(r.Right-px(10)-newW, r.Top+px(5), newW, tabH-px(10))

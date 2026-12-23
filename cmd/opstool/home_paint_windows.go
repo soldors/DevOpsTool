@@ -26,7 +26,7 @@ func (d *nativeWindow) homeButton(dc uintptr, r wapi.RECT, key, label string, n 
 func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 	h, p, c, px := &d.home, d.painter, d.painter.col(), d.px
 	h.anchors = make(map[string]wapi.RECT)
-	p.fillRect(dc, area, c.Rail)
+	p.fillRect(dc, area, c.PageCanvas)
 	gap := px(12)
 	r := inset(area, gap, gap)
 	w, height := r.Right-r.Left, r.Bottom-r.Top
@@ -35,8 +35,12 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 		return
 	}
 	panel := func(b wapi.RECT) {
-		p.roundRect(dc, b, px(radiusPanel), c.Panel)
-		p.roundFrame(dc, b, px(radiusPanel), c.Border, 1)
+		aaFillRoundRect(dc, p, b, px(radiusPanel), c.CardSurface)
+		aaStrokeRoundRect(dc, p, b, px(radiusPanel), c.CardBorder, 1)
+		if d.app.theme.dark {
+			p.hLine(dc, b.Left+px(radiusPanel), b.Top+1, max(0, b.Right-b.Left-2*px(radiusPanel)), c.CardTopHighlight)
+		}
+		p.hLine(dc, b.Left+px(radiusPanel), b.Bottom-1, max(0, b.Right-b.Left-2*px(radiusPanel)), c.CardBottomEdge)
 	}
 	y := r.Top
 	if height >= px(445) {
@@ -52,7 +56,8 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 		b := box(r.Left+int32(i)*(qw+gap), y, qw, qh)
 		panel(b)
 		if d.hoverIn(b) {
-			p.roundRect(dc, inset(b, 1, 1), px(radiusPanel), c.Hover)
+			aaFillRoundRect(dc, p, inset(b, 1, 1), px(radiusPanel), c.Hover)
+			aaStrokeRoundRect(dc, p, b, px(radiusPanel), c.CardHoverBorder, 1)
 		}
 		ink := []uint32{c.Accent, c.Success, c.AccentText, c.Warning}[i]
 		drawModuleGlyph(dc, p, box(b.Left+gap, y+(qh-px(20))/2, px(20), px(20)), module(i), ink)
@@ -181,26 +186,35 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 			default:
 				value = fmt.Sprintf("%.1f%%", v)
 			}
+			if !remote && (i == 1 || i == 2) {
+				switch {
+				case v >= 90:
+					color = c.Danger
+				case v >= 85:
+					color = c.Warning
+				}
+			}
 		}
-		p.textLeft(dc, box(b.Left, b.Top+px(20), b.Right-b.Left, px(24)), p.font(FontEmptyTitle), color, value)
+		valueFont := p.brand
+		p.textLeft(dc, box(b.Left, b.Top+px(20), b.Right-b.Left, px(24)), valueFont, color, value)
 		capacity := ""
 		if !remote && v >= 0 && last.Warning == "" {
 			switch i {
 			case 1:
 				if last.MemoryTotalGB > 0 {
-					capacity = fmt.Sprintf(" · %.1f / %.1f GB", last.MemoryUsedGB, last.MemoryTotalGB)
+					capacity = fmt.Sprintf("%.1f / %.0f GB", last.MemoryUsedGB, last.MemoryTotalGB)
 				}
 			case 2:
 				if last.DiskTotalGB > 0 {
-					capacity = fmt.Sprintf(" · %.1f / %.1f GB 可用", last.DiskFreeGB, last.DiskTotalGB)
+					capacity = fmt.Sprintf("余 %.0f GB", last.DiskFreeGB)
 				}
 			}
 		}
 		if capacity != "" {
-			vw := textWidth(dc, p.font(FontEmptyTitle), value)
-			cx := b.Left + vw + px(4)
+			valueW := textWidth(dc, valueFont, value)
+			cx := b.Left + valueW + px(6)
 			if b.Right-cx > px(40) {
-				p.textLeft(dc, box(cx, b.Top+px(25), b.Right-cx, px(18)), p.font(FontSub), c.Muted, capacity)
+				p.textLeft(dc, box(cx, b.Top+px(26), b.Right-cx, px(18)), p.tableMono, c.Muted, capacity)
 			}
 		}
 		b.Top += px(50)
@@ -265,45 +279,75 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		w -= axis
 	}
 	end := h.latest().At
-	for _, k := range series {
+	lineWidth := float32(1.8 * float64(d.dpi) / 96)
+	for si, k := range series {
+		seriesInk := ink
 		if k == 4 {
-			ink = c.Success
+			seriesInk = c.Success
 		}
-		var x, y int32
-		valid := false
+		type plotPoint struct {
+			x, y int32
+			brk  bool
+		}
+		points := make([]plotPoint, 0, len(h.mon.History))
 		for _, s := range h.mon.History {
 			v := s.Values[k]
 			if v < 0 {
-				valid = false
 				continue
 			}
 			nx := b.Right - int32(float64(w)*float64(end.Sub(s.At))/float64(homemon.Window))
 			ny := b.Bottom - int32(float64(height)*v/peak)
-			if valid && s.Break {
-				d.homeGap(dc, x, y, nx, ny, ink)
-			} else if valid {
-				// Faint area fill under continuous segments; pausing keeps the
-				// dashed guide only so gaps stay visually explicit.
-				if nx > x {
-					fill := blendColor(ink, c.Panel, 0.14)
-					span := nx - x
-					for col := x; col < nx; col++ {
-						frac := float64(col-x) / float64(span)
-						top := y + int32(math.Round(float64(ny-y)*frac))
-						if top < b.Bottom {
-							p.fillRect(dc, box(col, top, 1, b.Bottom-top), fill)
-						}
-					}
-				}
-				DrawAALine(dc, x, y, nx, ny, ink, float32(d.px(2)))
-			} else {
-				p.dot(dc, nx, ny, d.px(2), ink)
+			points = append(points, plotPoint{nx, ny, s.Break})
+		}
+		if len(points) == 0 {
+			continue
+		}
+		// Build per-column curve tops for continuous runs, then composite one
+		// vertical gradient (16% at curve -> 0% at bottom) through the shared
+		// SDF scratch DIB. Paused breaks remain dashed guides with no area fill.
+		columns := int(w)
+		tops := make([]float32, columns)
+		for i := range tops {
+			tops[i] = -1
+		}
+		fillTops := func(x1, y1, x2, y2 int32) {
+			if x2 <= x1 {
+				return
 			}
-			x, y, valid = nx, ny, true
+			for col := x1; col < x2; col++ {
+				local := col - b.Left
+				if local < 0 || local >= int32(columns) {
+					continue
+				}
+				t := float64(col-x1) / float64(x2-x1)
+				rel := float32(float64(y1) + float64(y2-y1)*t - float64(b.Top))
+				if tops[local] < 0 || rel < tops[local] {
+					tops[local] = rel
+				}
+			}
 		}
-		if valid {
-			p.dot(dc, x, y, d.px(3), ink)
+		for i := 1; i < len(points); i++ {
+			if points[i].brk {
+				continue
+			}
+			fillTops(points[i-1].x, points[i-1].y, points[i].x, points[i].y)
 		}
+		alpha := 0.16
+		if si > 0 {
+			alpha = 0.10
+		}
+		fillAAAreaGradient(dc, b, seriesInk, alpha, tops)
+		for i := 1; i < len(points); i++ {
+			prev, cur := points[i-1], points[i]
+			if cur.brk {
+				d.homeGap(dc, prev.x, prev.y, cur.x, cur.y, seriesInk)
+				continue
+			}
+			DrawAALine(dc, prev.x, prev.y, cur.x, cur.y, seriesInk, lineWidth)
+		}
+		last := points[len(points)-1]
+		FillAACircle(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
+		FillAACircle(dc, last.x, last.y, d.px(3), seriesInk)
 	}
 }
 

@@ -117,13 +117,13 @@ func run(opts startOptions) error {
 	}
 	switch opts.render {
 	case "gdi", "auto":
-		setProcessDPIAware.Call()
+		enableProcessDPIAwareness()
 		return runNative(opts)
 	case "d2d":
 		if !opts.smoke {
 			return fmt.Errorf("D2D 仅用于 -smoke 自检，工作台请使用 GDI")
 		}
-		setProcessDPIAware.Call()
+		enableProcessDPIAwareness()
 		return runDirect2DDemo(opts.smoke)
 	default:
 		return fmt.Errorf("未知渲染模式 %q，请使用 auto、d2d 或 gdi", opts.render)

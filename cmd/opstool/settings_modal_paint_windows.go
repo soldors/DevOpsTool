@@ -25,8 +25,8 @@ type settingsPal struct {
 func (d *nativeWindow) settingsPalette() settingsPal {
 	c := d.activeTheme()
 	return settingsPal{
-		surface: c.WorkspaceSurface, nav: c.SidebarSurface,
-		border: c.Border, divider: c.Border,
+		surface: c.CardSurface, nav: c.SidebarSurface,
+		border: c.CardBorder, divider: c.Border,
 		text: c.Text, text2: c.Muted, muted: c.Muted, text3: c.Text3,
 		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText,
 		onFill: c.AccentOnFill, warning: c.Warning,
@@ -54,6 +54,9 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	// 卡片本体：阴影由 UpdateLayeredWindow 的逐像素 alpha 生成。
 	aaFillRoundRect(dc, p, card, radius, pal.surface)
 	aaStrokeRoundRect(dc, p, card, radius, pal.border, 1)
+	if d.app != nil && d.app.theme.dark {
+		p.hLine(dc, card.Left+radius, card.Top+1, max(0, card.Right-card.Left-2*radius), d.painter.col().CardTopHighlight)
+	}
 
 	headerH, footerH := px(58), px(60)
 	navW := min(px(188), cw/3)
@@ -450,19 +453,14 @@ func (d *nativeWindow) settingsPreview(dc uintptr, r wapi.RECT, pal settingsPal,
 	aaFillRoundRect(dc, p, r, px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, r, px(7), pal.divider, 1)
 	p.textLeft(dc, box(r.Left+px(12), r.Top+px(6), r.Right-r.Left-px(24), px(18)), p.status, pal.text3, "实时预览")
-	font := p.code
-	switch d.settingsDlg.working.FontRendering {
-	case FontRenderingSoft:
-		font = p.table
-	case FontRenderingSharp:
-		font = p.codeBold
-	}
+	// Show the real UI stack for mixed CJK/Latin copy and the real mono stack
+	// for SQL; both fonts were rebuilt with the effective FontRendering quality.
 	line1, line2 := "OpsTool 界面清晰度预览", "SELECT biz_visit_info · 127.0.0.1:1433"
 	if i := strings.Index(sample, " · "); i >= 0 {
 		line1, line2 = sample[:i], sample[i+3:]
 	}
-	p.textLeft(dc, box(r.Left+px(12), r.Top+px(23), r.Right-r.Left-px(24), px(18)), font, pal.text, line1)
-	p.textLeft(dc, box(r.Left+px(12), r.Top+px(41), r.Right-r.Left-px(24), px(18)), font, pal.text2, line2)
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(23), r.Right-r.Left-px(24), px(18)), p.body, pal.text, line1)
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(41), r.Right-r.Left-px(24), px(18)), p.code, pal.text2, line2)
 }
 
 func (d *nativeWindow) settingsPathRow(dc uintptr, r wapi.RECT, kind, label, path string, pal settingsPal) {
@@ -686,7 +684,8 @@ func (d *nativeWindow) settingsCodePreview(dc uintptr, r wapi.RECT, pal settings
 func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
 	s := &d.settingsDlg
 	face, _ := ResolveEditorPreviewFont(s.working)
-	key := fmt.Sprintf("%s|%d|%d", face, s.working.EditorFontSize, d.dpi)
+	quality := fontRenderingQuality(s.working.FontRendering)
+	key := fmt.Sprintf("%s|%d|%d|%d", face, s.working.EditorFontSize, d.dpi, quality)
 	if s.previewFont != 0 && s.previewFontKey == key {
 		return s.previewFont
 	}
@@ -694,7 +693,7 @@ func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
 		procDeleteObject.Call(s.previewFont)
 		s.previewFont = 0
 	}
-	font := makeFaceFont(face, int32(s.working.EditorFontSize), 400, d.dpi)
+	font := makeFaceFontQuality(face, int32(s.working.EditorFontSize), 400, d.dpi, quality)
 	s.previewFont, s.previewFontKey = font, key
 	if font == 0 {
 		return d.painter.code

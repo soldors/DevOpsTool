@@ -200,6 +200,56 @@ func sdfCompositeGradient(dc uintptr, x, y int32, mask []uint8, w, h int32, from
 	flushIconGDI.Call()
 }
 
+// fillAAAreaGradient composites a vertical alpha gradient area under a curve
+// into rect. tops[x] is the curve's top edge relative to rect.Top; negative
+// means no fill for that column. Alpha starts at alphaTop on the curve and
+// fades linearly to zero at rect.Bottom. Reuses the shared SDF scratch DIB so
+// repeated chart paints never allocate extra GDI handles.
+func fillAAAreaGradient(dc uintptr, rect wapi.RECT, color uint32, alphaTop float64, tops []float32) {
+	w, h := int(rect.Right-rect.Left), int(rect.Bottom-rect.Top)
+	if dc == 0 || w <= 0 || h <= 0 || alphaTop <= 0 || len(tops) < w {
+		return
+	}
+	sdfMu.Lock()
+	defer sdfMu.Unlock()
+	if !sdfEnsureLocked(dc, rect.Right-rect.Left, rect.Bottom-rect.Top) {
+		return
+	}
+	pixels := sdfPixels
+	stride := int(sdfW)
+	red, green, blue := (color>>16)&0xFF, (color>>8)&0xFF, color&0xFF
+	painted := false
+	for x := 0; x < w; x++ {
+		top := tops[x]
+		for y := 0; y < h; y++ {
+			var alpha uint32
+			if top >= 0 {
+				fy := float64(y)
+				ft := float64(top)
+				if fy+1 > ft {
+					coverage := min(1.0, fy+1-ft)
+					frac := 1.0
+					if bottom := float64(h - 1); bottom > ft {
+						frac = max(0.0, min(1.0, (bottom-fy)/(bottom-ft)))
+					}
+					alpha = uint32(alphaTop*frac*coverage*255 + 0.5)
+				}
+			}
+			if alpha == 0 {
+				pixels[y*stride+x] = 0
+				continue
+			}
+			painted = true
+			pixels[y*stride+x] = alpha<<24 | ((red*alpha+127)/255)<<16 | ((green*alpha+127)/255)<<8 | (blue*alpha+127)/255
+		}
+	}
+	if !painted {
+		return
+	}
+	blendIconDIB.Call(dc, uintptr(rect.Left), uintptr(rect.Top), uintptr(w), uintptr(h), sdfDC, 0, 0, uintptr(w), uintptr(h), iconBlendMode)
+	flushIconGDI.Call()
+}
+
 // sdfSolid 用 DC_BRUSH 填充实心矩形（内部区域不需要逐像素合成）。
 func sdfSolid(dc uintptr, rect wapi.RECT, color uint32) {
 	if rect.Right <= rect.Left || rect.Bottom <= rect.Top {

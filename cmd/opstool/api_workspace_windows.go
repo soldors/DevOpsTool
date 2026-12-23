@@ -500,7 +500,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	pal := d.ws()
 	a := &d.app.api
-	p.fillRect(dc, r, pal.Surface2)
+	p.fillRect(dc, r, c.TabStripBg)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	pad := d.apiWorkPad()
 	newLabel := apiNewRequestLabel

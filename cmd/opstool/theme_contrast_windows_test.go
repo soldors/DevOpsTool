@@ -32,10 +32,10 @@ func TestLightThemeContrastThresholds(t *testing.T) {
 	if got := contrastRatio(lightTheme.Muted, lightTheme.Canvas); got < 5.5 {
 		t.Fatalf("text-2 contrast %.2f < 5.5:1", got)
 	}
-	if lightTheme.Text != rgb(0x11, 0x18, 0x27) {
+	if lightTheme.Text != rgb(0x0F, 0x17, 0x2A) {
 		t.Fatalf("text token=%06X", lightTheme.Text)
 	}
-	if lightTheme.Muted != rgb(0x4B, 0x55, 0x63) {
+	if lightTheme.Muted != rgb(0x33, 0x41, 0x55) {
 		t.Fatalf("text-2 token=%06X", lightTheme.Muted)
 	}
 	if lightTheme.Border != rgb(0xD8, 0xDE, 0xE9) || lightTheme.SoftBorder != rgb(0xE5, 0xEA, 0xF1) {

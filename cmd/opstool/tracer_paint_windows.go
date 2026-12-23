@@ -422,7 +422,7 @@ func (d *nativeWindow) paintTracerWorkspace(dc uintptr, main wapi.RECT) {
 	// 顶部会话标签栏。
 	tabH := px(tracerTabbarH)
 	tabs := box(main.Left, main.Top, main.Right-main.Left, tabH)
-	p.fillRect(dc, tabs, pal.Surface2)
+	p.fillRect(dc, tabs, p.col().TabStripBg)
 	p.hLine(dc, tabs.Left, tabs.Bottom-1, tabs.Right-tabs.Left, pal.Border)
 	d.paintTracerTabs(dc, tabs)
 
@@ -768,6 +768,9 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		if w == 0 {
 			w = flexW
 		}
+		if i > 0 && x > r.Left+px(12) {
+			drawCrispVLine(p, dc, x-1, r.Top, headerH, d.painter.col().SoftBorder)
+		}
 		txt := tracerCellRect(x, r.Top, w, headerH, cols, i, px)
 		label := c.label
 		if (i == 0 && s.sortCol == 0) || (i == 2 && s.sortCol == 1) {
@@ -817,11 +820,8 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 			}
 		}
 		room := r.Bottom - bodyTop
-		y := bodyTop + max(0, min(px(40), (room-px(44))/2))
-		p.textCenter(dc, box(r.Left, y, r.Right-r.Left, px(20)), p.bodyStrong, pal.Text2, msg)
-		if y+px(44) <= r.Bottom {
-			p.textCenter(dc, box(r.Left+px(20), y+px(24), r.Right-r.Left-px(40), px(18)), p.table, pal.Text3, sub)
-		}
+		drawRichEmptyState(dc, p, d.painter.col(), box(r.Left, bodyTop, r.Right-r.Left, max(0, room)), msg, sub, "", px,
+			func(dc uintptr, icon wapi.RECT, ink uint32) { d.drawTracerGlyph(dc, icon, tracerGlyphRadar, ink) })
 		return
 	}
 	for i := start; i < len(events) && i < start+visible; i++ {
@@ -831,13 +831,16 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		if i == s.selected {
 			p.fillRect(dc, row, pal.AccentSoft)
 		} else if i%2 == 1 {
-			p.fillRect(dc, row, blendColor(pal.Surface, pal.Surface2, 0.5))
+			p.fillRect(dc, row, d.painter.col().GridStripe)
 		}
 		cx := r.Left + px(12) - int32(v.hbar.Pos)
 		for j, c := range cols {
 			w := c.w
 			if w == 0 {
 				w = flexW
+			}
+			if j > 0 && cx > r.Left+px(12) {
+				drawCrispVLine(p, dc, cx-1, y, rowH, d.painter.col().SoftBorder)
 			}
 			cell := tracerCellRect(cx, y, w, rowH, cols, j, px)
 			tracerDrawCell(dc, p, d.painter.col(), cell, c, ev, c.right)
@@ -935,10 +938,15 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 	if text == "" {
 		return
 	}
+	font := p.table
+	switch col.key {
+	case "time", "dur", "exec", "avg", "cpu", "reads", "gets", "spid", "clientpid", "rows":
+		font = p.tableMono
+	}
 	if right {
-		p.textRight(dc, rect, p.table, ink, text)
+		p.textRight(dc, rect, font, ink, text)
 	} else {
-		p.textLeft(dc, rect, p.table, ink, text)
+		p.textLeft(dc, rect, font, ink, text)
 	}
 }
 

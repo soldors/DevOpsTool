@@ -104,14 +104,15 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 		y = minY
 	}
 
-	// 图标徽章
+	// 图标徽章：与公共空态组件一致的柔和圆底 + 强调色符号。
+	c := d.painter.col()
 	icon := box(cx-px(22), y, px(44), px(44))
-	aaFillRoundRect(dc, p, icon, px(10), pal.Surface2)
-	aaStrokeRoundRect(dc, p, icon, px(10), pal.Border, 1)
+	aaFillRoundRect(dc, p, icon, px(22), blendColor(c.CardSurface, c.AccentSoft, 0.62))
+	aaStrokeRoundRect(dc, p, icon, px(22), blendColor(c.CardBorder, c.Accent, 0.16), 1)
 	inner := box(icon.Left+px(12), icon.Top+px(12), px(20), px(20))
-	aaStrokeRoundRect(dc, p, inner, px(3), pal.Text2, 1)
-	p.hLine(dc, inner.Left+px(3), inner.Top+px(6), px(14), pal.Text2)
-	p.hLine(dc, inner.Left+px(3), inner.Top+px(11), px(10), pal.Text2)
+	aaStrokeRoundRect(dc, p, inner, px(3), pal.Accent, 1)
+	p.hLine(dc, inner.Left+px(3), inner.Top+px(6), px(14), pal.Accent)
+	p.hLine(dc, inner.Left+px(3), inner.Top+px(11), px(10), pal.Accent)
 	y += px(44 + 14)
 
 	// 标题 + 副标题

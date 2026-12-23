@@ -721,14 +721,18 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	}
 	p, pal, px := d.painter, d.ws(), d.px
+	c := d.painter.col()
 	r := box(0, 0, m.width, m.height)
-	p.fillRect(dc, r, pal.Surface)
+	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport {
 		d.paintFormCorners(dc, radius)
 	}
-	aaFillRoundRect(dc, p, r, radius, pal.Surface)
-	aaStrokeRoundRect(dc, p, r, radius, pal.Border, 1)
+	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
+	aaStrokeRoundRect(dc, p, r, radius, c.CardBorder, 1)
+	if d.app != nil && d.app.theme.dark {
+		p.hLine(dc, r.Left+radius, r.Top+1, max(0, r.Right-r.Left-2*radius), c.CardTopHighlight)
+	}
 
 	// 统一 28×28 关闭按钮。
 	m.closeRect = box(r.Right-px(38), px(14), px(28), px(28))

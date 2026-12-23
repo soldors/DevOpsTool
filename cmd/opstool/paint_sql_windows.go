@@ -382,7 +382,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	p, px := d.painter, d.px
 	pal := d.ws()
 	r := l.sessionBar
-	p.fillRect(dc, r, pal.Surface2)
+	p.fillRect(dc, r, d.painter.col().TabStripBg)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 
 	// 右上角连接胶囊与左下角状态栏、工具栏下拉同源：
@@ -1394,21 +1394,56 @@ func (d *nativeWindow) paintResultHistory(dc uintptr, r wapi.RECT) {
 	d.restoreSQLHistoryFocus()
 }
 
-func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, title, detail string) {
-	// v5：图标 → 10px → 标题 → 6px → 快捷键提示，整体垂直居中且互不重叠。
-	const icon, gap1, titleH, gap2, detailH int32 = 28, 10, 22, 6, 20
+// drawRichEmptyState is the shared visual language for empty workspaces:
+// soft circular icon plate + bold title + muted description + optional keycap.
+func drawRichEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, title, detail, keyHint string, px func(int32) int32, glyph func(uintptr, wapi.RECT, uint32)) {
+	if px == nil {
+		px = func(v int32) int32 { return v }
+	}
+	icon := px(42)
+	gap1, titleH, gap2, detailH := px(12), px(24), px(6), px(20)
+	keyH, gap3 := int32(0), int32(0)
+	if keyHint != "" {
+		keyH, gap3 = px(24), px(12)
+	}
 	total := icon + gap1 + titleH + gap2 + detailH
+	if keyH > 0 {
+		total += gap3 + keyH
+	}
 	cx := (r.Left + r.Right) / 2
-	cy := (r.Top+r.Bottom)/2 - total/2
-	iconR := box(cx-icon/2, cy, icon, icon)
-	p.roundFrame(dc, iconR, 7, c.SoftBorder, 1)
-	p.stroke(dc, iconR.Left+8, iconR.Top+9, iconR.Right-8, iconR.Top+9, c.Muted)
-	p.stroke(dc, iconR.Left+8, iconR.Top+14, iconR.Right-12, iconR.Top+14, c.Muted)
-	p.stroke(dc, iconR.Left+8, iconR.Top+19, iconR.Right-16, iconR.Top+19, c.Muted)
-	y := cy + icon + gap1
+	top := (r.Top+r.Bottom)/2 - total/2
+	if top < r.Top+px(6) {
+		top = r.Top + px(6)
+	}
+	plate := box(cx-icon/2, top, icon, icon)
+	aaFillRoundRect(dc, p, plate, icon/2, blendColor(c.CardSurface, c.AccentSoft, 0.62))
+	aaStrokeRoundRect(dc, p, plate, icon/2, blendColor(c.CardBorder, c.Accent, 0.16), 1)
+	inner := box(plate.Left+px(12), plate.Top+px(12), icon-px(24), icon-px(24))
+	if glyph != nil {
+		glyph(dc, inner, c.Accent)
+	} else {
+		aaStrokeRoundRect(dc, p, inner, px(3), c.Muted, 1)
+		p.hLine(dc, inner.Left+px(3), inner.Top+px(6), inner.Right-inner.Left-px(6), c.Muted)
+		p.hLine(dc, inner.Left+px(3), inner.Top+px(10), inner.Right-inner.Left-px(10), c.Muted)
+	}
+	y := top + icon + gap1
 	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, titleH), p.bodyStrong, c.Text, title)
 	y += titleH + gap2
-	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, detailH), p.table, c.Muted, detail)
+	p.textCenter(dc, box(r.Left+px(16), y, r.Right-r.Left-px(32), detailH), p.table, c.Muted, detail)
+	if keyHint != "" {
+		y += detailH + gap3
+		kw := min(r.Right-r.Left-px(16), textWidth(dc, p.keycap, keyHint)+px(20))
+		if kw > 0 {
+			cap := box(cx-kw/2, y, kw, keyH)
+			aaFillRoundRect(dc, p, cap, px(5), c.Raised)
+			aaStrokeRoundRect(dc, p, cap, px(5), c.BorderStrong, 1)
+			p.textCenter(dc, cap, p.keycap, c.Muted, keyHint)
+		}
+	}
+}
+
+func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, title, detail string) {
+	drawRichEmptyState(dc, p, c, r, title, detail, "", nil, nil)
 }
 
 // paintToolbarTooltip 为工具带按钮绘制可见悬停提示（不在按钮内的命中点不提示）。

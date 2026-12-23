@@ -105,7 +105,7 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 		if len(d.app.history) == 0 {
 			msg, detail = "暂无本地查询记录", "运行 SQL 查询后这里会出现记录。"
 		}
-		drawEmptyState(dc, p, c, r, msg, detail)
+		drawRichEmptyState(dc, p, c, r, msg, detail, "", px, nil)
 		return
 	}
 	headerH := px(30)
@@ -144,14 +144,16 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 			p.fillRect(dc, lineR, c.Selected)
 		} else if d.hoverIn(lineR) {
 			p.fillRect(dc, lineR, c.Hover)
+		} else if i%2 == 1 {
+			p.fillRect(dc, lineR, c.GridStripe)
 		}
 		vals := []struct {
 			t     string
 			font  uintptr
 			color uint32
 		}{
-			{h.time, p.table, c.Muted}, {h.title, p.table, c.Text}, {h.target, p.code, c.Text},
-			{h.status.label(), p.table, statusColor(c, h.status)}, {fmt.Sprintf("%d ms", h.elapsed.Milliseconds()), p.table, c.Text}, {fmt.Sprintf("%d", h.rows), p.table, c.Text},
+			{h.time, p.tableMono, c.Muted}, {h.title, p.table, c.Text}, {h.target, p.code, c.Text},
+			{h.status.label(), p.table, statusColor(c, h.status)}, {fmt.Sprintf("%d ms", h.elapsed.Milliseconds()), p.tableMono, c.Text}, {fmt.Sprintf("%d", h.rows), p.tableMono, c.Text},
 		}
 		x := r.Left + px(12)
 		for j, hd := range headers {
@@ -178,6 +180,7 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	d.sharedHealth()
 	side, cards := d.assetsFrame(r)
 	d.paintAssetsSidebar(dc, side)
+	d.painter.fillRect(dc, cards, d.painter.col().PageCanvas)
 	d.paintAssetCards(dc, cards)
 	d.syncSidebarFilterEdits()
 	// 1px 发丝线 + 8px 隐形热区 + 悬停/拖拽 3px 强调线（与 SQL/API/SSH 同款）。

@@ -130,7 +130,11 @@ const (
 	sciGetColumn                     = 2129
 	sciSetFirstVisibleLine           = 2613
 	sciSetFontQuality                = 2611
+	sciGetFontQuality                = 2612
+	sciGetTechnology                 = 2631
 	fontQualityLCDOptimized          = 3
+	technologyDefault                = 0
+	technologyDirectWrite            = 1
 	styleLineNumber                  = 33
 
 	wmKeyDown   = 0x0100
@@ -173,6 +177,7 @@ var (
 	removeSubclass    = commonControls.NewProc("RemoveWindowSubclass")
 	defSubclass       = commonControls.NewProc("DefSubclassProc")
 	getKeyState       = windows.NewLazySystemDLL("user32.dll").NewProc("GetKeyState")
+	dwriteFactoryProc = windows.NewLazySystemDLL("dwrite.dll").NewProc("DWriteCreateFactory")
 	editorGetDC       = windows.NewLazySystemDLL("user32.dll").NewProc("GetDC")
 	editorReleaseDC   = windows.NewLazySystemDLL("user32.dll").NewProc("ReleaseDC")
 	editorDeviceCaps  = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
@@ -234,8 +239,15 @@ type Pane struct {
 	findRanges                                    [][2]int
 	fontFace                                      string
 	fontSize                                      int32
+	fontQuality                                   int
 	noAutoIndent, wordWrap                        bool
 	dpi                                           int32
+}
+
+// directWriteAvailable reports whether the OS exposes DirectWrite. Scintilla
+// falls back to GDI technology automatically when rendering cannot be created.
+func directWriteAvailable() bool {
+	return dwriteFactoryProc.Find() == nil
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -266,8 +278,13 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 
 func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.dpi = dpi
-	if d2d {
-		p.send(sciSetTechnology, 1, 0) // SC_TECHNOLOGY_DIRECTWRITE
+	if d2d || directWriteAvailable() {
+		p.send(sciSetTechnology, technologyDirectWrite, 0) // SC_TECHNOLOGY_DIRECTWRITE
+		if p.send(sciGetTechnology, 0, 0) != technologyDirectWrite {
+			// Keep the default GDI technology on stripped-down systems where
+			// DirectWrite could not be initialised.
+			p.send(sciSetTechnology, technologyDefault, 0)
+		}
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	// 原生滚动条隐藏，由外层 6px 自绘滚动条接管；水平宽度按最长行动态跟踪。
@@ -283,6 +300,14 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.ApplyTheme(false, dpi)
 	p.SetText(text)
 	p.send(sciEmptyUndoBuffer, 0, 0)
+}
+
+// SetTechnology switches Scintilla's rendering technology and returns the
+// technology that ended up active. WM_PRINTCLIENT capture paths can request
+// GDI (0) because the DirectWrite backend does not paint into caller DCs.
+func (p *Pane) SetTechnology(technology int) int {
+	p.send(sciSetTechnology, uintptr(technology), 0)
+	return p.send(sciGetTechnology, 0, 0)
 }
 
 // SetPreferences 更新字体、缩进和换行，不替换文档或选区。
@@ -324,6 +349,10 @@ func (p *Pane) SetEditorOptions(opt Options) {
 		face = p.fontFace
 	}
 	p.SetPreferences(face, size, true, opt.WordWrap, p.dpi)
+	if opt.FontQuality > 0 {
+		p.fontQuality = opt.FontQuality
+		p.send(sciSetFontQuality, uintptr(opt.FontQuality), 0)
+	}
 	tab := opt.TabWidth
 	if tab != 2 && tab != 4 {
 		tab = 4
@@ -461,7 +490,11 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		bg, lineBg = p.SurfaceColors()
 	}
 	p.send(sciSetCodePage, 65001, 0)
-	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
+	quality := p.fontQuality
+	if quality <= 0 {
+		quality = fontQualityLCDOptimized
+	}
+	p.send(sciSetFontQuality, uintptr(quality), 0)
 	// Scintilla converts points using its device context DPI. A forced workbench
 	// DPI changes the target size while leaving that device context unchanged.
 	p.dark = dark

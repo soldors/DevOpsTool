@@ -527,6 +527,7 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	}
 	s = s.normalized()
 	changedAppearance := d.app.theme.dark != (s.Theme == "dark") || d.app.theme.accent != s.Accent
+	oldRendering := d.app.settings.FontRendering
 	if d.app.settings.SSHKeepaliveSec != s.SSHKeepaliveSec && d.sshLive != nil {
 		d.sshLive.updateKeepalive(s.SSHKeepaliveSec)
 	}
@@ -540,11 +541,30 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	if changedAppearance {
 		d.applyAppearanceAtomic(themeModeForSettings(s), s.Accent)
 	}
+	if oldRendering != s.FontRendering {
+		d.applyFontRendering(s.FontRendering)
+	}
 	d.applyUIScale(s.UIScale)
 	d.applyEditorSettings(s)
 	// 刷新间隔等设置变化时同步监控生命周期（仅对已开启监控的会话生效）。
 	d.syncSSHRemoteMonitors()
 	return changedAppearance
+}
+
+// applyFontRendering rebuilds the painter fonts under the requested lfQuality
+// so the "字体渲染" choice takes effect immediately across the main window.
+func (d *nativeWindow) applyFontRendering(mode FontRenderingMode) {
+	if d == nil || d.painter.text == 0 {
+		return
+	}
+	quality := fontRenderingQuality(mode)
+	if d.painter.fontQuality == quality {
+		return
+	}
+	d.painter.rebuildFontQuality(d.dpi, quality)
+	d.releaseSSHPreferenceFont()
+	d.refreshSidebarFilterFonts()
+	d.relayout()
 }
 
 func (d *nativeWindow) applyEditorSettings(s AppSettings) {

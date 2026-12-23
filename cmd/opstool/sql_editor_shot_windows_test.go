@@ -57,6 +57,7 @@ func TestSQLEditorShot(t *testing.T) {
 			d.painter = newNativePainter(tc.dpi, d.app.theme)
 			defer d.painter.release()
 			d.paintHover = &d.windowHover
+			pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 			pane.ApplyTheme(tc.dark, tc.dpi)
 
 			pane.SetText(editorShotSQL)
@@ -132,6 +133,7 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 	d, s, pane := completionTestWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
 	t.Cleanup(d.painter.release)
+	pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 	const sql = "SELECT 42;\n-- theme test\n"
 	pane.SetText(sql)
 	pane.SetSelection(7, 9)
@@ -166,6 +168,7 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 		t.Fatal("new query tab is missing its editor")
 	}
 	pane = d.panes[tab.id]
+	pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 	pane.SetText("")
 	assertPaint("empty pane created in dark mode", darkTheme.WorkspaceSurface)
 	d.ApplyThemeAtomic(ThemeLight)
@@ -176,6 +179,7 @@ func TestSQLEditorSelectionAndExecutionColors(t *testing.T) {
 	d, _, pane := completionTestWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
 	t.Cleanup(d.painter.release)
+	pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 	pane.Resize(0, 0, 400, 110)
 	surface, pixels, ok := newIconBitmap(0, 400)
 	if !ok {

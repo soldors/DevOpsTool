@@ -37,6 +37,8 @@ func applyAccentScale(t colorToken, dark bool, accent AccentMode) colorToken {
 	if dark {
 		t.Primary = blendColor(s.accent, rgb(0, 0, 0), 0.12)
 	}
+	// Hover borders on cards follow the active accent accent-scale.
+	t.CardHoverBorder = blendColor(s.accent, t.CardSurface, 0.45)
 	return t
 }
 

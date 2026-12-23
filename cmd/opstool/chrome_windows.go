@@ -43,25 +43,61 @@ const (
 )
 
 var (
-	user32             = windows.NewLazySystemDLL("user32.dll")
-	setProcessDPIAware = user32.NewProc("SetProcessDPIAware")
-	getDeviceCaps      = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
-	fillClientRect     = user32.NewProc("FillRect")
-	frameClientRect    = user32.NewProc("FrameRect")
-	drawClientText     = user32.NewProc("DrawTextW")
-	getUpdateRect      = user32.NewProc("GetUpdateRect")
-	gdi32              = windows.NewLazySystemDLL("gdi32.dll")
-	getStockObject     = gdi32.NewProc("GetStockObject")
-	createFont         = gdi32.NewProc("CreateFontW")
-	setBrushColor      = gdi32.NewProc("SetDCBrushColor")
-	setPenColor        = gdi32.NewProc("SetDCPenColor")
-	setBkMode          = gdi32.NewProc("SetBkMode")
-	setTextColor       = gdi32.NewProc("SetTextColor")
-	moveTo             = gdi32.NewProc("MoveToEx")
-	lineTo             = gdi32.NewProc("LineTo")
-	getTextFace        = gdi32.NewProc("GetTextFaceW")
-	dwmSetWindowAttr   = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	user32                 = windows.NewLazySystemDLL("user32.dll")
+	setProcessDPIAware     = user32.NewProc("SetProcessDPIAware")
+	setProcessDpiAwareCtx  = user32.NewProc("SetProcessDpiAwarenessContext")
+	getDpiForWindow        = user32.NewProc("GetDpiForWindow")
+	shcore                 = windows.NewLazySystemDLL("shcore.dll")
+	setProcessDpiAwareness = shcore.NewProc("SetProcessDpiAwareness")
+	getDeviceCaps          = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
+	fillClientRect         = user32.NewProc("FillRect")
+	frameClientRect        = user32.NewProc("FrameRect")
+	drawClientText         = user32.NewProc("DrawTextW")
+	getUpdateRect          = user32.NewProc("GetUpdateRect")
+	gdi32                  = windows.NewLazySystemDLL("gdi32.dll")
+	getStockObject         = gdi32.NewProc("GetStockObject")
+	createFont             = gdi32.NewProc("CreateFontW")
+	setBrushColor          = gdi32.NewProc("SetDCBrushColor")
+	setPenColor            = gdi32.NewProc("SetDCPenColor")
+	setBkMode              = gdi32.NewProc("SetBkMode")
+	setTextColor           = gdi32.NewProc("SetTextColor")
+	moveTo                 = gdi32.NewProc("MoveToEx")
+	lineTo                 = gdi32.NewProc("LineTo")
+	getTextFace            = gdi32.NewProc("GetTextFaceW")
+	dwmSetWindowAttr       = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
+
+// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 is ((DPI_AWARENESS_CONTEXT)-4).
+const dpiAwarenessContextPerMonitorV2 = ^uintptr(3)
+
+// enableProcessDPIAwareness upgrades the process to Per-Monitor DPI v2 when
+// available, falling back to Per-Monitor v1 (Win8.1) and finally system DPI
+// awareness (Win7 SP1). All newer-entry exports are resolved lazily so the
+// binary never fails to start on older Windows.
+func enableProcessDPIAwareness() {
+	if setProcessDpiAwareCtx.Find() == nil {
+		if ok, _, _ := setProcessDpiAwareCtx.Call(dpiAwarenessContextPerMonitorV2); ok != 0 {
+			return
+		}
+	}
+	if setProcessDpiAwareness.Find() == nil {
+		if hr, _, _ := setProcessDpiAwareness.Call(2); hr == 0 {
+			return
+		}
+	}
+	setProcessDPIAware.Call()
+}
+
+// windowDPI returns the effective DPI for hwnd, using GetDpiForWindow on
+// Windows 10 1607+ and falling back to the system DPI on older releases.
+func windowDPI(hwnd uintptr) int32 {
+	if hwnd != 0 && getDpiForWindow.Find() == nil {
+		if dpi, _, _ := getDpiForWindow.Call(hwnd); dpi != 0 {
+			return int32(dpi)
+		}
+	}
+	return systemDPI()
+}
 
 type paintStruct struct {
 	dc      uintptr
@@ -89,6 +125,37 @@ func colorRef(rgb uint32) uintptr {
 
 // ---- 字体工厂（按字体栈回退） ----
 
+// GDI lfQuality values mapped from the user's FontRendering preference.
+const (
+	fontQualitySoft     byte = 4 // ANTIALIASED_QUALITY (grayscale)
+	fontQualitySharp    byte = 5 // CLEARTYPE_QUALITY (grid-fit)
+	fontQualityStandard byte = 6 // CLEARTYPE_NATURAL_QUALITY (natural advances)
+	defaultFontQuality       = fontQualityStandard
+)
+
+// fontRenderingQuality maps the persisted FontRenderingMode to a Win32
+// lfQuality byte. Unknown values normalize to the natural ClearType mode.
+func fontRenderingQuality(mode FontRenderingMode) byte {
+	switch mode {
+	case FontRenderingSoft:
+		return fontQualitySoft
+	case FontRenderingSharp:
+		return fontQualitySharp
+	case FontRenderingStandard:
+		return fontQualityStandard
+	}
+	return fontQualityStandard
+}
+
+func normalizeFontQuality(quality byte) byte {
+	switch quality {
+	case fontQualitySoft, fontQualitySharp, fontQualityStandard:
+		return quality
+	default:
+		return defaultFontQuality
+	}
+}
+
 func makeNativeFont(size, weight, dpi int32) uintptr {
 	return makeFaceFont("Segoe UI", size, weight, dpi)
 }
@@ -102,8 +169,12 @@ func makeMonoFont(spec fontSpec, dpi int32) uintptr {
 
 // makeStackFont 按字体栈挑选实际安装的族并创建字体，记录请求 vs 实际字体。
 func makeStackFont(stack []string, spec fontSpec, dpi int32, role string) uintptr {
+	return makeStackFontQuality(stack, spec, dpi, role, defaultFontQuality)
+}
+
+func makeStackFontQuality(stack []string, spec fontSpec, dpi int32, role string, quality byte) uintptr {
 	chosen := pickAvailable(stack)
-	font := makeFaceFont(chosen, spec.size, spec.weight, dpi)
+	font := makeFaceFontQuality(chosen, spec.size, spec.weight, dpi, quality)
 	recordFont(role, stack[0], actualFaceName(font))
 	return font
 }
@@ -131,29 +202,39 @@ func actualFaceName(hfont uintptr) string {
 }
 
 func makeFaceFont(face string, size, weight, dpi int32) uintptr {
+	return makeFaceFontQuality(face, size, weight, dpi, defaultFontQuality)
+}
+
+func makeFaceFontQuality(face string, size, weight, dpi int32, quality byte) uintptr {
 	ptr, _ := windows.UTF16PtrFromString(face)
 	height := -(size*dpi + 48) / 96
-	const clearTypeQuality = 5
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, clearTypeQuality, 0,
-		uintptr(unsafe.Pointer(ptr)))
+	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0,
+		uintptr(normalizeFontQuality(quality)), 0, uintptr(unsafe.Pointer(ptr)))
 	runtime.KeepAlive(ptr)
 	return font
 }
 
 // makeStackFontTenths 支持 10.5px 这类半像素逻辑字号；sizeTenths 为像素×10。
 func makeStackFontTenths(stack []string, sizeTenths, weight, dpi int32, role string) uintptr {
+	return makeStackFontTenthsQuality(stack, sizeTenths, weight, dpi, role, defaultFontQuality)
+}
+
+func makeStackFontTenthsQuality(stack []string, sizeTenths, weight, dpi int32, role string, quality byte) uintptr {
 	chosen := pickAvailable(stack)
-	font := makeFaceFontTenths(chosen, sizeTenths, weight, dpi)
+	font := makeFaceFontTenthsQuality(chosen, sizeTenths, weight, dpi, quality)
 	recordFont(role, stack[0], actualFaceName(font))
 	return font
 }
 
 func makeFaceFontTenths(face string, sizeTenths, weight, dpi int32) uintptr {
+	return makeFaceFontTenthsQuality(face, sizeTenths, weight, dpi, defaultFontQuality)
+}
+
+func makeFaceFontTenthsQuality(face string, sizeTenths, weight, dpi int32, quality byte) uintptr {
 	ptr, _ := windows.UTF16PtrFromString(face)
 	height := -((sizeTenths*dpi + 480) / 960)
-	const clearTypeQuality = 5
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, clearTypeQuality, 0,
-		uintptr(unsafe.Pointer(ptr)))
+	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0,
+		uintptr(normalizeFontQuality(quality)), 0, uintptr(unsafe.Pointer(ptr)))
 	runtime.KeepAlive(ptr)
 	return font
 }
