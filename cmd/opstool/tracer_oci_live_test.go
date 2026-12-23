@@ -169,11 +169,17 @@ func TestOCILocalConfirmIgnoresTrailingBackdropMouseUp(t *testing.T) {
 	if accepted {
 		t.Fatal("dismissed confirmation must not accept")
 	}
-	// A deliberate later click on the backdrop still cancels.
+	// Backdrop clicks never dismiss a modal confirmation, even much later.
 	d.confirm.openedAt = time.Now().Add(-time.Second)
 	wapi.SendMessageW(d.confirm.backdrop, wapi.WM_LBUTTONUP, 0, 0)
+	wapi.SendMessageW(d.confirm.backdrop, wapi.WM_LBUTTONDOWN, 0, 0)
+	if !d.confirm.open || accepted {
+		t.Fatal("backdrop click dismissed the confirm dialog")
+	}
+	// Explicit Esc still closes it.
+	wapi.SendMessageW(d.confirm.hwnd, wapi.WM_KEYDOWN, vkEscape, 0)
 	if d.confirm.open {
-		t.Fatal("deliberate backdrop click after the guard window did not close")
+		t.Fatal("Esc did not close the confirm dialog")
 	}
 }
 

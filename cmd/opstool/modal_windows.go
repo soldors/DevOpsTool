@@ -341,7 +341,50 @@ func ensureModalClass(instance uintptr) bool {
 	return modalOK
 }
 
+// modalForBackdrop 返回当前属于该遮罩层的模态卡片窗口。
+// 优先级与弹窗叠放约定一致：片段编辑 → 确认框 → 通用模态 → 追踪网络配置。
+func modalForBackdrop(d *nativeWindow, backdrop uintptr) uintptr {
+	if d == nil || backdrop == 0 {
+		return 0
+	}
+	if d.snippetDlg.open && d.snippetDlg.backdrop == backdrop && d.snippetDlg.hwnd != 0 {
+		return d.snippetDlg.hwnd
+	}
+	if d.confirm.open && d.confirm.backdrop == backdrop && d.confirm.hwnd != 0 {
+		return d.confirm.hwnd
+	}
+	if d.modal.open && d.modal.backdrop == backdrop && d.modal.hwnd != 0 {
+		return d.modal.hwnd
+	}
+	if d.netCfg.open && d.netCfg.backdrop == backdrop && d.netCfg.hwnd != 0 {
+		return d.netCfg.hwnd
+	}
+	return 0
+}
+
+// keepModalAboveBackdrop 在点击遮罩时确保对应卡片仍位于遮罩之上。
+// 使用 SWP_NOACTIVATE 不改变当前键盘焦点，也不影响弹窗内正在编辑的输入框。
+func keepModalAboveBackdrop(d *nativeWindow, backdrop uintptr) {
+	modal := modalForBackdrop(d, backdrop)
+	if modal == 0 || backdrop == 0 {
+		return
+	}
+	for w, steps := modal, 0; w != 0 && steps < 64; steps++ {
+		next, _, _ := modalGetWindow.Call(w, 2) // GW_HWNDNEXT
+		if next == backdrop {
+			return
+		}
+		if next == 0 {
+			break
+		}
+		w = next
+	}
+	modalSetWindowPos.Call(modal, backdrop, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+}
+
 // modalBackdropProc 只承载遮罩与投影；卡片和原生 EDIT 在独立窗口，文字不受分层影响。
+// 遮罩层只拦截点击，不再响应鼠标关闭模态弹窗：表单只能通过取消按钮、右上角 ×
+// 或 Esc 关闭，避免误点灰底或在输入框拖选滑出边界松手时丢失未保存内容。
 func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	var d *nativeWindow
 	if v, ok := modalOwners.Load(hwnd); ok {
@@ -352,34 +395,11 @@ func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		return 1
 	case 0x000F: // WM_PAINT
 		return 0
-	case 0x0202: // WM_LBUTTONUP：点击遮罩关闭
-		if d != nil {
-			if d.netCfg.open && d.netCfg.backdrop == hwnd {
-				if time.Since(d.netCfg.openedAt) > 300*time.Millisecond {
-					d.closeTracerNetConfig()
-				}
-				return 0
-			}
-			if d.snippetDlg.open && d.snippetDlg.backdrop == hwnd {
-				if d.snippetDlg.owner == d.modalOwnerHWND() {
-					d.closeSnippetDialog()
-				}
-				return 0
-			}
-			if d.modal.open {
-				d.closeModal()
-			} else if d.confirm.open {
-				// A confirm opened from WM_LBUTTONDBLCLK still receives the
-				// trailing WM_LBUTTONUP. Because the main window is disabled,
-				// that up lands on the newly-created backdrop and used to
-				// dismiss the dialog immediately. Ignore backdrop releases
-				// racing with the opening; later intentional clicks still close.
-				if time.Since(d.confirm.openedAt) > 300*time.Millisecond {
-					d.closeConfirm()
-				}
-			}
-			return 0
-		}
+	case 0x0021: // WM_MOUSEACTIVATE：点击遮罩不抢走弹窗内 EDIT 的键盘焦点
+		keepModalAboveBackdrop(d, hwnd)
+		return 3 // MA_NOACTIVATE
+	case 0x0201, 0x0202, 0x0204, 0x0205, 0x0207, 0x0208: // 左/右/中键按下与抬起
+		keepModalAboveBackdrop(d, hwnd)
 		return 0
 	case 0x0010: // WM_CLOSE
 		if d != nil {
