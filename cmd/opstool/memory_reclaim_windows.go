@@ -95,6 +95,14 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 		d.scheduleReclaim()
 		return
 	}
+	d.app.tracer.viewCache = nil
+	d.app.audit.rowsCache = nil
+	for _, s := range d.app.sessions {
+		if s != nil && s.result != nil {
+			s.result.orderCache = resultOrderCache{}
+			s.result.colWidthCache = resultWidthCache{}
+		}
+	}
 	large := r.dropped >= reclaimTrigger
 	r.dropped, r.checkLast, r.running = 0, false, true
 	go func() {

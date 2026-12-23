@@ -55,11 +55,14 @@ func (r *tcpReassembler) feed(key tcpStreamKey, seq uint32, payload []byte, flag
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.evictIdleLocked(now)
 	st, ok := r.streams[key]
 	if !ok {
+		// Hot path is O(1): only sweep when a new flow arrives at capacity.
 		if len(r.streams) >= r.maxStreams {
-			r.evictOldestLocked()
+			r.evictIdleLocked(now)
+			if len(r.streams) >= r.maxStreams {
+				r.evictOldestLocked()
+			}
 		}
 		if len(r.streams) >= r.maxStreams {
 			return

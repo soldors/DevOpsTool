@@ -171,6 +171,39 @@ func TestTNSParserEncodingsAndOPI(t *testing.T) {
 	}
 }
 
+func TestParserFeedResyncAfterLargeGarbage(t *testing.T) {
+	var col sqlCollector
+	p := newParser(col.add)
+	garbage := make([]byte, 12000) // invalid zero-length TNS headers force resync
+	packet := tnsDataPacket("SELECT garbage_resync FROM dual")
+	half := len(packet) / 2
+	first := append(append([]byte(nil), garbage...), packet[:half]...)
+	p.feed(first)
+	if cap(p.buf) > 64*1024 {
+		t.Fatalf("parser buffer capacity grew unexpectedly after garbage: cap=%d", cap(p.buf))
+	}
+	p.feed(packet[half:])
+	p.response(time.Now())
+	got := col.snapshot()
+	if len(got) != 1 || !strings.Contains(got[0].sql, "garbage_resync") {
+		t.Fatalf("parser did not resync and extract SQL after garbage: %#v", got)
+	}
+	if len(p.buf) != 0 || cap(p.buf) > 256*1024 {
+		t.Fatalf("parser buffer not reset after drain: len=%d cap=%d", len(p.buf), cap(p.buf))
+	}
+}
+
+func BenchmarkParserExtractSQL(b *testing.B) {
+	payload := append([]byte{0x03, 0xFF, 0x00, 0x2A}, []byte("SELECT id, name FROM biz_visit_info WHERE id = 12345 AND name = 'alice'")...)
+	packet := tnsDataBytes(payload)
+	p := newParser(nil)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		p.feed(packet)
+	}
+}
+
 func TestTTCBindDecoderStructuredParams(t *testing.T) {
 	marker := []byte{0x54, 0x03, 0x01, 0x00, 0x00, 0x00, 0x00}
 	build := func(sql string, records ...[]byte) []byte {

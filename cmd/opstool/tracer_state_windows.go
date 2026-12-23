@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"opstool/internal/adapters/tracer"
 	"opstool/internal/adapters/tracer/ocihook"
@@ -75,20 +76,20 @@ type tracerTemplate struct {
 
 // tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
 type tracerSession struct {
-	machine             *oracleMachine
-	client              ociClient
-	apiWindow           apiTimeWindow
-	id                  int
-	assetID             string
-	connName            string
-	engine              tracer.Engine
-	mode                tracer.Mode
-	status              tracerRunStatus
-	host                string
-	port                string
-	database            string
-	filter              tracer.FilterSpec
-	frameEvents         []tracer.TraceEvent // 仅 UI 线程借用，绘制结束清空
+	machine   *oracleMachine
+	client    ociClient
+	apiWindow apiTimeWindow
+	id        int
+	assetID   string
+	connName  string
+	engine    tracer.Engine
+	mode      tracer.Mode
+	status    tracerRunStatus
+	host      string
+	port      string
+	database  string
+	filter    tracer.FilterSpec
+
 	pendingSQL          map[string]string
 	ring                *tracer.Ring
 	alternateOracleRing *tracer.Ring
@@ -139,10 +140,11 @@ func (s *tracerSession) ratePerSec(now time.Time) float64 {
 
 // tracerState 是追踪模块整体状态。
 type tracerState struct {
-	machine oracleMachine
-	oci     ociInventory
-	sideW   int32
-	enabled bool // 是否为追踪模块激活过（旧「本地执行记录」视图的兼容开关）
+	viewCache *tracerViewCache
+	machine   oracleMachine
+	oci       ociInventory
+	sideW     int32
+	enabled   bool // 是否为追踪模块激活过（旧「本地执行记录」视图的兼容开关）
 
 	sessions []*tracerSession
 	active   int
@@ -280,7 +282,11 @@ func (d *nativeWindow) tracerFilteredTargets() []tracerTarget {
 // activeTracerSession 返回当前激活的追踪标签。
 func (s *tracerState) activeSession() *tracerSession {
 	if s.active < 0 || s.active >= len(s.sessions) {
+		s.viewCache = nil
 		return nil
+	}
+	if s.viewCache != nil && s.viewCache.key.session != s.sessions[s.active] {
+		s.viewCache = nil
 	}
 	return s.sessions[s.active]
 }
@@ -598,6 +604,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					}
 				}
 				if len(recovered) > 0 {
+					d.app.tracer.viewCache = nil
 					sess.ring.FillOracleText(itoa64(sess.started.UnixNano())+"/", recovered)
 					d.invalidate()
 				}
@@ -608,6 +615,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 								id := itoa64(sess.started.UnixNano()) + "/" + backID
 								rows, _ := strconv.ParseInt(events[i].Raw["ociBackfillRows"], 10, 64)
 								fetchUS, _ := strconv.ParseUint(events[i].Raw["ociBackfillDurationUS"], 10, 64)
+								d.app.tracer.viewCache = nil
 								sess.ring.UpdateByID(id, func(ev *tracer.TraceEvent) {
 									ev.RowCount = rows
 									ev.DurationMS += float64(fetchUS) / 1000.0
@@ -735,6 +743,7 @@ func (d *nativeWindow) tracerCloseTab(index int) {
 	}
 	d.tracerStop(s.sessions[index])
 	d.memoryDropped(traceDropSize(s.sessions[index]), false)
+	s.viewCache = nil
 	s.sessions = slices.Delete(s.sessions, index, index+1)
 	switch {
 	case len(s.sessions) == 0:
@@ -760,6 +769,7 @@ func (d *nativeWindow) tracerCloseOthers(index int) {
 			d.tracerStop(sess)
 		}
 	}
+	s.viewCache = nil
 	s.sessions = []*tracerSession{keep}
 	s.active, s.selected = 0, 0
 	d.invalidate()
@@ -771,6 +781,7 @@ func (d *nativeWindow) tracerCloseAll() {
 	for _, sess := range s.sessions {
 		d.tracerStop(sess)
 	}
+	s.viewCache = nil
 	s.sessions = nil
 	s.active, s.selected = -1, 0
 	d.invalidate()
@@ -796,27 +807,82 @@ func (d *nativeWindow) tracerStopAllOnExit() {
 
 // ---------- 事件视图（过滤 + 排序）----------
 
-// tracerVisibleEvents 返回当前标签经快筛/排序后的事件副本。
-func (d *nativeWindow) tracerVisibleEvents() []tracer.TraceEvent { return d.tracerEventsInto(nil) }
-func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceEvent {
-	sess := d.app.tracer.activeSession()
+type tracerViewKey struct {
+	session                        *tracerSession
+	ring                           *tracer.Ring
+	total                          int64
+	size                           int
+	replay                         bool
+	data                           *tracer.TraceEvent
+	count                          int
+	first, last, firstSQL, lastSQL string
+	window                         apiTimeWindow
+	host                           string
+	sortCol, sortDir               int
+}
+
+type tracerViewCache struct {
+	key                 tracerViewKey
+	filter              tracer.FilterSpec
+	ips                 []string
+	events              []tracer.TraceEvent
+	top                 []tracer.TopSQL
+	total, slow, errors int
+}
+
+func sameTracerFilter(a, b tracer.FilterSpec) bool {
+	return a.ProceduresOnly == b.ProceduresOnly && a.LocksOnly == b.LocksOnly &&
+		a.Schema == b.Schema && a.AppName == b.AppName && a.ClientHost == b.ClientHost &&
+		a.ClientIP == b.ClientIP && a.Login == b.Login && a.SQLID == b.SQLID &&
+		a.MinDurationMS == b.MinDurationMS && a.Keyword == b.Keyword &&
+		a.ExcludeSystem == b.ExcludeSystem && a.SlowOnly == b.SlowOnly &&
+		a.ErrorOnly == b.ErrorOnly && a.SlowMS == b.SlowMS &&
+		slices.Equal(a.Databases, b.Databases) && slices.Equal(a.ExcludeDBs, b.ExcludeDBs)
+}
+
+// Only the active tab owns a view. The UI publishes a fresh snapshot on a miss,
+// so an export holding an older slice can finish without racing a repaint.
+func (d *nativeWindow) tracerView() *tracerViewCache {
+	s := &d.app.tracer
+	sess := s.activeSession()
 	if sess == nil {
+		s.viewCache = nil
 		return nil
 	}
-	s := &d.app.tracer
+	k := tracerViewKey{session: sess, ring: sess.ring, total: sess.ring.Total(), size: sess.ring.Len(),
+		replay: sess.status == tracerReplay, window: sess.apiWindow, host: s.machine.host, sortCol: s.sortCol, sortDir: s.sortDir}
+	if k.replay && len(sess.replay) > 0 {
+		k.data, k.count = unsafe.SliceData(sess.replay), len(sess.replay)
+		first, last := &sess.replay[0], &sess.replay[k.count-1]
+		k.first, k.last, k.firstSQL, k.lastSQL = first.ID, last.ID, first.SQL, last.SQL
+	}
+	if c := s.viewCache; c != nil && c.key == k && sameTracerFilter(c.filter, s.filter) && slices.Equal(c.ips, s.machine.ips) {
+		return c
+	}
+	c := &tracerViewCache{key: k, filter: s.filter, ips: slices.Clone(s.machine.ips)}
+	c.filter.Databases = slices.Clone(s.filter.Databases)
+	c.filter.ExcludeDBs = slices.Clone(s.filter.ExcludeDBs)
 	var events []tracer.TraceEvent
-	if sess.status == tracerReplay && len(sess.replay) > 0 {
-		events = append(dst, sess.replay...)
+	if k.count > 0 {
+		events = slices.Clone(sess.replay)
 	} else {
-		events = sess.ring.AppendSnapshot(dst)
+		events = sess.ring.Snapshot()
+	}
+	// Status counts cover the unfiltered source, including when no rows match.
+	if !k.replay || k.count > 0 {
+		c.total = len(events)
+		c.slow = tracer.CountSlow(events, s.filter.SlowThreshold())
+		c.errors = tracer.CountErrors(events)
 	}
 	f := s.filter
 	if f.SlowMS <= 0 {
 		f.SlowMS = 500
 	}
+	compiled := compileTracerFilter(f)
+
 	out := events[:0]
 	for _, ev := range events {
-		if sess.apiWindow.matches(ev.At) && s.machine.viewMatches(f, ev) {
+		if sess.apiWindow.matches(ev.At) && s.machine.matchesCompiled(compiled, ev) {
 			out = append(out, ev)
 		}
 	}
@@ -835,8 +901,23 @@ func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceE
 			return order
 		})
 	}
-	return out
+	c.events = out[:len(out):len(out)]
+	s.viewCache = c
+	return c
 }
+
+// A nil destination borrows the capped read-only cache. Explicit buffers own their copy.
+func (d *nativeWindow) tracerEventsInto(dst []tracer.TraceEvent) []tracer.TraceEvent {
+	c := d.tracerView()
+	if c == nil {
+		return nil
+	}
+	if dst == nil {
+		return c.events
+	}
+	return append(dst, c.events...)
+}
+func (d *nativeWindow) tracerVisibleEvents() []tracer.TraceEvent { return d.tracerEventsInto(nil) }
 
 func reverseEvents(ev []tracer.TraceEvent) {
 	for i, j := 0, len(ev)-1; i < j; i, j = i+1, j-1 {
@@ -844,23 +925,47 @@ func reverseEvents(ev []tracer.TraceEvent) {
 	}
 }
 
-// Display filters also apply to events already collected and replay snapshots.
+type compiledTracerFilter struct {
+	tracer.FilterSpec
+	numericID int64
+	host      string
+}
+
+func compileTracerFilter(f tracer.FilterSpec) compiledTracerFilter {
+	f.AppName = lowerTrim(f.AppName)
+	f.Login = lowerTrim(f.Login)
+	f.Keyword = lowerTrim(f.Keyword)
+	c := compiledTracerFilter{FilterSpec: f, host: lowerTrim(f.ClientHost)}
+	// Session and SQL IDs are exact (EqualFold), including surrounding whitespace.
+	if f.SQLID != "" {
+		if id, err := strconv.ParseInt(f.SQLID, 10, 64); err == nil && strconv.FormatInt(id, 10) == f.SQLID {
+			c.numericID = id
+		}
+	}
+	return c
+}
+
 func tracerViewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bool {
+	return compileTracerFilter(f).matches(ev)
+}
+
+func (c compiledTracerFilter) matches(ev tracer.TraceEvent) bool {
+	f := c.FilterSpec
 	eqDB := func(name string) bool { return strings.EqualFold(name, ev.Database) }
 	if len(f.Databases) > 0 && !slices.ContainsFunc(f.Databases, eqDB) || slices.ContainsFunc(f.ExcludeDBs, eqDB) {
 		return false
 	}
 	if f.Schema != "" && !strings.EqualFold(f.Schema, ev.Schema) ||
-		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), lowerTrim(f.AppName)) &&
-			(ev.Engine != tracer.EngineOracle || !strings.Contains(lowerTrim(ev.Module), lowerTrim(f.AppName))) ||
-		f.ClientHost != "" && !strings.Contains(lowerTrim(ev.ClientHost), lowerTrim(f.ClientHost)) ||
-		f.Login != "" && !strings.Contains(lowerTrim(ev.Login), lowerTrim(f.Login)) {
+		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), f.AppName) &&
+			(ev.Engine != tracer.EngineOracle || !strings.Contains(lowerTrim(ev.Module), f.AppName)) ||
+		f.ClientHost != "" && !strings.Contains(lowerTrim(ev.ClientHost), c.host) ||
+		f.Login != "" && !strings.Contains(lowerTrim(ev.Login), f.Login) {
 		return false
 	}
-	if ev.ClientPID > 0 && f.SQLID == strconv.Itoa(ev.ClientPID) {
+	if ev.ClientPID > 0 && c.numericID == int64(ev.ClientPID) {
 		f.SQLID = ""
 	}
-	if f.SQLID != "" && (strings.EqualFold(f.SQLID, ev.SessionID) || ev.SPID != 0 && strconv.FormatInt(ev.SPID, 10) == f.SQLID) {
+	if f.SQLID != "" && (strings.EqualFold(f.SQLID, ev.SessionID) || ev.SPID != 0 && ev.SPID == c.numericID) {
 		f.SQLID = ""
 	}
 	if ev.Engine != tracer.EngineOracle && f.SlowOnly && f.SlowMS > 0 {
@@ -880,8 +985,15 @@ func (d *nativeWindow) tracerSelectedEvent(events []tracer.TraceEvent) (tracer.T
 
 // tracerTopSQL 返回当前标签的 Top SQL 聚合。
 func (d *nativeWindow) tracerTopSQL() []tracer.TopSQL {
-	events := d.tracerVisibleEvents()
-	return tracer.AggregateTopSQL(events)
+	c := d.tracerView()
+	if c == nil {
+		return tracer.AggregateTopSQL(nil)
+	}
+	if c.top == nil {
+		top := tracer.AggregateTopSQL(c.events)
+		c.top = top[:len(top):len(top)]
+	}
+	return c.top
 }
 
 // tracerEventByIndex 按可见下标取事件。
@@ -895,20 +1007,11 @@ func (d *nativeWindow) tracerEventByIndex(i int) (tracer.TraceEvent, bool) {
 
 // tracerStats 汇总状态栏需要的计数。
 func (d *nativeWindow) tracerStats() (total int, slow int, errors int, rate float64) {
-	sess := d.app.tracer.activeSession()
-	if sess == nil {
+	c := d.tracerView()
+	if c == nil {
 		return 0, 0, 0, 0
 	}
-	events := sess.ring.Snapshot()
-	if sess.status == tracerReplay {
-		events = sess.replay
-	}
-	s := &d.app.tracer
-	f := s.filter
-	if f.SlowMS <= 0 {
-		f.SlowMS = 500
-	}
-	return len(events), tracer.CountSlow(events, f.SlowThreshold()), tracer.CountErrors(events), sess.ratePerSec(time.Now())
+	return c.total, c.slow, c.errors, c.key.session.ratePerSec(time.Now())
 }
 
 // tracerSnapshotDirOrDefault 返回快照目录（复用 OpsTool 数据目录）。

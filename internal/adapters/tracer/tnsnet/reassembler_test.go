@@ -2,6 +2,7 @@ package tnsnet
 
 import (
 	"bytes"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -36,6 +37,30 @@ func TestTCPReassemblerOutOfOrderAndSeqWraparound(t *testing.T) {
 	mu.Unlock()
 	if !bytes.Equal(got, want) {
 		t.Fatalf("reassembled %q, want %q", got, want)
+	}
+}
+
+func BenchmarkTCPReassemblerFeedInOrder(b *testing.B) {
+	const streamCount = 2000
+	r := newTCPReassembler(func(tcpStreamKey, []byte) {}, nil)
+	payload := []byte("SELECT 1 FROM dual")
+	keys := make([]tcpStreamKey, streamCount)
+	seqs := make([]uint32, streamCount)
+	now := time.Unix(1000, 0)
+	for i := 0; i < streamCount; i++ {
+		keys[i] = tcpStreamKey{
+			src: fmt.Sprintf("10.0.%d.%d", i/254, i%254+1), sport: uint16(10000 + i%50000),
+			dst: "10.10.0.1", dport: 1521,
+		}
+		r.feed(keys[i], 0, payload, 0, now)
+		seqs[i] = uint32(len(payload))
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		idx := i % streamCount
+		r.feed(keys[idx], seqs[idx], payload, 0, now)
+		seqs[idx] += uint32(len(payload))
 	}
 }
 

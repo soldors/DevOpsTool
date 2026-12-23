@@ -188,6 +188,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		if a.n < 0 || a.n >= len(s.sessions) {
 			return true
 		}
+		s.viewCache = nil
 		s.active = a.n
 		s.selected = 0
 		d.invalidate()
@@ -254,6 +255,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-clear":
 		if sess := s.activeSession(); sess != nil {
 			d.memoryDropped(sess.ring.SQLBytes(), false)
+			d.app.tracer.viewCache = nil
 			sess.ring.Clear()
 			clear(sess.pendingSQL)
 			sess.replay = nil
@@ -603,6 +605,7 @@ func (d *nativeWindow) tracerFormatSQL() {
 			if sess.status == tracerReplay {
 				for i := range sess.replay {
 					if sess.replay[i].ID == ev.ID {
+						d.app.tracer.viewCache = nil
 						sess.replay[i].SQL = formatted
 						break
 					}
@@ -617,6 +620,7 @@ func (d *nativeWindow) tracerFormatSQL() {
 					snap[i].SQL = formatted
 				}
 			}
+			d.app.tracer.viewCache = nil
 			sess.ring.Clear()
 			sess.ring.Append(snap...)
 		}

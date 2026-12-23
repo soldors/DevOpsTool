@@ -607,7 +607,7 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 		s.scroll, s.follow = 0, sess.status != tracerReplay
 		v.sql.Pos, v.hbar.Pos = 0, 0
 	}
-	events := d.tracerEventsInto(sess.frameEvents[:0])
+	events := d.tracerVisibleEvents()
 	if v.selectedID != "" && (s.selected < 0 || s.selected >= len(events) || events[s.selected].ID != v.selectedID) {
 		s.selected = -1
 		for i := range events {
@@ -622,7 +622,7 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 	} else {
 		v.selectedID = ""
 	}
-	defer func() { clear(events); sess.frameEvents = events[:0] }()
+
 	if !blockedRect(top) {
 		d.paintTracerTable(dc, top, events)
 	}

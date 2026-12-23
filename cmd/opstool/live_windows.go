@@ -422,6 +422,7 @@ func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 		return
 	}
 	if res.rowCount() > maxRows {
+		res.revision++
 		res.truncated = true
 	}
 	if trimmed, cut := trimProbeRows(res.rows, maxRows); cut {

@@ -73,6 +73,15 @@ type parser struct {
 	pendingSQL     string
 	pendingParams  []tracer.Param
 	pendingAt      time.Time
+
+	// Per-flow sniffer process attribution cache (guarded independently because
+	// emitSQL is called while p.mu is held).
+	attrMu       sync.Mutex
+	attrPID      uint32
+	attrApp      string
+	attrResolved bool
+	attrMisses   int
+	attrLastTry  time.Time
 }
 
 // tnsParser is kept as the descriptive alias used by the original reference
@@ -117,26 +126,43 @@ func (p *parser) feed(data []byte) {
 	defer p.mu.Unlock()
 	now := time.Now()
 	p.lastSeen = now
-	p.buf = append(p.buf, data...)
-	for {
-		if len(p.buf) < tnsHeaderLen {
-			return
-		}
-		length := int(p.buf[0])<<8 | int(p.buf[1])
+	buf := append(p.buf, data...)
+	start := buf[:0]
+	rest := buf
+	for len(rest) >= tnsHeaderLen {
+		length := int(rest[0])<<8 | int(rest[1])
 		if length < tnsHeaderLen || length > 2*1024*1024 {
-			p.buf = p.buf[1:]
+			rest = rest[1:]
 			continue
 		}
-		if len(p.buf) < length {
-			return
+		if len(rest) < length {
+			break
 		}
-		packet := p.buf[:length]
-		p.buf = p.buf[length:]
+		packet := rest[:length]
+		rest = rest[length:]
 		p.handlePacketLocked(packet, now)
-		if len(p.buf) > 2*1024*1024 {
-			p.buf = p.buf[:0]
-			return
+		if len(rest) > 2*1024*1024 {
+			// Drop the unparsable tail so memory stays bounded.
+			rest = rest[:0]
+			break
 		}
+	}
+	remaining := len(rest)
+	consumed := len(buf) - remaining
+	switch {
+	case remaining == 0:
+		if cap(start) > 256*1024 {
+			p.buf = nil
+		} else {
+			// Rewind to the start of the allocation so subsequent appends reuse it.
+			p.buf = start[:0]
+		}
+	case consumed > 4096 || consumed > remaining:
+		// Move the partial packet to the front instead of drifting right forever.
+		copy(buf, rest)
+		p.buf = buf[:remaining]
+	default:
+		p.buf = rest
 	}
 }
 
@@ -387,11 +413,12 @@ func readASCIIKeywordSQL(payload []byte) string {
 }
 
 func extractRunSQL(payload []byte) string {
-	for _, run := range tnsPrintableRun.FindAllString(string(payload), -1) {
-		if len(run) < minSQLLen || !tnsSQLKeyword.MatchString(run) {
+	for _, loc := range tnsPrintableRun.FindAllIndex(payload, -1) {
+		seg := payload[loc[0]:loc[1]]
+		if len(seg) < minSQLLen || !tnsSQLKeyword.Match(seg) {
 			continue
 		}
-		sql := decodeOracleText(strings.TrimSpace(run))
+		sql := decodeOracleText(strings.TrimSpace(string(seg)))
 		if len(sql) > maxSQLText {
 			sql = sql[:maxSQLText]
 		}

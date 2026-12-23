@@ -173,6 +173,11 @@ type cellRow map[string]string
 
 // resultSnapshot 是不可变结果快照。UI 拥有筛选/排序视图状态。
 type resultSnapshot struct {
+	// UI thread only. Bump revision on in-place edits. Staged edits live outside this snapshot.
+	revision      uint64
+	orderCache    resultOrderCache
+	colWidthCache resultWidthCache
+
 	raw         *core.ResultSnapshot
 	diagnostic  *coreexec.Diagnostic
 	runID       string
@@ -1167,6 +1172,7 @@ func newMockSSHSession(id int, hostID string) *sshSession {
 }
 
 type auditState struct {
+	rowsCache                                                    *auditRowsCache
 	refreshCancel, exportCancel                                  context.CancelFunc
 	view, statusFilter, period, targetFilter, corrFilter, sortBy string
 	minDuration                                                  time.Duration

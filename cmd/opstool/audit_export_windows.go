@@ -55,6 +55,7 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 			if err != nil {
 				d.setToast("刷新审计失败：" + err.Error())
 			} else {
+				d.app.audit.rowsCache = nil
 				d.app.history = mergeRefreshedAuditHistory(d.app.history, rows, prevIDs)
 				if notify {
 					d.setToast(fmt.Sprintf("已刷新 %d 条审计记录", len(d.app.history)))

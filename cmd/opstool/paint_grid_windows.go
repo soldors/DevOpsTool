@@ -5,8 +5,10 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+	"unsafe"
 
 	"opstool/internal/core"
 	coreview "opstool/internal/core/result"
@@ -108,11 +110,87 @@ func visibleRows(res *resultSnapshot, v viewState) []cellRow {
 	return rows
 }
 
+type resultDataKey struct {
+	rows                                   *cellRow
+	nulls                                  *map[string]bool
+	columns                                *column
+	raw                                    *core.ResultSnapshot
+	rawData                                *core.Row
+	rowCount, rawRows, colCount, nullCount int
+	revision                               uint64
+}
+
+func (r *resultSnapshot) dataKey() resultDataKey {
+	k := resultDataKey{rows: unsafe.SliceData(r.rows), nulls: unsafe.SliceData(r.nulls), columns: unsafe.SliceData(r.columns),
+		raw: r.raw, rowCount: r.rowCount(), colCount: len(r.columns), nullCount: len(r.nulls), revision: r.revision}
+	if r.raw != nil {
+		k.rawData = unsafe.SliceData(r.raw.Rows)
+		k.rawRows = len(r.raw.Rows)
+	}
+	return k
+}
+
+// Tiny mutable demo grids can be edited directly without a revision bump.
+// Keep an exact, bounded copy. Live query snapshots are immutable after publication.
+type resultSampleCell struct {
+	col  column
+	text string
+	null bool
+}
+
+func (r *resultSnapshot) sampleMatches(sample []resultSampleCell) bool {
+	for i, c := range sample {
+		col := r.columns[i%len(r.columns)]
+		text, null := cellOriginal(r, i/len(r.columns), col.key)
+		if c.col != col || c.text != text || c.null != null {
+			return false
+		}
+	}
+	return true
+}
+func (r *resultSnapshot) sampleCells() []resultSampleCell {
+	if len(r.columns) == 0 || r.rowCount() > 32/len(r.columns) {
+		return nil
+	}
+	cells := make([]resultSampleCell, r.rowCount()*len(r.columns))
+	for i := range cells {
+		col := r.columns[i%len(r.columns)]
+		text, null := cellOriginal(r, i/len(r.columns), col.key)
+		cells[i] = resultSampleCell{col, text, null}
+	}
+	return cells
+}
+
+type resultOrderCache struct {
+	key                    resultDataKey
+	input, filter, sortKey string
+	sortAsc                bool
+	order                  []int
+	sample                 []resultSampleCell
+}
+
+// All view slices are borrowed read-only. Cap them so append cannot overwrite cached data.
 func visibleRowOrder(res *resultSnapshot, v viewState) []int {
 	if res == nil {
 		return nil
 	}
-	filter := strings.ToLower(strings.TrimSpace(v.filter))
+	c := &res.orderCache
+	key := res.dataKey()
+	input := strings.TrimSpace(v.filter)
+	filter := c.filter
+	if input != c.input {
+		filter = strings.ToLower(input)
+	}
+	if c.order != nil && c.key == key && c.filter == filter && c.sortKey == v.sortKey && c.sortAsc == v.sortAsc && res.sampleMatches(c.sample) {
+		c.input = input
+		return c.order
+	}
+	order := buildVisibleRowOrder(res, v, filter)
+	*c = resultOrderCache{key: key, input: input, filter: filter, sortKey: v.sortKey, sortAsc: v.sortAsc, order: order[:len(order):len(order)], sample: res.sampleCells()}
+	return c.order
+}
+
+func buildVisibleRowOrder(res *resultSnapshot, v viewState, filter string) []int {
 	order := make([]int, 0, res.rowCount())
 	for i := 0; i < res.rowCount(); i++ {
 		if filter != "" {
@@ -376,7 +454,52 @@ func (p nativePainter) resultValueFont(col column) uintptr {
 	return p.table
 }
 
+type resultWidthKey struct {
+	data              resultDataKey
+	dpi               int32
+	table, head, mono uintptr
+	rendering         FontRenderingMode
+}
+type resultWidthCache struct {
+	key                  resultWidthKey
+	sample               []resultSampleCell
+	baseWidths, expanded []int32
+	total, available     int32
+	stretch              int
+}
+
 func (d *nativeWindow) resultColumnWidths(dc uintptr, res *resultSnapshot, available int32) ([]int32, int32) {
+	p := d.painter
+	key := resultWidthKey{data: res.dataKey(), dpi: d.dpi, table: p.table, head: p.tableHead, mono: p.tableMono}
+	if d.app != nil {
+		key.rendering = d.app.settings.FontRendering
+	}
+	c := &res.colWidthCache
+	if c.baseWidths == nil || c.key != key || !res.sampleMatches(c.sample) {
+		base, total, stretch := d.measureResultColumns(dc, res)
+		*c = resultWidthCache{key: key, sample: res.sampleCells(), baseWidths: base, total: total, stretch: stretch}
+	}
+	if c.stretch == 0 || c.total >= available {
+		return c.baseWidths, c.total
+	}
+	if c.expanded != nil && c.available == available {
+		return c.expanded, available
+	}
+	widths := slices.Clone(c.baseWidths)
+	stretch, spare := c.stretch, available-c.total
+	for i, col := range res.columns {
+		if col.typ == colText {
+			extra := spare / int32(stretch)
+			widths[i] += extra
+			spare -= extra
+			stretch--
+		}
+	}
+	c.expanded, c.available = widths[:len(widths):len(widths)], available
+	return c.expanded, available
+}
+
+func (d *nativeWindow) measureResultColumns(dc uintptr, res *resultSnapshot) ([]int32, int32, int) {
 	p, px := d.painter, d.px
 	widths := make([]int32, len(res.columns))
 	total := int32(0)
@@ -397,19 +520,7 @@ func (d *nativeWindow) resultColumnWidths(dc uintptr, res *resultSnapshot, avail
 			stretch++
 		}
 	}
-	if stretch == 0 || total >= available {
-		return widths, total
-	}
-	spare := available - total
-	for i, col := range res.columns {
-		if col.typ == colText {
-			extra := spare / int32(stretch)
-			widths[i] += extra
-			spare -= extra
-			stretch--
-		}
-	}
-	return widths, available
+	return widths, total, stretch
 }
 
 func formatNumber(s string) string {

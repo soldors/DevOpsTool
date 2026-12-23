@@ -83,20 +83,30 @@ func matchByName(left, right []string, fold foldInfo) (pairs []itemPair, leftOnl
 func matchRenames(leftSigs, rightSigs map[int]string) (renames [][2]int, leftOnly, rightOnly []int) {
 	leftIdx := sortedKeys(leftSigs)
 	rightIdx := sortedKeys(rightSigs)
+	leftCounts := make(map[string]int, len(leftIdx))
+	for _, i := range leftIdx {
+		if sig := leftSigs[i]; sig != "" {
+			leftCounts[sig]++
+		}
+	}
+	rightCounts := make(map[string]int, len(rightIdx))
 	bySig := make(map[string][]int, len(rightIdx))
 	for _, j := range rightIdx {
-		if rightSigs[j] == "" {
+		sig := rightSigs[j]
+		if sig == "" {
 			continue
 		}
-		bySig[rightSigs[j]] = append(bySig[rightSigs[j]], j)
+		rightCounts[sig]++
+		bySig[sig] = append(bySig[sig], j)
 	}
 	taken := make(map[int]bool)
+	matchedLeft := make(map[int]bool, len(leftIdx))
 	for _, i := range leftIdx {
 		sig := leftSigs[i]
 		if sig == "" {
 			continue
 		}
-		if countSignature(leftSigs, sig) != 1 || countSignature(rightSigs, sig) != 1 {
+		if leftCounts[sig] != 1 || rightCounts[sig] != 1 {
 			continue
 		}
 		if len(bySig[sig]) != 1 {
@@ -107,10 +117,11 @@ func matchRenames(leftSigs, rightSigs map[int]string) (renames [][2]int, leftOnl
 			continue
 		}
 		taken[j] = true
+		matchedLeft[i] = true
 		renames = append(renames, [2]int{i, j})
 	}
 	for _, i := range leftIdx {
-		if !containsLeft(renames, i) {
+		if !matchedLeft[i] {
 			leftOnly = append(leftOnly, i)
 		}
 	}
@@ -129,25 +140,6 @@ func sortedKeys(values map[int]string) []int {
 	}
 	sortInts(out)
 	return out
-}
-
-func countSignature(sigs map[int]string, want string) int {
-	var n int
-	for _, s := range sigs {
-		if s == want {
-			n++
-		}
-	}
-	return n
-}
-
-func containsLeft(pairs [][2]int, i int) bool {
-	for _, p := range pairs {
-		if p[0] == i {
-			return true
-		}
-	}
-	return false
 }
 
 func sortInts(values []int) {

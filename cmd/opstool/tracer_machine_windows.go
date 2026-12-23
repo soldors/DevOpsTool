@@ -58,8 +58,11 @@ func (m oracleMachine) matches(ev tracer.TraceEvent) bool {
 // V$SESSION.MACHINE normally holds a name, not a peer IP. A local IP
 // can select this machine, but never manufacture a peer address for export.
 func (m oracleMachine) viewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bool {
+	return m.matchesCompiled(compileTracerFilter(f), ev)
+}
+func (m oracleMachine) matchesCompiled(f compiledTracerFilter, ev tracer.TraceEvent) bool {
 	if ev.Engine != tracer.EngineOracle || (f.ClientIP == "" && f.ClientHost == "") {
-		return tracerViewMatches(f, ev)
+		return f.matches(ev)
 	}
 	if f.ClientIP != "" && ev.ClientIP == "" && m.isIP(f.ClientIP) && m.isHost(ev.ClientHost) {
 		f.ClientIP = ""
@@ -70,7 +73,7 @@ func (m oracleMachine) viewMatches(f tracer.FilterSpec, ev tracer.TraceEvent) bo
 		}
 		f.ClientHost = ""
 	}
-	return tracerViewMatches(f, ev)
+	return f.matches(ev)
 }
 
 func (d *nativeWindow) openOracleMachine() {

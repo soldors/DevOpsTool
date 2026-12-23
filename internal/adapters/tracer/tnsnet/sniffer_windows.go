@@ -22,6 +22,14 @@ const sioRcvall = 0x98000001
 
 var procWSAIoctl = windows.NewLazySystemDLL("ws2_32.dll").NewProc("WSAIoctl")
 
+// lookupProcessFn is injectable for tests; production resolves the real table.
+var lookupProcessFn = lookupProcess
+
+const (
+	attributionMaxMisses   = 2
+	attributionMinRetryGap = time.Second
+)
+
 type sniffStats struct {
 	sockets, serverPort               int64
 	ipPkts, tcpSegments, portSegments int64
@@ -242,7 +250,7 @@ func (s *sniffer) flowParse(key tcpStreamKey, payload []byte) {
 			s.evictOldestParserLocked()
 		}
 		p = newParser(func(sql string, params []tracer.Param, durationMS float64, now time.Time) {
-			s.emitSQL(key, p.serviceOf(), sql, params, durationMS, now)
+			s.emitSQL(key, p, p.serviceOf(), sql, params, durationMS, now)
 		})
 		p.onEncrypt = s.onEncrypt
 		p.setTarget(net.JoinHostPort(key.dst, strconv.Itoa(int(key.dport))))
@@ -283,11 +291,48 @@ func (s *sniffer) flowClosed(key tcpStreamKey) {
 	s.mu.Unlock()
 }
 
-func (s *sniffer) emitSQL(key tcpStreamKey, service, sql string, params []tracer.Param, durationMS float64, now time.Time) {
+// flowProcess caches process attribution per TCP flow/parser. A resolved hit is
+// reused for the lifetime of the flow; misses retry at most once after >=1s.
+func (s *sniffer) flowProcess(p *parser, key tcpStreamKey) (uint32, string) {
+	lookup := lookupProcessFn
+	if lookup == nil {
+		lookup = lookupProcess
+	}
+	if p == nil {
+		return lookup(key.src, key.sport, key.dst, intPort(key.dport))
+	}
+	p.attrMu.Lock()
+	if p.attrResolved {
+		pid, app := p.attrPID, p.attrApp
+		p.attrMu.Unlock()
+		return pid, app
+	}
+	now := time.Now()
+	if p.attrMisses > 0 && (p.attrMisses >= attributionMaxMisses || now.Sub(p.attrLastTry) < attributionMinRetryGap) {
+		pid, app := p.attrPID, p.attrApp
+		p.attrMu.Unlock()
+		return pid, app
+	}
+	p.attrLastTry = now
+	p.attrMu.Unlock()
+
+	pid, app := lookup(key.src, key.sport, key.dst, intPort(key.dport))
+	p.attrMu.Lock()
+	if pid != 0 {
+		p.attrPID, p.attrApp, p.attrResolved = pid, app, true
+	} else {
+		p.attrMisses++
+	}
+	pid, app = p.attrPID, p.attrApp
+	p.attrMu.Unlock()
+	return pid, app
+}
+
+func (s *sniffer) emitSQL(key tcpStreamKey, p *parser, service, sql string, params []tracer.Param, durationMS float64, now time.Time) {
 	if s.closed.Load() {
 		return
 	}
-	pid, app := lookupProcess(key.src, key.sport, key.dst, intPort(key.dport))
+	pid, app := s.flowProcess(p, key)
 	route := net.JoinHostPort(key.src, strconv.Itoa(int(key.sport))) + " → " + net.JoinHostPort(key.dst, strconv.Itoa(int(key.dport)))
 	ev := buildNetworkEvent(tracer.ModeOracleSniff, sql, params, durationMS, now, key.src, pid, app, service, route)
 	s.captured.Add(1)

@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
+	"unsafe"
 )
 
 func auditCounts(m map[string]int64) string {
@@ -117,6 +120,54 @@ func auditStatusKey(h historyEntry) string {
 }
 
 func auditError(h historyEntry) bool { return h.status == statusFailed || h.status == statusTimeout }
+
+// Walk the same rune sequence as strings.ToLower(strings.Join(fields, " ")).
+// Preserve every separator (even between empty fields) without building the row.
+type auditCursor struct {
+	fields []string
+	pos    int
+}
+
+func (c *auditCursor) next() (rune, bool) {
+	if len(c.fields) == 0 {
+		return 0, false
+	}
+	field := c.fields[0]
+	if c.pos == len(field) {
+		c.fields = c.fields[1:]
+		c.pos = 0
+		return ' ', len(c.fields) > 0
+	}
+	r, n := utf8.DecodeRuneInString(field[c.pos:])
+	c.pos += n
+	return unicode.ToLower(r), true
+}
+
+func auditContains(query string, fields ...string) bool {
+	if query == "" {
+		return true
+	}
+	first, n := utf8.DecodeRuneInString(query)
+	c := auditCursor{fields: fields}
+next:
+	for {
+		r, ok := c.next()
+		if !ok {
+			return false
+		}
+		if r != first {
+			continue
+		}
+		probe := c
+		for _, want := range query[n:] {
+			if got, ok := probe.next(); !ok || got != want {
+				continue next
+			}
+		}
+		return true
+	}
+}
+
 func (f auditCriteria) matches(h historyEntry) bool {
 	if f.module != "" && f.module != "全部" && f.module != h.module || f.view == "production" && h.env != core.EnvProduction || f.view == "errors" && !auditError(h) || f.state != "" && f.state != auditStatusKey(h) || f.corr != "" && h.corrID != f.corr || h.elapsed < f.minDuration {
 		return false
@@ -125,10 +176,10 @@ func (f auditCriteria) matches(h historyEntry) bool {
 	if at.IsZero() {
 		at = h.finishedAt
 	}
-	if at.Before(f.from) || f.target != "" && !strings.Contains(strings.ToLower(h.target+" "+h.assetID), f.target) {
+	if at.Before(f.from) || f.target != "" && !auditContains(f.target, h.target, h.assetID) {
 		return false
 	}
-	return f.query == "" || strings.Contains(strings.ToLower(strings.Join([]string{h.title, h.target, h.sqlPreview, h.detail, h.refID, h.corrID, h.module, auditActionLabel(h.title), h.status.label()}, " ")), f.query)
+	return f.query == "" || auditContains(f.query, h.title, h.target, h.sqlPreview, h.detail, h.refID, h.corrID, h.module, auditActionLabel(h.title), h.status.label())
 }
 
 func (f auditCriteria) exportFilter() audit.Filter {
@@ -145,11 +196,44 @@ func (f auditCriteria) exportFilter() audit.Filter {
 	return filter
 }
 
+type auditRowsKey struct {
+	data           *historyEntry
+	count          int
+	first, last    historyEntry
+	input          auditCriteria
+	period, sortBy string
+	ascending      bool
+}
+
+type auditRowsCache struct {
+	key  auditRowsKey
+	rows []historyEntry
+}
+
+// The history store publishes new slices on append/refresh. Borrow read-only.
 func (d *nativeWindow) auditRows() []historyEntry {
+	return d.auditRowsAt(time.Now())
+}
+
+func (d *nativeWindow) auditRowsAt(now time.Time) []historyEntry {
 	a := &d.app.audit
-	f := a.criteria(time.Now())
 	rows := d.app.history
-	if f != (auditCriteria{}) && f != (auditCriteria{module: "全部"}) {
+	if len(rows) == 0 {
+		a.rowsCache = nil
+		return rows[:0:0]
+	}
+	key := auditRowsKey{data: unsafe.SliceData(rows), count: len(rows), first: rows[0], last: rows[len(rows)-1],
+		period: a.period, sortBy: a.sortBy, ascending: a.ascending,
+		input: auditCriteria{view: a.view, module: a.moduleFilter, state: a.statusFilter, target: a.targetFilter, query: a.search, corr: a.corrFilter, minDuration: a.minDuration}}
+	if a.period != "" {
+		key.input.from = now.Truncate(time.Second)
+	}
+	if c := a.rowsCache; c != nil && c.key == key {
+		return c.rows
+	}
+	f := a.criteria(now)
+	filtered := f != (auditCriteria{}) && f != (auditCriteria{module: "全部"})
+	if filtered {
 		rows = nil
 		for _, h := range d.app.history {
 			if f.matches(h) {
@@ -158,7 +242,9 @@ func (d *nativeWindow) auditRows() []historyEntry {
 		}
 	}
 	if a.sortBy != "" {
-		rows = slices.Clone(rows)
+		if !filtered {
+			rows = slices.Clone(rows)
+		}
 		slices.SortStableFunc(rows, func(x, y historyEntry) int {
 			if !a.ascending {
 				x, y = y, x
@@ -172,6 +258,8 @@ func (d *nativeWindow) auditRows() []historyEntry {
 			return auditTime(x).Compare(auditTime(y))
 		})
 	}
+	rows = rows[:len(rows):len(rows)]
+	a.rowsCache = &auditRowsCache{key: key, rows: rows}
 	return rows
 }
 
