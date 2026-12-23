@@ -7,6 +7,8 @@ package main
 // （GetWindowRect + MapWindowPoints + GetWindowRgn），不接受 Mock 结构体。
 
 import (
+	"os"
+	"os/exec"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -301,6 +303,23 @@ func TestConnPortEditNeverOverlapsHostShell(t *testing.T) {
 
 // ④ 高频滚动 GDI 零泄漏：开→滚动 30 步→切驱动→再滚 30 步→关，10 轮。
 func TestConnModalScrollGDIStable(t *testing.T) {
+	// GetGuiResources counts the entire process. Other tests release painters
+	// asynchronously via finalizers, which can mask leaks or cause false failures.
+	const child = "OPSTOOL_CONN_GDI_TEST_CHILD"
+	if os.Getenv(child) != "1" {
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(exe, "-test.run=^TestConnModalScrollGDIStable$", "-test.count=1", "-test.v")
+		cmd.Env = append(os.Environ(), child+"=1")
+		output, err := cmd.CombinedOutput()
+		t.Logf("%s", output)
+		if err != nil {
+			t.Fatalf("isolated connection dialog test failed: %v", err)
+		}
+		return
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, _ := connGeoTarget(t, 96)
@@ -341,7 +360,8 @@ func TestConnModalScrollGDIStable(t *testing.T) {
 		cycle()
 	}
 	after := gdiHandleCount()
-	if after != before {
+	t.Logf("connection dialog GDI before=%d after=%d", before, after)
+	if before == 0 || after != before {
 		t.Fatalf("conn modal scroll GDI leak: before=%d after=%d (net %+d)", before, after, after-before)
 	}
 }
