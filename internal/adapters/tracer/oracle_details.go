@@ -18,6 +18,7 @@ func (e *OracleEngine) ReadBindings(ctx context.Context, ev TraceEvent) ([]Param
 	e.mu.Unlock()
 	for {
 		q := oracleMarkerComment(e.cfg.Marker) + oracleBindQuery(ev.SQLID, ev.ChildNumber, !local, ev.InstanceID)
+		q = oracleScopeQuery(q, "b", ev)
 		var rows [][]string
 		_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, q, func(_ []string, row []string) error {
 			if len(row) < 9 {
@@ -54,15 +55,23 @@ func (e *OracleEngine) addOracleClients(ctx context.Context, events []TraceEvent
 		table, inst = "v$session", "TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE'))"
 	}
 	q := oracleMarkerComment(e.cfg.Marker) + fmt.Sprintf(`SELECT %s, s.sid,s.username,s.machine,s.program,
- s.sql_id,s.sql_child_number,s.prev_sql_id,s.prev_child_number
+ s.sql_id,s.sql_child_number,s.prev_sql_id,s.prev_child_number,s.process,s.client_identifier,s.port,
+ TO_CHAR(s.logon_time,'YYYY-MM-DD HH24:MI:SS'), s.serial#
  FROM %s s WHERE s.type='USER'
  AND (s.status='ACTIVE' OR s.last_call_et <= %d)
  AND (s.sql_id IS NOT NULL OR s.prev_sql_id IS NOT NULL)
  AND (%s <> TO_NUMBER(SYS_CONTEXT('USERENV','INSTANCE')) OR s.sid <> TO_NUMBER(SYS_CONTEXT('USERENV','SID')))`, inst, table, e.cfg.LookbackSec, inst)
-	type client struct{ sid, user, host, program string }
+	type client struct {
+		sid, user, host, program        string
+		pid                             int
+		identifier, port, logon, serial string
+	}
+	if !e.legacy {
+		q = strings.Replace(q, "s.serial#", "s.serial#,s.con_id", 1)
+	}
 	matches := map[oracleSQLKey]client{}
 	for _, ev := range events {
-		matches[oracleSQLKey{ev.InstanceID, ev.SQLID, ev.ChildNumber}] = client{}
+		matches[oracleSQLKey{ev.InstanceID, ev.SQLID, ev.ChildNumber, parseI(ev.Raw["CON_ID"])}] = client{}
 	}
 	sub, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -74,7 +83,7 @@ func (e *OracleEngine) addOracleClients(ctx context.Context, events []TraceEvent
 			if row[i] == "" || row[i+1] == "" {
 				continue
 			}
-			key := oracleSQLKey{parseI(row[0]), cleanField(row[i]), parseI(row[i+1])}
+			key := oracleSQLKey{parseI(row[0]), cleanField(row[i]), parseI(row[i+1]), parseI(oracleField(row, 14))}
 			c, ok := matches[key]
 			if !ok {
 				continue
@@ -83,7 +92,15 @@ func (e *OracleEngine) addOracleClients(ctx context.Context, events []TraceEvent
 				matches[key] = client{sid: "-"}
 				continue
 			}
-			matches[key] = client{row[1], cleanField(row[2]), cleanField(row[3]), cleanField(row[4])}
+			c = client{sid: row[1], user: cleanField(row[2]), host: cleanField(row[3]), program: cleanField(row[4])}
+			if len(row) >= 13 {
+				c.pid = oracleClientPID(row[9])
+				c.identifier, c.port, c.logon = row[10], row[11], row[12]
+			}
+			if len(row) > 13 {
+				c.serial = row[13]
+			}
+			matches[key] = c
 		}
 		return nil
 	})
@@ -106,11 +123,16 @@ func (e *OracleEngine) addOracleClients(ctx context.Context, events []TraceEvent
 	}
 	for i := range events {
 		ev := &events[i]
-		c := matches[oracleSQLKey{ev.InstanceID, ev.SQLID, ev.ChildNumber}]
+		c := matches[oracleSQLKey{ev.InstanceID, ev.SQLID, ev.ChildNumber, parseI(ev.Raw["CON_ID"])}]
 		if c.sid == "-" || c.sid == "" {
 			continue
 		}
 		ev.SessionID, ev.Login, ev.ClientHost, ev.AppName = c.sid, c.user, c.host, c.program
 		ev.SPID = parseI(c.sid)
+		ev.ClientPID = c.pid
+		ev.putOracle("SERIAL#", c.serial)
+		ev.putOracle("CLIENT_IDENTIFIER", c.identifier)
+		ev.putOracle("PORT", c.port)
+		ev.putOracle("LOGON", c.logon)
 	}
 }

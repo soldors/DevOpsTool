@@ -59,3 +59,29 @@ func TestOracleMachineOpen(t *testing.T) {
 		t.Fatal("duplicate local tab")
 	}
 }
+
+func TestOracleHostFilterModeIsolation(t *testing.T) {
+	d := tracerTestWindow(t)
+	st := &d.app.tracer
+	s := d.tracerOpenTab("or1", tracer.FilterSpec{}, false)
+	ev := tracer.TraceEvent{Engine: tracer.EngineOracle, ClientHost: "WORKGROUP\\WIN-V0JV7MEKRD3", OracleSample: "增量", ID: "old"}
+	s.ring.Append(ev)
+	d.tracerDispatch(act("tracer-mode-set", string(tracer.ModeSessionV), 0))
+	if s.mode != tracer.ModeSessionV || len(d.tracerVisibleEvents()) != 0 {
+		t.Fatal("aggregate events leaked into session view")
+	}
+	st.machine = oracleMachine{host: "win-v0jv7mekrd3"}
+	st.filter.ClientHost = st.machine.host
+	ev.OracleSample = "会话采样"
+	ev.ID = "active"
+	s.ring.Append(ev)
+	ev.ClientHost = "WIN-V0JV7MEKRD30"
+	s.ring.Append(ev)
+	if events := d.tracerVisibleEvents(); len(events) != 1 || events[0].ID != "active" {
+		t.Fatal(events)
+	}
+	d.tracerDispatch(act("tracer-mode-set", string(tracer.ModeSQLV), 0))
+	if events := d.tracerVisibleEvents(); len(events) != 1 || events[0].ID != "old" {
+		t.Fatal(events)
+	}
+}

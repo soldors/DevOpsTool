@@ -122,6 +122,7 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 	items := []explorerMenuEntry{
 		{label: "查看缓存执行计划", kind: "plan", disabled: !live || !selected || ev.SQLID == ""},
 		{label: "当前锁定对象", kind: "locks", disabled: !session},
+		{label: "活动事务与长事务…", kind: "transactions", disabled: !live},
 		{label: "资源排行", children: []explorerMenuEntry{
 			{label: "总耗时", kind: "elapsed"}, {label: "CPU 时间", kind: "cpu"}, {label: "缓冲读", kind: "gets"}, {label: "磁盘读", kind: "disk"}, {label: "慢 SQL 聚合", kind: "slow"}}},
 		{sep: true},
@@ -143,12 +144,53 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 		items[0].label, items[0].disabled = "查看缓存执行计划"+label, true
 		items[1].label, items[1].disabled = "当前锁定对象"+label, true
 	}
+	if s.mode == tracer.ModeSQLV && (live || len(s.sqlCoverage) > 0) {
+		items = append([]explorerMenuEntry{{label: "采集完整性…", kind: "coverage"}}, items...)
+	}
+	titles := map[string]string{"sessions": "会话连接与断开（采样推断）", "waits": "锁等待历史 · 阻塞源 → 等待者", "xids": "事务关联 · 同一 XID 的会话观测", "plans": "执行计划变化对比"}
+	if s.mode == tracer.ModeSessionV || s.mode == tracer.ModeSQLV {
+		children := []explorerMenuEntry{}
+		for _, id := range []string{"sessions", "waits", "xids", "plans"} {
+			children = append(children, explorerMenuEntry{label: titles[id], kind: id, disabled: id != "plans" && !live && len(s.oracleHistory[id]) == 0})
+		}
+		items = append([]explorerMenuEntry{{label: "深度诊断", children: children}}, items...)
+	}
 	x, y := d.tracerToolbarAnchor("tracer-oracle-menu")
 	d.openTitledContextMenu("Oracle 诊断", items, x, y, func(kind string) {
 		if st.activeSession() != s {
 			return
 		}
 		switch kind {
+		case "plans":
+			if s.ring != nil {
+				d.showOracleDiagnostic(s, titles[kind], tracer.OraclePlanComparison(s.ring.Snapshot()))
+			}
+		case "sessions", "waits", "xids":
+			lines := s.oracleHistory[kind]
+			if oe, ok := s.impl.(*tracer.OracleEngine); ok {
+				lines = oe.OracleHistory()[kind]
+			}
+			if len(lines) == 0 {
+				lines = []string{"当前追踪未启用全库会话诊断"}
+			}
+			d.showOracleDiagnostic(s, titles[kind]+" · 打开时快照", lines)
+		case "coverage":
+			lines := s.sqlCoverage
+			if oe, ok := s.impl.(*tracer.OracleEngine); ok {
+				lines = oe.SQLCoverage()
+			}
+			if s.ring != nil {
+				missing := 0
+				for _, ev := range s.ring.Snapshot() {
+					if ev.SQL == "" {
+						missing++
+					}
+				}
+				lines = append(lines, fmt.Sprintf("标签缓存 %d 条 · 缺正文 %d 条 · 已淘汰 %d 条（清屏后重新计数）", s.ring.Len(), missing, s.ring.Total()-int64(s.ring.Len())))
+			}
+			d.showOracleDiagnostic(s, "V$SQL 采集完整性 · 打开时快照", lines)
+		case "transactions":
+			d.oracleDiagnosticQuery(s, ev, kind)
 		case "plan", "locks":
 			d.oracleDiagnosticFor(s, ev, kind == "locks")
 		case "pick-session":
@@ -187,13 +229,22 @@ func (d *nativeWindow) oracleReadDiagnostic(s *tracerSession, locks bool) {
 }
 
 func (d *nativeWindow) oracleDiagnosticFor(s *tracerSession, ev tracer.TraceEvent, locks bool) {
+	kind := "plan"
+	if locks {
+		kind = "locks"
+	}
+	d.oracleDiagnosticQuery(s, ev, kind)
+}
+func (d *nativeWindow) oracleDiagnosticQuery(s *tracerSession, ev tracer.TraceEvent, kind string) {
 	engine, ok := s.impl.(*tracer.OracleEngine)
 	if !ok || s.runCtx == nil {
 		d.setToast("请在录制或暂停时读取 Oracle 诊断信息")
 		return
 	}
 	title := "缓存执行计划"
-	if locks {
+	if kind == "transactions" {
+		title = "活动事务与长事务"
+	} else if kind == "locks" {
 		title = "当前锁定对象"
 	}
 	d.showOracleDiagnostic(s, title, []string{"正在查询…"})
@@ -202,7 +253,13 @@ func (d *nativeWindow) oracleDiagnosticFor(s *tracerSession, ev tracer.TraceEven
 	go func() {
 		ctx, cancel := context.WithTimeout(run, 8*time.Second)
 		defer cancel()
-		lines, err := engine.ReadDiagnostic(ctx, ev, locks)
+		var lines []string
+		var err error
+		if kind == "transactions" {
+			lines, err = engine.ReadTransactions(ctx)
+		} else {
+			lines, err = engine.ReadDiagnostic(ctx, ev, kind == "locks")
+		}
 		d.postToUI(func() {
 			if run.Err() != nil || s.diag.request != &ev {
 				return
@@ -235,7 +292,7 @@ func (d *nativeWindow) oracleRank(s *tracerSession, metric string) {
 		if g.Calls > 0 {
 			avg = formatFloat1(g.Elapsed / float64(g.Calls))
 		}
-		lines = append(lines, fmt.Sprintf("%d. %s   %d 次   总计 %.2f ms   均耗 %s ms   CPU %.2f ms   缓冲读 %d   磁盘读 %d   慢样本 %d", i+1, g.SQLID, g.Calls, g.Elapsed, avg, g.CPU, g.Gets, g.Reads, g.Slow), "    "+g.SQL)
+		lines = append(lines, fmt.Sprintf("%d. %s   %d 次   总计 %.2f ms   均耗 %s ms   CPU %.2f ms   缓冲读 %d   磁盘读 %d   慢样本 %d", i+1, g.SQLID+g.Scope, g.Calls, g.Elapsed, avg, g.CPU, g.Gets, g.Reads, g.Slow), "    "+g.SQL)
 	}
 	d.showOracleDiagnostic(s, names[metric]+" · "+itoa(len(rows))+" 组", lines)
 }

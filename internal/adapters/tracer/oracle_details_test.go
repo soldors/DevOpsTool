@@ -13,7 +13,7 @@ func TestOracleQueryContract(t *testing.T) {
 	for _, local := range []bool{true, false} {
 		sql := strings.ToLower(BuildOracleSQLQuery(OracleConfig{}, local))
 		sess := strings.ToLower(BuildOracleSessionQuery(OracleConfig{}, local, 0))
-		if strings.Contains(sql, "q.username") || strings.Contains(sql, "q.machine") || strings.Contains(sql, "fetch first") || !strings.Contains(sql, "q.module is null") || !strings.Contains(sql, "rownum <= 500") {
+		if strings.Contains(sql, "q.username") || strings.Contains(sql, "q.machine") || strings.Contains(sql, "fetch first") || !strings.Contains(sql, "q.module is null") || strings.Contains(sql, "rownum") || strings.Contains(sql, "sql_fulltext") || !strings.Contains(sql, "lengthb(q.sql_text)") {
 			t.Fatal(sql)
 		}
 		if !strings.Contains(sess, "s.status = 'active'") || !strings.Contains(sess, "s.sql_exec_start") || !strings.Contains(sess, "s.module is null") || !strings.Contains(sess, "sys_context('userenv','sid')") {

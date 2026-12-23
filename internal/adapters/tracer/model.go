@@ -159,6 +159,8 @@ func Summarize(sql string, n int) string {
 
 // FilterSpec 同时描述服务端下推条件与前端快筛条件。
 type FilterSpec struct {
+	ProceduresOnly bool `json:"proceduresOnly,omitempty"`
+	LocksOnly      bool `json:"locksOnly,omitempty"`
 	// 服务端下推（构造到 SQL / XEvent 谓词里）。
 	Databases     []string `json:"databases,omitempty"` // 包含库（空=全部）
 	ExcludeDBs    []string `json:"excludeDatabases,omitempty"`

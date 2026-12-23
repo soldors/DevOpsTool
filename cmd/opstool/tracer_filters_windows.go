@@ -69,6 +69,12 @@ func (d *nativeWindow) tracerAdvancedLabel() string {
 // tracerAdvancedCount 统计当前生效的高级过滤条件数量。
 func tracerAdvancedCount(f tracer.FilterSpec) int {
 	n := len(f.Databases) + len(f.ExcludeDBs)
+	if f.ProceduresOnly {
+		n++
+	}
+	if f.LocksOnly {
+		n++
+	}
 	if f.Schema != "" {
 		n++
 	}
@@ -538,6 +544,8 @@ func (d *nativeWindow) openTracerAdvancedMenu() {
 		{label: "SQL ID / 会话 / PID…", kind: "tracer-adv-edit-sqlid", shortcut: tracerTextSummary(f.SQLID)},
 		{label: "排除系统对象", kind: "tracer-adv-toggle-system", checked: f.ExcludeSystem},
 		sshMenuSection("耗时与状态"),
+		{label: "仅过程 / PL/SQL / RPC", kind: "tracer-adv-procedures", checked: f.ProceduresOnly},
+		{label: "仅锁等待与死锁", kind: "tracer-adv-locks", checked: f.LocksOnly},
 		{label: "最小耗时", kind: "tracer-adv-duration", shortcut: tracerThresholdText(f.MinDurationMS),
 			children: []explorerMenuEntry{
 				{label: "不限", kind: "tracer-adv-dur-0", checked: f.MinDurationMS <= 0},

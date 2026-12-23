@@ -75,38 +75,41 @@ type tracerTemplate struct {
 
 // tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
 type tracerSession struct {
-	machine     *oracleMachine
-	client      ociClient
-	apiWindow   apiTimeWindow
-	id          int
-	assetID     string
-	connName    string
-	engine      tracer.Engine
-	mode        tracer.Mode
-	status      tracerRunStatus
-	host        string
-	port        string
-	database    string
-	filter      tracer.FilterSpec
-	frameEvents []tracer.TraceEvent // 仅 UI 线程借用，绘制结束清空
-	pendingSQL  map[string]string
-	ring        *tracer.Ring
-	impl        tracerSessionEngine
-	notice      string
-	lastErr     string
-	started     time.Time
-	rate        float64 // 事件/秒（滑动估计）
-	lastTick    time.Time
-	lastLen     int64
-	replay      []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
+	machine             *oracleMachine
+	client              ociClient
+	apiWindow           apiTimeWindow
+	id                  int
+	assetID             string
+	connName            string
+	engine              tracer.Engine
+	mode                tracer.Mode
+	status              tracerRunStatus
+	host                string
+	port                string
+	database            string
+	filter              tracer.FilterSpec
+	frameEvents         []tracer.TraceEvent // 仅 UI 线程借用，绘制结束清空
+	pendingSQL          map[string]string
+	ring                *tracer.Ring
+	alternateOracleRing *tracer.Ring
+	impl                tracerSessionEngine
+	notice              string
+	lastErr             string
+	started             time.Time
+	rate                float64 // 事件/秒（滑动估计）
+	lastTick            time.Time
+	lastLen             int64
+	replay              []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
 
-	paused    atomic.Bool
-	cancel    context.CancelFunc
-	runCtx    context.Context
-	binds     oracleBindView
-	diag      oracleDiagnosticView
-	tracePath string
-	netCfg    *tnsnet.Config
+	paused        atomic.Bool
+	cancel        context.CancelFunc
+	runCtx        context.Context
+	binds         oracleBindView
+	diag          oracleDiagnosticView
+	tracePath     string
+	sqlCoverage   []string
+	oracleHistory map[string][]string
+	netCfg        *tnsnet.Config
 }
 
 func (s *tracerSession) eventCount() int {
@@ -191,10 +194,10 @@ func builtinTracerTemplates() []tracerTemplate {
 		{Name: "全量实时 SQL", Desc: "捕获所有语句，适合整体摸底", Builtin: true, Filter: tracer.FilterSpec{}},
 		{Name: "慢 SQL 监控 (≥500ms)", Desc: "只看耗时 ≥500ms 的语句", Builtin: true,
 			Filter: tracer.FilterSpec{MinDurationMS: 500, SlowOnly: true, SlowMS: 500}},
-		{Name: "存储过程与 RPC", Desc: "只看 RPC 调用与批处理", Builtin: true,
-			Filter: tracer.FilterSpec{Keyword: "", SlowMS: 500}},
+		{Name: "存储过程与 RPC", Desc: "PL/SQL、过程关联语句及 RPC 批处理", Builtin: true,
+			Filter: tracer.FilterSpec{ProceduresOnly: true, SlowMS: 500}},
 		{Name: "锁等待与死锁排查", Desc: "只看阻塞、锁等待与死锁", Builtin: true,
-			Filter: tracer.FilterSpec{}},
+			Filter: tracer.FilterSpec{LocksOnly: true}},
 	}
 }
 
@@ -363,7 +366,7 @@ func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mod
 		if runner == nil {
 			return nil, target, secrets, errTracerNoLive
 		}
-		oe := tracer.NewOracleEngine(runner, target, secrets, tracer.OracleConfig{IncludeRecentIdle: recentIdle,
+		oe := tracer.NewOracleEngine(runner, target, secrets, tracer.OracleConfig{IncludeRecentIdle: recentIdle, DeepDiagnostics: !recentIdle,
 			Interval: 1000 * time.Millisecond,
 			Filter:   filter,
 			Marker:   "opstool_tracer",
@@ -442,6 +445,13 @@ func (d *nativeWindow) tracerStart(sess *tracerSession) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if oe, ok := impl.(*tracer.OracleEngine); ok && sess.mode == tracer.ModeSessionV && sess.machine == nil {
+		oe.SetRecentHost(oracleMachineName(d.app.tracer.filter.ClientHost))
+	}
+	if sess.mode == tracer.ModeSQLV {
+		sess.sqlCoverage = nil
+		sess.oracleHistory = nil
+	}
 	sess.impl, sess.cancel, sess.runCtx = impl, cancel, ctx
 	sess.paused.Store(false)
 	sess.started = time.Now()
@@ -473,6 +483,13 @@ func (d *nativeWindow) tracerStarted(sess *tracerSession, ctx context.Context, i
 		d.setToast(sess.notice)
 	}
 	sess.mode = impl.Mode()
+	if oe, ok := impl.(*tracer.OracleEngine); ok && sess.mode == tracer.ModeSessionV {
+		events := oe.TakeInitialSessions()
+		for i := range events {
+			events[i].ID = itoa64(sess.started.UnixNano()) + "/" + events[i].ID
+		}
+		sess.appendScopedTraceBatch(events, d.app.settings.LocalOracle)
+	}
 	sess.status = tracerRecording
 	sess.lastTick, sess.lastLen = time.Time{}, sess.ring.Total()
 	d.tracerPollLoop(sess, ctx, impl)
@@ -534,7 +551,16 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 			if oracle && sess.mode != tracer.ModeLocalOCI && !isTracerNetMode(sess.mode) {
 				pollCtx, done = context.WithTimeout(ctx, 15*time.Second)
 			}
+			pollStart := time.Now()
 			events, err := impl.Poll(pollCtx)
+			var recovered map[string]string
+			if oe, ok := impl.(*tracer.OracleEngine); ok && sess.mode == tracer.ModeSQLV {
+				recovered = oe.TakeSQLText()
+				// Avoid starting a queued poll immediately after a slow database call.
+				if time.Since(pollStart) >= interval/2 {
+					ticker.Reset(interval)
+				}
+			}
 			// 目标进程退出/管道 EOF 时 Poll 仍会返回关闭前缓冲的最后一批
 			// 事件；必须先把 events 发布再转为已停止，不能提前 return。
 			finished := ociFinished()
@@ -548,7 +574,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				return
 			}
 			notice := impl.Notice()
-			if err == nil && len(events) == 0 && notice == previousNotice && !finished {
+			if err == nil && len(events) == 0 && len(recovered) == 0 && notice == previousNotice && !finished {
 				continue
 			}
 			previousNotice = notice
@@ -570,6 +596,10 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					if !isTracerNetMode(sess.mode) || strings.Contains(notice, "检测到加密连接") {
 						d.setToast(notice)
 					}
+				}
+				if len(recovered) > 0 {
+					sess.ring.FillOracleText(itoa64(sess.started.UnixNano())+"/", recovered)
+					d.invalidate()
 				}
 				if len(events) > 0 && sess.status == tracerRecording {
 					if oracle {
@@ -666,6 +696,12 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	sess.diag = oracleDiagnosticView{}
 	sess.pendingSQL = nil
 	impl := sess.impl
+	if oe, ok := impl.(*tracer.OracleEngine); ok {
+		sess.oracleHistory = oe.OracleHistory()
+		if sess.mode == tracer.ModeSQLV {
+			sess.sqlCoverage = oe.SQLCoverage()
+		}
+	}
 	cancel := sess.cancel
 	sess.impl = nil
 	sess.cancel = nil
