@@ -490,6 +490,7 @@ func (d *nativeWindow) showPopup() {
 	if popup == 0 {
 		return
 	}
+	disableWindowTransitions(popup)
 	d.popup = popup
 	d.popupKind = ""
 	applyDWMDecoration(popup)

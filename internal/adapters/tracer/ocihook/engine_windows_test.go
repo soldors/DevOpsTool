@@ -132,7 +132,7 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 				t.Fatalf("Start: %v", err)
 			}
 			evs := pollUntil(t, e, 8*time.Second, func(evs []tracer.TraceEvent) bool {
-				var gotSelect, gotUpdate, gotErr, gotTx, gotWild, gotDecode, gotBig bool
+				var gotSelect, gotUpdate, gotErr, gotTx, gotWild, gotDecode, gotFormat, gotBig, gotBind2 bool
 				for _, ev := range evs {
 					sql := strings.TrimSpace(ev.SQL)
 					switch {
@@ -156,9 +156,12 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 						gotTx = true
 					case strings.HasPrefix(sql, "DECODE_PROBE"):
 						want := map[string]string{
-							":dec": "123.45", ":neg": "-123", ":date": "2024-01-02 03:04:05",
+							":dec": "123.45", ":neg": "-123", ":negNoTerm": "-123", ":date": "2024-01-02 03:04:05",
 							":bf": "1.5", ":dbl": "2.25", ":uin": "4000000000",
 							":lob": "<LOB>", ":cur": "<CURSOR>", ":unk": "<dty=999, len=8>", ":utf": "中文",
+							":vnuPos": "123.45", ":vnuNeg": "-123.45", ":vnuSmall": "-0.005", ":vnuHalf": "-0.05",
+							":vnuZero": "0", ":vnuThousand": "-1000", ":vnuOne": "-1",
+							":str": "str-ok", ":vcs": "vcs-ok", ":p_id": "77",
 						}
 						gotDecode = len(ev.Params) == len(want)
 						for _, p := range ev.Params {
@@ -166,13 +169,27 @@ func TestEngineMockInjectionCaptureStopReattach(t *testing.T) {
 								gotDecode = false
 							}
 						}
+						formatted := tracer.FormatSQLWithParams("SELECT * FROM emp WHERE id = :p_id", ev.Params)
+						gotFormat = strings.Contains(formatted, "77") && !strings.Contains(formatted, ":p_id") &&
+							!strings.Contains(formatted, "\x00")
 					case strings.HasPrefix(sql, "BIG_PROBE"):
 						if ev.Raw["bindsTruncated"] == "1" && len(ev.Params) > 0 && len(ev.Params) < 128 {
 							gotBig = true
 						}
+					case strings.HasPrefix(sql, "BIND2_PROBE"):
+						want := map[string]string{
+							":n2": "1234567890123", ":s2": "name2-value",
+							":1": "4321", ":2": "pos2-value",
+						}
+						gotBind2 = len(ev.Params) == len(want)
+						for _, p := range ev.Params {
+							if want[p.Name] != p.Value {
+								gotBind2 = false
+							}
+						}
 					}
 				}
-				return gotSelect && gotUpdate && gotErr && gotTx && gotWild && gotDecode && gotBig
+				return gotSelect && gotUpdate && gotErr && gotTx && gotWild && gotDecode && gotFormat && gotBig && gotBind2
 			})
 			var selectSeen, nullSeen, loginSeen, txSeen bool
 			for _, ev := range evs {

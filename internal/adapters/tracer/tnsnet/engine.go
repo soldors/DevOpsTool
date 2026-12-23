@@ -40,7 +40,6 @@ type SnifferEngine struct {
 	mu        sync.Mutex
 	raw       *sniffer
 	events    chan tracer.TraceEvent
-	stopOnce  sync.Once
 	paused    atomic.Bool
 	encrypted atomic.Bool
 	captured  atomic.Int64
@@ -68,18 +67,18 @@ func (e *SnifferEngine) Start(ctx context.Context) error {
 		return err
 	}
 	e.raw = raw
+	e.encrypted.Store(false)
 	return nil
 }
 
 func (e *SnifferEngine) Stop(ctx context.Context) error {
-	e.stopOnce.Do(func() {
-		e.mu.Lock()
-		raw := e.raw
-		e.mu.Unlock()
-		if raw != nil {
-			raw.stop()
-		}
-	})
+	e.mu.Lock()
+	raw := e.raw
+	e.raw = nil
+	e.mu.Unlock()
+	if raw != nil {
+		raw.stop()
+	}
 	return nil
 }
 
@@ -126,7 +125,6 @@ type ProxyEngine struct {
 	mu        sync.Mutex
 	proxy     *proxy
 	events    chan tracer.TraceEvent
-	stopOnce  sync.Once
 	paused    atomic.Bool
 	encrypted atomic.Bool
 	captured  atomic.Int64
@@ -154,18 +152,18 @@ func (e *ProxyEngine) Start(ctx context.Context) error {
 		return err
 	}
 	e.proxy = p
+	e.encrypted.Store(false)
 	return nil
 }
 
 func (e *ProxyEngine) Stop(ctx context.Context) error {
-	e.stopOnce.Do(func() {
-		e.mu.Lock()
-		p := e.proxy
-		e.mu.Unlock()
-		if p != nil {
-			p.stop()
-		}
-	})
+	e.mu.Lock()
+	p := e.proxy
+	e.proxy = nil
+	e.mu.Unlock()
+	if p != nil {
+		p.stop()
+	}
 	return nil
 }
 
@@ -186,8 +184,12 @@ func (e *ProxyEngine) Notice() string {
 		return "TNS 代理未启动"
 	}
 	st := p.snapshot()
-	return fmt.Sprintf("TNS 代理 监听 %s → %s:%d · 活跃 %d / 累计 %d · 捕获 SQL %d",
+	msg := fmt.Sprintf("TNS 代理 监听 %s → %s:%d · 活跃 %d / 累计 %d · 捕获 SQL %d",
 		st.listen, st.targetHost, st.targetPort, st.active, st.accepted, e.captured.Load())
+	if st.lastError != "" {
+		msg += " · " + st.lastError
+	}
+	return msg
 }
 
 // ListenAddr is the actual bound address (useful when ListenPort was 0).

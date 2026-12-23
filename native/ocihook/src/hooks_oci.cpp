@@ -85,21 +85,73 @@ void flush_fetch(void* stmt) {
     if (f.pending) enqueue_fetch(stmt, f);
 }
 
+static bool looks_utf16le_ascii(const unsigned char* p, size_t n) {
+    if (n < 4 || (n & 1u)) return false;
+    bool nonzero = false;
+    for (size_t i = 0; i + 1 < n; i += 2) {
+        if (p[i + 1] != 0) return false;
+        if (p[i] != 0) nonzero = true;
+    }
+    return nonzero;
+}
+
 void record_bind_prepared(void* stmt, const void* namePtr, int nameLen, ub2 dty, void* valuep,
-                          sb4 value_sz, void* indp, ub2* alenp, ub2* rcodep, ub4 mode, ub4 position) {
+                          sb8 value_sz, void* indp, const void* alenp, bool alen32, ub2* rcodep, ub4 mode, ub4 position) {
     if (!stmt) return;
     BindMeta b;
-    if (namePtr && nameLen > 0) {
+    ub2 charset = state_stmt_charset(stmt);
+    if (namePtr && nameLen != 0) {
         char tmp[512];
-        int n = nameLen > (int)sizeof(tmp) ? (int)sizeof(tmp) : nameLen;
-        if (ocit_safe_read(namePtr, tmp, (size_t)n)) b.name.assign(tmp, (size_t)n);
+        int copied = 0;
+        bool utf16Mode = charset == OCI_CHARSET_UTF16 || charset == OCI_CHARSET_AL16UTF16;
+        if (nameLen < 0) {
+            // Null-terminated placeholder. Peek the UTF-16LE byte pattern first
+            // so a UTF-16 terminator pair (00 00) is not mistaken for a single NUL.
+            if (!utf16Mode) {
+                unsigned char peek[4] = {0, 0, 0, 0};
+                if (ocit_safe_read(namePtr, peek, sizeof(peek)) && peek[1] == 0 && peek[3] == 0 && peek[0] != 0)
+                    utf16Mode = true;
+            }
+            if (utf16Mode) {
+                while (copied + 2 <= (int)sizeof(tmp)) {
+                    unsigned char pair[2] = {0, 0};
+                    if (!ocit_safe_read((const char*)namePtr + copied, pair, 2)) break;
+                    if (pair[0] == 0 && pair[1] == 0) break;
+                    tmp[copied++] = (char)pair[0];
+                    tmp[copied++] = (char)pair[1];
+                }
+            } else {
+                while (copied < (int)sizeof(tmp)) {
+                    char ch = 0;
+                    if (!ocit_safe_read((const char*)namePtr + copied, &ch, 1) || ch == 0) break;
+                    tmp[copied++] = ch;
+                }
+            }
+        } else {
+            copied = nameLen > (int)sizeof(tmp) ? (int)sizeof(tmp) : nameLen;
+            if (!ocit_safe_read(namePtr, tmp, (size_t)copied)) copied = 0;
+        }
+        if (copied > 0) {
+            if (!utf16Mode && looks_utf16le_ascii((const unsigned char*)tmp, (size_t)copied)) utf16Mode = true;
+            size_t n = (size_t)copied;
+            std::string name;
+            if (utf16Mode) {
+                name = utf8_from_oracle(tmp, n, OCI_CHARSET_UTF16);
+            } else {
+                while (n > 0 && tmp[n - 1] == 0) --n;
+                name = utf8_from_oracle(tmp, n, charset);
+            }
+            while (!name.empty() && name.back() == '\0') name.pop_back();
+            b.name = name;
+        }
     }
     if (b.name.empty() && position > 0) b.name = ":" + std::to_string(position);
     b.dty = dty;
     b.valuep = valuep;
-    b.value_sz = value_sz;
+    b.value_sz = (int64_t)value_sz;
     b.indp = indp;
     b.alenp = alenp;
+    b.alen32 = alen32;
     b.rcodep = rcodep;
     b.mode = mode;
     state_bind(stmt, b);
@@ -157,11 +209,16 @@ static bool seh_ocia_attr_get(dvoid* handle, ub4 htype, dvoid* valuep, ub4* size
 }
 
 static std::string attr_text_string(dvoid* handle, ub4 htype, ub4 attr, OCIError* errhp, ub2 charset) {
-    OraText buf[512] = {0};
-    ub4 sz = sizeof(buf);
-    if (!seh_ocia_attr_get(handle, htype, buf, &sz, attr, errhp) || sz == 0) return std::string();
-    size_t n = sz > sizeof(buf) ? sizeof(buf) : sz;
+    // Oracle text attributes follow the OraText** convention: OCI writes an
+    // internal string pointer and its byte length; the caller must copy it out.
+    const OraText* ptr = nullptr;
+    ub4 sz = 0;
+    if (!seh_ocia_attr_get(handle, htype, (dvoid*)&ptr, &sz, attr, errhp) || !ptr || sz == 0) return std::string();
+    OraText buf[512];
+    size_t n = sz > sizeof(buf) ? sizeof(buf) : (size_t)sz;
+    if (!ocit_safe_read(ptr, buf, n)) return std::string();
     while (n > 0 && buf[n - 1] == 0) --n;
+    if (n == 0) return std::string();
     return utf8_from_oracle(buf, n, charset);
 }
 
@@ -245,13 +302,7 @@ sword __cdecl Hook_OCISessionBegin(OCISvcCtx* svcctx, OCIError* errhp, OCISessio
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load() && svcctx && g_api.OCIAttrGet) {
         std::string user;
         if (session) {
-            OraText buf[256] = {0};
-            ub4 sz = sizeof(buf);
-            if (g_api.OCIAttrGet(session, OCI_HTYPE_SESSION, buf, &sz, OCI_ATTR_USERNAME, errhp) == OCI_SUCCESS && sz > 0) {
-                size_t n = sz > sizeof(buf) ? sizeof(buf) : sz;
-                while (n > 0 && buf[n - 1] == 0) --n;
-                user = utf8_from_oracle(buf, n, 0);
-            }
+            user = attr_text_string(session, OCI_HTYPE_SESSION, OCI_ATTR_USERNAME, errhp, 0);
         }
         OCIServer* server = nullptr;
         ub4 sz = sizeof(server);
@@ -304,20 +355,20 @@ sword __cdecl Hook_OCIBindByName(OCIStmt* stmt, OCIBind** bindpp, OCIError* errh
     if (!orig) return OCI_ERROR;
     sword rc = orig(stmt, bindpp, errhp, placeholder, placeh_len, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode);
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load()) {
-        record_bind_prepared(stmt, placeholder, placeh_len, dty, valuep, value_sz, indp, alenp, rcodep, mode, 0);
+        record_bind_prepared(stmt, placeholder, placeh_len, dty, valuep, (sb8)value_sz, indp, alenp, false, rcodep, mode, 0);
     }
     return rc;
 }
 
 sword __cdecl Hook_OCIBindByName2(OCIStmt* stmt, OCIBind** bindpp, OCIError* errhp,
-    const OraText* placeholder, sb4 placeh_len, dvoid* valuep, sb4 value_sz, ub2 dty,
-    dvoid* indp, ub2* alenp, ub2* rcodep, ub4 maxarr_len, ub4* curelep, ub4 mode, ub4 csid, ub4 csfrm) {
+    const OraText* placeholder, sb4 placeh_len, dvoid* valuep, sb8 value_sz, ub2 dty,
+    dvoid* indp, ub4* alenp, ub2* rcodep, ub4 maxarr_len, ub4* curelep, ub4 mode) {
     Guard g;
     fn_OCIBindByName2 orig = g_api.OCIBindByName2;
     if (!orig) return OCI_ERROR;
-    sword rc = orig(stmt, bindpp, errhp, placeholder, placeh_len, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode, csid, csfrm);
+    sword rc = orig(stmt, bindpp, errhp, placeholder, placeh_len, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode);
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load()) {
-        record_bind_prepared(stmt, placeholder, placeh_len, dty, valuep, value_sz, indp, alenp, rcodep, mode, 0);
+        record_bind_prepared(stmt, placeholder, placeh_len, dty, valuep, value_sz, indp, alenp, true, rcodep, mode, 0);
     }
     return rc;
 }
@@ -330,20 +381,20 @@ sword __cdecl Hook_OCIBindByPos(OCIStmt* stmt, OCIBind** bindpp, OCIError* errhp
     if (!orig) return OCI_ERROR;
     sword rc = orig(stmt, bindpp, errhp, pos, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode);
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load()) {
-        record_bind_prepared(stmt, nullptr, 0, dty, valuep, value_sz, indp, alenp, rcodep, mode, pos);
+        record_bind_prepared(stmt, nullptr, 0, dty, valuep, (sb8)value_sz, indp, alenp, false, rcodep, mode, pos);
     }
     return rc;
 }
 
 sword __cdecl Hook_OCIBindByPos2(OCIStmt* stmt, OCIBind** bindpp, OCIError* errhp, ub4 pos,
-    dvoid* valuep, sb4 value_sz, ub2 dty, dvoid* indp, ub2* alenp, ub2* rcodep,
-    ub4 maxarr_len, ub4* curelep, ub4 mode, ub4 csid, ub4 csfrm) {
+    dvoid* valuep, sb8 value_sz, ub2 dty, dvoid* indp, ub4* alenp, ub2* rcodep,
+    ub4 maxarr_len, ub4* curelep, ub4 mode) {
     Guard g;
     fn_OCIBindByPos2 orig = g_api.OCIBindByPos2;
     if (!orig) return OCI_ERROR;
-    sword rc = orig(stmt, bindpp, errhp, pos, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode, csid, csfrm);
+    sword rc = orig(stmt, bindpp, errhp, pos, valuep, value_sz, dty, indp, alenp, rcodep, maxarr_len, curelep, mode);
     if ((rc == OCI_SUCCESS || rc == OCI_SUCCESS_WITH_INFO) && g_recording.load()) {
-        record_bind_prepared(stmt, nullptr, 0, dty, valuep, value_sz, indp, alenp, rcodep, mode, pos);
+        record_bind_prepared(stmt, nullptr, 0, dty, valuep, value_sz, indp, alenp, true, rcodep, mode, pos);
     }
     return rc;
 }
@@ -433,14 +484,12 @@ sword __cdecl Hook_OCIStmtExecute(OCISvcCtx* svcctx, OCIStmt* stmt, OCIError* er
     return rc;
 }
 
-static sword do_fetch(void* stmt, sword rc, int64_t startQpc, bool forceSummary) {
+static sword do_fetch(void* stmt, sword rc, int64_t startQpc, bool forceSummary, OCIError* errhp) {
     if (!g_recording.load() || !stmt) return rc;
     uint64_t durUs = qpc_now_us(&startQpc);
     int64_t rows = 0;
-    if (g_api.OCIAttrGet) {
-        ub4 r = 0; ub4 sz = sizeof(r);
-        if (g_api.OCIAttrGet(stmt, OCI_HTYPE_STMT, &r, &sz, OCI_ATTR_ROW_COUNT, nullptr) == OCI_SUCCESS) rows = (int64_t)r;
-    }
+    ub4 r = 0; ub4 sz = sizeof(r);
+    if (seh_ocia_attr_get(stmt, OCI_HTYPE_STMT, &r, &sz, OCI_ATTR_ROW_COUNT, errhp)) rows = (int64_t)r;
     state_add_fetch(stmt, durUs, rows);
     if (rc == OCI_NO_DATA || rc < 0 || forceSummary) flush_fetch(stmt);
     return rc;
@@ -453,7 +502,7 @@ sword __cdecl Hook_OCIStmtFetch(OCIStmt* stmt, OCIError* errhp, ub4 nrows, ub2 o
     if (!g_recording.load()) return orig(stmt, errhp, nrows, orientation, mode);
     int64_t q = 0; QueryPerformanceCounter((LARGE_INTEGER*)&q);
     sword rc = orig(stmt, errhp, nrows, orientation, mode);
-    return do_fetch(stmt, rc, q, false);
+    return do_fetch(stmt, rc, q, false, errhp);
 }
 
 sword __cdecl Hook_OCIStmtFetch2(OCIStmt* stmt, OCIError* errhp, ub4 nrows, ub2 orientation, sb4 scrollOffset, ub4 mode) {
@@ -463,7 +512,7 @@ sword __cdecl Hook_OCIStmtFetch2(OCIStmt* stmt, OCIError* errhp, ub4 nrows, ub2 
     if (!g_recording.load()) return orig(stmt, errhp, nrows, orientation, scrollOffset, mode);
     int64_t q = 0; QueryPerformanceCounter((LARGE_INTEGER*)&q);
     sword rc = orig(stmt, errhp, nrows, orientation, scrollOffset, mode);
-    return do_fetch(stmt, rc, q, false);
+    return do_fetch(stmt, rc, q, false, errhp);
 }
 
 static sword do_tx(OCISvcCtx* svcctx, sword rc, uint64_t durUs, uint8_t kind) {

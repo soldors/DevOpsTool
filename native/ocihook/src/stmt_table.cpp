@@ -102,6 +102,18 @@ void state_prepare(void* stmt, const void* sql, size_t len, void* svc) {
     st.rowCount = 0;
 }
 
+ub2 state_stmt_charset(void* stmt) {
+    if (!stmt) return 0;
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto it = g_stmts.find(stmt);
+    if (it == g_stmts.end() || !it->second.svc) return 0;
+    auto sit = g_svcs.find(it->second.svc);
+    if (sit == g_svcs.end() || !sit->second.env) return 0;
+    auto eit = g_envs.find(sit->second.env);
+    if (eit == g_envs.end()) return 0;
+    return eit->second.charset;
+}
+
 void state_bind(void* stmt, const BindMeta& bind) {
     if (!stmt) return;
     std::lock_guard<std::mutex> lock(g_mu);

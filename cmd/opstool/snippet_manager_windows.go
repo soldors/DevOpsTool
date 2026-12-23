@@ -127,6 +127,7 @@ func (d *nativeWindow) openSnippetManager() {
 	if hwnd == 0 {
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.snippetMgr = snippetManagerState{open: true, hwnd: hwnd, width: w, height: h}
 	snippetManagerOwners.Store(hwnd, d)
 	d.snippetManagerCreateFilter(hwnd)

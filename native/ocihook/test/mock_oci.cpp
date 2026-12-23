@@ -15,7 +15,7 @@
 namespace {
 struct EnvMock { int unused; };
 struct SvcMock { EnvMock* env; void* server; std::string login, db; };
-struct BindMock { std::string name; void* valuep; sb4 value_sz; ub2 dty; void* indp; ub2* alenp; ub2* rcodep; ub4 pos; };
+struct BindMock { std::string name; void* valuep; sb8 value_sz; ub2 dty; void* indp; const void* alenp; bool alen32; ub2* rcodep; ub4 pos; };
 struct StmtMock {
     std::string sql;
     std::vector<BindMock> binds;
@@ -144,33 +144,34 @@ __declspec(dllexport) sword __cdecl OCIStmtPrepare2(OCISvcCtx*, OCIStmt** stmtpp
     return OCI_SUCCESS;
 }
 
-static sword bind_common(OCIStmt* stmt, const OraText* name, sb4 nlen, dvoid* valuep, sb4 value_sz, ub2 dty,
-                         dvoid* indp, ub2* alenp, ub2* rcodep, ub4 pos) {
+static sword bind_common(OCIStmt* stmt, const OraText* name, sb4 nlen, dvoid* valuep, sb8 value_sz, ub2 dty,
+                         dvoid* indp, const void* alenp, bool alen32, ub2* rcodep, ub4 pos) {
     StmtMock* s = stmt_of(stmt);
     if (!s) return OCI_ERROR;
     BindMock b{};
     if (name && nlen > 0) b.name.assign(name, (size_t)nlen);
     else b.name = ":" + std::to_string(pos);
-    b.valuep = valuep; b.value_sz = value_sz; b.dty = dty; b.indp = indp; b.alenp = alenp; b.rcodep = rcodep; b.pos = pos;
+    b.valuep = valuep; b.value_sz = value_sz; b.dty = dty; b.indp = indp; b.alenp = alenp; b.alen32 = alen32;
+    b.rcodep = rcodep; b.pos = pos;
     s->binds.push_back(b);
     return OCI_SUCCESS;
 }
 
 __declspec(dllexport) sword __cdecl OCIBindByName(OCIStmt* stmt, OCIBind**, OCIError*, const OraText* name, sb4 nlen,
     dvoid* valuep, sb4 value_sz, ub2 dty, dvoid* indp, ub2* alenp, ub2* rcodep, ub4, ub4*, ub4) {
-    return bind_common(stmt, name, nlen, valuep, value_sz, dty, indp, alenp, rcodep, 0);
+    return bind_common(stmt, name, nlen, valuep, value_sz, dty, indp, alenp, false, rcodep, 0);
 }
 __declspec(dllexport) sword __cdecl OCIBindByName2(OCIStmt* stmt, OCIBind**, OCIError*, const OraText* name, sb4 nlen,
-    dvoid* valuep, sb4 value_sz, ub2 dty, dvoid* indp, ub2* alenp, ub2* rcodep, ub4, ub4*, ub4, ub4, ub4) {
-    return bind_common(stmt, name, nlen, valuep, value_sz, dty, indp, alenp, rcodep, 0);
+    dvoid* valuep, sb8 value_sz, ub2 dty, dvoid* indp, ub4* alenp, ub2* rcodep, ub4, ub4*, ub4) {
+    return bind_common(stmt, name, nlen, valuep, value_sz, dty, indp, alenp, true, rcodep, 0);
 }
 __declspec(dllexport) sword __cdecl OCIBindByPos(OCIStmt* stmt, OCIBind**, OCIError*, ub4 pos,
     dvoid* valuep, sb4 value_sz, ub2 dty, dvoid* indp, ub2* alenp, ub2* rcodep, ub4, ub4*, ub4) {
-    return bind_common(stmt, nullptr, 0, valuep, value_sz, dty, indp, alenp, rcodep, pos);
+    return bind_common(stmt, nullptr, 0, valuep, value_sz, dty, indp, alenp, false, rcodep, pos);
 }
 __declspec(dllexport) sword __cdecl OCIBindByPos2(OCIStmt* stmt, OCIBind**, OCIError*, ub4 pos,
-    dvoid* valuep, sb4 value_sz, ub2 dty, dvoid* indp, ub2* alenp, ub2* rcodep, ub4, ub4*, ub4, ub4, ub4) {
-    return bind_common(stmt, nullptr, 0, valuep, value_sz, dty, indp, alenp, rcodep, pos);
+    dvoid* valuep, sb8 value_sz, ub2 dty, dvoid* indp, ub4* alenp, ub2* rcodep, ub4, ub4*, ub4) {
+    return bind_common(stmt, nullptr, 0, valuep, value_sz, dty, indp, alenp, true, rcodep, pos);
 }
 
 __declspec(dllexport) sword __cdecl OCIStmtExecute(OCISvcCtx*, OCIStmt* stmt, OCIError*,
@@ -271,9 +272,10 @@ __declspec(dllexport) sword __cdecl OCIErrorGet(dvoid*, ub4 recordno, OraText*, 
     return OCI_SUCCESS;
 }
 
-__declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* valuep, ub4* sizep, ub4 attr, OCIError*) {
+__declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* valuep, ub4* sizep, ub4 attr, OCIError* errhp) {
     if (!valuep) return OCI_ERROR;
     if (htype == OCI_HTYPE_STMT && attr == OCI_ATTR_ROW_COUNT) {
+        if (!errhp) return OCI_INVALID_HANDLE;
         if (!sizep) return OCI_ERROR;
         StmtMock* s = stmt_of(handle);
         if (!s) return OCI_ERROR;
@@ -304,9 +306,10 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
         const std::string& s = it->second->login;
-        size_t n = s.size() < (size_t)*sizep ? s.size() : (size_t)*sizep;
-        if (n) memcpy(valuep, s.data(), n);
-        *sizep = (ub4)n;
+        // Real OCI text attributes use OraText**: store the internal pointer
+        // and byte length, never copy into a caller stack buffer.
+        *(const OraText**)valuep = s.data();
+        *sizep = (ub4)s.size();
         return OCI_SUCCESS;
     }
     if (htype == OCI_HTYPE_SERVER && attr == OCI_ATTR_DBNAME) {
@@ -315,9 +318,8 @@ __declspec(dllexport) sword __cdecl OCIAttrGet(dvoid* handle, ub4 htype, dvoid* 
         auto it = g_svcs.find(handle);
         if (it == g_svcs.end()) return OCI_ERROR;
         const std::string& s = it->second->db;
-        size_t n = s.size() < (size_t)*sizep ? s.size() : (size_t)*sizep;
-        if (n) memcpy(valuep, s.data(), n);
-        *sizep = (ub4)n;
+        *(const OraText**)valuep = s.data();
+        *sizep = (ub4)s.size();
         return OCI_SUCCESS;
     }
     return OCI_ERROR;

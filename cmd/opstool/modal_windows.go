@@ -379,7 +379,9 @@ func keepModalAboveBackdrop(d *nativeWindow, backdrop uintptr) {
 		}
 		w = next
 	}
-	modalSetWindowPos.Call(modal, backdrop, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+	// SetWindowPos(hWnd, hWndInsertAfter, ...) places hWnd after hWndInsertAfter.
+	// Put the backdrop immediately after the modal so the modal stays visible.
+	modalSetWindowPos.Call(backdrop, modal, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 }
 
 // modalBackdropProc 只承载遮罩与投影；卡片和原生 EDIT 在独立窗口，文字不受分层影响。
@@ -2051,11 +2053,11 @@ func showModalPairAtomically(hwnd, backdrop uintptr, x, y, w, h int32, preRender
 	}
 	batch, _, _ := beginDeferWindowPos.Call(2)
 	if batch != 0 {
-		batch, _, _ = deferWindowPos.Call(batch, backdrop, hwnd, 0, 0, 0, 0,
-			swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
+		batch, _, _ = deferWindowPos.Call(batch, hwnd, hwndTop, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	}
 	if batch != 0 {
-		batch, _, _ = deferWindowPos.Call(batch, hwnd, hwndTop, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+		batch, _, _ = deferWindowPos.Call(batch, backdrop, hwnd, 0, 0, 0, 0,
+			swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 	}
 	if batch != 0 {
 		if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {

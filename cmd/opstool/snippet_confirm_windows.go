@@ -73,18 +73,28 @@ func (d *nativeWindow) openSnippetConfirm(label, id string) {
 		return
 	}
 	d.closeSnippetConfirm()
+	d.ensureMainWindowVisibleForModal()
 	w, h := d.px(snippetConfirmW), d.px(snippetConfirmH)
 	owner := d.snippetMgr.hwnd
+	if owner != 0 && !wapi.IsWindowVisible(owner) {
+		if isWindowMinimized(owner) {
+			wapi.ShowWindow(owner, xcc.SW_RESTORE)
+		} else {
+			wapi.ShowWindow(owner, xcc.SW_SHOW)
+		}
+	}
 	focus, _, _ := settingsGetFocus.Call()
 	var ok wapi.RECT
 	wapi.GetWindowRect(owner, &ok)
 	x := ok.Left + (ok.Right-ok.Left-w)/2
 	y := ok.Top + (ok.Bottom-ok.Top-h)/2
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, w, h)
 	hwnd := wapi.CreateWindowEx(xcc.WS_EX_TOOLWINDOW, "OpsToolSnippetConfirm", "删除 SQL 片段",
 		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, x, y, w, h, owner, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
 	}
+	disableWindowTransitions(hwnd)
 	d.snippetConfirm = snippetConfirmState{open: true, hwnd: hwnd, owner: owner, focus: focus, itemID: id, label: label}
 	snippetConfirmOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, w, h, d.px(10))

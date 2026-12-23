@@ -71,15 +71,22 @@ func makeSecurityDescriptor() (*windows.SECURITY_DESCRIPTOR, error) {
 	return sd, nil
 }
 
-func securityAttributesForCurrentUser() (windows.SecurityAttributes, error) {
+// securityAttributesForCurrentUser returns the attributes plus a cleanup that
+// releases the LocalAlloc-backed SECURITY_DESCRIPTOR; callers must invoke it.
+func securityAttributesForCurrentUser() (windows.SecurityAttributes, func(), error) {
 	sd, err := makeSecurityDescriptor()
 	if err != nil {
-		return windows.SecurityAttributes{}, err
+		return windows.SecurityAttributes{}, func() {}, err
+	}
+	cleanup := func() {
+		if sd != nil {
+			procLocalFree.Call(uintptr(unsafe.Pointer(sd)))
+		}
 	}
 	return windows.SecurityAttributes{
 		Length:             uint32(unsafe.Sizeof(windows.SecurityAttributes{})),
 		SecurityDescriptor: sd,
-	}, nil
+	}, cleanup, nil
 }
 
 func randomGeneration() (uint64, error) {
@@ -124,10 +131,11 @@ func createBootRegion(targetPID uint32, pipeName string) (*bootRegion, error) {
 }
 
 func createBootRegionNamed(name string, targetPID uint32, pipeName string) (*bootRegion, error) {
-	sa, err := securityAttributesForCurrentUser()
+	sa, freeSD, err := securityAttributesForCurrentUser()
 	if err != nil {
 		return nil, err
 	}
+	defer freeSD()
 	namePtr, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, err
@@ -211,10 +219,11 @@ type pipeEndpoint struct {
 }
 
 func createPipeEndpointWithAccess(pipeName string, access uint32) (*pipeEndpoint, error) {
-	sa, err := securityAttributesForCurrentUser()
+	sa, freeSD, err := securityAttributesForCurrentUser()
 	if err != nil {
 		return nil, err
 	}
+	defer freeSD()
 	namePtr, err := windows.UTF16PtrFromString(pipeName)
 	if err != nil {
 		return nil, err

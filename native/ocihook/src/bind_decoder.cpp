@@ -40,6 +40,15 @@ static bool safe_read_alen(const void* alenp, ub2* out) {
     }
 }
 
+static bool safe_read_alen32(const void* alenp, ub4* out) {
+    __try {
+        *out = *(const ub4*)alenp;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 std::string bind_type_name(ub2 dty) {
     switch (dty) {
     case SQLT_CHR: return "CHAR";
@@ -84,18 +93,25 @@ static std::string decode_oracle_number(const unsigned char* b, size_t n) {
     int exponent;
     if (!negative) exponent = (int)b[0] - 193;
     else exponent = 62 - (int)b[0];
-    size_t digits = n - 1;
+    // Negative Oracle NUMBER values shorter than 21 bytes end with a 0x66 (102)
+    // terminator byte that is not part of the base-100 digits.
+    size_t effective = n;
+    if (negative && effective > 1 && b[effective - 1] == 0x66) --effective;
+    if (effective <= 1) return std::string();
+    size_t digits = effective - 1;
     if (digits == 0 || digits > 20) return std::string();
     std::string s;
     s.reserve(digits * 2);
     char tmp[8];
-    for (size_t i = 1; i < n; ++i) {
+    for (size_t i = 1; i < effective; ++i) {
         int d;
         if (!negative) {
             if (b[i] < 1 || b[i] > 100) return std::string();
             d = (int)b[i] - 1;
         } else {
-            if (b[i] < 1 || b[i] > 100) return std::string();
+            // Negative base-100 digit d maps to byte 101 - d, so digit zero is
+            // stored as 101 (0x65); 102 (0x66) is the terminator stripped above.
+            if (b[i] < 1 || b[i] > 101) return std::string();
             d = 101 - (int)b[i];
         }
         if (d < 0 || d > 99) return std::string();
@@ -149,9 +165,15 @@ std::string decode_bind_value(const BindMeta& bind, ub2 charset) {
     const size_t cap = 4096;
     size_t want = 0;
     if (bind.alenp) {
-        ub2 alen = 0;
-        if (!safe_read_alen(bind.alenp, &alen)) return "<无法读取>";
-        want = (size_t)alen;
+        if (bind.alen32) {
+            ub4 alen = 0;
+            if (!safe_read_alen32(bind.alenp, &alen)) return "<无法读取>";
+            want = (size_t)alen;
+        } else {
+            ub2 alen = 0;
+            if (!safe_read_alen(bind.alenp, &alen)) return "<无法读取>";
+            want = (size_t)alen;
+        }
     }
     if (want == 0 && bind.value_sz > 0) want = (size_t)bind.value_sz;
     if (want > cap) want = cap;
@@ -159,8 +181,6 @@ std::string decode_bind_value(const BindMeta& bind, ub2 charset) {
 
     switch (bind.dty) {
     case SQLT_CHR:
-    case SQLT_VCS:
-    case SQLT_STR:
     case SQLT_AFC:
     case SQLT_LNG: {
         if (want == 0) return std::string();
@@ -172,6 +192,37 @@ std::string decode_bind_value(const BindMeta& bind, ub2 charset) {
             while (n > 0 && buf[n - 1] == ' ') --n;
         }
         std::string v = utf8_from_oracle(buf, n, charset);
+        truncate_utf8(v, cap, nullptr);
+        return v;
+    }
+    case SQLT_STR: {
+        // NUL-terminated string: keep only bytes before the first terminator.
+        // With an oversized or reused buffer, garbage after the terminator
+        // must never leak into the decoded value.
+        if (want == 0) return std::string();
+        if (!safe_read(bind.valuep, buf, want)) return "<无法读取>";
+        bool utf16 = charset == OCI_CHARSET_UTF16 || charset == OCI_CHARSET_AL16UTF16;
+        size_t n = 0;
+        if (utf16) {
+            while (n + 1 < want && !(buf[n] == 0 && buf[n + 1] == 0)) n += 2;
+        } else {
+            while (n < want && buf[n] != 0) ++n;
+        }
+        if (n == 0) return std::string();
+        std::string v = utf8_from_oracle(buf, n, charset);
+        truncate_utf8(v, cap, nullptr);
+        return v;
+    }
+    case SQLT_VCS: {
+        // VARCHAR structure: leading native-endian ub2 byte length, then text.
+        if (want < 2) return std::string();
+        if (!safe_read(bind.valuep, buf, want)) return "<无法读取>";
+        ub2 vcsLen = 0;
+        memcpy(&vcsLen, buf, sizeof(vcsLen));
+        size_t body = (size_t)vcsLen;
+        if (body > want - 2) body = want - 2;
+        if (body == 0) return std::string();
+        std::string v = utf8_from_oracle(buf + 2, body, charset);
         truncate_utf8(v, cap, nullptr);
         return v;
     }
@@ -215,17 +266,22 @@ std::string decode_bind_value(const BindMeta& bind, ub2 charset) {
     }
     case SQLT_NUM:
     case SQLT_VNU: {
-        if (bind.dty == SQLT_VNU) {
-            // OCI NUMBER (OCINumber) starts with its length byte in some client versions.
-            // The common inline representation is still the raw NUMBER byte sequence.
-            if (want > 1 && (size_t)buf[0] + 1u == want) {
-                // fall through as raw sequence; some clients omit the length byte.
-            }
-        }
         size_t n = want;
-        if (n > 21) n = 21;
+        if (bind.dty == SQLT_VNU) {
+            // OCINumber: 1 length byte + up to 21 NUMBER bytes (22-byte struct).
+            if (n > 22) n = 22;
+        } else {
+            if (n > 21) n = 21;
+        }
         if (n == 0) return "0";
         if (!safe_read(bind.valuep, buf, n)) return "<无法读取>";
+        if (bind.dty == SQLT_VNU) {
+            unsigned lenByte = buf[0];
+            if (lenByte >= 1 && lenByte <= 21 && (size_t)lenByte + 1u <= n) {
+                std::string v = decode_oracle_number(buf + 1, (size_t)lenByte);
+                if (!v.empty()) return v;
+            }
+        }
         std::string v = decode_oracle_number(buf, n);
         if (v.empty()) {
             char x[64];
@@ -249,8 +305,8 @@ std::string decode_bind_value(const BindMeta& bind, ub2 charset) {
         return "<CURSOR>";
     default: {
         char x[64];
-        snprintf(x, sizeof(x), "<dty=%u, len=%u>", (unsigned)bind.dty,
-                 (unsigned)(bind.value_sz > 0 ? bind.value_sz : 0));
+        snprintf(x, sizeof(x), "<dty=%u, len=%lld>", (unsigned)bind.dty,
+                 (long long)(bind.value_sz > 0 ? bind.value_sz : 0));
         return std::string(x);
     }
     }

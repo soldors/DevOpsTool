@@ -138,7 +138,7 @@ func TestAssetFormFirstFrameOrder(t *testing.T) {
 	}
 	check("conn_dialog_modal_windows.go", "d.connBuildModalControls()", "d.connRelayoutModalEdits()", "d.showAssetFormFirstFrame(")
 	check("ssh_host_modal_windows.go", "d.sshHostRelayoutEdits()", "d.showAssetFormFirstFrame(")
-	check("modal_windows.go", "func (d *nativeWindow) showAssetFormFirstFrame(", "popupRenderOffscreen(hwnd, w, h, d.paintModal)", "beginDeferWindowPos.Call(2)", "deferWindowPos.Call(batch, backdrop", "deferWindowPos.Call(batch, hwnd", "endDeferWindowPos.Call(batch)", "popupRedrawWindow.Call")
+	check("modal_windows.go", "func (d *nativeWindow) showAssetFormFirstFrame(", "popupRenderOffscreen(hwnd, w, h, d.paintModal)", "beginDeferWindowPos.Call(2)", "deferWindowPos.Call(batch, hwnd", "deferWindowPos.Call(batch, backdrop", "endDeferWindowPos.Call(batch)", "popupRedrawWindow.Call")
 }
 
 func TestAssetConnectionFeedbackWidth(t *testing.T) {

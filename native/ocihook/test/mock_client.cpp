@@ -89,21 +89,25 @@ DWORD WINAPI worker(LPVOID arg) {
             pBindByName(stmt, &bind, err, (const OraText*)":ename", 6, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0);
             pBindByName(stmt, &bind, err, (const OraText*)":maybe", 6, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
             break;
-        case 1:
-            pBindByName2(stmt, &bind, err, (const OraText*)":empno", 6, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0, 0, 0);
-            pBindByName2(stmt, &bind, err, (const OraText*)":ename", 6, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0, 0, 0);
-            pBindByName2(stmt, &bind, err, (const OraText*)":maybe", 6, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+        case 1: {
+            ub4 alen32 = (ub4)strlen(ename);
+            pBindByName2(stmt, &bind, err, (const OraText*)":empno", 6, &idVal, (sb8)sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName2(stmt, &bind, err, (const OraText*)":ename", 6, ename, (sb8)sizeof(ename), SQLT_CHR, nullptr, &alen32, nullptr, 0, nullptr, 0);
+            pBindByName2(stmt, &bind, err, (const OraText*)":maybe", 6, nullptr, (sb8)0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
             break;
+        }
         case 2:
             pBindByPos(stmt, &bind, err, 1, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
             pBindByPos(stmt, &bind, err, 2, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0);
             pBindByPos(stmt, &bind, err, 3, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
             break;
-        default:
-            pBindByPos2(stmt, &bind, err, 1, &idVal, sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0, 0, 0);
-            pBindByPos2(stmt, &bind, err, 2, ename, (sb4)strlen(ename), SQLT_CHR, nullptr, &alen, nullptr, 0, nullptr, 0, 0, 0);
-            pBindByPos2(stmt, &bind, err, 3, nullptr, 0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0, 0, 0);
+        default: {
+            ub4 alen32 = (ub4)strlen(ename);
+            pBindByPos2(stmt, &bind, err, 1, &idVal, (sb8)sizeof(idVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByPos2(stmt, &bind, err, 2, ename, (sb8)sizeof(ename), SQLT_CHR, nullptr, &alen32, nullptr, 0, nullptr, 0);
+            pBindByPos2(stmt, &bind, err, 3, nullptr, (sb8)0, SQLT_CHR, &indMaybe, nullptr, nullptr, 0, nullptr, 0);
             break;
+        }
         }
         (void)indlen;
         sword rc = pExecute(svc, stmt, err, 0, 0, nullptr, nullptr, 0);
@@ -148,12 +152,34 @@ DWORD WINAPI worker(LPVOID arg) {
         pPrepare(warn, err, (const OraText*)warnSql, (ub4)strlen(warnSql), 0, 0);
         pExecute(svc, warn, err, 0, 0, nullptr, nullptr, 0);
 
+        // Explicit 12c+ BindBy*2 ABI probe: sb8 value_sz and ub4 alenp for both
+        // named and positional binding (exercises the full stack frame on x86).
+        {
+            OCIStmt* b2 = (OCIStmt*)(uintptr_t)(0x9000 + tid);
+            const char* b2Sql = "BIND2_PROBE";
+            pPrepare(b2, err, (const OraText*)b2Sql, (ub4)strlen(b2Sql), 0, 0);
+            int64_t bigVal = 1234567890123LL;
+            char name2[32];
+            _snprintf_s(name2, sizeof(name2), _TRUNCATE, "name2-value");
+            ub4 name2Len = (ub4)strlen(name2);
+            sb4 posVal = 4321;
+            char pos2[32];
+            _snprintf_s(pos2, sizeof(pos2), _TRUNCATE, "pos2-value");
+            ub4 pos2Len = (ub4)strlen(pos2);
+            pBindByName2(b2, &bind, err, (const OraText*)":n2", 3, &bigVal, (sb8)sizeof(bigVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName2(b2, &bind, err, (const OraText*)":s2", 3, name2, (sb8)sizeof(name2), SQLT_CHR, nullptr, &name2Len, nullptr, 0, nullptr, 0);
+            pBindByPos2(b2, &bind, err, 1, &posVal, (sb8)sizeof(posVal), SQLT_INT, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByPos2(b2, &bind, err, 2, pos2, (sb8)sizeof(pos2), SQLT_CHR, nullptr, &pos2Len, nullptr, 0, nullptr, 0);
+            pExecute(svc, b2, err, 1, 0, nullptr, nullptr, 0);
+        }
+
         if ((iteration & 3) == 0) {
             OCIStmt* probe = (OCIStmt*)(uintptr_t)(0x7000 + tid);
             const char* probeSql = "DECODE_PROBE";
             pPrepare(probe, err, (const OraText*)probeSql, (ub4)strlen(probeSql), 0, 0);
             unsigned char decBytes[4] = {194, 2, 24, 46}; // 123.45
-            unsigned char negBytes[3] = {61, 100, 78};    // -123
+            unsigned char negBytes[4] = {61, 100, 78, 102}; // -123 with 0x66 terminator
+            unsigned char negNoTerm[3] = {61, 100, 78};     // -123 without terminator
             unsigned char dateBytes[7] = {120, 124, 1, 2, 4, 5, 6}; // 2024-01-02 03:04:05
             float bf = 1.5f;
             double bd = 2.25;
@@ -162,6 +188,7 @@ DWORD WINAPI worker(LPVOID arg) {
             ub2 probeAlen = 0;
             pBindByName(probe, &bind, err, (const OraText*)":dec", 4, decBytes, sizeof(decBytes), SQLT_NUM, nullptr, &probeAlen, nullptr, 0, nullptr, 0);
             pBindByName(probe, &bind, err, (const OraText*)":neg", 4, negBytes, sizeof(negBytes), SQLT_NUM, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":negNoTerm", 10, negNoTerm, sizeof(negNoTerm), SQLT_NUM, nullptr, nullptr, nullptr, 0, nullptr, 0);
             pBindByName(probe, &bind, err, (const OraText*)":date", 5, dateBytes, sizeof(dateBytes), SQLT_DAT, nullptr, nullptr, nullptr, 0, nullptr, 0);
             pBindByName(probe, &bind, err, (const OraText*)":bf", 3, &bf, sizeof(bf), SQLT_BFLOAT, nullptr, nullptr, nullptr, 0, nullptr, 0);
             pBindByName(probe, &bind, err, (const OraText*)":dbl", 4, &bd, sizeof(bd), SQLT_BDOUBLE, nullptr, nullptr, nullptr, 0, nullptr, 0);
@@ -171,6 +198,55 @@ DWORD WINAPI worker(LPVOID arg) {
             pBindByName(probe, &bind, err, (const OraText*)":unk", 4, &dummy, 8, (ub2)999, nullptr, nullptr, nullptr, 0, nullptr, 0);
             const char* utf8 = "\xE4\xB8\xAD\xE6\x96\x87";
             pBindByName(probe, &bind, err, (const OraText*)":utf", 4, (void*)utf8, 6, SQLT_CHR, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            // OCINumber (SQLT_VNU): 1 length byte + NUMBER bytes in a 22-byte struct.
+            // Keep every buffer alive until OCIStmtExecute below.
+            auto fillVnu = [](unsigned char* out, const unsigned char* num, unsigned numLen) {
+                memset(out, 0, 22);
+                out[0] = (unsigned char)numLen;
+                memcpy(out + 1, num, numLen);
+            };
+            const unsigned char vnuPosNum[] = {194, 2, 24, 46};              // 123.45
+            const unsigned char vnuNegNum[] = {61, 100, 78, 56, 102};        // -123.45 (0x66)
+            const unsigned char vnuSmallNum[] = {64, 51, 102};               // -0.005
+            const unsigned char vnuHalfNum[] = {63, 96, 102};                // -0.05
+            const unsigned char vnuZeroNum[] = {0x80};                       // 0
+            const unsigned char vnuThousandNum[] = {61, 91, 101, 102};       // -1000
+            const unsigned char vnuOneNum[] = {62, 100, 102};                // -1
+            unsigned char vnuPos[22], vnuNeg[22], vnuSmall[22], vnuHalf[22], vnuZero[22], vnuThousand[22], vnuOne[22];
+            fillVnu(vnuPos, vnuPosNum, sizeof(vnuPosNum));
+            fillVnu(vnuNeg, vnuNegNum, sizeof(vnuNegNum));
+            fillVnu(vnuSmall, vnuSmallNum, sizeof(vnuSmallNum));
+            fillVnu(vnuHalf, vnuHalfNum, sizeof(vnuHalfNum));
+            fillVnu(vnuZero, vnuZeroNum, sizeof(vnuZeroNum));
+            fillVnu(vnuThousand, vnuThousandNum, sizeof(vnuThousandNum));
+            fillVnu(vnuOne, vnuOneNum, sizeof(vnuOneNum));
+            pBindByName(probe, &bind, err, (const OraText*)":vnuPos", 7, vnuPos, (sb4)sizeof(vnuPos), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuNeg", 7, vnuNeg, (sb4)sizeof(vnuNeg), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuSmall", 9, vnuSmall, (sb4)sizeof(vnuSmall), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuHalf", 8, vnuHalf, (sb4)sizeof(vnuHalf), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuZero", 8, vnuZero, (sb4)sizeof(vnuZero), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuThousand", 12, vnuThousand, (sb4)sizeof(vnuThousand), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            pBindByName(probe, &bind, err, (const OraText*)":vnuOne", 7, vnuOne, (sb4)sizeof(vnuOne), SQLT_VNU, nullptr, nullptr, nullptr, 0, nullptr, 0);
+            // SQLT_STR with a NUL-terminated value inside a larger dirty buffer.
+            char strDirty[64];
+            memset(strDirty, 'X', sizeof(strDirty));
+            memcpy(strDirty, "str-ok", 6);
+            strDirty[6] = '\0';
+            pBindByName(probe, &bind, err, (const OraText*)":str", 4, strDirty, (sb4)sizeof(strDirty), SQLT_STR,
+                        nullptr, nullptr, nullptr, 0, nullptr, 0);
+            // SQLT_VCS: native-endian ub2 length header followed by text.
+            unsigned char vcsBuf[16];
+            memset(vcsBuf, 0, sizeof(vcsBuf));
+            ub2 vcsLen = 6;
+            memcpy(vcsBuf, &vcsLen, sizeof(vcsLen));
+            memcpy(vcsBuf + 2, "vcs-ok", 6);
+            pBindByName(probe, &bind, err, (const OraText*)":vcs", 4, vcsBuf, (sb4)(2 + 6), SQLT_VCS,
+                        nullptr, nullptr, nullptr, 0, nullptr, 0);
+            // UTF-16LE placeholder name with placeh_len == -1 (double-NUL terminated).
+            static const OraText utf16Name[] = {':', 0, 'p', 0, '_', 0, 'i', 0, 'd', 0, 0, 0};
+            sb4 utf16Val = 77;
+            pBindByName(probe, &bind, err, (const OraText*)utf16Name, -1, &utf16Val, (sb4)sizeof(utf16Val), SQLT_INT,
+                        nullptr, nullptr, nullptr, 0, nullptr, 0);
             pExecute(svc, probe, err, 1, 0, nullptr, nullptr, 0);
         }
 

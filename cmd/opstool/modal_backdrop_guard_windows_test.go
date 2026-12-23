@@ -33,6 +33,20 @@ func newModalBackdropGuardWindow(t *testing.T) *nativeWindow {
 	return d
 }
 
+func modalAboveBackdrop(modal, backdrop uintptr) bool {
+	for w, steps := modal, 0; w != 0 && steps < 64; steps++ {
+		next, _, _ := modalGetWindow.Call(w, 2 /*GW_HWNDNEXT*/)
+		if next == backdrop {
+			return true
+		}
+		if next == 0 {
+			break
+		}
+		w = next
+	}
+	return false
+}
+
 func sendBackdropClicks(t *testing.T, backdrop uintptr) {
 	t.Helper()
 	if backdrop == 0 {
@@ -157,6 +171,41 @@ func TestBackdropClickDoesNotDismissModalsOrLoseInput(t *testing.T) {
 		}
 		if !isWindowEnabledTest(d.hwnd) {
 			t.Fatal("main window must be enabled after closing the confirm dialog")
+		}
+	})
+
+	t.Run("restore-z-order", func(t *testing.T) {
+		d := newModalBackdropGuardWindow(t)
+		d.openConnectionDialog()
+		if !d.modal.open || d.modal.kind != modalConn || d.modal.hwnd == 0 || d.modal.backdrop == 0 {
+			t.Fatal("connection modal did not open")
+		}
+		dialog, backdrop := d.modal.hwnd, d.modal.backdrop
+		const raiseNoActivate = 0x0001 | 0x0002 | 0x0010 // SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE
+		wapi.SetWindowPos(backdrop, 0 /*HWND_TOP*/, 0, 0, 0, 0, raiseNoActivate)
+		if modalAboveBackdrop(dialog, backdrop) {
+			t.Fatal("precondition: backdrop was not forced above the modal")
+		}
+		if got := wapi.SendMessageW(backdrop, 0x0021 /*WM_MOUSEACTIVATE*/, 0, 0); got != 3 {
+			t.Fatalf("WM_MOUSEACTIVATE returned %d, want 3", got)
+		}
+		if !modalAboveBackdrop(dialog, backdrop) {
+			t.Fatal("WM_MOUSEACTIVATE did not restore the modal above the backdrop")
+		}
+		wapi.SetWindowPos(backdrop, 0, 0, 0, 0, 0, raiseNoActivate)
+		if modalAboveBackdrop(dialog, backdrop) {
+			t.Fatal("precondition: backdrop was not forced above the modal again")
+		}
+		wapi.SendMessageW(backdrop, 0x0201 /*WM_LBUTTONDOWN*/, 0, 0)
+		if !modalAboveBackdrop(dialog, backdrop) {
+			t.Fatal("WM_LBUTTONDOWN did not restore the modal above the backdrop")
+		}
+		if !d.modal.open || d.modal.hwnd != dialog {
+			t.Fatal("backdrop click dismissed the modal while restoring z-order")
+		}
+		wapi.SendMessageW(dialog, wapi.WM_KEYDOWN, vkEscape, 0)
+		if d.modal.open || !isWindowEnabledTest(d.hwnd) {
+			t.Fatal("Esc did not close the modal and restore the main window")
 		}
 	})
 

@@ -224,18 +224,76 @@ func TestProxyEngineEndToEndAndPauseKeepsForwarding(t *testing.T) {
 	again.Close()
 
 	t.Run("redirect", func(t *testing.T) {
-		nextAddr, nextRecv := startResponder(t, 0)
+		makePkt := func(typ byte, text string) []byte {
+			pkt := make([]byte, tnsHeaderLen+len(text))
+			binary.BigEndian.PutUint16(pkt[0:2], uint16(len(pkt)))
+			pkt[4] = typ
+			copy(pkt[tnsHeaderLen:], text)
+			return pkt
+		}
+		readPkt := func(c net.Conn) ([]byte, error) {
+			hdr := make([]byte, tnsHeaderLen)
+			if _, err := io.ReadFull(c, hdr); err != nil {
+				return nil, err
+			}
+			n := int(hdr[0])<<8 | int(hdr[1])
+			if n < tnsHeaderLen || n > 1<<20 {
+				return nil, io.ErrUnexpectedEOF
+			}
+			pkt := make([]byte, n)
+			copy(pkt, hdr)
+			if _, err := io.ReadFull(c, pkt[tnsHeaderLen:]); err != nil {
+				return nil, err
+			}
+			return pkt, nil
+		}
+		nextLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer nextLn.Close()
+		nextAddr := nextLn.Addr().String()
 		nextHost, nextPort, _ := net.SplitHostPort(nextAddr)
+		acceptPkt := makePkt(0x02, "(DESCRIPTION=(CONNECT_DATA=(SERVICE_NAME=ORCL)))")
+		nextRecv := make(chan []byte, 8)
+		nextConnect := make(chan []byte, 1)
+		go func() {
+			conn, err := nextLn.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+			pkt, err := readPkt(conn)
+			if err != nil {
+				return
+			}
+			nextConnect <- pkt
+			if _, err := conn.Write(acceptPkt); err != nil {
+				return
+			}
+			for {
+				pkt, err := readPkt(conn)
+				if err != nil {
+					return
+				}
+				if len(pkt) > tnsHeaderLen && pkt[4] == tnsTypeData {
+					select {
+					case nextRecv <- pkt:
+					default:
+					}
+					_, _ = conn.Write([]byte{0, 10, 6, 0, 0, 0, 0, 0, 0, 0})
+				}
+			}
+		}()
+
 		redirectText := "(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=" + nextHost + ")(PORT=" + nextPort + ")))"
-		redirectPkt := make([]byte, tnsHeaderLen+len(redirectText))
-		binary.BigEndian.PutUint16(redirectPkt[0:2], uint16(len(redirectPkt)))
-		redirectPkt[4] = tnsTypeRedirect
-		copy(redirectPkt[tnsHeaderLen:], redirectText)
+		redirectPkt := makePkt(tnsTypeRedirect, redirectText)
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer ln.Close()
+		firstConnect := make(chan []byte, 1)
 		var wg sync.WaitGroup
 		wg.Add(1)
 		go func() {
@@ -245,6 +303,11 @@ func TestProxyEngineEndToEndAndPauseKeepsForwarding(t *testing.T) {
 				return
 			}
 			defer conn.Close()
+			pkt, err := readPkt(conn)
+			if err != nil {
+				return
+			}
+			firstConnect <- pkt
 			_, _ = conn.Write(redirectPkt)
 			buf := make([]byte, 1024)
 			for {
@@ -260,15 +323,41 @@ func TestProxyEngineEndToEndAndPauseKeepsForwarding(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer client2.Close()
-		_ = client2.SetReadDeadline(time.Now().Add(3 * time.Second))
-		gotRedirect := make([]byte, len(redirectPkt))
-		if _, err := io.ReadFull(client2, gotRedirect); err != nil {
-			t.Fatalf("read redirect: %v", err)
+		connectPkt := makePkt(tnsTypeConnect,
+			"(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=127.0.0.1)(PORT="+nextPort+"))(CONNECT_DATA=(SERVICE_NAME=ORCL)))")
+		if _, err := client2.Write(connectPkt); err != nil {
+			t.Fatal(err)
 		}
-		if string(gotRedirect) != string(redirectPkt) {
-			t.Fatal("proxy altered REDIRECT packet")
+		// The client must never receive the real-target REDIRECT packet; the
+		// proxy swallows it, replays CONNECT upstream, and surfaces ACCEPT.
+		_ = client2.SetReadDeadline(time.Now().Add(3 * time.Second))
+		gotAccept := make([]byte, len(acceptPkt))
+		if _, err := io.ReadFull(client2, gotAccept); err != nil {
+			t.Fatalf("read ACCEPT: %v", err)
+		}
+		if string(gotAccept) != string(acceptPkt) {
+			t.Fatalf("client received unexpected packet instead of ACCEPT: typ=%#x bytes=%q", gotAccept[4], gotAccept)
+		}
+		if gotAccept[4] == tnsTypeRedirect || strings.Contains(string(gotAccept), nextHost) || strings.Contains(string(gotAccept), nextPort) {
+			t.Fatal("REDIRECT was leaked to the client")
 		}
 		_ = client2.SetReadDeadline(time.Time{})
+		select {
+		case seen := <-firstConnect:
+			if string(seen) != string(connectPkt) {
+				t.Fatalf("first target got altered CONNECT: %q", seen)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("first target did not receive CONNECT")
+		}
+		select {
+		case seen := <-nextConnect:
+			if string(seen) != string(connectPkt) {
+				t.Fatalf("redirected target got altered CONNECT replay: %q", seen)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("proxy did not replay CONNECT to redirected target")
+		}
 		sql := "SELECT 4444 FROM redirected_target"
 		writeReadSQL(t, client2, sql)
 		select {
@@ -277,7 +366,7 @@ func TestProxyEngineEndToEndAndPauseKeepsForwarding(t *testing.T) {
 				t.Fatalf("redirected target got %q", seen)
 			}
 		case <-time.After(3 * time.Second):
-			t.Fatal("proxy did not follow REDIRECT to second target")
+			t.Fatal("proxy did not forward SQL to second target after redirect")
 		}
 		evs := waitEvents(t, eng2, 1, 3*time.Second)
 		if !strings.Contains(evs[0].SQL, "redirected_target") || !strings.Contains(evs[0].Raw["route"], nextAddr) {
@@ -288,4 +377,52 @@ func TestProxyEngineEndToEndAndPauseKeepsForwarding(t *testing.T) {
 		ln.Close()
 		wg.Wait()
 	})
+}
+
+func TestProxyEngineRestartAfterStop(t *testing.T) {
+	target, _ := startResponder(t, 0)
+	eng := newTestProxy(t, target)
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Start(context.Background()); err != nil {
+		t.Fatalf("restart proxy: %v", err)
+	}
+	addr := eng.ListenAddr()
+	if addr == "" {
+		t.Fatal("restarted proxy has no listen address")
+	}
+	client, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial restarted proxy: %v", err)
+	}
+	client.Close()
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSnifferEngineRestartAfterStop(t *testing.T) {
+	eng := NewSnifferEngine(Config{ServerPort: 1521, Addresses: []string{"127.0.0.1"}})
+	if err := eng.Start(context.Background()); err != nil {
+		t.Skipf("sniffer unavailable in this environment: %v", err)
+	}
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Start(context.Background()); err != nil {
+		t.Fatalf("restart sniffer: %v", err)
+	}
+	if err := eng.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -7,9 +7,10 @@ struct BindMeta {
     std::string name;
     ub2 dty;
     void* valuep;
-    sb4 value_sz;
+    int64_t value_sz;
     void* indp;
-    ub2* alenp;
+    const void* alenp;
+    bool alen32 = false;
     ub2* rcodep;
     ub4 mode;
 };

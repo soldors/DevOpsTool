@@ -8,6 +8,8 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
+
+	"opstool/internal/sqlstore"
 )
 
 // recoveryTestWindow 创建一个真实可见、可最小化/还原的顶层 HWND，并让
@@ -168,6 +170,47 @@ func TestCloseWhileExitConfirmOpenReassertsVisibleConfirm(t *testing.T) {
 	confirmRectInsideWork(t, d)
 	if !wapi.IsWindowVisible(oldHwnd) {
 		t.Fatal("reasserted exit confirmation is not visible")
+	}
+}
+
+func TestCloseWhileSnippetPopupsOpenClosesTopPopup(t *testing.T) {
+	d := recoveryTestWindow(t)
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
+	s := &session{id: 1, name: "q.sql", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	t.Cleanup(func() {
+		d.closeSnippetConfirm()
+		d.closeSnippetDialog()
+		d.closeSnippetManager()
+	})
+	d.openSnippetManager()
+	if !d.snippetMgr.open || d.snippetMgr.hwnd == 0 {
+		t.Fatal("snippet manager did not open")
+	}
+	d.openSnippetDialog(sqlstore.FavoriteItem{Title: "t", SQL: "SELECT 1"})
+	if !d.snippetDlg.open || d.snippetDlg.hwnd == 0 {
+		t.Fatal("snippet dialog did not open")
+	}
+	d.openSnippetConfirm("t", "1")
+	if !d.snippetConfirm.open || d.snippetConfirm.hwnd == 0 {
+		t.Fatal("snippet confirm did not open")
+	}
+	// Topmost popup closes first; the main exit confirmation must not appear.
+	nativeWindowProc(d.hwnd, wmClose, 0, 0)
+	if d.snippetConfirm.open || !d.snippetDlg.open || !d.snippetMgr.open {
+		t.Fatal("first wmClose must close only the snippet confirm")
+	}
+	if d.confirm.open {
+		t.Fatal("wmClose triggered main exit confirmation while snippet popups were open")
+	}
+	nativeWindowProc(d.hwnd, wmClose, 0, 0)
+	if d.snippetDlg.open || !d.snippetMgr.open || d.confirm.open {
+		t.Fatal("second wmClose must close only the snippet dialog")
+	}
+	nativeWindowProc(d.hwnd, wmClose, 0, 0)
+	if d.snippetMgr.open || d.confirm.open || !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("third wmClose must close the snippet manager and restore the main window")
 	}
 }
 

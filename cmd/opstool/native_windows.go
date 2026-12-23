@@ -1459,6 +1459,18 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.closePopup()
 			return 0
 		}
+		if d.snippetConfirm.open {
+			d.closeSnippetConfirm()
+			return 0
+		}
+		if d.snippetDlg.open {
+			d.closeSnippetDialog()
+			return 0
+		}
+		if d.snippetMgr.open {
+			d.closeSnippetManager()
+			return 0
+		}
 		if !d.closeConfirmed && (hasGridDraft || d.anyDirtySessions()) {
 			d.ensureMainWindowVisibleForModal()
 			d.beginDirtyExit()

@@ -15,6 +15,7 @@ typedef unsigned int ub4;
 typedef signed char sb1;
 typedef short sb2;
 typedef int sb4;
+typedef int64_t sb8;
 typedef uint64_t ubig_ora;
 typedef size_t eword;
 typedef char OraText;
@@ -46,12 +47,12 @@ typedef struct OCISnapshot OCISnapshot;
 #define OCI_HTYPE_SERVER 8
 #define OCI_HTYPE_SESSION 9
 
-#define OCI_ATTR_SERVER 4
-#define OCI_ATTR_SESSION 5
-#define OCI_ATTR_DBNAME 8
+#define OCI_ATTR_SERVER 6
+#define OCI_ATTR_SESSION 7
 #define OCI_ATTR_ROW_COUNT 9
+#define OCI_ATTR_USERNAME 22
 #define OCI_ATTR_STMT_TYPE 24
-#define OCI_ATTR_USERNAME 31
+#define OCI_ATTR_DBNAME 41
 
 #define OCI_STMT_SELECT 1
 #define OCI_STMT_UPDATE 2
@@ -98,9 +99,9 @@ typedef sword (*fn_OCISessionBegin)(OCISvcCtx *, OCIError *, OCISession *, ub4, 
 typedef sword (*fn_OCIStmtPrepare)(OCIStmt *, OCIError *, const OraText *, ub4, ub4, ub4);
 typedef sword (*fn_OCIStmtPrepare2)(OCISvcCtx *, OCIStmt **, OCIError *, const OraText *, ub4, const OraText *, ub4, ub4, ub4);
 typedef sword (*fn_OCIBindByName)(OCIStmt *, OCIBind **, OCIError *, const OraText *, sb4, dvoid *, sb4, ub2, dvoid *, ub2 *, ub2 *, ub4, ub4 *, ub4);
-typedef sword (*fn_OCIBindByName2)(OCIStmt *, OCIBind **, OCIError *, const OraText *, sb4, dvoid *, sb4, ub2, dvoid *, ub2 *, ub2 *, ub4, ub4 *, ub4, ub4, ub4);
+typedef sword (*fn_OCIBindByName2)(OCIStmt *, OCIBind **, OCIError *, const OraText *, sb4, dvoid *, sb8, ub2, dvoid *, ub4 *, ub2 *, ub4, ub4 *, ub4);
 typedef sword (*fn_OCIBindByPos)(OCIStmt *, OCIBind **, OCIError *, ub4, dvoid *, sb4, ub2, dvoid *, ub2 *, ub2 *, ub4, ub4 *, ub4);
-typedef sword (*fn_OCIBindByPos2)(OCIStmt *, OCIBind **, OCIError *, ub4, dvoid *, sb4, ub2, dvoid *, ub2 *, ub2 *, ub4, ub4 *, ub4, ub4, ub4);
+typedef sword (*fn_OCIBindByPos2)(OCIStmt *, OCIBind **, OCIError *, ub4, dvoid *, sb8, ub2, dvoid *, ub4 *, ub2 *, ub4, ub4 *, ub4);
 typedef sword (*fn_OCIStmtExecute)(OCISvcCtx *, OCIStmt *, OCIError *, ub4, ub4, const OCISnapshot *, OCIDefine *, ub4);
 typedef sword (*fn_OCIStmtFetch)(OCIStmt *, OCIError *, ub4, ub2, ub4);
 typedef sword (*fn_OCIStmtFetch2)(OCIStmt *, OCIError *, ub4, ub2, sb4, ub4);

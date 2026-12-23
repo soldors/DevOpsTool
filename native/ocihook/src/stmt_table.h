@@ -36,6 +36,7 @@ void state_record_login(void* svc, const std::string& login, const std::string& 
 bool state_claim_svc_identity_probe(void* svc, bool* probeLogin, bool* probeDatabase);
 
 void state_prepare(void* stmt, const void* sql, size_t len, void* svc);
+ub2 state_stmt_charset(void* stmt);
 void state_bind(void* stmt, const BindMeta& bind);
 std::vector<BindMeta> state_binds(void* stmt, bool* truncated);
 bool state_sql(void* stmt, ub2 charset, std::string* out, bool* truncated, void** svcOut);
