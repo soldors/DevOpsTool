@@ -564,10 +564,20 @@ func (d *nativeWindow) settingsAccentPicker(dc uintptr, r wapi.RECT, pal setting
 	}{{"靛紫", AccentIndigo, accentScaleFor(d.app.theme.dark, AccentIndigo).accent},
 		{"蓝色", AccentBlue, accentScaleFor(d.app.theme.dark, AccentBlue).accent},
 		{"翠绿", AccentGreen, accentScaleFor(d.app.theme.dark, AccentGreen).accent}}
-	gap := px(6)
-	w := (r.Right - r.Left - gap*2) / 3
+	// Match the full-width segmented controls above/below: one unified track and
+	// three equal-width options spanning the whole container without gaps left over.
+	aaFillRoundRect(dc, p, r, px(7), blendColor(pal.nav, pal.text, 0.04))
+	gap := px(3)
+	inner := r.Right - r.Left - gap*2
+	base := inner / 3
+	rem := inner - base*3
+	x := r.Left
 	for i, opt := range opts {
-		ir := box(r.Left+int32(i)*(w+gap), r.Top, w, r.Bottom-r.Top)
+		w := base
+		if int32(i) < rem {
+			w++
+		}
+		ir := box(x, r.Top, w, r.Bottom-r.Top)
 		active := d.settingsDlg.working.Accent == opt.value
 		if active {
 			aaFillRoundRect(dc, p, ir, px(6), pal.accentSoft)
@@ -575,11 +585,13 @@ func (d *nativeWindow) settingsAccentPicker(dc uintptr, r wapi.RECT, pal setting
 		} else if d.settingsDlg.hoverID == "seg:accent:"+string(opt.value) {
 			aaFillRoundRect(dc, p, ir, px(6), blendColor(pal.nav, pal.text, 0.06))
 		}
-		aaCircleFill(dc, ir.Left+px(16), (ir.Top+ir.Bottom)/2, px(6), opt.col)
-		p.textLeft(dc, box(ir.Left+px(28), ir.Top, ir.Right-ir.Left-px(32), ir.Bottom-ir.Top), p.status,
-			condU32(active, pal.accentText, pal.muted), opt.label)
+		dotX := ir.Left + px(12)
+		aaCircleFill(dc, dotX, (ir.Top+ir.Bottom)/2, px(5), opt.col)
+		p.textLeft(dc, box(dotX+px(10), ir.Top, max(0, ir.Right-dotX-px(14)), ir.Bottom-ir.Top), p.status,
+			condU32(active, pal.accentText, pal.text), opt.label)
 		d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "seg:accent:" + string(opt.value),
 			kind: "seg", value: string(opt.value), rect: ir})
+		x += w + gap
 	}
 }
 

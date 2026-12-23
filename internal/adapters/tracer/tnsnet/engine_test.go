@@ -1,6 +1,7 @@
 package tnsnet
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"opstool/internal/adapters/tracer"
@@ -424,5 +426,68 @@ func TestSnifferEngineRestartAfterStop(t *testing.T) {
 	}
 	if err := eng.Stop(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProxyLateUpstreamAfterClose(t *testing.T) {
+	client, peer := net.Pipe()
+	defer peer.Close()
+	pc := &proxyConn{client: client}
+	pc.closeBoth()
+	upstream, remote := net.Pipe()
+	defer upstream.Close()
+	defer remote.Close()
+	pc.registerServer(upstream, false)
+	remote.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if _, err := remote.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("late upstream was not closed: %v", err)
+	}
+}
+
+func TestProxyNewRecordingIsClean(t *testing.T) {
+	target, _ := startResponder(t, 0)
+	e := newTestProxy(t, target)
+	ctx := context.Background()
+	defer e.Stop(ctx)
+	prev := e.current()
+	prev.enqueue(tracer.TraceEvent{SQL: "old"})
+	e.Pause()
+	e.Stop(ctx)
+	if err := e.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	prev.paused.Store(false)
+	prev.enqueue(tracer.TraceEvent{SQL: "late"})
+	prev.markEncrypted()
+	events, _ := e.Poll(ctx)
+	if len(events) != 0 || !strings.Contains(e.Notice(), "捕获 SQL 0") {
+		t.Fatal("previous recording carried over")
+	}
+	e.current().enqueue(tracer.TraceEvent{SQL: "new"})
+	events, _ = e.Poll(ctx)
+	if len(events) != 1 || events[0].SQL != "new" {
+		t.Fatal("restart still paused")
+	}
+}
+
+func TestListenerReplyBoundaries(t *testing.T) {
+	packet := []byte{0, 11, 0, 0, tnsTypeRedirect, 0, 0, 0, 1, 2, 3}
+	other := []byte{0, 8, 0, 0, 2, 0, 0, 0}
+	for _, split := range []bool{true, false} {
+		var r io.Reader = bytes.NewReader(append(bytes.Clone(packet), other...))
+		if split {
+			r = iotest.OneByteReader(r)
+		}
+		for _, want := range [][]byte{packet, other} {
+			got, err := readListenerReply(r)
+			if err != nil || !bytes.Equal(got, want) {
+				t.Fatalf("split=%t got %v err %v", split, got, err)
+			}
+		}
+	}
+	for _, bad := range [][]byte{packet[:6], packet[:9], {0, 7, 0, 0, tnsTypeRedirect, 0, 0, 0}} {
+		if got, err := readListenerReply(bytes.NewReader(bad)); err == nil || got != nil {
+			t.Fatalf("accepted incomplete packet %v", got)
+		}
 	}
 }

@@ -487,7 +487,9 @@ func (d *nativeWindow) paintAssetActions(dc uintptr, a asset, b assetActionLayou
 		if busy {
 			label = "测试中…"
 		}
-		d.toolbarAction(dc, b.test, label, !busy, d.hoverIn(b.test))
+		hover := !busy && d.hoverIn(b.test)
+		d.toolbarAction(dc, b.test, label, !busy, hover)
+		p.roundFrame(dc, b.test, px(RadiusControl), condU32(hover, c.Accent, c.BorderStrong), 1)
 		if !busy {
 			d.hits.addFocus(b.test, act2("asset-test", a.id, ""), label)
 		}
@@ -739,7 +741,7 @@ func assetRectWithin(child, parent wapi.RECT) bool {
 }
 
 func (d *nativeWindow) paintAssetPermission(dc uintptr, r wapi.RECT, a asset) {
-	p, px := d.painter, d.px
+	p := d.painter
 	c := p.col()
 	label := assetPermission(a)
 	fg, bg := c.Warning, c.WarningBg
@@ -748,6 +750,10 @@ func (d *nativeWindow) paintAssetPermission(dc uintptr, r wapi.RECT, a asset) {
 	} else if label == "直接可写" {
 		fg, bg = c.Danger, c.DangerBg
 	}
-	aaFillRoundRect(dc, p, r, px(5), bg)
+	radius := (r.Bottom - r.Top) / 2
+	aaFillRoundRect(dc, p, r, radius, bg)
+	if label != "只读" {
+		p.roundFrame(dc, r, radius, blendColor(bg, fg, 0.35), 1)
+	}
 	p.textCenter(dc, r, p.status, fg, label)
 }

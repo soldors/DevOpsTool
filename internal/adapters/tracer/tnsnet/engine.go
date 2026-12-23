@@ -33,12 +33,8 @@ type Config struct {
 type SnifferConfig = Config
 type ProxyConfig = Config
 
-// SnifferEngine is the tracerSessionEngine implementation for raw-socket
-// packet capture (Windows only, requires administrator privileges).
-type SnifferEngine struct {
-	cfg       Config
-	mu        sync.Mutex
-	raw       *sniffer
+// A late callback may only write to the recording that created it.
+type recording struct {
 	events    chan tracer.TraceEvent
 	paused    atomic.Bool
 	encrypted atomic.Bool
@@ -46,67 +42,11 @@ type SnifferEngine struct {
 	dropped   atomic.Int64
 }
 
-func NewSnifferEngine(cfg Config) *SnifferEngine {
-	if cfg.ServerPort <= 0 {
-		cfg.ServerPort = 1521
-	}
-	return &SnifferEngine{cfg: cfg, events: make(chan tracer.TraceEvent, eventQueueSize)}
+func newRecording() *recording {
+	return &recording{events: make(chan tracer.TraceEvent, eventQueueSize)}
 }
-
-func (e *SnifferEngine) Start(ctx context.Context) error {
-	if ctx != nil && ctx.Err() != nil {
-		return ctx.Err()
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.raw != nil {
-		return nil
-	}
-	raw, err := startSniffer(e.cfg, e.enqueue, func() { e.encrypted.Store(true) })
-	if err != nil {
-		return err
-	}
-	e.raw = raw
-	e.encrypted.Store(false)
-	return nil
-}
-
-func (e *SnifferEngine) Stop(ctx context.Context) error {
-	e.mu.Lock()
-	raw := e.raw
-	e.raw = nil
-	e.mu.Unlock()
-	if raw != nil {
-		raw.stop()
-	}
-	return nil
-}
-
-func (e *SnifferEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error) {
-	return drainNonBlocking(e.events), nil
-}
-
-func (e *SnifferEngine) Mode() tracer.Mode { return tracer.ModeOracleSniff }
-
-func (e *SnifferEngine) Notice() string {
-	if e.encrypted.Load() {
-		return encryptedNoticeText
-	}
-	e.mu.Lock()
-	raw := e.raw
-	e.mu.Unlock()
-	if raw == nil {
-		return "网络嗅探未启动"
-	}
-	st := raw.snapshot()
-	return fmt.Sprintf("网络嗅探 · 网卡 %d · 端口 %d · 命中分段 %d · 捕获 SQL %d",
-		st.sockets, st.serverPort, st.portSegments, e.captured.Load())
-}
-
-func (e *SnifferEngine) Pause()  { e.paused.Store(true) }
-func (e *SnifferEngine) Resume() { e.paused.Store(false) }
-
-func (e *SnifferEngine) enqueue(ev tracer.TraceEvent) {
+func (e *recording) markEncrypted() { e.encrypted.Store(true) }
+func (e *recording) enqueue(ev tracer.TraceEvent) {
 	if e.paused.Load() {
 		return
 	}
@@ -118,24 +58,96 @@ func (e *SnifferEngine) enqueue(ev tracer.TraceEvent) {
 	}
 }
 
+// SnifferEngine is the tracerSessionEngine implementation for raw-socket
+// packet capture (Windows only, requires administrator privileges).
+type SnifferEngine struct {
+	cfg Config
+	mu  sync.Mutex
+	raw *sniffer
+	run atomic.Pointer[recording]
+}
+
+func NewSnifferEngine(cfg Config) *SnifferEngine {
+	if cfg.ServerPort <= 0 {
+		cfg.ServerPort = 1521
+	}
+	e := &SnifferEngine{cfg: cfg}
+	e.run.Store(newRecording())
+	return e
+}
+
+func (e *SnifferEngine) Start(ctx context.Context) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.raw != nil {
+		return nil
+	}
+	run := newRecording()
+	raw, err := startSniffer(e.cfg, run.enqueue, run.markEncrypted)
+	if err != nil {
+		return err
+	}
+	e.raw = raw
+	e.run.Store(run)
+	return nil
+}
+
+func (e *SnifferEngine) Stop(ctx context.Context) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	raw := e.raw
+	e.raw = nil
+	if raw != nil {
+		raw.stop()
+	}
+	return nil
+}
+
+func (e *SnifferEngine) current() *recording { return e.run.Load() }
+
+func (e *SnifferEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error) {
+	return drainNonBlocking(e.current().events), nil
+}
+
+func (e *SnifferEngine) Mode() tracer.Mode { return tracer.ModeOracleSniff }
+
+func (e *SnifferEngine) Notice() string {
+	e.mu.Lock()
+	raw, run := e.raw, e.current()
+	e.mu.Unlock()
+	if raw != nil && run.encrypted.Load() {
+		return encryptedNoticeText
+	}
+	if raw == nil {
+		return "网络嗅探未启动"
+	}
+	st := raw.snapshot()
+	return fmt.Sprintf("网络嗅探 · 网卡 %d · 端口 %d · 命中分段 %d · 捕获 SQL %d",
+		st.sockets, st.serverPort, st.portSegments, run.captured.Load())
+}
+
+func (e *SnifferEngine) Pause()  { e.current().paused.Store(true) }
+func (e *SnifferEngine) Resume() { e.current().paused.Store(false) }
+
 // ProxyEngine is the tracerSessionEngine implementation for the local
 // 127.0.0.1 TNS forwarding proxy (works as a normal user).
 type ProxyEngine struct {
-	cfg       Config
-	mu        sync.Mutex
-	proxy     *proxy
-	events    chan tracer.TraceEvent
-	paused    atomic.Bool
-	encrypted atomic.Bool
-	captured  atomic.Int64
-	dropped   atomic.Int64
+	cfg   Config
+	mu    sync.Mutex
+	proxy *proxy
+	run   atomic.Pointer[recording]
 }
 
 func NewProxyEngine(cfg Config) *ProxyEngine {
 	if cfg.TargetPort <= 0 {
 		cfg.TargetPort = 1521
 	}
-	return &ProxyEngine{cfg: cfg, events: make(chan tracer.TraceEvent, eventQueueSize)}
+	e := &ProxyEngine{cfg: cfg}
+	e.run.Store(newRecording())
+	return e
 }
 
 func (e *ProxyEngine) Start(ctx context.Context) error {
@@ -147,45 +159,48 @@ func (e *ProxyEngine) Start(ctx context.Context) error {
 	if e.proxy != nil {
 		return nil
 	}
-	p, err := startProxy(e.cfg, e.enqueue, func() { e.encrypted.Store(true) })
+	run := newRecording()
+	p, err := startProxy(e.cfg, run.enqueue, run.markEncrypted)
 	if err != nil {
 		return err
 	}
 	e.proxy = p
-	e.encrypted.Store(false)
+	e.run.Store(run)
 	return nil
 }
 
 func (e *ProxyEngine) Stop(ctx context.Context) error {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	p := e.proxy
 	e.proxy = nil
-	e.mu.Unlock()
 	if p != nil {
 		p.stop()
 	}
 	return nil
 }
 
+func (e *ProxyEngine) current() *recording { return e.run.Load() }
+
 func (e *ProxyEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error) {
-	return drainNonBlocking(e.events), nil
+	return drainNonBlocking(e.current().events), nil
 }
 
 func (e *ProxyEngine) Mode() tracer.Mode { return tracer.ModeOracleProxy }
 
 func (e *ProxyEngine) Notice() string {
-	if e.encrypted.Load() {
+	e.mu.Lock()
+	p, run := e.proxy, e.current()
+	e.mu.Unlock()
+	if p != nil && run.encrypted.Load() {
 		return encryptedNoticeText
 	}
-	e.mu.Lock()
-	p := e.proxy
-	e.mu.Unlock()
 	if p == nil {
 		return "TNS 代理未启动"
 	}
 	st := p.snapshot()
 	msg := fmt.Sprintf("TNS 代理 监听 %s → %s:%d · 活跃 %d / 累计 %d · 捕获 SQL %d",
-		st.listen, st.targetHost, st.targetPort, st.active, st.accepted, e.captured.Load())
+		st.listen, st.targetHost, st.targetPort, st.active, st.accepted, run.captured.Load())
 	if st.lastError != "" {
 		msg += " · " + st.lastError
 	}
@@ -203,20 +218,8 @@ func (e *ProxyEngine) ListenAddr() string {
 	return p.listenAddr
 }
 
-func (e *ProxyEngine) Pause()  { e.paused.Store(true) }
-func (e *ProxyEngine) Resume() { e.paused.Store(false) }
-
-func (e *ProxyEngine) enqueue(ev tracer.TraceEvent) {
-	if e.paused.Load() {
-		return
-	}
-	select {
-	case e.events <- ev:
-		e.captured.Add(1)
-	default:
-		e.dropped.Add(1)
-	}
-}
+func (e *ProxyEngine) Pause()  { e.current().paused.Store(true) }
+func (e *ProxyEngine) Resume() { e.current().paused.Store(false) }
 
 func drainNonBlocking(ch <-chan tracer.TraceEvent) []tracer.TraceEvent {
 	var out []tracer.TraceEvent

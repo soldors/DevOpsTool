@@ -62,11 +62,13 @@ func localSource(list bool) Source {
 		next := readCounters()
 		rates(prev, next, &s)
 		prev = next
-		if v, ok := memoryUsage(); ok {
+		if v, used, total, ok := memoryUsage(); ok {
 			s.Values[1] = v
+			s.MemoryUsedGB, s.MemoryTotalGB = used, total
 		}
-		if v, ok := diskUsage(); ok {
+		if v, free, total, ok := diskUsage(); ok {
 			s.Values[2] = v
+			s.DiskFreeGB, s.DiskTotalGB = free, total
 		}
 		if list {
 			s.Programs = processes(ctx)

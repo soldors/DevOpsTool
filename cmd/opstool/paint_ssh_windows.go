@@ -244,7 +244,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	bx += px(132)
 	// 连接/断开
 	label := "断开会话"
-	connectIcon := drawStopGlyph
+	connectIcon := drawSSHDisconnect
 	if sess.status == sshDisconnected || sess.status == sshFailed || sess.status == sshIdle {
 		label, connectIcon = "连接", drawPlayGlyph
 	}
@@ -332,9 +332,9 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	bx += tc.Right - tc.Left + px(4)
 	// 广播开关（P2-1）：轻量无底框按钮，激活时强调色文字 + 浅底。
-	bcW := textWidth(dc, d.painter.status, "广播") + px(22)
+	bcW := sshToolWidth(d, dc, "广播")
 	bc := box(bx, tb.Top+px(8), bcW, px(28))
-	d.drawAPIGhostButton(dc, bc, "广播", apiGhostButtonStyle{hover: d.hoverIn(bc), active: s.broadcastOn})
+	sshToolButtonState(d, dc, bc, "广播", drawSSHBroadcast, true, s.broadcastOn)
 	d.hits.addFocus(bc, act("ssh-broadcast-toggle", "", 0), "广播")
 	bx = bc.Right + px(4)
 	if s.splitMode != "" {
@@ -402,6 +402,35 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		d.paintIDEDivider(dc, sftpRect.Left, body.Top, body.Bottom, true, dragging || d.hoverIn(paneSash))
 		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
 	}
+}
+
+func sftpPaintRowLayout(row wapi.RECT, h int32, dir bool, px func(int32) int32) (sftpRowColumns, wapi.RECT) {
+	cols := sftpRowLayout(row, h, dir, px)
+	cols.name.Left = min(cols.name.Right, cols.name.Left+px(4))
+	badge := box(row.Left+px(16), row.Top+h/2, px(10), px(10))
+	return cols, badge
+}
+
+// SSH glyphs use the toolbar's 16-unit grid.
+func sshToolPath(dc uintptr, r wapi.RECT, ink uint32, points ...[2]int32) {
+	size := min(r.Right-r.Left, r.Bottom-r.Top)
+	coord := func(n int32) int32 { return (n*size + IconGridSize/2) / IconGridSize }
+	for j := 1; j < len(points); j++ {
+		a, b := points[j-1], points[j]
+		DrawAALine(dc, r.Left+coord(a[0]), r.Top+coord(a[1]), r.Left+coord(b[0]), r.Top+coord(b[1]), ink, float32(size)*IconStrokeWidth/IconGridSize)
+	}
+}
+
+func drawSSHDisconnect(dc uintptr, _ nativePainter, r wapi.RECT, ink uint32) {
+	sshToolPath(dc, r, ink, [2]int32{6, 2}, [2]int32{2, 2}, [2]int32{2, 14}, [2]int32{6, 14})
+	sshToolPath(dc, r, ink, [2]int32{6, 8}, [2]int32{15, 8})
+	sshToolPath(dc, r, ink, [2]int32{11, 4}, [2]int32{15, 8}, [2]int32{11, 12})
+}
+
+func drawSSHBroadcast(dc uintptr, _ nativePainter, r wapi.RECT, ink uint32) {
+	sshToolPath(dc, r, ink, [2]int32{2, 6}, [2]int32{5, 6}, [2]int32{11, 3}, [2]int32{11, 12}, [2]int32{5, 9}, [2]int32{2, 9}, [2]int32{2, 6})
+	sshToolPath(dc, r, ink, [2]int32{4, 9}, [2]int32{5, 14}, [2]int32{7, 14})
+	sshToolPath(dc, r, ink, [2]int32{14, 6}, [2]int32{15, 8}, [2]int32{14, 10})
 }
 
 func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
@@ -758,7 +787,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	for i := sess.sftpScroll; i < end; i++ {
 		e := entries[i]
 		rowR := box(list.Left, ly, list.Right-list.Left, rowH)
-		cols := sftpRowLayout(rowR, rowH, e.isDir, px)
+		cols, badge := sftpPaintRowLayout(rowR, rowH, e.isDir, px)
 		rowHover := d.hoverIn(rowR)
 		if !e.isDir {
 			d.hoverIn(cols.download)
@@ -786,7 +815,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		}
 		if e.isSymlink {
 			// 指向目录的软链以快捷方式箭头标记；垫底色保证叠加在图标上仍可读。
-			badge := box(rowR.Left+px(16), rowR.Top+px(15), px(12), px(12))
+
 			aaFillRoundRect(dc, p, badge, px(3), c.Panel)
 			iconSymlink(dc, p, badge, c.Accent)
 		}

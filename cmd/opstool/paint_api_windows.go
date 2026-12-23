@@ -751,6 +751,7 @@ func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) 
 				key, value = params[i].key, params[i].value
 			}
 		}
+		p.hLine(dc, r.Left, y+px(30)-1, r.Right-r.Left, c.SoftBorder)
 		keyR := box(r.Left, y+px(2), half-px(2), px(26))
 		valR := box(r.Left+half+px(2), y+px(2), width-half-px(2), px(26))
 		d.paintAPIKVCell(dc, keyR, prefix+"key", i, key, "键", name, paused, false)
@@ -787,7 +788,16 @@ func (d *nativeWindow) paintAPIKVCell(dc uintptr, r wapi.RECT, field string, i i
 	p, c, px := d.painter, d.painter.col(), d.px
 	a := &d.app.api
 	focused := !paused && a.editField == field && a.editHeader == i
-	p.roundFrame(dc, r, px(4), condU32(focused, c.Accent, c.Border), condI32(focused, 2, 1))
+	edge := c.Border
+	if !paused && d.hoverIn(r) && !focused {
+		aaFillRoundRect(dc, p, r, px(4), c.Hover)
+		edge = c.Accent
+	}
+	placeholder := hint
+	if value == "" && !focused && !paused {
+		placeholder = "输入" + name + hint
+	}
+	p.roundFrame(dc, r, px(4), condU32(focused, c.Accent, edge), condI32(focused, 2, 1))
 	inner := inset(r, px(8), 0)
 	if protected {
 		drawMiniBadge(dc, p, c, box(r.Right-px(64), r.Top+px(3), px(58), px(20)), "受保护", c.Warning)
@@ -795,7 +805,7 @@ func (d *nativeWindow) paintAPIKVCell(dc uintptr, r wapi.RECT, field string, i i
 	}
 	if inner.Right > inner.Left {
 		if value == "" && !focused {
-			p.textLeft(dc, inner, p.code, c.Muted, hint)
+			p.textLeft(dc, inner, p.code, c.Muted, placeholder)
 		} else {
 			if focused && textWidth(dc, p.code, value) >= inner.Right-inner.Left {
 				runes := []rune(value)

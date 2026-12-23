@@ -39,6 +39,9 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 		title += fmt.Sprintf("  %d–%d / %d", h.offset+1, h.offset+count, len(rows))
 	}
 	w := r.Right - r.Left
+	if h.limit > 0 {
+		w -= px(8) // reserve right gutter for the slim scrollbar
+	}
 	tw := w
 	if remote {
 		tw -= px(110)
@@ -102,5 +105,15 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 			line([]string{v.Name, fmt.Sprint(v.PID), fmt.Sprint(v.Threads), fmt.Sprintf("%.1f", float64(v.Bytes)/1048576)}, false)
 		}
 	}
-
+	if h.limit > 0 {
+		trackTop := r.Top + px(40) + rh
+		track := box(r.Right-px(4), trackTop, px(4), max(0, r.Bottom-trackTop))
+		h.progBar.Vertical = true
+		h.progBar.DPI = d.dpi
+		h.progBar.SetTrack(track)
+		h.progBar.SetMetrics(int64(max(1, track.Bottom-track.Top)), int64(len(rows)*int(rh)), int64(h.offset*int(rh)))
+		h.progBar.Draw(p, dc, c.Panel, d.app.theme.dark)
+	} else {
+		h.progBar = SlimScrollBarCore{Vertical: true, DPI: d.dpi}
+	}
 }

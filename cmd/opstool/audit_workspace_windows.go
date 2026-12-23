@@ -167,7 +167,17 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 	bottom := r.Bottom - px(46)
 	p.hLine(dc, r.Left, bottom, w, c.SoftBorder)
 	a.anchors[3] = box(x, bottom+px(8), w-px(24), px(30))
-	d.toolbarAction(dc, a.anchors[3], "导出脱敏证据…", true, d.hoverIn(a.anchors[3]))
+	export := a.anchors[3]
+	bg, edge := c.Panel, c.BorderStrong
+	if d.hoverIn(export) {
+		bg, edge = c.Hover, c.Accent
+	}
+	aaFillRoundRect(dc, p, export, px(RadiusControl), bg)
+	p.roundFrame(dc, export, px(RadiusControl), edge, 1)
+	caption := "导出脱敏证据…"
+	left := export.Left + max(px(4), (export.Right-export.Left-textWidth(dc, p.body, caption)-px(22))/2)
+	iconExport(dc, p, box(left, export.Top+px(7), px(16), px(16)), c.Muted)
+	p.textLeft(dc, box(left+px(22), export.Top, max(0, export.Right-left-px(24)), px(30)), p.body, c.Text, caption)
 	d.hits.addFocus(a.anchors[3], act("audit-export", "", 3), "导出脱敏证据…")
 	totals := auditTotals(d.app.history)
 	top := r.Top + px(86)
@@ -255,7 +265,7 @@ func (d *nativeWindow) paintAuditBar(dc uintptr, r wapi.RECT, rows []historyEntr
 	x := r.Left + px(8)
 	for i, s := range []string{fmt.Sprintf("共 %d 条 · 成功 %d", len(rows), m["success"]), fmt.Sprintf("失败 %d", m["failed"]), fmt.Sprintf("取消/超时 %d", m["cancel"])} {
 		n := textWidth(dc, p.status, s) + px(16)
-		if i == 2 && x+n > r.Right-px(146) {
+		if x+n > r.Right-px(146) {
 			break
 		}
 		b := box(x, y, n, px(28))
@@ -268,11 +278,23 @@ func (d *nativeWindow) paintAuditBar(dc uintptr, r wapi.RECT, rows []historyEntr
 		x += n
 	}
 	label := "仅看失败"
+	toggle := box(r.Right-px(146), y, px(94), px(28))
+	pill := inset(toggle, px(2), px(2))
+	bg, fg, edge := c.Panel, c.Text, c.BorderStrong
+	if d.hoverIn(toggle) {
+		bg, edge = c.Hover, c.Danger
+	}
 	if a.statusFilter == "failed" {
 		label = "取消仅看失败"
-		aaFillRoundRect(dc, p, box(r.Right-px(146), y, px(94), px(28)), px(5), c.DangerBg)
+		bg, fg, edge = c.DangerBg, c.Danger, c.Danger
+		if d.hoverIn(toggle) {
+			bg = blendColor(bg, fg, 0.08)
+		}
 	}
-	d.auditButton(dc, box(r.Right-px(146), y, px(94), px(28)), label, "audit-status", "failed")
+	aaFillRoundRect(dc, p, pill, px(12), bg)
+	p.roundFrame(dc, pill, px(12), edge, 1)
+	p.textCenter(dc, pill, p.status, fg, label)
+	d.hits.addFocus(toggle, act("audit-status", "failed", 0), label)
 	if a.search != "" || a.targetFilter != "" || a.view != "" || a.moduleFilter != "" && a.moduleFilter != "全部" || a.statusFilter != "" || a.period != "" || a.minDuration != 0 || a.corrFilter != "" {
 		d.auditButton(dc, box(r.Right-px(52), y, px(52), px(28)), "重置", "audit-reset", "")
 	}

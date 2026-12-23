@@ -17,7 +17,12 @@ func (d *nativeWindow) paintAssetsSidebar(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.SidebarSurface)
 
-	searchR := box(r.Left+px(PaneContentPad), r.Top+px(10), r.Right-r.Left-px(2*PaneContentPad), px(v4SearchH))
+	header := box(r.Left, r.Top, r.Right-r.Left, px(40))
+	bar := box(header.Left+px(14), header.Top+(px(40)-px(11))/2, px(3), px(11))
+	aaFillRoundRect(dc, p, bar, px(2), c.Accent)
+	p.textLeft(dc, box(bar.Right+px(8), header.Top, header.Right-bar.Right-px(20), px(40)), p.panelTitle, c.Text, "资产管理")
+	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.SoftBorder)
+	searchR := box(r.Left+px(PaneContentPad), header.Bottom+px(10), r.Right-r.Left-px(2*PaneContentPad), px(v4SearchH))
 	d.sidebarFilter.assetField = searchR
 	d.hits.addFocus(searchR, act("inv-search", "", 0), "搜索资产")
 	d.paintExplorerSearch(dc, searchR, d.ideSidePanel(), sidebarFilterAssets, "inv-search-clear")

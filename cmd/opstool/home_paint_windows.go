@@ -183,6 +183,26 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 			}
 		}
 		p.textLeft(dc, box(b.Left, b.Top+px(20), b.Right-b.Left, px(24)), p.font(FontEmptyTitle), color, value)
+		capacity := ""
+		if !remote && v >= 0 && last.Warning == "" {
+			switch i {
+			case 1:
+				if last.MemoryTotalGB > 0 {
+					capacity = fmt.Sprintf(" · %.1f / %.1f GB", last.MemoryUsedGB, last.MemoryTotalGB)
+				}
+			case 2:
+				if last.DiskTotalGB > 0 {
+					capacity = fmt.Sprintf(" · %.1f / %.1f GB 可用", last.DiskFreeGB, last.DiskTotalGB)
+				}
+			}
+		}
+		if capacity != "" {
+			vw := textWidth(dc, p.font(FontEmptyTitle), value)
+			cx := b.Left + vw + px(4)
+			if b.Right-cx > px(40) {
+				p.textLeft(dc, box(cx, b.Top+px(25), b.Right-cx, px(18)), p.font(FontSub), c.Muted, capacity)
+			}
+		}
 		b.Top += px(50)
 		b.Bottom -= px(5)
 		if b.Bottom > b.Top+px(10) {
@@ -262,6 +282,19 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			if valid && s.Break {
 				d.homeGap(dc, x, y, nx, ny, ink)
 			} else if valid {
+				// Faint area fill under continuous segments; pausing keeps the
+				// dashed guide only so gaps stay visually explicit.
+				if nx > x {
+					fill := blendColor(ink, c.Panel, 0.14)
+					span := nx - x
+					for col := x; col < nx; col++ {
+						frac := float64(col-x) / float64(span)
+						top := y + int32(math.Round(float64(ny-y)*frac))
+						if top < b.Bottom {
+							p.fillRect(dc, box(col, top, 1, b.Bottom-top), fill)
+						}
+					}
+				}
 				DrawAALine(dc, x, y, nx, ny, ink, float32(d.px(2)))
 			} else {
 				p.dot(dc, nx, ny, d.px(2), ink)

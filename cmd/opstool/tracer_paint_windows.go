@@ -687,6 +687,30 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 	return base
 }
 
+// 表头与各行共用文字边界，排序命中区仍覆盖整列。
+func tracerCellRect(x, y, w, h int32, cols []tracerColumn, i int, px func(int32) int32) wapi.RECT {
+	var left int32
+	right := px(8)
+	if cols[i].right {
+		right = px(14)
+	} else if i > 0 && cols[i-1].right {
+		left = px(6)
+	}
+	return box(x+left, y, max(0, w-left-right), h)
+}
+
+func tracerEmptyText(status tracerRunStatus) (string, string) {
+	switch status {
+	case tracerRecording:
+		return "等待事件…", "正在实时监听，触发目标库或客户端查询后将自动展示"
+	case tracerPaused:
+		return "采集已暂停", "点击上方「开始」恢复事件接收"
+	case tracerStopped:
+		return "追踪已停止", "点击工具栏「开始」继续采集，或关闭标签"
+	}
+	return "等待事件…", "双击左侧目标或点击上方「开始」采集"
+}
+
 // paintTracerTable 绘制高密度事件表（虚拟滚动 + 表头排序）。
 func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
 	p, pal, px := d.painter, d.ws(), d.px
@@ -744,7 +768,7 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		if w == 0 {
 			w = flexW
 		}
-		txt := box(x, r.Top, w-px(8), headerH)
+		txt := tracerCellRect(x, r.Top, w, headerH, cols, i, px)
 		label := c.label
 		if (i == 0 && s.sortCol == 0) || (i == 2 && s.sortCol == 1) {
 			if s.sortDir < 0 {
@@ -765,18 +789,13 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 	}
 
 	if len(events) == 0 {
-		msg := "等待事件…"
-		sub := "双击左侧连接即可开始采集"
+		msg, sub := tracerEmptyText(sess.status)
 		if sess.status == tracerStarting {
 			msg, sub = "正在验证采集权限…", "首次采样成功后开始录制"
 		} else if sess.ring.Len() > 0 || len(sess.replay) > 0 {
 			msg, sub = "没有匹配的事件", "调整筛选条件后再试"
-		} else if sess.status == tracerStopped || sess.status == tracerIdle {
-			msg, sub = "追踪已停止", "点击工具栏「开始」继续采集，或关闭标签"
 		} else if sess.status == tracerFailed {
 			msg, sub = "采集失败", sess.lastErr
-		} else if s.filter.Keyword != "" || s.filter.MinDurationMS > 0 || s.filter.SlowOnly {
-			msg, sub = "没有匹配的事件", "调整右侧快筛条件后再试"
 		}
 		if sess.status == tracerRecording && sess.engine == tracer.EngineOracle {
 			switch {
@@ -815,12 +834,12 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 			p.fillRect(dc, row, blendColor(pal.Surface, pal.Surface2, 0.5))
 		}
 		cx := r.Left + px(12) - int32(v.hbar.Pos)
-		for _, c := range cols {
+		for j, c := range cols {
 			w := c.w
 			if w == 0 {
 				w = flexW
 			}
-			cell := box(cx, y, w-px(8), rowH)
+			cell := tracerCellRect(cx, y, w, rowH, cols, j, px)
 			tracerDrawCell(dc, p, d.painter.col(), cell, c, ev, c.right)
 			cx += w
 		}
@@ -957,7 +976,7 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []trac
 	p.fillRect(dc, head, pal.Surface2)
 	p.hLine(dc, head.Left, head.Bottom-1, head.Right-head.Left, pal.Border)
 
-	d.paintTracerDetailHeader(dc, head)
+	d.paintTracerDetailHeaderFor(dc, head, events)
 	body := box(r.Left, head.Bottom, r.Right-r.Left, r.Bottom-head.Bottom)
 
 	if sess := s.activeSession(); sess != nil && sess.engine == tracer.EngineOracle && sess.diag.open {

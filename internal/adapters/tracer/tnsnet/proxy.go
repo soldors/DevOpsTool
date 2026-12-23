@@ -1,7 +1,11 @@
 package tnsnet
 
 import (
+	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -87,15 +91,7 @@ func (p *proxy) stop() {
 	for _, pc := range conns {
 		pc.closeBoth()
 	}
-	done := make(chan struct{})
-	go func() {
-		p.wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-	}
+	p.wg.Wait()
 }
 
 func (p *proxy) snapshot() proxyStats {
@@ -129,7 +125,7 @@ func (p *proxy) acceptLoop() {
 			return
 		}
 		p.mu.Lock()
-		if len(p.conns) >= maxProxyConns {
+		if p.closed.Load() || len(p.conns) >= maxProxyConns {
 			p.mu.Unlock()
 			client.Close()
 			continue
@@ -146,7 +142,8 @@ func (p *proxy) acceptLoop() {
 				clientIP = remote.IP.String()
 			}
 		}
-		pc := &proxyConn{proxy: p, id: id, client: client, clientIP: clientIP,
+		ctx, cancel := context.WithCancel(context.Background())
+		pc := &proxyConn{ctx: ctx, cancel: cancel, proxy: p, id: id, client: client, clientIP: clientIP,
 			clientPort: clientPort, listenPort: listenPort, clientDone: make(chan struct{})}
 		pc.parser = newParser(pc.emitSQL)
 		pc.parser.onEncrypt = p.onEncrypt
@@ -174,6 +171,9 @@ func (p *proxy) emitEvent(ev tracer.TraceEvent) {
 }
 
 type proxyConn struct {
+	ctx        context.Context
+	cancel     context.CancelFunc
+	pending    net.Conn
 	proxy      *proxy
 	id         int64
 	client     net.Conn
@@ -246,10 +246,23 @@ func (pc *proxyConn) cachedConnect() []byte {
 	return append([]byte(nil), pc.connectCache...)
 }
 
-func (pc *proxyConn) setServer(server net.Conn) {
+// Register the socket before any blocking write, but do not publish it
+// to the client pump until the upstream handshake has finished.
+func (pc *proxyConn) registerServer(server net.Conn, pending bool) bool {
 	pc.mu.Lock()
-	pc.server = server
+	if pc.closed {
+		pc.mu.Unlock()
+		server.Close()
+		return false
+	}
+	if pending {
+		pc.pending = server
+	} else {
+		pc.pending = nil
+		pc.server = server
+	}
 	pc.mu.Unlock()
+	return true
 }
 
 func (pc *proxyConn) detachServer(server net.Conn) {
@@ -265,10 +278,16 @@ func (pc *proxyConn) closeBoth() {
 	pc.closeOnce.Do(func() {
 		pc.mu.Lock()
 		pc.closed = true
-		srv := pc.server
-		pc.server = nil
+		srv, pending := pc.server, pc.pending
+		pc.server, pc.pending = nil, nil
 		pc.mu.Unlock()
+		if pc.cancel != nil {
+			pc.cancel()
+		}
 		pc.client.Close()
+		if pending != nil {
+			pending.Close()
+		}
 		if srv != nil {
 			srv.Close()
 		}
@@ -317,7 +336,8 @@ func (pc *proxyConn) serve() {
 	reconnect := false
 	for attempt := 0; attempt < 4; attempt++ {
 		pc.parser.setTarget(target)
-		server, err := net.DialTimeout("tcp", target, 5*time.Second)
+		dialer := net.Dialer{Timeout: 5 * time.Second}
+		server, err := dialer.DialContext(pc.ctx, "tcp", target)
 		if err != nil {
 			if reconnect {
 				pc.proxy.setError("REDIRECT 目标连接失败: " + err.Error())
@@ -325,22 +345,25 @@ func (pc *proxyConn) serve() {
 			break
 		}
 		if reconnect {
+			if !pc.registerServer(server, true) {
+				break
+			}
 			// A server REDIRECT is never forwarded to the client. Replay the
 			// client's original TNS CONNECT to the new listener so ACCEPT and
 			// all later traffic stay on this local proxy connection.
 			connect := pc.cachedConnect()
 			if len(connect) == 0 {
 				pc.proxy.setError("收到 REDIRECT 但缺少可重放的 CONNECT 握手包，已断开连接")
-				server.Close()
 				break
 			}
 			if _, werr := server.Write(connect); werr != nil {
 				pc.proxy.setError("REDIRECT 重放 CONNECT 失败: " + werr.Error())
-				server.Close()
 				break
 			}
 		}
-		pc.setServer(server)
+		if !pc.registerServer(server, false) {
+			break
+		}
 		next := pc.pumpServerToClient(server)
 		pc.detachServer(server)
 		if pc.proxy.closed.Load() {
@@ -353,10 +376,7 @@ func (pc *proxyConn) serve() {
 		reconnect = true
 	}
 	pc.closeBoth()
-	select {
-	case <-pc.clientDone:
-	case <-time.After(500 * time.Millisecond):
-	}
+	<-pc.clientDone
 }
 
 func (pc *proxyConn) pumpClientToServer() {
@@ -380,21 +400,63 @@ func (pc *proxyConn) pumpClientToServer() {
 	}
 }
 
+// Read exactly one listener response. Never interpret a partial header or
+// bytes from the next packet as part of a redirect address.
+func readListenerReply(r io.Reader) ([]byte, error) {
+	var header [tnsHeaderLen]byte
+	if _, err := io.ReadFull(r, header[:]); err != nil {
+		return nil, err
+	}
+	if header[4] != tnsTypeRedirect && header[4] != tnsTypeResend {
+		return header[:], nil
+	}
+	n := int(binary.BigEndian.Uint16(header[:2]))
+	if n < tnsHeaderLen {
+		return nil, fmt.Errorf("invalid listener packet length %d", n)
+	}
+	packet := make([]byte, n)
+	copy(packet, header[:])
+	_, err := io.ReadFull(r, packet[tnsHeaderLen:])
+	if err != nil {
+		return nil, err
+	}
+	return packet, nil
+}
+
+const tnsTypeResend = 0x0b
+
 func (pc *proxyConn) pumpServerToClient(server net.Conn) string {
+	for {
+		reply, err := readListenerReply(server)
+		if err != nil {
+			if !pc.proxy.closed.Load() && err != io.EOF && !errors.Is(err, net.ErrClosed) {
+				pc.proxy.setError("监听响应读取失败: " + err.Error())
+			}
+			return ""
+		}
+		pc.parser.response(time.Now())
+		if reply[4] == tnsTypeRedirect {
+			addr := pc.parser.detectRedirect(reply)
+			if addr == "" {
+				pc.proxy.setError("REDIRECT 地址无效，已断开连接")
+			}
+			return addr
+		}
+		if _, err := pc.client.Write(reply); err != nil {
+			return ""
+		}
+		if reply[4] != tnsTypeResend {
+			break
+		}
+	}
+	// After negotiation the stream is opaque. A payload byte at offset four
+	// must never trigger another routing decision.
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := server.Read(buf)
 		if n > 0 {
-			data := buf[:n]
 			pc.parser.response(time.Now())
-			if addr := pc.parser.detectRedirect(data); addr != "" {
-				// Swallow REDIRECT: the client must never learn the real target
-				// address and bypass the proxy. serve() reconnects and replays
-				// the cached CONNECT instead.
-				return addr
-			}
-			if _, werr := pc.client.Write(data); werr != nil {
-				pc.closeBoth()
+			if _, werr := pc.client.Write(buf[:n]); werr != nil {
 				return ""
 			}
 		}

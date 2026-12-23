@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -57,17 +58,21 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	toggleSize := px(28)
 	toggleY := bar.Top + (bar.Bottom-bar.Top-toggleSize)/2
 	toggleR := box(settingsButton.Right+px(6), toggleY, toggleSize, toggleSize)
-	active := d.app.inspector
+	drawerAvailable := d.app.module == moduleSQL
+	active := drawerAvailable && d.app.inspector
+	hover := drawerAvailable && d.hoverIn(toggleR)
 	if active {
 		p.roundRect(dc, toggleR, px(6), c.Selected)
-	} else if d.hoverIn(toggleR) {
+	} else if hover {
 		p.roundRect(dc, toggleR, px(6), c.Hover)
 	}
 	frame := box(toggleR.Left+px(7), toggleR.Top+px(7), px(14), px(14))
 	ink := c.Muted
-	if active {
+	if !drawerAvailable {
+		ink = c.DisabledText
+	} else if active {
 		ink = c.Accent
-	} else if d.hoverIn(toggleR) {
+	} else if hover {
 		ink = c.Text
 	}
 	p.roundFrame(dc, frame, px(2), ink, 1)
@@ -78,8 +83,11 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	} else {
 		p.vLine(dc, barX+px(1), frame.Top+px(2), frame.Bottom-frame.Top-px(4), ink)
 	}
-	d.hits.addFocus(toggleR, act("toggle-drawer", "", 0),
-		condStr(active, "收起详情侧栏 (Ctrl+Shift+B)", "展开详情侧栏 (Ctrl+Shift+B)"))
+	toggleLabel := condStr(active, "收起详情侧栏 (Ctrl+Shift+B)", "展开详情侧栏 (Ctrl+Shift+B)")
+	if !drawerAvailable {
+		toggleLabel = "详情侧栏仅 SQL 模块可用"
+	}
+	d.hits.addFocus(toggleR, act("toggle-drawer", "", 0), toggleLabel)
 	for i, r := range d.topBarModules(bar, themeButton.Left) {
 		w := r.Right - r.Left
 		if w <= 0 {
@@ -356,6 +364,30 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		}
 		p.dot(dc, x+px(3), mid, px(3), dot)
 		connText = text
+	} else if d.app.module == moduleTrace {
+		text, live := d.traceStatusBarSummary()
+		dot := c.Muted
+		if live {
+			dot = c.Success
+		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
+	} else if d.app.module == moduleAudit {
+		text, ok := d.auditStatusBarSummary()
+		dot := c.Muted
+		if ok {
+			dot = c.Success
+		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
+	} else if d.app.module == moduleAssets {
+		text, ok := d.assetStatusBarSummary()
+		dot := c.Muted
+		if ok {
+			dot = c.Success
+		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
 	}
 	if connText != "" {
 		textW := textWidth(dc, p.status, connText)
@@ -407,6 +439,50 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
 	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.status, c.Muted, mem)
+}
+
+func (d *nativeWindow) traceStatusBarSummary() (string, bool) {
+	tr := &d.app.tracer
+	if len(tr.sessions) == 0 || tr.active < 0 || tr.active >= len(tr.sessions) || tr.sessions[tr.active] == nil {
+		return "追踪 · 未启动", false
+	}
+	s := tr.sessions[tr.active]
+	count := 0
+	if s.ring != nil {
+		count = s.ring.Len()
+	}
+	name := strings.TrimSpace(s.connName)
+	if name == "" {
+		name = "未命名目标"
+	}
+	live := s.status == tracerStarting || s.status == tracerRecording || s.status == tracerPaused
+	return fmt.Sprintf("追踪 · %s · %s · %d 条事件", name, s.status.label(), count), live
+}
+
+func (d *nativeWindow) auditStatusBarSummary() (string, bool) {
+	total := len(d.app.history)
+	if total == 0 {
+		return "审计 · 暂无记录", false
+	}
+	shown := len(d.auditRows())
+	if shown == total {
+		return fmt.Sprintf("审计 · 显示 %d 条", total), true
+	}
+	return fmt.Sprintf("审计 · 命中 %d / 共 %d 条", shown, total), true
+}
+
+func (d *nativeWindow) assetStatusBarSummary() (string, bool) {
+	total := len(d.app.assets)
+	if total == 0 {
+		return "资产 · 暂无资产", false
+	}
+	connected := 0
+	for _, a := range d.app.assets {
+		if d.assetConnected(a) {
+			connected++
+		}
+	}
+	return fmt.Sprintf("资产 · 共 %d 项 · 已连接 %d", total, connected), connected > 0
 }
 
 func statusBarTask(s status) string {

@@ -120,7 +120,7 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 	_, live := s.impl.(*tracer.OracleEngine)
 	session := live && selected && ev.OracleSample == "会话采样" && ev.SPID > 0
 	items := []explorerMenuEntry{
-		{label: "查看缓存执行计划", kind: "plan", disabled: !live || !selected || ev.SQLID == ""},
+		{label: "查看缓存执行计划", kind: "plan", disabled: !tracerActionEnabled("tracer-explain", s, ev, selected)},
 		{label: "当前锁定对象", kind: "locks", disabled: !session},
 		{label: "活动事务与长事务…", kind: "transactions", disabled: !live},
 		{label: "资源排行", children: []explorerMenuEntry{

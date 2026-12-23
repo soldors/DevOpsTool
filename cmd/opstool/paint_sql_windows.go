@@ -70,7 +70,8 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		px := d.px
 		r := l.resultReveal
 		d.idePaneFill(dc, r, pal, false)
-		button := box(r.Left+px(12), r.Top+px(7), px(98), px(28))
+		width := d.resultPaneToggleWidth(dc, false, r.Right-r.Left)
+		button := box(r.Left+px(12), r.Top+px(7), width, px(28))
 		d.paintResultPaneToggle(dc, button, d.app.currentSession(), false)
 	}
 
@@ -1111,10 +1112,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	firstControl := len(d.hits.regions)
 	var collapse wapi.RECT
 	if s != nil && s.editTable == nil {
-		width := px(28)
-		if r.Right-r.Left >= px(630) {
-			width = px(98)
-		}
+		width := d.resultPaneToggleWidth(dc, true, r.Right-r.Left)
 		collapse = box(buttonRight-width, r.Top+px(7), width, px(28))
 		d.paintResultPaneToggle(dc, collapse, s, true)
 		buttonRight = collapse.Left - px(8)

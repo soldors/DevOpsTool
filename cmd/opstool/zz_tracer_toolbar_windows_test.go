@@ -274,6 +274,12 @@ func TestTracerToolbarDetailHeaderResponsive(t *testing.T) {
 					}
 					for _, a := range tracerDetailActionDefs {
 						h, ok := tracerHitByKind(hits, a.kind)
+						if a.kind == "tracer-copy-sql-params" || a.kind == "tracer-sql-preview-toggle" {
+							if ok {
+								t.Fatalf("SQL Server 不应注册带参操作 %s", a.kind)
+							}
+							continue
+						}
 						if !ok {
 							t.Fatalf("宽屏详情缺少 %s: %v", a.kind, tracerHitKinds(hits))
 						}
@@ -378,6 +384,9 @@ func TestTracerToolbarDetailMoreMenuActions(t *testing.T) {
 		if _, ok := kinds[kind]; !ok {
 			t.Fatalf("详情更多菜单缺少 %s: %v", kind, kinds)
 		}
+	}
+	if !kinds["tracer-copy-sql-params"].disabled || !kinds["tracer-sql-preview-toggle"].disabled || kinds["tracer-explain"].disabled {
+		t.Fatal("SQL Server 更多菜单的动作可用态不正确")
 	}
 	d.explorerMenu.onChoose("tracer-explain")
 	if d.app.module != moduleSQL {

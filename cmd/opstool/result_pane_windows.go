@@ -49,12 +49,26 @@ func (d *nativeWindow) toggleResultPane(a action) {
 	d.relayout()
 }
 
+func resultPaneToggleLabel(expanded bool) string {
+	if expanded {
+		return "收起结果区"
+	}
+	return "展开结果区"
+}
+
+// resultPaneToggleWidth sizes the toggle from its actual label so wide DPI
+// fonts never truncate. Narrow result panes keep the 28px icon-only control.
+func (d *nativeWindow) resultPaneToggleWidth(dc uintptr, expanded bool, available int32) int32 {
+	px := d.px
+	if available < px(630) {
+		return px(28)
+	}
+	return max(px(110), textWidth(dc, d.painter.body, resultPaneToggleLabel(expanded))+px(38))
+}
+
 func (d *nativeWindow) paintResultPaneToggle(dc uintptr, r wapi.RECT, s *session, expanded bool) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	label := "展开结果区"
-	if expanded {
-		label = "收起结果区"
-	}
+	label := resultPaneToggleLabel(expanded)
 	d.toolbarAction(dc, r, "", true, d.hoverIn(r))
 	cx, cy := r.Left+px(14), (r.Top+r.Bottom)/2
 	dy := px(3)

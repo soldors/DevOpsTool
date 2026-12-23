@@ -200,7 +200,7 @@ func isEncryptedPayload(payload []byte) bool {
 }
 
 // detectRedirect recognizes a server→client REDIRECT packet and updates the
-// parser's target. The proxy also receives the raw packet unchanged.
+// parser's target after the complete listener reply is available.
 func (p *parser) detectRedirect(data []byte) string {
 	addr := parseRedirect(data)
 	if addr != "" {

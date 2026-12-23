@@ -17,13 +17,15 @@ type Program struct {
 	Seconds                   float64
 }
 type Snapshot struct {
-	Database                  [4]float64
-	At                        time.Time
-	Values                    [5]float64 // CPU, RAM, disk, send, receive. Negative means unavailable.
-	Programs                  []Program
-	Sessions, Active, Blocked int
-	Warning                   string
-	Break                     bool
+	Database                    [4]float64
+	At                          time.Time
+	Values                      [5]float64 // CPU, RAM, disk, send, receive. Negative means unavailable.
+	MemoryUsedGB, MemoryTotalGB float64
+	DiskFreeGB, DiskTotalGB     float64
+	Programs                    []Program
+	Sessions, Active, Blocked   int
+	Warning                     string
+	Break                       bool
 }
 
 func Empty() Snapshot { return Snapshot{Values: [5]float64{-1, -1, -1, -1, -1}} }

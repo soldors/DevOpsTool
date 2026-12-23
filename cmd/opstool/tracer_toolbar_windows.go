@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/adapters/tracer"
+	"strings"
 )
 
 // 工具栏响应式排布。宽度按物理像素传入，断点统一用 d.px 换算成逻辑像素。
@@ -353,7 +354,28 @@ var tracerDetailActionDefs = []tracerDetailActionDef{
 	{"tracer-explain", "◫", "查看执行计划"},
 }
 
+func tracerActionEnabled(kind string, sess *tracerSession, ev tracer.TraceEvent, selected bool) bool {
+	if sess == nil || !selected {
+		return false
+	}
+	sql := strings.TrimSpace(ev.SQL) != ""
+	switch kind {
+	case "tracer-copy-sql-params", "tracer-sql-preview-toggle":
+		return sql && sess.engine == tracer.EngineOracle && len(ev.Params) > 0
+	case "tracer-explain":
+		if sess.engine == tracer.EngineOracle {
+			_, live := sess.impl.(*tracer.OracleEngine)
+			return live && ev.SQLID != "" && ev.InstanceID > 0 && ev.ChildNumber >= 0 && !isTracerNetMode(sess.mode) && sess.mode != tracer.ModeLocalOCI
+		}
+	}
+	return sql
+}
+
 func (d *nativeWindow) paintTracerDetailHeader(dc uintptr, head wapi.RECT) {
+	d.paintTracerDetailHeaderFor(dc, head, d.tracerVisibleEvents())
+}
+
+func (d *nativeWindow) paintTracerDetailHeaderFor(dc uintptr, head wapi.RECT, events []tracer.TraceEvent) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
 	headH := head.Bottom - head.Top
@@ -400,17 +422,22 @@ func (d *nativeWindow) paintTracerDetailHeader(dc uintptr, head wapi.RECT) {
 
 	right := head.Right - px(10)
 	if showAll {
+		ev, selected := d.tracerSelectedEvent(events)
+		sess := s.activeSession()
 		bx := right
 		for i := len(tracerDetailActionDefs) - 1; i >= 0; i-- {
 			a := tracerDetailActionDefs[i]
 			w := d.tracerDetailActionWidth(dc, a)
 			btn := box(bx-w, head.Top+px(5), w, headH-px(10))
-			if d.hoverIn(btn) {
-				aaFillRoundRect(dc, p, btn, px(RadiusControl), d.painter.col().Hover)
+			ink := p.col().DisabledText
+			if tracerActionEnabled(a.kind, sess, ev, selected) {
+				ink = pal.Text2
+				if d.hoverIn(btn) {
+					aaFillRoundRect(dc, p, btn, px(RadiusControl), p.col().Hover)
+				}
+				d.hits.addFocus(btn, act(a.kind, "", 0), a.label)
 			}
-			p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top),
-				p.status, pal.Text2, a.glyph+" "+a.label)
-			d.hits.addFocus(btn, act(a.kind, "", 0), a.label)
+			p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top), p.status, ink, a.glyph+" "+a.label)
 			bx = btn.Left - px(4)
 		}
 	} else {
@@ -530,9 +557,11 @@ func (d *nativeWindow) openTracerDetailMoreMenu() {
 		"tracer-open-sql":           menuIconCode,
 		"tracer-explain":            menuIconTable,
 	}
+	sess := d.app.tracer.activeSession()
+	ev, selected := d.tracerSelectedEvent(d.tracerVisibleEvents())
 	items := make([]explorerMenuEntry, 0, len(tracerDetailActionDefs))
 	for _, a := range tracerDetailActionDefs {
-		items = append(items, explorerMenuEntry{label: a.label, kind: a.kind, icon: icons[a.kind]})
+		items = append(items, explorerMenuEntry{label: a.label, kind: a.kind, icon: icons[a.kind], disabled: !tracerActionEnabled(a.kind, sess, ev, selected)})
 	}
 	x, y := d.tracerToolbarAnchor("tracer-detail-more")
 	d.openTitledContextMenu("SQL 详情操作", items, x, y, func(kind string) {

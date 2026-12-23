@@ -24,15 +24,65 @@ type homePage struct {
 	anchors                              map[string]wapi.RECT
 	list, side                           wapi.RECT
 	offset, sideOffset, limit, sideLimit int
+	progBar                              SlimScrollBarCore
 	host                                 string
 }
 type homeItem struct {
 	name, id string
+	detail   string
 	kind     module
 	at       time.Time
 	apiID    uint64
 	traceID  int
 	history  bool
+}
+
+// homeAPIRecentTitle picks a recognizable title for unnamed API history rows:
+// request name first, then "METHOD /path · host", and only last "METHOD 请求".
+func homeAPIRecentTitle(method, rawURL, requestName string) string {
+	if name := strings.TrimSpace(requestName); name != "" {
+		return name
+	}
+	m := strings.ToUpper(strings.TrimSpace(method))
+	if m == "" {
+		m = "GET"
+	}
+	u := strings.TrimSpace(rawURL)
+	if u == "" {
+		return m + " 请求"
+	}
+	host, path := "", u
+	if i := strings.Index(u, "://"); i >= 0 {
+		rest := u[i+3:]
+		if j := strings.IndexAny(rest, "/?#"); j >= 0 {
+			host, path = rest[:j], rest[j:]
+		} else {
+			host, path = rest, ""
+		}
+	} else if j := strings.IndexByte(u, '/'); j > 0 && strings.Contains(u[:j], ".") {
+		host, path = u[:j], u[j:]
+	}
+	if k := strings.IndexAny(path, "?#"); k >= 0 {
+		path = path[:k]
+	}
+	if path == "/" {
+		path = ""
+	}
+	title := m
+	if path != "" {
+		title += " " + path
+	}
+	if host != "" {
+		if path != "" {
+			title += " · " + host
+		} else {
+			title += " " + host
+		}
+	}
+	if strings.TrimSpace(title) == m {
+		title += " " + u
+	}
+	return truncateRunes(title, 46)
 }
 
 func (d *nativeWindow) enterHome() {
@@ -58,7 +108,15 @@ func (d *nativeWindow) enterHome() {
 		h.items = append(h.items, homeItem{name: s.name + ".sql", id: s.path, kind: moduleSQL, at: s.modified})
 	}
 	for _, s := range d.app.ssh.sidebar.History {
-		h.items = append(h.items, homeItem{name: s.Name, id: s.HostID, kind: moduleSSH, at: s.ConnectedAt})
+		item := homeItem{name: s.Name, id: s.HostID, kind: moduleSSH, at: s.ConnectedAt}
+		if len([]rune(strings.TrimSpace(s.Name))) <= 2 {
+			if host := d.sshHostByID(s.HostID); host != nil {
+				item.detail = sshDisplayAddress(*host)
+			} else if strings.TrimSpace(s.Address) != "" {
+				item.detail = strings.TrimSpace(s.Address)
+			}
+		}
+		h.items = append(h.items, item)
 	}
 	requests := map[string]string{}
 	for _, coll := range d.app.api.collections {
@@ -67,7 +125,7 @@ func (d *nativeWindow) enterHome() {
 		}
 	}
 	for _, e := range d.app.api.history {
-		h.items = append(h.items, homeItem{name: firstNonEmpty(requests[e.reqID], e.method+" 请求"), kind: moduleAPI, at: e.at, apiID: e.id})
+		h.items = append(h.items, homeItem{name: homeAPIRecentTitle(e.method, e.url, requests[e.reqID]), kind: moduleAPI, at: e.at, apiID: e.id})
 	}
 	h.items = append(h.items, d.homeTraces()...)
 	sort.SliceStable(h.items, func(i, j int) bool { return h.items[i].at.After(h.items[j].at) })

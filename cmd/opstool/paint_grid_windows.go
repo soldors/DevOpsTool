@@ -254,6 +254,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			p.fillRect(dc, lineR, c.Selected)
 		} else if d.hoverIn(lineR) {
 			p.fillRect(dc, lineR, c.Hover)
+		} else if i%2 == 1 {
+			// 极浅交替行底色，提升宽表横向扫读；选中/悬停行优先覆盖。
+			p.fillRect(dc, lineR, blendColor(c.Canvas, c.Text, 0.03))
 		}
 		// 冻结行号列。
 		p.textRight(dc, box(r.Left+px(8), y, indexW-px(16), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
@@ -499,9 +502,9 @@ func resultFooterSummary(total int, truncated bool, maxRows int) (string, string
 	if maxRows > 0 && total > maxRows {
 		shown = maxRows
 	}
-	// 截断态：绝不出现"已全部加载"；徽章只写行数，建议文案移到 Tooltip。
-	return fmt.Sprintf("已加载 %s 行 · 虚拟滚动", commaInt(int64(shown))),
-		fmt.Sprintf("达上限截断 (%s 行)", commaInt(int64(shown)))
+	// 截断态：绝不出现"已全部加载"；只展示实际可见上限（不显示 +1 探测行）。
+	return fmt.Sprintf("已加载 %s 行（达到展示上限）· 虚拟滚动", commaInt(int64(shown))),
+		fmt.Sprintf("达上限截断 · 上限 %s 行", commaInt(int64(shown)))
 }
 
 func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int, truncated bool, maxRows int) {

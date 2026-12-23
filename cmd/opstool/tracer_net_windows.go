@@ -642,7 +642,11 @@ func (d *nativeWindow) paintTracerNetEntry(dc uintptr, row wapi.RECT, i int) {
 	if d.hoverIn(row) {
 		aaFillRoundRect(dc, p, row, px(8), p.col().Hover)
 	}
-	badge := d.paintSidebarBadgeOnly(dc, row, row.Left+px(8), badgeText, pal.Accent)
+	ink := p.col().Warning
+	if i == 1 {
+		ink = p.col().Success
+	}
+	badge := d.paintSidebarBadgeOnly(dc, row, row.Left+px(8), badgeText, ink)
 	x := badge.Right + px(10)
 	w := row.Right - px(4) - x
 	p.textLeft(dc, box(x, row.Top+px(9), w, px(18)), p.bodyStrong, pal.Text, name)

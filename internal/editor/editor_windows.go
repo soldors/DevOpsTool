@@ -550,8 +550,8 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	for _, style := range []uintptr{1, 2, 3} {
 		p.send(sciStyleSetItalic, style, 1)
 	}
-	p.sendString(sciSetKeywords, 0, "as asc by desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date with values exists case when then else end top offset fetch union over partition")
-	p.sendString(sciSetKeywords, 1, "avg coalesce concat count dateadd datediff lower max min now rank row_number sum upper")
+	p.sendString(sciSetKeywords, 0, "add all alter and any as asc begin between by case check column commit constraint create cross current_date database declare default delete desc distinct drop else end exec execute exists fetch for foreign from full grant group having in index inner insert intersect into is join key left like limit not null offset on or order outer over partition primary procedure references return revoke right rollback select set table then to top transaction trigger truncate union unique update values view when where with")
+	p.sendString(sciSetKeywords, 1, "abs avg cast ceil coalesce concat convert count dateadd datediff decode floor instr length lower lpad ltrim max min mod now nvl nvl2 rank replace round row_number rpad rtrim substr sum sysdate systimestamp to_char to_date to_number trim trunc upper")
 	p.send(sciColourise, 0, ^uintptr(0))
 }
 
@@ -605,6 +605,7 @@ func (p *Pane) SetText(text string) {
 	}
 	p.send(sciSetEOLMode, uintptr(mode), 0)
 	p.sendString(sciSetText, 0, text)
+	p.send(sciColourise, 0, ^uintptr(0))
 	p.UpdateGutterWidth()
 }
 
@@ -990,6 +991,14 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		removeSubclass.Call(hwnd, subclassCallback, id)
 	}
 	result, _, _ := defSubclass.Call(hwnd, message, wParam, lParam)
+	if pane != nil {
+		// Keep syntax styles current immediately after typing/paste, not only
+		// when the next paint happens to ask the lexer for styles.
+		switch message {
+		case wmChar, 0x0300, 0x0302, 0x0303, 0x0304: // WM_CHAR / CUT / PASTE / CLEAR / UNDO
+			pane.send(sciColourise, 0, ^uintptr(0))
+		}
+	}
 	if pane != nil && pane.scrollChanged != nil {
 		switch message {
 		case 0x0005, 0x020A, 0x020E: // WM_SIZE / wheel / horizontal wheel
@@ -1026,6 +1035,7 @@ func (p *Pane) ReplaceRange(start, end int, text string) {
 	}
 	p.SetSelection(start, end)
 	p.sendString(sciReplaceSel, 0, text)
+	p.send(sciColourise, 0, ^uintptr(0))
 }
 
 // UpdateGutterWidth 按当前行数重算行号栏宽度：万行文件不裁切，窄窗保持最小宽度。

@@ -76,10 +76,10 @@ func (d *nativeWindow) openSnippetConfirm(label, id string) {
 	d.ensureMainWindowVisibleForModal()
 	w, h := d.px(snippetConfirmW), d.px(snippetConfirmH)
 	owner := d.snippetMgr.hwnd
-	if owner != 0 && !wapi.IsWindowVisible(owner) {
+	if owner != 0 {
 		if isWindowMinimized(owner) {
 			wapi.ShowWindow(owner, xcc.SW_RESTORE)
-		} else {
+		} else if !wapi.IsWindowVisible(owner) {
 			wapi.ShowWindow(owner, xcc.SW_SHOW)
 		}
 	}

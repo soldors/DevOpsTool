@@ -52,37 +52,41 @@ type memoryStatusEx struct {
 	availExtendedVirtual uint64
 }
 
-func memoryUsage() (float64, bool) {
+func memoryUsage() (percent, usedGB, totalGB float64, ok bool) {
 	if err := procGlobalMemoryStatusEx.Find(); err != nil {
-		return 0, false
+		return 0, 0, 0, false
 	}
 	var status memoryStatusEx
 	status.length = uint32(unsafe.Sizeof(status))
 	r1, _, _ := procGlobalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&status)))
 	if r1 == 0 || status.totalPhys == 0 || status.availPhys > status.totalPhys {
-		return 0, false
+		return 0, 0, 0, false
 	}
 	used := status.totalPhys - status.availPhys
-	return float64(used) / float64(status.totalPhys) * 100, true
+	const gib = 1024 * 1024 * 1024
+	return float64(used) / float64(status.totalPhys) * 100,
+		float64(used) / gib, float64(status.totalPhys) / gib, true
 }
 
-func diskUsage() (float64, bool) {
+func diskUsage() (percent, freeGB, totalGB float64, ok bool) {
 	dir, err := windows.GetSystemWindowsDirectory()
 	if err != nil {
-		return 0, false
+		return 0, 0, 0, false
 	}
 	path, err := windows.UTF16PtrFromString(dir)
 	if err != nil {
-		return 0, false
+		return 0, 0, 0, false
 	}
 	var freeAvailableToCaller, total, free uint64
 	if err := windows.GetDiskFreeSpaceEx(path, &freeAvailableToCaller, &total, &free); err != nil {
-		return 0, false
+		return 0, 0, 0, false
 	}
 	if total == 0 || free > total {
-		return 0, false
+		return 0, 0, 0, false
 	}
-	return float64(total-free) / float64(total) * 100, true
+	const gib = 1024 * 1024 * 1024
+	return float64(total-free) / float64(total) * 100,
+		float64(freeAvailableToCaller) / gib, float64(total) / gib, true
 }
 
 // mibIfRow2 mirrors the native MIB_IF_ROW2 layout. Windows lays out this

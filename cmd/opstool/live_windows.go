@@ -238,8 +238,10 @@ func auditHistoryEntry(rec audit.Record) historyEntry {
 }
 func auditProjection(rec audit.Record) historyEntry {
 	state := runStatus(rec.State)
-	if rec.Module == audit.ModuleSSH && rec.State == "closed" && rec.ErrorKind == "" {
+	if rec.Module == audit.ModuleSSH && rec.State == "closed" && (rec.ErrorKind == "" || rec.ErrorKind == core.ErrCanceled) {
 		state = statusDone
+	} else if rec.ErrorKind == core.ErrCanceled && state == statusFailed {
+		state = statusCanceled
 	}
 	return historyEntry{
 		id: rec.ID, refID: rec.RefID, corrID: rec.CorrID, assetID: string(rec.AssetID), source: rec.Source, env: rec.Environment,

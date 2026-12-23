@@ -57,9 +57,19 @@ func (d *nativeWindow) homeRecent(dc uintptr, r wapi.RECT) {
 			end -= px(50)
 			p.textCenter(dc, box(end, y, px(50), rh), p.font(FontSub), c.Muted, topBarLabels[v.kind])
 		}
-		p.textLeft(dc, box(r.Left+px(25), y, end-r.Left-px(29), rh), p.font(FontBody), c.Text, v.name)
+		nameBox := box(r.Left+px(25), y, end-r.Left-px(29), rh)
+		p.textLeft(dc, nameBox, p.font(FontBody), c.Text, v.name)
+		hitLabel := v.name
+		if v.detail != "" {
+			nameW := textWidth(dc, p.font(FontBody), v.name)
+			dx := nameBox.Left + nameW + px(8)
+			if dx+px(24) < end {
+				p.textLeft(dc, box(dx, y, end-dx, rh), p.font(FontSub), c.Muted, v.detail)
+				hitLabel = v.name + " · " + v.detail
+			}
+		}
 		p.textRight(dc, box(r.Right-sw, y, sw, rh), p.font(FontGroup), c.Muted, stamp)
-		d.hits.addFocus(b, act("home", "item", i), v.name)
+		d.hits.addFocus(b, act("home", "item", i), hitLabel)
 		y += rh
 	}
 }

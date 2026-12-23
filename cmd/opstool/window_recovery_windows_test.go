@@ -173,6 +173,25 @@ func TestCloseWhileExitConfirmOpenReassertsVisibleConfirm(t *testing.T) {
 	}
 }
 
+func TestSnippetConfirmRestoresMinimizedOwner(t *testing.T) {
+	d := recoveryTestWindow(t)
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
+	t.Cleanup(func() { d.closeSnippetConfirm(); d.closeSnippetManager() })
+	d.openSnippetManager()
+	owner := d.snippetMgr.hwnd
+	if owner == 0 {
+		t.Fatal("missing manager")
+	}
+	wapi.ShowWindow(owner, xcc.SW_MINIMIZE)
+	if !isWindowMinimized(owner) {
+		t.Fatal("manager did not minimize")
+	}
+	d.openSnippetConfirm("test", "1")
+	if isWindowMinimized(owner) || !wapi.IsWindowVisible(owner) || !wapi.IsWindowVisible(d.snippetConfirm.hwnd) {
+		t.Fatal("manager and confirmation must both be visible and restored")
+	}
+}
+
 func TestCloseWhileSnippetPopupsOpenClosesTopPopup(t *testing.T) {
 	d := recoveryTestWindow(t)
 	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
