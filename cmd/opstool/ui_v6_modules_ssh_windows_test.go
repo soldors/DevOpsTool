@@ -274,5 +274,3 @@ func TestV602G317ResourceRelease(t *testing.T) {
 		t.Fatal("取消句柄未清理")
 	}
 }
-
-

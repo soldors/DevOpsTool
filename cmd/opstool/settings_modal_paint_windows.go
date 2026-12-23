@@ -118,8 +118,8 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	s.content = content
 	natural := d.settingsPageHeight(dc, s.page, content.Right-content.Left-px(settingsGutter))
 	viewport := content.Bottom - content.Top
-	maxScroll := max32(0, natural-viewport)
-	s.scroll = max32(0, min32(s.scroll, maxScroll))
+	maxScroll := max(0, natural-viewport)
+	s.scroll = max(0, min(s.scroll, maxScroll))
 	page := content
 	page.Right -= px(settingsGutter)
 	page.Top -= s.scroll
@@ -212,11 +212,11 @@ func (d *nativeWindow) settingsDropdownRect(anchor, content wapi.RECT, footerTop
 		}
 		return rows*rowH + 2*padY
 	}
-	if below < min32(fullH, minH) && above > below {
-		h := quantize(min32(fullH, min32(maxH, above)))
+	if below < min(fullH, minH) && above > below {
+		h := quantize(min(fullH, min(maxH, above)))
 		if h < px(48) {
 			// 上方也不够：退化为向下小面板（仍不与触发框重叠）。
-			h = quantize(min32(fullH, max32(0, below)))
+			h = quantize(min(fullH, max(0, below)))
 			if h <= 0 {
 				return wapi.RECT{}
 			}
@@ -224,10 +224,10 @@ func (d *nativeWindow) settingsDropdownRect(anchor, content wapi.RECT, footerTop
 		}
 		return box(anchor.Left, anchor.Top-gap-h, width, h)
 	}
-	h := quantize(min32(fullH, min32(maxH, below)))
+	h := quantize(min(fullH, min(maxH, below)))
 	if h <= 0 {
 		// 下方完全没有空间：尝试向上。
-		h = quantize(min32(fullH, min32(maxH, above)))
+		h = quantize(min(fullH, min(maxH, above)))
 		if h <= 0 {
 			return wapi.RECT{}
 		}
@@ -255,8 +255,8 @@ func (d *nativeWindow) settingsDropdownPaint(dc uintptr, card wapi.RECT, footerT
 	dd.rect, dd.rowH, dd.padY = rect, rowH, padY
 	viewH := rect.Bottom - rect.Top - 2*padY
 	contentH := int32(len(s.fontMenuItems)) * rowH
-	dd.maxScroll = max32(0, contentH-viewH)
-	dd.scroll = max32(0, min32(dd.maxScroll, dd.scroll))
+	dd.maxScroll = max(0, contentH-viewH)
+	dd.scroll = max(0, min(dd.maxScroll, dd.scroll))
 	// 轻柔阴影（向下偏移 2px，浅色/深色通用）。
 	aaFillRoundRect(dc, p, box(rect.Left+px(1), rect.Top+px(2), rect.Right-rect.Left, rect.Bottom-rect.Top),
 		px(7), blendColor(pal.nav, themeShadow, 0.18))
@@ -691,7 +691,7 @@ func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
 		return s.previewFont
 	}
 	if s.previewFont != 0 {
-		deleteObject.Call(s.previewFont)
+		procDeleteObject.Call(s.previewFont)
 		s.previewFont = 0
 	}
 	font := makeFaceFont(face, int32(s.working.EditorFontSize), 400, d.dpi)
@@ -878,7 +878,7 @@ func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal s
 }
 
 func (d *nativeWindow) settingsNoteHeight(dc uintptr, w int32) int32 {
-	return max32(d.px(46), d.px(30)+wrappedTextHeight(dc, d.painter.status, d.settingsWorkspaceNote(), w-d.px(24)))
+	return max(d.px(46), d.px(30)+wrappedTextHeight(dc, d.painter.status, d.settingsWorkspaceNote(), w-d.px(24)))
 }
 
 func (d *nativeWindow) settingsWorkspaceNote() string {

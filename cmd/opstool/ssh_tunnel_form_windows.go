@@ -122,7 +122,7 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 		if backdrop != 0 {
 			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		return
 	}
@@ -144,7 +144,7 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 	d.tunnelFormRelayoutEdits(s)
 	editSubclass.Call(hwnd, syscall.NewCallback(tunnelFormCardSubclass), tunnelFormSubclass, hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(RadiusModal))
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y, width, height, true, func(dc uintptr) {
 		d.paintTunnelFormModal(s, dc)
 	})
@@ -706,7 +706,7 @@ func (d *nativeWindow) tunnelFormClose(s *tunnelFormState) {
 	if d.modal.hwnd == hwnd {
 		d.closeModal()
 	} else {
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 	}
 }
 
@@ -738,13 +738,13 @@ func tunnelFormCardSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr 
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && s != nil && d != nil && !s.disposed {
 			popupPaintBuffered(hwnd, dc, d.modal.width, d.modal.height, func(mem uintptr) {
 				d.paintTunnelFormModal(s, mem)
 			})
 		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if s != nil && d != nil && !s.disposed {
@@ -769,7 +769,7 @@ func tunnelFormCardSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr 
 			if target != "" {
 				s.pressed = true
 				s.pressedTarget = target
-				setCapture.Call(hwnd)
+				procSetCapture.Call(hwnd)
 				return 0
 			}
 		}
@@ -779,7 +779,7 @@ func tunnelFormCardSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr 
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if s.pressed {
 				s.pressed = false
-				releaseCapture.Call()
+				procReleaseCapture.Call()
 				target := d.tunnelFormTargetAt(s, x, y)
 				if target != "" && target == s.pressedTarget {
 					d.tunnelFormActivate(s, target)
@@ -792,11 +792,11 @@ func tunnelFormCardSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr 
 		if s != nil && d != nil && !s.disposed {
 			var pt wapi.POINT
 			if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
-				screenToClientW.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+				procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
 				if d.tunnelFormTargetAt(s, pt.X, pt.Y) != "" {
-					setCursor.Call(loadCursorID(32649)) // IDC_HAND
+					procSetCursor.Call(loadCursorID(32649)) // IDC_HAND
 				} else {
-					setCursor.Call(loadCursorID(32512)) // IDC_ARROW
+					procSetCursor.Call(loadCursorID(32512)) // IDC_ARROW
 				}
 			}
 			return 1

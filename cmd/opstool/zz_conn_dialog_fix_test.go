@@ -192,11 +192,11 @@ func TestConnOracleLabelsNotTruncated(t *testing.T) {
 	}
 	// 标签列宽必须容纳最长标签（含"强制锁定只读"同类中文），且输入框右移不影响宽度。
 	labelW := connFormLabelColumn(func(n int32) int32 { return n })
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		t.Skip("no DC")
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 	painter := newNativePainter(96, newTheme(false))
 	defer painter.release()
 	for _, label := range []string{"服务名", "实例名", "数据库类型", "只读策略", "连接角色", "连接方式"} {

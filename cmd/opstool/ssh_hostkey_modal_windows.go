@@ -121,22 +121,10 @@ func wrapFingerprint(fp string, maxW int32, measure func(string) int32) []string
 	if fp == "" {
 		return nil
 	}
-	if maxW <= 0 || measure(fp) <= maxW {
+	if maxW <= 0 {
 		return []string{fp}
 	}
-	runes := []rune(fp)
-	var out []string
-	start := 0
-	for i := 1; i <= len(runes); i++ {
-		if measure(string(runes[start:i])) > maxW {
-			out = append(out, string(runes[start:i-1]))
-			start = i - 1
-		}
-	}
-	if start < len(runes) {
-		out = append(out, string(runes[start:]))
-	}
-	return out
+	return wrapTextByMeasure(fp, maxW, false, measure)
 }
 
 // hostKeyModalClick 处理指纹确认卡片的按钮点击。

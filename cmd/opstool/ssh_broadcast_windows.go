@@ -544,7 +544,7 @@ func (d *nativeWindow) syncSSHBroadcastEdit() {
 		}
 		if ok, _, _ := editSubclass.Call(h, sshBroadcastEditCallback, uintptr(sshBroadcastEditSubclassID), 0); ok == 0 {
 			sshBroadcastOwners.Delete(h)
-			destroyWindowW.Call(h)
+			procDestroyWindow.Call(h)
 			return
 		}
 		s.broadcastEdit = h

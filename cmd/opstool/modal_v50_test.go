@@ -143,7 +143,7 @@ func TestModalFrameRealWindow(t *testing.T) {
 	if parent == 0 {
 		t.Fatal("create parent")
 	}
-	defer destroyWindowW.Call(parent)
+	defer procDestroyWindow.Call(parent)
 	d.hwnd, d.dpi, d.baseDPI = parent, 96, 96
 	d.showModal(modalInput, "新建表", "1 · demo / dbo · SQL Server", "new_table", "", false,
 		"CREATE TABLE [new_table] (\n  [id] BIGINT\n);", "", "生成 SQL", nil)
@@ -231,7 +231,7 @@ func TestExplorerMenuParentClickOpensSubmenuAndCopy(t *testing.T) {
 	if parent == 0 {
 		t.Skip("no parent")
 	}
-	defer destroyWindowW.Call(parent)
+	defer procDestroyWindow.Call(parent)
 	d.hwnd, d.dpi, d.baseDPI = parent, 96, 96
 	n := &explorerNode{id: "t1", asset: "pg1", label: "orders",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "demo", Schema: "dbo", Name: "orders"}}

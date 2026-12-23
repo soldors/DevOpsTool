@@ -102,7 +102,7 @@ func (d *nativeWindow) sshTermSelBegin(x, y int32) bool {
 	pos := sshTermSelPos{row: row, col: col}
 	d.app.ssh.termSel = sshTermSelection{active: true, anchor: pos, caret: pos}
 	d.app.ssh.selDragging = true
-	setCapture.Call(d.hwnd)
+	procSetCapture.Call(d.hwnd)
 	d.invalidate()
 	return true
 }
@@ -128,7 +128,7 @@ func (d *nativeWindow) sshTermSelEnd() bool {
 		return false
 	}
 	d.app.ssh.selDragging = false
-	releaseCapture.Call()
+	procReleaseCapture.Call()
 	d.invalidate()
 	return true
 }

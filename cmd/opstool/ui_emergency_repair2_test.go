@@ -36,7 +36,7 @@ func TestFlatEditFontAndVerticalCentering(t *testing.T) {
 		if edit == 0 {
 			t.Skip("cannot create EDIT in this environment")
 		}
-		t.Cleanup(func() { destroyWindowW.Call(edit) })
+		t.Cleanup(func() { procDestroyWindow.Call(edit) })
 
 		want := d.flatEditFont(kind)
 		if got := flatEditBoundFont(edit); got != want {
@@ -80,7 +80,7 @@ func TestFlatEditTrailingIconReserved(t *testing.T) {
 	if e1 == 0 || e2 == 0 {
 		t.Skip("cannot create EDIT")
 	}
-	t.Cleanup(func() { destroyWindowW.Call(e1); destroyWindowW.Call(e2) })
+	t.Cleanup(func() { procDestroyWindow.Call(e1); procDestroyWindow.Call(e2) })
 	full := d.layoutFlatSingleLineEdit(e1, shell, flatEditUI, 0)
 	narrow := d.layoutFlatSingleLineEdit(e2, shell, flatEditUI, d.px(34))
 	if !(narrow.Right < full.Right) {
@@ -205,11 +205,11 @@ func TestMenuEntryWidthFitsLongLabel(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.dpi = 96
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		t.Skip("no DC")
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 
 	label := "导出架构的可见表结构 (.sql)…"
 	need := d.menuEntryWidth(dc, explorerMenuEntry{label: label})

@@ -23,7 +23,7 @@ func TestMemoryCycle(t *testing.T) {
 	d.app.sessions = mockSessions()
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
-	popupSetWindowPos.Call(d.hwnd, 0, 0, 0, 1700, 1000, 0x14)
+	procSetWindowPos.Call(d.hwnd, 0, 0, 0, 1700, 1000, 0x14)
 	d.windowBuffer = testOffscreenSurface(t, 1700)
 	usage := func() (int, uintptr) {
 		flushIconGDI.Call()

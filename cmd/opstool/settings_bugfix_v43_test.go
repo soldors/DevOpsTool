@@ -181,7 +181,7 @@ func TestSettingsEditorPreviewFontInvalidatesCache(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	t.Cleanup(func() {
 		if d.settingsDlg.previewFont != 0 {
-			deleteObject.Call(d.settingsDlg.previewFont)
+			procDeleteObject.Call(d.settingsDlg.previewFont)
 		}
 	})
 	d.app.settings = defaultSettings()

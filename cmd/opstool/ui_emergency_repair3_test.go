@@ -333,11 +333,11 @@ func TestMenuEntryWidthCoversLongItems(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.dpi = 96
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		t.Skip("no DC")
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 	labels := []string{
 		"查看服务器状态", "复制连接地址", "导出当前连接配置",
 		"筛选对象", "导出库结构 (.sql)", "导出可见对象清单",

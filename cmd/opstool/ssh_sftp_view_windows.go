@@ -232,7 +232,7 @@ func (d *nativeWindow) destroySFTPPathEdit() {
 		hwnd := s.sftpPathHwnd
 		s.sftpPathHwnd = 0
 		sftpPathOwners.Delete(hwnd)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 	}
 }
 
@@ -324,7 +324,7 @@ func (d *nativeWindow) syncSSHSFTPPathEdit(allow bool) {
 	}
 	d.layoutFlatSingleLineEdit(hwnd, pathR, flatEditUI, 0)
 	showWindowNative.Call(hwnd, 5)
-	invalidateRect.Call(hwnd, 0, 1)
+	procInvalidateRect.Call(hwnd, 0, 1)
 }
 
 // applySFTPPathSubmit 处理路径栏 Enter：规范化绝对/相对路径并触发 listDir 跳转。

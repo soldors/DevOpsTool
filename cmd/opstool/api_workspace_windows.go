@@ -369,7 +369,7 @@ func (d *nativeWindow) applyCursorAtCursor() {
 	if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok == 0 {
 		return
 	}
-	screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&pt)))
+	procScreenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&pt)))
 	kind := ""
 	if h, ok := d.hits.at(pt.X, pt.Y); ok {
 		kind = h.action.kind
@@ -377,8 +377,8 @@ func (d *nativeWindow) applyCursorAtCursor() {
 	if d.explorerDragging {
 		kind = "api-sidebar-resize"
 	}
-	if cur, _, _ := loadCursor.Call(0, apiCursorID(kind)); cur != 0 {
-		setCursorNative.Call(cur)
+	if cur, _, _ := procLoadCursorW.Call(0, apiCursorID(kind)); cur != 0 {
+		procSetCursor.Call(cur)
 	}
 }
 func (d *nativeWindow) onAPIDoubleClick(x, y int32) bool {

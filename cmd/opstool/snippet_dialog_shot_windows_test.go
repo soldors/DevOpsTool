@@ -66,7 +66,7 @@ func TestV40SnippetDialogRealWindow(t *testing.T) {
 	if d.snippetDlg.open {
 		t.Fatal("dialog stayed open after save")
 	}
-	destroyWindowW.Call(parent)
+	procDestroyWindow.Call(parent)
 }
 
 func saveDIBImage(t *testing.T, path string, pixels []uint32, stride, w, h int) {

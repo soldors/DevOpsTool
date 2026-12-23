@@ -214,10 +214,10 @@ type wapiRect = struct {
 }
 
 func rectIntersectArea(a, b wapiRect) int64 {
-	l := max32(a.Left, b.Left)
-	t := max32(a.Top, b.Top)
-	r := min32(a.Right, b.Right)
-	bo := min32(a.Bottom, b.Bottom)
+	l := max(a.Left, b.Left)
+	t := max(a.Top, b.Top)
+	r := min(a.Right, b.Right)
+	bo := min(a.Bottom, b.Bottom)
 	if r <= l || bo <= t {
 		return 0
 	}

@@ -233,9 +233,7 @@ var (
 	modalBackdropOK    bool
 
 	// 模态关闭时把焦点/前台稳稳交还主窗口所需的 Win32 入口。
-	modalSetWindowPos        = user32.NewProc("SetWindowPos")
 	modalSetActiveWnd        = user32.NewProc("SetActiveWindow")
-	modalSetForeground       = user32.NewProc("SetForegroundWindow")
 	modalIsWindow            = user32.NewProc("IsWindow")
 	gaRoot                   = user32.NewProc("GetAncestor")
 	gaRootFlag               = uintptr(2) // GA_ROOT
@@ -243,7 +241,6 @@ var (
 	attachThreadInput        = user32.NewProc("AttachThreadInput")
 	getCurrentThreadID       = kernel32.NewProc("GetCurrentThreadId")
 	getWindowThreadProcessID = user32.NewProc("GetWindowThreadProcessId")
-	modalEnableWindow        = user32.NewProc("EnableWindow")
 )
 
 var kernel32 = syscall.NewLazyDLL("kernel32.dll")
@@ -324,7 +321,7 @@ func ensureModalClass(instance uintptr) bool {
 			HbrBackground: 0,
 			LpfnWndProc:   syscall.NewCallback(modalProc), HInstance: instance,
 			LpszClassName: uintptr(unsafe.Pointer(name))}
-		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			modalOK = true
 		}
 		backdropName, err := windows.UTF16PtrFromString(modalBackdropClass)
@@ -333,7 +330,7 @@ func ensureModalClass(instance uintptr) bool {
 				HbrBackground: 0,
 				LpfnWndProc:   syscall.NewCallback(modalBackdropProc), HInstance: instance,
 				LpszClassName: uintptr(unsafe.Pointer(backdropName))}
-			if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&bwc))); atom != 0 {
+			if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&bwc))); atom != 0 {
 				modalBackdropOK = true
 			}
 		}
@@ -381,7 +378,7 @@ func keepModalAboveBackdrop(d *nativeWindow, backdrop uintptr) {
 	}
 	// SetWindowPos(hWnd, hWndInsertAfter, ...) places hWnd after hWndInsertAfter.
 	// Put the backdrop immediately after the modal so the modal stays visible.
-	modalSetWindowPos.Call(backdrop, modal, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+	procSetWindowPos.Call(backdrop, modal, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 }
 
 // modalBackdropProc 只承载遮罩与投影；卡片和原生 EDIT 在独立窗口，文字不受分层影响。
@@ -473,7 +470,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		if backdrop != 0 {
 			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		return
 	}
@@ -532,7 +529,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
 		showWindowNative.Call(edit, 5)
 	}
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	// 首帧防闪白：先把完整卡片内容画进持久离屏 DIB，再与遮罩同帧原子亮出，
 	// 最后同步 RedrawWindow。绝不让窗口先以空白客户区显示。
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(memDC uintptr) {
@@ -597,7 +594,7 @@ func (d *nativeWindow) closeModal() {
 			d.app.ssh.configImport = sshConfigImportState{}
 		}
 		if d.modal.previewFont != 0 {
-			deleteObject.Call(d.modal.previewFont)
+			procDeleteObject.Call(d.modal.previewFont)
 		}
 		var restoreSSHFocus *sshSession
 		if d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
@@ -617,7 +614,7 @@ func (d *nativeWindow) closeModal() {
 		// （浏览器/资源管理器），表现为关闭弹窗后主窗"沉底"。
 		if d.hwnd != 0 {
 			modalCloseRecord("enable-main")
-			modalEnableWindow.Call(d.hwnd, 1)
+			procEnableWindow.Call(d.hwnd, 1)
 			modalCloseRecord("activate-main")
 			d.restoreMainWindowBeforeDestroy()
 			modalCloseRecord("raise-main")
@@ -628,13 +625,13 @@ func (d *nativeWindow) closeModal() {
 		if hwnd != 0 {
 			modalCloseRecord("destroy-dialog")
 			modalOwners.Delete(hwnd)
-			destroyWindowW.Call(hwnd)
+			procDestroyWindow.Call(hwnd)
 			releasePopupBuffer(hwnd)
 		}
 		if backdrop != 0 {
 			modalCloseRecord("destroy-backdrop")
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
 		// 子窗销毁后必须再次把前台牢牢钉回主窗。被销毁的 dialog 往往正是
@@ -673,7 +670,7 @@ func (d *nativeWindow) modalSQLPreviewFont() uintptr {
 		return m.previewFont
 	}
 	if m.previewFont != 0 {
-		deleteObject.Call(m.previewFont)
+		procDeleteObject.Call(m.previewFont)
 		m.previewFont = 0
 	}
 	m.previewFont = makeFaceFont(face, int32(d.app.settings.EditorFontSize), 400, d.dpi)
@@ -711,7 +708,7 @@ func (d *nativeWindow) paintFormCorners(dc uintptr, radius int32) {
 			}
 			b := &d.windowBuffer
 			if b.dc != 0 && sx+radius <= b.width && sy+radius <= b.height {
-				bitBlt.Call(dc, uintptr(x), uintptr(y), size, size, b.dc, uintptr(sx), uintptr(sy), sourceCopy)
+				procBitBlt.Call(dc, uintptr(x), uintptr(y), size, size, b.dc, uintptr(sx), uintptr(sy), sourceCopy)
 			}
 			blendIconDIB.Call(dc, uintptr(x), uintptr(y), size, size, bg.mem, uintptr(tx), uintptr(ty), size, size, iconBlendMode)
 		}
@@ -910,7 +907,7 @@ func (d *nativeWindow) paintFlatEdit(dc uintptr, r wapi.RECT, pal wsPalette) {
 		// 2px AccentSoft 外聚焦环 + 1.5px Accent 内边框。
 		aaStrokeRoundRect(dc, p, box(r.Left-px(2), r.Top-px(2), r.Right-r.Left+px(4), r.Bottom-r.Top+px(4)),
 			px(8), pal.AccentSoft, 2)
-		border, width = pal.Accent, max32(2, px(1))
+		border, width = pal.Accent, max(2, px(1))
 	}
 	aaStrokeRoundRect(dc, p, r, px(6), border, width)
 }
@@ -1006,11 +1003,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			popupPaintBuffered(hwnd, dc, d.modal.width, d.modal.height, func(mem uintptr) { d.paintModal(mem) })
 		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case wmMouseLeave:
 		if d != nil && d.modal.hover == connFeedbackHover {
@@ -1088,8 +1085,8 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil && d.modal.open {
 			var pt wapi.POINT
 			if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
-				screenToClientW.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
-				setCursor.Call(d.modalCursorAt(pt.X, pt.Y))
+				procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+				procSetCursor.Call(d.modalCursorAt(pt.X, pt.Y))
 			}
 			return 1
 		}
@@ -1099,19 +1096,19 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if b := d.modalButtonAt(x, y); b >= 0 {
 				d.modal.pressed = b
-				setCapture.Call(hwnd)
+				procSetCapture.Call(hwnd)
 				return 0
 			}
 			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
-				setCapture.Call(hwnd)
+				procSetCapture.Call(hwnd)
 				return 0
 			}
 			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalScopeFilter {
 				d.modal.pressed = 4
-				setCapture.Call(hwnd)
+				procSetCapture.Call(hwnd)
 				return 0
 			}
 		}
@@ -1122,7 +1119,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			if d.modal.pressed >= 0 {
 				pressed := d.modal.pressed
 				d.modal.pressed = -1
-				releaseCapture.Call()
+				procReleaseCapture.Call()
 				// sentinel 4 = 新版弹窗 Body 按下捕获：抬起时必须下发到该弹窗
 				// 自己的命中处理器，绝不能在这里 return 吞掉点击（这正是
 				// "只有右上角 × 能点"的根因）。
@@ -1849,12 +1846,12 @@ func forceForegroundWindow(hwnd uintptr) {
 	}
 	modalBringToTop.Call(hwnd)
 	modalSetActiveWnd.Call(hwnd)
-	modalSetForeground.Call(hwnd)
+	procSetForegroundWindow.Call(hwnd)
 	if attached {
 		attachThreadInput.Call(curThread, fgThread, 0)
 	}
 	// 附加解除后再补一次：让本线程成为新的前台输入队列持有者。
-	modalSetForeground.Call(hwnd)
+	procSetForegroundWindow.Call(hwnd)
 }
 
 // restoreMainWindowBeforeDestroy 是模态窗销毁前的统一前台/使能恢复序列：
@@ -1865,12 +1862,12 @@ func (d *nativeWindow) restoreMainWindowBeforeDestroy() {
 	if d == nil || d.hwnd == 0 {
 		return
 	}
-	modalEnableWindow.Call(d.hwnd, 1)
+	procEnableWindow.Call(d.hwnd, 1)
 	if !wapi.IsWindowVisible(d.hwnd) {
 		showWindowNative.Call(d.hwnd, 5) // SW_SHOW：不可见窗口拿不到前台
 	}
 	forceForegroundWindow(d.hwnd)
-	modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
+	procSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
 		swpNoMove|swpNoSize|swpShowWindow)
 }
 
@@ -1882,7 +1879,7 @@ func (d *nativeWindow) reassertMainWindowAfterDestroy() {
 		return
 	}
 	forceForegroundWindow(d.hwnd)
-	modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
+	procSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
 		swpNoMove|swpNoSize|swpShowWindow)
 }
 
@@ -1983,15 +1980,11 @@ func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
 
 // loadCursorID 加载系统光标（0 表示失败）。
 func loadCursorID(id uintptr) uintptr {
-	cur, _, _ := loadCursorW.Call(0, id)
+	cur, _, _ := procLoadCursorW.Call(0, id)
 	return cur
 }
 
-var (
-	screenToClientW = user32.NewProc("ScreenToClient")
-	setCursor       = user32.NewProc("SetCursor")
-	loadCursorW     = user32.NewProc("LoadCursorW")
-)
+var ()
 
 // showModalValidated 是 showModal 的校验增强版：点击确定前先执行 validate；
 // 返回非空错误时保持弹窗打开并内联显示该错误（红色），不关闭、不触发 onOK。
@@ -2051,18 +2044,18 @@ func showModalPairAtomically(hwnd, backdrop uintptr, x, y, w, h int32, preRender
 		popupShowFirstFrame(hwnd, x, y, w, h, preRendered, activate)
 		return
 	}
-	batch, _, _ := beginDeferWindowPos.Call(2)
+	batch, _, _ := procBeginDeferWindowPos.Call(2)
 	if batch != 0 {
-		batch, _, _ = deferWindowPos.Call(batch, hwnd, hwndTop, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+		batch, _, _ = procDeferWindowPos.Call(batch, hwnd, hwndTop, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	}
 	if batch != 0 {
-		batch, _, _ = deferWindowPos.Call(batch, backdrop, hwnd, 0, 0, 0, 0,
+		batch, _, _ = procDeferWindowPos.Call(batch, backdrop, hwnd, 0, 0, 0, 0,
 			swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 	}
 	if batch != 0 {
-		if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {
+		if ok, _, _ := procEndDeferWindowPos.Call(batch); ok != 0 {
 			if preRendered {
-				popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+				procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
 			} else {
 				invalidatePopup(hwnd, nil)
 			}
@@ -2071,7 +2064,7 @@ func showModalPairAtomically(hwnd, backdrop uintptr, x, y, w, h int32, preRender
 	}
 	// 批量调用失败：先显示卡片，再把遮罩放到卡片正下方。
 	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, activate)
-	modalSetWindowPos.Call(backdrop, hwnd, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
+	procSetWindowPos.Call(backdrop, hwnd, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 }
 
 // hideModalPairAtomically 在同一个 Z 序提交批次里隐藏卡片与遮罩，让两层在
@@ -2083,15 +2076,15 @@ func hideModalPairAtomically(hwnd, backdrop uintptr) {
 		return
 	}
 	if hwnd != 0 && backdrop != 0 {
-		batch, _, _ := beginDeferWindowPos.Call(2)
+		batch, _, _ := procBeginDeferWindowPos.Call(2)
 		if batch != 0 {
-			batch, _, _ = deferWindowPos.Call(batch, hwnd, 0, 0, 0, 0, 0, hideFlags)
+			batch, _, _ = procDeferWindowPos.Call(batch, hwnd, 0, 0, 0, 0, 0, hideFlags)
 		}
 		if batch != 0 {
-			batch, _, _ = deferWindowPos.Call(batch, backdrop, 0, 0, 0, 0, 0, hideFlags)
+			batch, _, _ = procDeferWindowPos.Call(batch, backdrop, 0, 0, 0, 0, 0, hideFlags)
 		}
 		if batch != 0 {
-			if ok, _, _ := endDeferWindowPos.Call(batch); ok != 0 {
+			if ok, _, _ := procEndDeferWindowPos.Call(batch); ok != 0 {
 				return
 			}
 		}

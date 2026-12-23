@@ -59,7 +59,7 @@ func (d *nativeWindow) ctOpenPicker(kind, title string, items []string, multi bo
 	anchor := d.ctPage.grid
 	rect := box(anchor.Left+d.px(60), anchor.Top+d.px(40), menuW, menuH)
 	if rect.Bottom > d.ctPage.content.Bottom {
-		rect.Top = max32(d.ctPage.content.Top+d.px(40), d.ctPage.content.Bottom-rect.Bottom+rect.Top)
+		rect.Top = max(d.ctPage.content.Top+d.px(40), d.ctPage.content.Bottom-rect.Bottom+rect.Top)
 	}
 	p := ctPicker{open: true, kind: kind, title: title, items: items, multi: multi,
 		checked: make([]bool, len(items)), rect: rect, target: target}

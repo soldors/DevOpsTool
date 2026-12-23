@@ -18,7 +18,7 @@ func baselineSecondReviewWindow(t *testing.T) (*nativeWindow, *session, wapi.REC
 	t.Helper()
 	d, s, frame := day26ResultWindow(t)
 	d.hwnd = v22CreateParent(t)
-	t.Cleanup(func() { releaseCapture.Call() })
+	t.Cleanup(func() { procReleaseCapture.Call() })
 	return d, s, frame
 }
 
@@ -199,7 +199,7 @@ func TestUIBaselineSecondReviewCaptureChangedKeepsForeignCapture(t *testing.T) {
 	other := v22CreateParent(t)
 	baselineSecondReviewStart(t, d)
 
-	setCapture.Call(other)
+	procSetCapture.Call(other)
 	if got := baselineSecondReviewCapture(t); got != other {
 		t.Fatalf("fixture could not move capture to the other window: %#x", got)
 	}
@@ -219,5 +219,5 @@ func TestUIBaselineSecondReviewCaptureChangedKeepsForeignCapture(t *testing.T) {
 	if got := baselineSecondReviewCapture(t); got != other {
 		t.Fatalf("old mouse up disturbed the other window's capture: %#x", got)
 	}
-	releaseCapture.Call()
+	procReleaseCapture.Call()
 }

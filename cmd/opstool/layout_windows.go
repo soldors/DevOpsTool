@@ -211,7 +211,7 @@ func (d *nativeWindow) layoutSQLSplit(l *layout, inner wapi.RECT, editTable *edi
 			resH = avail - splitH - editorH
 			if resH < resMin {
 				resH = resMin
-				editorH = max32(0, avail-splitH-resH)
+				editorH = max(0, avail-splitH-resH)
 			}
 		}
 	}

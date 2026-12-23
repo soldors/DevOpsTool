@@ -418,7 +418,7 @@ func (d *nativeWindow) sshConfigRelayoutEdits() {
 func (d *nativeWindow) sshConfigDestroyEdits() {
 	for _, e := range d.modal.configEdits {
 		if e != 0 {
-			destroyWindowW.Call(e)
+			procDestroyWindow.Call(e)
 		}
 	}
 	d.modal.configEdits = nil

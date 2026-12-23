@@ -19,12 +19,7 @@ import (
 )
 
 var (
-	beginDeferWindowPos = user32.NewProc("BeginDeferWindowPos")
-	deferWindowPos      = user32.NewProc("DeferWindowPos")
-	endDeferWindowPos   = user32.NewProc("EndDeferWindowPos")
-	createRectRgn       = gdi32.NewProc("CreateRectRgn")
-	setWindowRgn        = user32.NewProc("SetWindowRgn")
-	redrawWindowNative  = user32.NewProc("RedrawWindow")
+	createRectRgn = gdi32.NewProc("CreateRectRgn")
 )
 
 const (
@@ -81,11 +76,11 @@ type editPlacement struct {
 func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement, repaintParent uintptr) {
 	if len(places) == 0 {
 		if repaintParent != 0 {
-			redrawWindowNative.Call(repaintParent, 0, 0, 0, rdwInvalidate|rdwUpdateNow)
+			procRedrawWindow.Call(repaintParent, 0, 0, 0, rdwInvalidate|rdwUpdateNow)
 		}
 		return
 	}
-	hdwp, _, _ := beginDeferWindowPos.Call(uintptr(len(places)))
+	hdwp, _, _ := procBeginDeferWindowPos.Call(uintptr(len(places)))
 	deferred := false
 	for _, p := range places {
 		if p.hwnd == 0 {
@@ -102,14 +97,14 @@ func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement
 			continue
 		}
 		if !p.visible {
-			next, _, _ := deferWindowPos.Call(hdwp, p.hwnd, 0, 0, 0, 0, 0,
+			next, _, _ := procDeferWindowPos.Call(hdwp, p.hwnd, 0, 0, 0, 0, 0,
 				swpNoZOrder|swpNoActivate|swpHideWindow)
 			if next != 0 {
 				hdwp = next
 			}
 			continue
 		}
-		next, _, _ := deferWindowPos.Call(hdwp, p.hwnd, 0,
+		next, _, _ := procDeferWindowPos.Call(hdwp, p.hwnd, 0,
 			uintptr(p.rect.Left), uintptr(p.rect.Top),
 			uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top),
 			swpNoZOrder|swpNoActivate|swpShowWindow)
@@ -122,7 +117,7 @@ func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement
 		deferred = true
 	}
 	if deferred && hdwp != 0 {
-		endDeferWindowPos.Call(hdwp)
+		procEndDeferWindowPos.Call(hdwp)
 	}
 	// 位置提交后按视口精裁（跨边界时不再靠"压缩高度"制造假象）。
 	for _, p := range places {
@@ -132,7 +127,7 @@ func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement
 		d.clipEditToViewport(p.hwnd, p.rect, view)
 	}
 	if repaintParent != 0 {
-		redrawWindowNative.Call(repaintParent, 0, 0, 0,
+		procRedrawWindow.Call(repaintParent, 0, 0, 0,
 			rdwInvalidate|rdwUpdateNow|rdwErase)
 	}
 }
@@ -155,7 +150,7 @@ func (d *nativeWindow) clipEditToViewport(edit uintptr, inner, view wapi.RECT) b
 	}
 	if inter == inner {
 		// 完全可见：清除任何历史裁剪区。
-		setWindowRgn.Call(edit, 0, 0)
+		procSetWindowRgn.Call(edit, 0, 0)
 		return true
 	}
 	hrgn, _, _ := createRectRgn.Call(
@@ -165,9 +160,9 @@ func (d *nativeWindow) clipEditToViewport(edit uintptr, inner, view wapi.RECT) b
 		showWindowNative.Call(edit, 0)
 		return false
 	}
-	if ok, _, _ := setWindowRgn.Call(edit, hrgn, 1); ok == 0 {
+	if ok, _, _ := procSetWindowRgn.Call(edit, hrgn, 1); ok == 0 {
 		// 系统未接管 → 由我们释放，并隐藏以杜绝穿模。
-		deleteObject.Call(hrgn)
+		procDeleteObject.Call(hrgn)
 		showWindowNative.Call(edit, 0)
 		return false
 	}
@@ -177,10 +172,10 @@ func (d *nativeWindow) clipEditToViewport(edit uintptr, inner, view wapi.RECT) b
 // intersectRect 返回两个矩形的交集（无交集时返回空矩形）。
 func intersectRect(a, b wapi.RECT) wapi.RECT {
 	return wapi.RECT{
-		Left:   max32(a.Left, b.Left),
-		Top:    max32(a.Top, b.Top),
-		Right:  min32(a.Right, b.Right),
-		Bottom: min32(a.Bottom, b.Bottom),
+		Left:   max(a.Left, b.Left),
+		Top:    max(a.Top, b.Top),
+		Right:  min(a.Right, b.Right),
+		Bottom: min(a.Bottom, b.Bottom),
 	}
 }
 

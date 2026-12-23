@@ -191,7 +191,7 @@ func TestTaskCenterM1ReopenAfterCloseReadsOffline(t *testing.T) {
 	}, 10*time.Second) {
 		t.Fatal("下载未完成")
 	}
-	sl.close()  // 释放单写者锁
+	sl.close()   // 释放单写者锁
 	hist.Close() // 审计单写者：重开前释放
 
 	// 重开：离线读回原任务（零拨号、状态与尝试链一致）。

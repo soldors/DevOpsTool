@@ -159,7 +159,7 @@ func clipRoundRect(dc uintptr, r wapi.RECT, radius int32) func() {
 	if region, _, _ := popupCreateRoundRgn.Call(uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom),
 		uintptr(radius*2), uintptr(radius*2)); region != 0 {
 		gdiExtSelectClipRgn.Call(dc, region, 5 /*RGN_COPY*/)
-		deleteObject.Call(region)
+		procDeleteObject.Call(region)
 	}
 	return func() { gdiRestoreDC.Call(dc, saved) }
 }

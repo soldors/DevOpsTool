@@ -26,11 +26,11 @@ func (d *nativeWindow) autoFitColumn(key string) {
 	if !found {
 		return
 	}
-	dc, _, _ := getDCW.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return
 	}
-	defer releaseDCW.Call(d.hwnd, dc)
+	defer procReleaseDC.Call(d.hwnd, dc)
 	w := textWidth(dc, d.painter.tableHead, col.label) + d.px(44)
 	font := d.painter.resultValueFont(col)
 	order := visibleRowOrder(res, s.view)
@@ -49,28 +49,13 @@ func (d *nativeWindow) autoFitColumn(key string) {
 // wrapCellText 按像素宽度把文本拆成多行。
 func (d *nativeWindow) wrapCellText(dc uintptr, text string, maxW int32) []string {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
-	var out []string
-	for _, para := range strings.Split(text, "\n") {
-		if para == "" {
-			out = append(out, "")
-			continue
-		}
-		line := ""
-		for _, r := range para {
-			next := line + string(r)
-			if textWidth(dc, d.painter.tableMono, next) > maxW && line != "" {
-				out = append(out, line)
-				line = string(r)
-				continue
-			}
-			line = next
-		}
-		out = append(out, line)
+	lines := wrapTextByMeasure(text, maxW, false, func(s string) int32 {
+		return textWidth(dc, d.painter.tableMono, s)
+	})
+	if len(lines) == 0 {
+		return []string{""}
 	}
-	if len(out) == 0 {
-		out = []string{""}
-	}
-	return out
+	return lines
 }
 
 // openCellValue 打开只读完整内容气泡（同时把全文放入剪贴板）。
@@ -79,12 +64,12 @@ func (d *nativeWindow) openCellValue(text string) {
 		d.setToast("单元格为空")
 		return
 	}
-	dc, _, _ := getDCW.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return
 	}
 	lines := d.wrapCellText(dc, text, d.px(420)-d.px(32))
-	releaseDCW.Call(d.hwnd, dc)
+	procReleaseDC.Call(d.hwnd, dc)
 	if len(lines) > 24 {
 		lines = append(lines[:24], "…")
 	}

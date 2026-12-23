@@ -10,11 +10,11 @@ import (
 func TestBufferedPaintRespectsDirtyBoundsAndClipping(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	screen, _, _ := getDC.Call(0)
+	screen, _, _ := procGetDC.Call(0)
 	if screen == 0 {
 		t.Fatal("could not get a GDI device context")
 	}
-	defer releaseDC.Call(0, screen)
+	defer procReleaseDC.Call(0, screen)
 
 	var target, buffer paintBuffer
 	defer target.release()

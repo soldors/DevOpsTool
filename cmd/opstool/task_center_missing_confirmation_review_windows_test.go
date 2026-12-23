@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-
 	"opstool/internal/adapters/fxtest"
 )
 
@@ -27,7 +26,9 @@ func TestTaskCenterReviewRejectsUnboundOverwriteAfterTargetDisappears(t *testing
 		t.Fatal(err)
 	}
 	reviewBeforeFingerprint = func(path string) {
-		if err := os.Remove(path); err != nil { t.Fatal(err) }
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 	defer func() { reviewBeforeFingerprint = nil }()
 	d.downloadDialogTarget = func(_, _ string) string { return local }

@@ -111,7 +111,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		if backdrop != 0 {
 			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		// 保持 d.conn 供无窗口测试/后续逻辑读取，不置空。
 		return
@@ -130,7 +130,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	// 避免卡片亮出后再逐个定位输入框造成首帧空白。
 	d.connShowModalEdits()
 	modalOwners.Store(hwnd, d)
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
 	if len(d.modal.connEdits) > 0 {
 		wapi.SetFocus(d.modal.connEdits[0])
@@ -225,7 +225,7 @@ func (d *nativeWindow) connShowModalEdits() {
 func (d *nativeWindow) connDestroyModalEdits() {
 	for _, e := range d.modal.connEdits {
 		if e != 0 {
-			destroyWindowW.Call(e)
+			procDestroyWindow.Call(e)
 		}
 	}
 	d.modal.connEdits = nil
@@ -489,7 +489,7 @@ func connTLSModes() []string {
 // releaseConnEditBrush 释放连接弹窗自持有（若有）的 EDIT 背景刷。
 func (d *nativeWindow) releaseConnEditBrush() {
 	if d.modal.connEditBrush != 0 {
-		deleteObject.Call(d.modal.connEditBrush)
+		procDeleteObject.Call(d.modal.connEditBrush)
 		d.modal.connEditBrush = 0
 	}
 }

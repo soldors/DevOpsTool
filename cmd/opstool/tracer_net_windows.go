@@ -77,7 +77,7 @@ func ensureTracerNetConfigClass(instance uintptr) bool {
 			HbrBackground: 0,
 			LpfnWndProc:   syscall.NewCallback(tracerNetConfigProc), HInstance: instance,
 			LpszClassName: uintptr(unsafe.Pointer(name))}
-		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			tracerNetClassOK = true
 		}
 	})
@@ -199,7 +199,7 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
 		st.open = false
@@ -219,7 +219,7 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 		showWindowNative.Call(edit, 5)
 		st.editHwnds = append(st.editHwnds, edit)
 	}
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y0, width, st.height, true, func(mem uintptr) {
 		d.paintTracerNetConfig(mem)
 	})
@@ -248,17 +248,17 @@ func (d *nativeWindow) closeTracerNetConfig() {
 		tracerNetOwners.Delete(hwnd)
 	}
 	if d.hwnd != 0 {
-		modalEnableWindow.Call(d.hwnd, 1)
+		procEnableWindow.Call(d.hwnd, 1)
 		d.restoreMainWindowBeforeDestroy()
 	}
 	hideModalPairAtomically(hwnd, backdrop)
 	if hwnd != 0 {
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if backdrop != 0 {
 		modalOwners.Delete(backdrop)
-		destroyWindowW.Call(backdrop)
+		procDestroyWindow.Call(backdrop)
 		releasePopupBuffer(backdrop)
 	}
 	if d.hwnd != 0 {
@@ -322,11 +322,11 @@ func tracerNetConfigProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintp
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 {
 			popupPaintBuffered(hwnd, dc, st.width, st.height, func(mem uintptr) { d.paintTracerNetConfig(mem) })
 		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case wmMouseLeave:
 		if st.hover != 0 {

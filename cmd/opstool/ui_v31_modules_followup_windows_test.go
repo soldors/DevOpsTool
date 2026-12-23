@@ -2127,10 +2127,8 @@ func TestNV31G1UnifiedActionGate(t *testing.T) {
 	winHidden := createTestWindow("下载文件 day22-hidden", false, g)
 	winForeign := createTestWindow("无关窗口 day22", true, g)
 	t.Cleanup(func() {
-		user32 := syscall.NewLazyDLL("user32.dll")
-		destroy := user32.NewProc("DestroyWindow")
 		for _, h := range []uintptr{winA, winB, winHidden, winForeign} {
-			destroy.Call(h)
+			procDestroyWindow.Call(h)
 		}
 	})
 	time.Sleep(200 * time.Millisecond)
@@ -2418,10 +2416,8 @@ func TestNV31G8ScreenshotIsolation(t *testing.T) {
 	win := createTestWindow("day22-screenshot-target", true, g)
 	winForeign := createTestWindow("无关窗口 day22-g8", true, g)
 	t.Cleanup(func() {
-		user32 := syscall.NewLazyDLL("user32.dll")
-		destroy := user32.NewProc("DestroyWindow")
-		destroy.Call(win)
-		destroy.Call(winForeign)
+		procDestroyWindow.Call(win)
+		procDestroyWindow.Call(winForeign)
 	})
 	time.Sleep(150 * time.Millisecond)
 	// PID 归属验证。
@@ -3296,4 +3292,3 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 	}
 	t.Logf("G59 关停后审计 sftp=%d api=%d 总=%d（按 TransferID/RequestID 唯一）", sftpRows, apiRows, len(recs))
 }
-

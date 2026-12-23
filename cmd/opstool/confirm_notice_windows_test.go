@@ -15,7 +15,7 @@ func TestConfirmNoticeWrapsLongPathInsideWorkArea(t *testing.T) {
 	defer freeDC(0, dc)
 	d := &nativeWindow{dpi: 192}
 	d.painter.body = makeSpecFont(fontBody, d.dpi)
-	defer deleteObject.Call(d.painter.body)
+	defer procDeleteObject.Call(d.painter.body)
 	path := `C:\OpsTool\` + strings.Repeat(`长工作区目录\`, 60) + "workbench"
 	area := box(-640, 0, 640, 480)
 	d.confirm = d.layoutConfirmNotice(dc, "工作区已在使用", "工作区目录\n"+path, area)

@@ -39,8 +39,8 @@ func toolPopupRowHeight(it toolPopupItem, px func(int32) int32) int32 {
 }
 
 func (d *nativeWindow) toolMenuSize(items []toolPopupItem, minWidth int32) (int32, int32) {
-	dc, _, _ := toolGetDC.Call(d.hwnd)
-	defer toolReleaseDC.Call(d.hwnd, dc)
+	dc, _, _ := procGetDC.Call(d.hwnd)
+	defer procReleaseDC.Call(d.hwnd, dc)
 	w, h := max(minWidth, d.px(230)), d.px(8)
 	for _, it := range items {
 		h += toolPopupRowHeight(it, d.px)
@@ -74,17 +74,11 @@ type toolPopup struct {
 }
 
 var (
-	toolClassOnce  sync.Once
-	toolClassOK    bool
-	toolClassName  = "OpsToolToolPopupV6"
-	toolOwners     sync.Map
-	toolRegister   = user32.NewProc("RegisterClassExW")
-	toolDestroy    = user32.NewProc("DestroyWindow")
-	toolBeginPaint = user32.NewProc("BeginPaint")
-	toolEndPaint   = user32.NewProc("EndPaint")
-	toolGetDC      = user32.NewProc("GetDC")
-	toolReleaseDC  = user32.NewProc("ReleaseDC")
-	toolClip       = user32.NewProc("IntersectClipRect")
+	toolClassOnce sync.Once
+	toolClassOK   bool
+	toolClassName = "OpsToolToolPopupV6"
+	toolOwners    sync.Map
+	toolClip      = user32.NewProc("IntersectClipRect")
 )
 
 func ensureToolPopupClass(instance uintptr) bool {
@@ -101,7 +95,7 @@ func ensureToolPopupClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := toolRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			toolClassOK = true
 		}
 	})
@@ -344,7 +338,7 @@ func (d *nativeWindow) closeToolPopup() {
 	}
 	hwnd := d.toolPopup.hwnd
 	if sh := d.toolPopup.shadow; sh != 0 {
-		destroyWindowW.Call(sh)
+		procDestroyWindow.Call(sh)
 	}
 	d.toolPopup = toolPopup{}
 	// 先隐藏，避免主题切换释放离屏缓冲后、WM_CLOSE 处理前闪出空帧。
@@ -710,12 +704,12 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := toolBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			w, h := int32(d.toolPopup.rect.Right), int32(d.toolPopup.rect.Bottom)
 			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintToolPopup(mem) })
 		}
-		toolEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200:
 		if d != nil {
@@ -750,7 +744,7 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x0010: // WM_CLOSE（延后销毁）
-		toolDestroy.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)

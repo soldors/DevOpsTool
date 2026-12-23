@@ -207,7 +207,7 @@ func sshViewportNativeWindow(t *testing.T) (*nativeWindow, *sshSession) {
 		nativeUI = previous
 		for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH} {
 			if edit := d.sidebarFilterEdit(kind); edit != 0 {
-				destroyWindowW.Call(edit)
+				procDestroyWindow.Call(edit)
 			}
 		}
 		d.closeUIARoot()

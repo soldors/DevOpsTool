@@ -65,7 +65,7 @@ func (d *nativeWindow) safeDestroyEdits() {
 	if refs, ok := safeEditsByModal[d.modal.hwnd]; ok {
 		for _, r := range refs {
 			if r.edit != 0 {
-				destroyWindowW.Call(r.edit)
+				procDestroyWindow.Call(r.edit)
 			}
 		}
 		delete(safeEditsByModal, d.modal.hwnd)
@@ -225,7 +225,7 @@ func (d *nativeWindow) safeFlowLayout(l *safeUpdateLayout, scrollY int32) {
 			// 值输入框位于列下拉框右侧，宽度到 NULL 复选框之前。
 			x := l.setColRects[refs[i].setIdx].Right + ph(8)
 			right := l.setNullBoxes[refs[i].setIdx].Left - ph(8)
-			refs[i].rect = box(x, l.setRows[refs[i].setIdx].Top+ph(2), max32(pxMinWidth, right-x), ph(26))
+			refs[i].rect = box(x, l.setRows[refs[i].setIdx].Top+ph(2), max(pxMinWidth, right-x), ph(26))
 		}
 	}
 	if whereIdx >= 0 {

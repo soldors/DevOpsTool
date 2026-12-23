@@ -34,7 +34,7 @@ func (d *nativeWindow) gridNullFont() uintptr {
 // releaseGridNullFont 成对释放缓存字体。
 func (d *nativeWindow) releaseGridNullFont() {
 	if d.gridNullItalicFont != 0 {
-		deleteObject.Call(d.gridNullItalicFont)
+		procDeleteObject.Call(d.gridNullItalicFont)
 		d.gridNullItalicFont = 0
 		d.gridNullFontDPI = 0
 	}
@@ -47,7 +47,7 @@ func (d *nativeWindow) releaseGridInputWindow() {
 	d.gridInputHwnd = 0
 	if h != 0 {
 		gridCellInputOwners.Delete(h)
-		destroyWindowW.Call(h)
+		procDestroyWindow.Call(h)
 	}
 	d.releaseGridNullFont()
 }

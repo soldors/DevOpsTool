@@ -13,7 +13,7 @@ func TestIconSmoothingBlendsEdgesAndReusesBitmap(t *testing.T) {
 	if screen == 0 {
 		t.Fatal("could not get a GDI device context")
 	}
-	defer releaseDC.Call(0, screen)
+	defer procReleaseDC.Call(0, screen)
 
 	p := newNativePainter(120, newTheme(false))
 	defer func() { p.release() }()
@@ -60,7 +60,7 @@ func TestNativeFontRequestsClearType(t *testing.T) {
 	if font == 0 {
 		t.Fatal("could not create a native font")
 	}
-	defer deleteObject.Call(font)
+	defer procDeleteObject.Call(font)
 	var spec logFontW
 	getObject := gdi32.NewProc("GetObjectW")
 	n, _, _ := getObject.Call(font, unsafe.Sizeof(spec), uintptr(unsafe.Pointer(&spec)))

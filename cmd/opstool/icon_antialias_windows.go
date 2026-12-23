@@ -9,9 +9,8 @@ import (
 )
 
 var (
-	createIconDIB = gdi32.NewProc("CreateDIBSection")
-	flushIconGDI  = gdi32.NewProc("GdiFlush")
-	blendIconDIB  = windows.NewLazySystemDLL("msimg32.dll").NewProc("AlphaBlend")
+	flushIconGDI = gdi32.NewProc("GdiFlush")
+	blendIconDIB = windows.NewLazySystemDLL("msimg32.dll").NewProc("AlphaBlend")
 )
 
 const (
@@ -88,25 +87,25 @@ func newIconBitmap(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
 }
 
 func newIconBitmapOnce(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
-	dc, _, _ := createCompatibleDC.Call(target)
+	dc, _, _ := procCreateCompatibleDC.Call(target)
 	if dc == 0 {
 		return paintBuffer{}, nil, false
 	}
 	info := iconBitmapHeader{width: edge, height: -edge, planes: 1, bits: 32}
 	info.size = uint32(unsafe.Sizeof(info))
 	var data unsafe.Pointer
-	bitmap, _, _ := createIconDIB.Call(target, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
+	bitmap, _, _ := procCreateDIBSection.Call(target, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
 	if bitmap == 0 || data == nil {
 		if bitmap != 0 {
-			deleteObject.Call(bitmap)
+			procDeleteObject.Call(bitmap)
 		}
-		deleteDC.Call(dc)
+		procDeleteDC.Call(dc)
 		return paintBuffer{}, nil, false
 	}
-	original, _, _ := selectObject.Call(dc, bitmap)
+	original, _, _ := procSelectObject.Call(dc, bitmap)
 	if original == 0 || original == ^uintptr(0) {
-		deleteObject.Call(bitmap)
-		deleteDC.Call(dc)
+		procDeleteObject.Call(bitmap)
+		procDeleteDC.Call(dc)
 		return paintBuffer{}, nil, false
 	}
 	return paintBuffer{dc: dc, bitmap: bitmap, original: original, width: edge, height: edge},

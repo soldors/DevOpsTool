@@ -42,11 +42,11 @@ func TestV603ColumnWidthsMinAndStretch(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	defer d.painter.release()
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		t.Skip("no DC")
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 
 	res := wideRes(12, 30)
 	widths, total := d.resultColumnWidths(dc, res, d.px(800)) // 窄视口
@@ -118,7 +118,7 @@ func TestV603LastPageConvergence(t *testing.T) {
 	res := wideRes(5, 126)
 	order := visibleRowOrder(res, viewState{})
 	per := resultPageSize
-	pages := maxInt(1, (len(order)+per-1)/per)
+	pages := max(1, (len(order)+per-1)/per)
 	last := (pages - 1) * per
 	remaining := len(order) - last
 	if remaining <= 0 || remaining > per {

@@ -45,7 +45,7 @@ func TestSettingsModalRealWindow(t *testing.T) {
 	if d.settingsDlg.open {
 		t.Fatal("cancel did not close settings")
 	}
-	destroyWindowW.Call(parent)
+	procDestroyWindow.Call(parent)
 }
 
 func TestSettingsModalShot(t *testing.T) {

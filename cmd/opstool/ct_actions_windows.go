@@ -763,7 +763,7 @@ func (d *nativeWindow) ctOpenTypeMenu(idx int) {
 	if y+h > d.ctPage.content.Bottom {
 		y = anchor.Top - h - d.px(2)
 	}
-	menu := box(anchor.Left, y, max32(anchor.Right-anchor.Left, d.px(180)), h)
+	menu := box(anchor.Left, y, max(anchor.Right-anchor.Left, d.px(180)), h)
 	d.ctTypeMenu = ctTypeMenu{open: true, items: items, rect: menu, hover: -1, source: idx}
 	d.invalidate()
 }
@@ -941,7 +941,7 @@ func (d *nativeWindow) ctRowCellRect(row, col int) wapi.RECT {
 		total = 102
 	}
 	for i, w := range weights {
-		width := int32(float64(L.grid.Right-L.grid.Left) * float64(w) / float64(max32(1, total)))
+		width := int32(float64(L.grid.Right-L.grid.Left) * float64(w) / float64(max(1, total)))
 		if i == len(weights)-1 {
 			width = L.grid.Right - x
 		}

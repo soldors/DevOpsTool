@@ -88,7 +88,7 @@ func (d *nativeWindow) procDestroyEdits() {
 	if refs, ok := procEditsByModal[d.modal.hwnd]; ok {
 		for _, r := range refs {
 			if r.edit != 0 {
-				destroyWindowW.Call(r.edit)
+				procDestroyWindow.Call(r.edit)
 			}
 		}
 		delete(procEditsByModal, d.modal.hwnd)

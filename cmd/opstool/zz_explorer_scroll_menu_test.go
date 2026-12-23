@@ -140,7 +140,7 @@ func TestExplorerScrollbarsWithoutQueryTabs(t *testing.T) {
 	d.emptyExplorer = tree
 	defer func() {
 		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
-			releaseCapture.Call()
+			procReleaseCapture.Call()
 		}
 	}()
 	d.layout = d.computeLayout(box(0, 0, 1100, 820))

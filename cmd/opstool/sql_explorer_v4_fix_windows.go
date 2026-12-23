@@ -507,15 +507,15 @@ func v4TextMetrics(dc uintptr, font uintptr) (int32, int32) {
 		CharSet                                                   byte
 		_                                                         [2]byte
 	}
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := procSelectObject.Call(dc, font)
 	if ok, _, _ := v4GetTextMetrics.Call(dc, uintptr(unsafe.Pointer(&tm))); ok == 0 {
 		if prev != 0 {
-			selectObject.Call(dc, prev)
+			procSelectObject.Call(dc, prev)
 		}
 		return 0, 0
 	}
 	if prev != 0 {
-		selectObject.Call(dc, prev)
+		procSelectObject.Call(dc, prev)
 	}
 	return tm.Height, tm.Descent
 }

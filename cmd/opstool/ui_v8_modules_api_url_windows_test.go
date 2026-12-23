@@ -19,11 +19,11 @@ func v8API() *nativeWindow {
 // v8MemoryDC 提供真实 GDI 内存 DC（文本测量有效）。
 func v8MemoryDC(t *testing.T) (uintptr, func()) {
 	t.Helper()
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		t.Skip("内存 DC 创建失败")
 	}
-	return dc, func() { deleteDC.Call(dc) }
+	return dc, func() { procDeleteDC.Call(dc) }
 }
 
 // TestV802G566InsertAtCaret：光标处插入（中间/开头/结尾）。

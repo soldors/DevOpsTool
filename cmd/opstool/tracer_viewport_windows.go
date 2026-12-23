@@ -92,7 +92,7 @@ func (d *nativeWindow) beginTracerDrag(x, y int32) bool {
 		}
 	}
 	if d.hwnd != 0 {
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 	}
 	d.invalidate()
 	return true
@@ -127,7 +127,7 @@ func (d *nativeWindow) endTracerDrag(release bool) bool {
 		s.view.drag = nil
 	}
 	if release && d.hwnd != 0 {
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 	}
 	d.invalidate()
 	return true

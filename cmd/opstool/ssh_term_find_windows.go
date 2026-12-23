@@ -64,7 +64,7 @@ func (d *nativeWindow) sshTermFindLayout(sess *sshSession) (bar, input, counter,
 	if vp.Right-vp.Left < px(240) || vp.Bottom-vp.Top < px(80) {
 		return
 	}
-	w := min32(px(384), vp.Right-vp.Left-2*px(10))
+	w := min(px(384), vp.Right-vp.Left-2*px(10))
 	h := px(36)
 	bar = box(vp.Right-w-px(10), vp.Top+px(10), w, h)
 	pad := px(6)
@@ -331,7 +331,7 @@ func (d *nativeWindow) destroySSHTermFindEdit() {
 		hwnd := f.hwnd
 		f.hwnd = 0
 		sshTermFindOwners.Delete(hwnd)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 	}
 }
 
@@ -393,7 +393,7 @@ func (d *nativeWindow) syncSSHTermFindOverlay(allow bool) {
 	d.layoutFlatSingleLineEdit(f.hwnd, input, flatEditUI, 0)
 	wapi.MoveWindow(f.hwnd, input.Left+8, input.Top-1, max(1, input.Right-input.Left-16), input.Bottom-input.Top+2, true)
 	showWindowNative.Call(f.hwnd, 5)
-	invalidateRect.Call(f.hwnd, 0, 1)
+	procInvalidateRect.Call(f.hwnd, 0, 1)
 	_ = counter
 }
 

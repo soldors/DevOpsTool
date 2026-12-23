@@ -44,23 +44,15 @@ const (
 
 var (
 	user32             = windows.NewLazySystemDLL("user32.dll")
-	getDC              = user32.NewProc("GetDC")
-	releaseDC          = user32.NewProc("ReleaseDC")
 	setProcessDPIAware = user32.NewProc("SetProcessDPIAware")
 	getDeviceCaps      = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
-	beginPaint         = user32.NewProc("BeginPaint")
-	endPaint           = user32.NewProc("EndPaint")
 	fillClientRect     = user32.NewProc("FillRect")
 	frameClientRect    = user32.NewProc("FrameRect")
 	drawClientText     = user32.NewProc("DrawTextW")
-	invalidateRect     = user32.NewProc("InvalidateRect")
 	getUpdateRect      = user32.NewProc("GetUpdateRect")
-	enableWindow       = user32.NewProc("EnableWindow")
 	gdi32              = windows.NewLazySystemDLL("gdi32.dll")
 	getStockObject     = gdi32.NewProc("GetStockObject")
 	createFont         = gdi32.NewProc("CreateFontW")
-	deleteObject       = gdi32.NewProc("DeleteObject")
-	selectObject       = gdi32.NewProc("SelectObject")
 	setBrushColor      = gdi32.NewProc("SetDCBrushColor")
 	setPenColor        = gdi32.NewProc("SetDCPenColor")
 	setBkMode          = gdi32.NewProc("SetBkMode")
@@ -121,16 +113,16 @@ func actualFaceName(hfont uintptr) string {
 	if hfont == 0 {
 		return ""
 	}
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		return ""
 	}
-	defer releaseDC.Call(0, dc)
-	prev, _, _ := selectObject.Call(dc, hfont)
+	defer procReleaseDC.Call(0, dc)
+	prev, _, _ := procSelectObject.Call(dc, hfont)
 	var buf [64]uint16
 	n, _, _ := getTextFace.Call(dc, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])))
 	if prev != 0 {
-		selectObject.Call(dc, prev)
+		procSelectObject.Call(dc, prev)
 	}
 	if n == 0 {
 		return ""
@@ -181,13 +173,13 @@ func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text
 	if err != nil || len(chars) <= 1 {
 		return
 	}
-	previous, _, _ := selectObject.Call(dc, font)
+	previous, _, _ := procSelectObject.Call(dc, font)
 	setBkMode.Call(dc, 1) // TRANSPARENT
 	setTextColor.Call(dc, colorRef(color))
 	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1), uintptr(unsafe.Pointer(&rect)),
 		dtSingleLine|dtVCenter|dtNoPrefix|dtEndEllipsis|flags)
 	if previous != 0 {
-		selectObject.Call(dc, previous)
+		procSelectObject.Call(dc, previous)
 	}
 }
 
@@ -207,11 +199,11 @@ func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color ui
 // paintWindow builds the frame in a memory DC, then copies the dirty pixels.
 func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	var paint paintStruct
-	dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
+	dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
 	if dc == 0 {
 		return
 	}
-	defer func() { endPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
+	defer func() { procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
 	var rect wapi.RECT
 	if !wapi.GetClientRect(hwnd, &rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top ||
 		paint.paint.Right <= paint.paint.Left || paint.paint.Bottom <= paint.paint.Top {
@@ -310,7 +302,7 @@ func invalidate(hwnd uintptr) {
 
 func invalidateRegion(hwnd uintptr, rect *wapi.RECT) {
 	if hwnd != 0 {
-		invalidateRect.Call(hwnd, uintptr(unsafe.Pointer(rect)), 0)
+		procInvalidateRect.Call(hwnd, uintptr(unsafe.Pointer(rect)), 0)
 	}
 }
 
@@ -494,7 +486,7 @@ func (d *nativeWindow) showPopup() {
 	d.popup = popup
 	d.popupKind = ""
 	applyDWMDecoration(popup)
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	wapi.ShowWindow(popup, xcc.SW_SHOW)
 	wapi.SetFocus(popup)
 }
@@ -506,7 +498,7 @@ func (d *nativeWindow) closePopup() {
 	}
 	d.cancelLiveConnTest()
 	d.stopConnCaretBlink()
-	enableWindow.Call(d.hwnd, 1)
+	procEnableWindow.Call(d.hwnd, 1)
 	wapi.DestroyWindow(popup)
 	d.popupBuffer.release()
 	d.popupHover = hoverState{}

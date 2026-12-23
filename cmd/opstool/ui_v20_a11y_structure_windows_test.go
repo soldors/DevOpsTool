@@ -50,7 +50,7 @@ func TestD20StructureRuntimeIDOwner(t *testing.T) {
 
 func TestD20RaiseStructureFromRootSOK(t *testing.T) {
 	hwnd, provider := u20TestHostProvider(t)
-	defer pDestroyWindow.Call(hwnd)
+	defer procDestroyWindow.Call(hwnd)
 	if hr := u20RaiseStructure(provider, u20StructureChildRemoved, []int32{uiaAppendRuntimeID, 3}); int32(hr) != 0 {
 		t.Fatalf("child removal from root returned 0x%x", hr)
 	}

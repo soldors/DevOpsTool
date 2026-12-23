@@ -38,8 +38,7 @@ const (
 )
 
 var (
-	nativeUI   *nativeWindow
-	loadCursor = user32.NewProc("LoadCursorW")
+	nativeUI *nativeWindow
 )
 
 type nativeWindow struct {
@@ -453,7 +452,7 @@ func runNative(opts startOptions) error {
 func (d *nativeWindow) create() error {
 	d.instance = wapi.GetModuleHandleW("")
 	className, _ := windows.UTF16PtrFromString(nativeClass)
-	cursor, _, _ := loadCursor.Call(0, wapi.IDC_ARROW)
+	cursor, _, _ := procLoadCursorW.Call(0, wapi.IDC_ARROW)
 	class := wapi.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 		Style:         wapi.CS_DBLCLKS,
@@ -960,11 +959,11 @@ func parseSize(s string) (int32, int32, bool) {
 }
 
 func systemDPI() int32 {
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		return 96
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 	dpi, _, _ := getDeviceCaps.Call(dc, 88)
 	if dpi == 0 {
 		return 96
@@ -1049,7 +1048,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			} else if lParam == d.sidebarFilter.sshHwnd {
 				d.applySidebarFilter(sidebarFilterSSH, nativeEditText(lParam))
 			}
-			invalidateRect.Call(lParam, 0, 1) // EN_CHANGE also arrives on IME and programmatic edits.
+			procInvalidateRect.Call(lParam, 0, 1) // EN_CHANGE also arrives on IME and programmatic edits.
 			return 0
 		}
 	case wmGetObject:
@@ -1172,7 +1171,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			} else {
 				screen = unpackPointInt16(lParam)
 				client = screen
-				screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
+				procScreenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
 			}
 			if d.routeContextMenuSource(client, screen, keyboard) {
 				return 0
@@ -1346,7 +1345,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_MOUSEWHEEL:
 		if d.app.module == moduleHome && !d.explorerMenu.open {
 			pt := unpackPointInt16(lParam)
-			screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+			procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
 			d.scrollHome(pt, int(int16(wParam>>16)))
 			return 0
 		}
@@ -1354,7 +1353,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		// 标签栏区域：鼠标滚轮横向滚动 SQL 标签（与浏览器行为一致）。
 		if d.app.module == moduleSQL && !d.explorerMenu.open {
 			point := unpackPointInt16(lParam)
-			if ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
+			if ok, _, _ := procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
 				if inside(d.layout.sessionBar, point.X, point.Y) && d.tabMaxScroll > 0 {
 					delta := int32(int16(wParam >> 16))
 					if delta > 0 {
@@ -1368,7 +1367,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		if d.app.module == moduleSQL && d.layout.inspectorOn && !d.explorerMenu.open {
 			point := unpackPointInt16(lParam)
-			ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point)))
+			ok, _, _ := procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point)))
 			if ok != 0 && inside(d.layout.inspector, point.X, point.Y) {
 				d.scrollInspector(-int32(int16(wParam>>16)) * d.px(96) / 120)
 				return 0
@@ -1376,7 +1375,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		if d.app.module == moduleTrace && d.app.tracer.enabled && !d.explorerMenu.open {
 			point := unpackPointInt16(lParam)
-			if ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
+			if ok, _, _ := procScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
 				d.scrollTracer(point.X, point.Y, int(int16(wParam>>16)), shiftDown())
 				return 0
 			}
@@ -1595,7 +1594,7 @@ func (d *nativeWindow) ensureTabVisible(index int) {
 	widths := d.tabWidths
 	if len(widths) != len(d.app.sessions) {
 		// 缓存失效（如刚新增标签）：按同一测量规则重算。
-		dc, _, _ := getDCW.Call(d.hwnd)
+		dc, _, _ := procGetDC.Call(d.hwnd)
 		if dc == 0 {
 			return
 		}
@@ -1604,7 +1603,7 @@ func (d *nativeWindow) ensureTabVisible(index int) {
 			w := textWidth(dc, d.painter.bodyStrong, sess.name) + d.px(52)
 			widths[i] = min(d.px(220), max(d.px(120), w))
 		}
-		releaseDCW.Call(d.hwnd, dc)
+		procReleaseDC.Call(d.hwnd, dc)
 	}
 	var before int32
 	for i := 0; i < index && i < len(widths); i++ {
@@ -1811,11 +1810,11 @@ func (d *nativeWindow) refreshDatabasePopup() {
 	// 复用当前锚点坐标，禁止移动到 (0,0)。
 	var anchor wapi.RECT
 	wapi.GetWindowRect(d.toolPopup.hwnd, &anchor)
-	compSetWindowPos.Call(d.toolPopup.hwnd, 0, uintptr(anchor.Left), uintptr(anchor.Top),
+	procSetWindowPos.Call(d.toolPopup.hwnd, 0, uintptr(anchor.Left), uintptr(anchor.Top),
 		uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004)
 	applyPopupRegion(d.toolPopup.hwnd, d.toolPopup.rect.Right, height, d.px(8))
 	if sh := d.toolPopup.shadow; sh != 0 {
-		destroyWindowW.Call(sh)
+		procDestroyWindow.Call(sh)
 	}
 	d.toolPopup.shadow = d.showMenuShadow(d.toolPopup.hwnd)
 	invalidatePopup(d.toolPopup.hwnd, nil)
@@ -1913,8 +1912,6 @@ func (d *nativeWindow) sessionIndexByID(id int) int {
 	}
 	return -1
 }
-
-var screenToClient = user32.NewProc("ScreenToClient")
 
 // runService 返回"非 live"路径的执行服务：测试注入优先，其次本地 mock。
 //

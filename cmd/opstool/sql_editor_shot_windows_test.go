@@ -105,7 +105,7 @@ func TestSQLEditorShot(t *testing.T) {
 			if !changed {
 				t.Fatal("no SQL glyphs in the editor capture")
 			}
-			bitBlt.Call(frame.dc, uintptr(x), uintptr(y), uintptr(textW), uintptr(textH), child.dc, 0, 0, 0x00CC0020)
+			procBitBlt.Call(frame.dc, uintptr(x), uintptr(y), uintptr(textW), uintptr(textH), child.dc, 0, 0, 0x00CC0020)
 			flushIconGDI.Call()
 			region := l.client
 			img := image.NewRGBA(image.Rect(0, 0, int(region.Right-region.Left), int(region.Bottom-region.Top)))

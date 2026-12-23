@@ -1099,32 +1099,9 @@ func wrapTracerText(dc uintptr, font uintptr, text string, width int32) []string
 	if strings.TrimSpace(text) == "" {
 		return []string{"（空）"}
 	}
-	var out []string
-	for _, raw := range strings.Split(text, "\n") {
-		raw = strings.TrimRight(raw, "\r")
-		if raw == "" {
-			out = append(out, "")
-			continue
-		}
-		runes := []rune(raw)
-		start := 0
-		for start < len(runes) {
-			// Bound width probes to the visible line even for very long SQL.
-			end := start + 1
-			hi := min(len(runes), start+max(1, int(width)))
-			for end < hi {
-				mid := (end + hi + 1) / 2
-				if textWidth(dc, font, string(runes[start:mid])) <= width {
-					end = mid
-				} else {
-					hi = mid - 1
-				}
-			}
-			out = append(out, string(runes[start:end]))
-			start = end
-		}
-	}
-	return out
+	return wrapTextByMeasure(text, width, true, func(s string) int32 {
+		return textWidth(dc, font, s)
+	})
 }
 
 // paintTracerParams 展示绑定参数与执行上下文。
@@ -1149,8 +1126,8 @@ func (d *nativeWindow) paintTracerParams(dc uintptr, r wapi.RECT, events []trace
 		{"登录名", ev.Login},
 		{"数据库 / Schema", firstNonEmpty(ev.Database, ev.Schema)},
 		{"会话", firstNonEmpty(ev.SessionID, itoa64(ev.SPID))},
-		{"CPU / 逻辑读", formatFloat1(ev.CPUMS) + " ms / " + itoa64(maxI64(ev.LogicalReads, ev.BufferGets))},
-		{"物理读 / 写入", itoa64(maxI64(ev.PhysicalReads, ev.DiskReads)) + " / " + itoa64(ev.Writes)},
+		{"CPU / 逻辑读", formatFloat1(ev.CPUMS) + " ms / " + itoa64(max(ev.LogicalReads, ev.BufferGets))},
+		{"物理读 / 写入", itoa64(max(ev.PhysicalReads, ev.DiskReads)) + " / " + itoa64(ev.Writes)},
 		{"影响行数", itoa64(ev.RowCount)},
 	}
 	colW := (r.Right - r.Left - pad*2) / 2
@@ -1513,14 +1490,6 @@ func tracerThresholdText(ms float64) string {
 		return "≥" + strconv.FormatFloat(ms/1000, 'f', -1, 64) + "s"
 	}
 	return "≥" + strconv.FormatFloat(ms, 'f', -1, 64) + "ms"
-}
-
-// maxI64 返回两个 int64 的较大值。
-func maxI64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 // sortStrings 稳定排序字符串切片（属性键展示用）。

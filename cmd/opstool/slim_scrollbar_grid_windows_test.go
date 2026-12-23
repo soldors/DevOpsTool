@@ -15,18 +15,18 @@ func TestResultGridScrollbarConsumesMouseWithoutSelection(t *testing.T) {
 	s.result = d4WideResult(171, 4)
 	s.status = statusDone
 	body := resultBodyRect(d.layout.results, d.px)
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		t.Skip("no GDI DC")
 	}
-	defer deleteDC.Call(dc)
+	defer procDeleteDC.Call(dc)
 	bmp, _, _ := createCompatibleBitmap.Call(dc, 1200, 800)
 	if bmp == 0 {
 		t.Skip("no compatible bitmap")
 	}
-	prev, _, _ := selectObject.Call(dc, bmp)
+	prev, _, _ := procSelectObject.Call(dc, bmp)
 	if prev != 0 && prev != ^uintptr(0) {
-		defer selectObject.Call(dc, prev)
+		defer procSelectObject.Call(dc, prev)
 	}
 	d.hits.reset()
 	d.paintGrid(dc, body, s)
@@ -64,18 +64,18 @@ func TestResultGridSlimScrollbarMetrics(t *testing.T) {
 	s.status = statusDone
 	body := resultBodyRect(d.layout.results, d.px)
 
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		t.Skip("no GDI DC")
 	}
-	defer deleteDC.Call(dc)
+	defer procDeleteDC.Call(dc)
 	bmp, _, _ := createCompatibleBitmap.Call(dc, 1200, 800)
 	if bmp == 0 {
 		t.Skip("no compatible bitmap")
 	}
-	prev, _, _ := selectObject.Call(dc, bmp)
+	prev, _, _ := procSelectObject.Call(dc, bmp)
 	if prev != 0 && prev != ^uintptr(0) {
-		defer selectObject.Call(dc, prev)
+		defer procSelectObject.Call(dc, prev)
 	}
 	d.hits.reset()
 	d.paintGrid(dc, body, s)

@@ -12,7 +12,6 @@ import (
 
 var (
 	v22CreateWindowEx = windows.NewLazySystemDLL("user32.dll").NewProc("CreateWindowExW")
-	v22DestroyWindow  = windows.NewLazySystemDLL("user32.dll").NewProc("DestroyWindow")
 	v22IsWindow       = windows.NewLazySystemDLL("user32.dll").NewProc("IsWindow")
 )
 
@@ -32,7 +31,7 @@ func v22CreateParent(t *testing.T) uintptr {
 	if hwnd == 0 {
 		t.Fatalf("create hidden Scintilla parent: %v", err)
 	}
-	t.Cleanup(func() { v22DestroyWindow.Call(hwnd) })
+	t.Cleanup(func() { procDestroyWindow.Call(hwnd) })
 	return hwnd
 }
 

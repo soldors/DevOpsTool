@@ -84,13 +84,13 @@ func (p nativePainter) textWrapped(dc uintptr, rect wapi.RECT, font uintptr, col
 	if err != nil || len(chars) <= 1 {
 		return
 	}
-	previous, _, _ := selectObject.Call(dc, font)
+	previous, _, _ := procSelectObject.Call(dc, font)
 	setBkMode.Call(dc, 1)
 	setTextColor.Call(dc, colorRef(color))
 	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
 		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak)
 	if previous != 0 {
-		selectObject.Call(dc, previous)
+		procSelectObject.Call(dc, previous)
 	}
 	runtime.KeepAlive(chars)
 }
@@ -101,12 +101,12 @@ func wrappedTextHeight(dc uintptr, font uintptr, text string, width int32) int32
 	if err != nil || len(chars) <= 1 || width <= 0 {
 		return 0
 	}
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := procSelectObject.Call(dc, font)
 	rect := wapi.RECT{Right: width}
 	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
 		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak|0x0400) // DT_CALCRECT
 	if prev != 0 {
-		selectObject.Call(dc, prev)
+		procSelectObject.Call(dc, prev)
 	}
 	runtime.KeepAlive(chars)
 	return rect.Bottom - rect.Top
@@ -118,21 +118,21 @@ func textSize(dc uintptr, font uintptr, s string) (int32, int32) {
 	if err != nil || len(chars) <= 1 {
 		return 0, 0
 	}
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := procSelectObject.Call(dc, font)
 	var size struct{ cx, cy int32 }
 	gdiGetTextExtent.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
 		uintptr(unsafe.Pointer(&size)))
 	if prev != 0 {
-		selectObject.Call(dc, prev)
+		procSelectObject.Call(dc, prev)
 	}
 	runtime.KeepAlive(chars)
 	return size.cx, size.cy
 }
 
-// getDC / releaseDC helpers for offscreen measurement.
+// procGetDC / procReleaseDC helpers for offscreen measurement.
 func acquireDC(hwnd uintptr) uintptr {
-	dc, _, _ := getDC.Call(hwnd)
+	dc, _, _ := procGetDC.Call(hwnd)
 	return dc
 }
 
-func freeDC(hwnd, dc uintptr) { releaseDC.Call(hwnd, dc) }
+func freeDC(hwnd, dc uintptr) { procReleaseDC.Call(hwnd, dc) }

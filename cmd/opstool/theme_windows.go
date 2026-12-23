@@ -300,7 +300,7 @@ func (p *nativePainter) rebuildFonts(dpi int32) {
 func (p *nativePainter) releaseThemeResources() {
 	p.releaseIconBitmaps()
 	for _, pen := range p.iconPens {
-		deleteObject.Call(pen)
+		procDeleteObject.Call(pen)
 	}
 	clear(p.iconPens)
 }
@@ -308,11 +308,11 @@ func (p *nativePainter) releaseThemeResources() {
 func (p nativePainter) release() {
 	p.releaseIconBitmaps()
 	for _, pen := range p.iconPens {
-		deleteObject.Call(pen)
+		procDeleteObject.Call(pen)
 	}
 	for _, font := range p.fontHandles() {
 		if font != 0 {
-			deleteObject.Call(font)
+			procDeleteObject.Call(font)
 		}
 	}
 }

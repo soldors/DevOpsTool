@@ -68,7 +68,7 @@ func (d *nativeWindow) showFloatingShadow(owner uintptr, radius int32) uintptr {
 	}
 	buf := popupBackBuffer(hwnd, w, h)
 	if buf == nil {
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	}
 	dst := wapi.POINT{X: r.Left - pad, Y: r.Top - pad}
@@ -84,7 +84,7 @@ func (d *nativeWindow) showFloatingShadow(owner uintptr, radius int32) uintptr {
 	ok, _, _ := settingsUpdateULW.Call(hwnd, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)), buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 2)
 	releasePopupBuffer(hwnd)
 	if ok == 0 {
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	}
 	showWindowNative.Call(hwnd, 4) // SW_SHOWNOACTIVATE

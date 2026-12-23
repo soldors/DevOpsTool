@@ -39,7 +39,7 @@ func (d *nativeWindow) snippetManagerDestroyFilter() {
 	d.snippetMgr.filterHwnd = 0
 	if h != 0 {
 		snippetMgrEditOwners.Delete(h)
-		destroyWindowW.Call(h)
+		procDestroyWindow.Call(h)
 	}
 }
 

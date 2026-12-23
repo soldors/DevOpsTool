@@ -24,19 +24,12 @@ var (
 	menuClassOK   bool
 	menuOwners    sync.Map
 
-	registerMenuClass = user32.NewProc("RegisterClassExW")
-	getClientRectW    = user32.NewProc("GetClientRect")
 	monitorFromRect   = user32.NewProc("MonitorFromRect")
 	monitorFromWindow = user32.NewProc("MonitorFromWindow")
 	getMonitorInfo    = user32.NewProc("GetMonitorInfoW")
 	showWindowNative  = user32.NewProc("ShowWindow")
-	destroyWindowW    = user32.NewProc("DestroyWindow")
 	setWindowLongPtrW = user32.NewProc("SetWindowLongPtrW")
 	getWindowLongPtrW = user32.NewProc("GetWindowLongPtrW")
-	beginPaintW       = user32.NewProc("BeginPaint")
-	endPaintW         = user32.NewProc("EndPaint")
-	getDCW            = user32.NewProc("GetDC")
-	releaseDCW        = user32.NewProc("ReleaseDC")
 )
 
 type monitorInfoW struct {
@@ -60,7 +53,7 @@ func ensureMenuClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			menuClassOK = true
 		}
 	})
@@ -138,7 +131,7 @@ func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID strin
 		return
 	}
 	d.closeMenuPopup()
-	mainDC, _, _ := getDCW.Call(d.hwnd)
+	mainDC, _, _ := procGetDC.Call(d.hwnd)
 	w := d.px(192)
 	h := d.px(2 * menuPadding)
 	if header != "" {
@@ -156,7 +149,7 @@ func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID strin
 		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
 		h += d.px(menuRowHeight)
 	}
-	releaseDCW.Call(d.hwnd, mainDC)
+	procReleaseDC.Call(d.hwnd, mainDC)
 	// 高 DPI 防超屏：高度钳位到工作区并启用内部滚动。
 	maxScroll := 0
 	if work := workAreaAt(screenX, screenY); work.Bottom-work.Top > 0 {
@@ -200,7 +193,7 @@ func (d *nativeWindow) closeMenuPopup() {
 		hwnd := d.explorerMenuHwnd
 		d.explorerMenuHwnd = 0
 		menuOwners.Delete(hwnd)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 	}
 	d.explorerMenu = explorerMenuState{}
 	d.invalidate()
@@ -228,7 +221,7 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			if hwnd == d.explorerMenu.subHwnd {
 				w, h := int32(d.explorerMenu.subRect.Right), int32(d.explorerMenu.subRect.Bottom)
@@ -238,7 +231,7 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
 			}
 		}
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
@@ -302,7 +295,7 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.closeExplorerSubmenu()
 			return 0
 		}
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)
@@ -358,7 +351,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	}
 	d.closeExplorerSubmenu()
 	items := m.items[parent].children
-	mainDC, _, _ := getDCW.Call(d.hwnd)
+	mainDC, _, _ := procGetDC.Call(d.hwnd)
 	w, h := d.px(184), d.px(2*menuPadding)
 	for _, it := range items {
 		if it.sep {
@@ -372,7 +365,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
 		h += d.px(menuRowHeight)
 	}
-	releaseDCW.Call(d.hwnd, mainDC)
+	procReleaseDC.Call(d.hwnd, mainDC)
 	// 父菜单是独立窗口：子菜单必须叠加父菜单窗口的屏幕矩形，而不是主窗口客户区。
 	var menuRect wapi.RECT
 	wapi.GetWindowRect(d.explorerMenuHwnd, &menuRect)
@@ -413,7 +406,7 @@ func (d *nativeWindow) closeExplorerSubmenu() {
 		hwnd := m.subHwnd
 		m.subHwnd = 0
 		menuOwners.Delete(hwnd)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 	}
 	m.subItems = nil
 	m.subRect = wapi.RECT{}

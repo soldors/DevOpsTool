@@ -802,29 +802,3 @@ func statusColor(c colorToken, s status) uint32 {
 	}
 	return c.Muted
 }
-
-func maxI(a, b int32) int32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-func minI(a, b int32) int32 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}

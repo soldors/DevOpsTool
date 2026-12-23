@@ -706,7 +706,7 @@ func termUTF16(text []rune, buf []uint16) []uint16 {
 // uintptrescapes，每次调用都会把 GetLastError 的残留值装箱成 error（逐段绘制
 // 热路径上每次 GDI 调用一次分配）；这里地址只解析一次，调用本身不分配。
 var (
-	termSelectObjectAddr = selectObject.Addr()
+	termSelectObjectAddr = procSelectObject.Addr()
 	termSetBkModeAddr    = setBkMode.Addr()
 	termSetTextColorAddr = setTextColor.Addr()
 	termDrawTextAddr     = drawClientText.Addr()

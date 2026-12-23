@@ -112,7 +112,7 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 	sidebarFilterOwners.Store(edit, d)
 	if ok, _, _ := editSubclass.Call(edit, sidebarFilterCallback, uintptr(tag), 0); ok == 0 {
 		sidebarFilterOwners.Delete(edit)
-		destroyWindowW.Call(edit)
+		procDestroyWindow.Call(edit)
 		return 0
 	}
 	if kind == sidebarFilterAPI {
@@ -331,15 +331,15 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 	cue := d.sidebarFilterCue(kind)
 	if e := d.sidebarFilter.traceEdit(kind); e != nil && e.cue != cue {
 		e.cue = cue
-		invalidateRect.Call(h, 0, 1)
+		procInvalidateRect.Call(h, 0, 1)
 	}
 	if kind == sidebarFilterAPI && d.sidebarFilter.apiCue != cue {
 		d.sidebarFilter.apiCue = cue
-		invalidateRect.Call(h, 0, 1)
+		procInvalidateRect.Call(h, 0, 1)
 	}
 	if kind == sidebarFilterSSH && d.sidebarFilter.sshCue != cue {
 		d.sidebarFilter.sshCue = cue
-		invalidateRect.Call(h, 0, 1)
+		procInvalidateRect.Call(h, 0, 1)
 	}
 	// 文本与过滤词不一致时以过滤词为准（外部清空/历史载入等）。
 	if got := nativeEditText(h); got != d.sidebarFilterKeyword(kind) {
@@ -434,7 +434,7 @@ func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 
 func (d *nativeWindow) releaseSSHSearchBrush() {
 	if brush := d.sidebarFilter.sshBrush; brush != 0 {
-		deleteObject.Call(brush)
+		procDeleteObject.Call(brush)
 		d.sidebarFilter.sshBrush = 0
 	}
 }
@@ -547,7 +547,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 		if d.hwnd != 0 {
 			d.applySidebarFilter(kind, nativeEditText(hwnd))
-			invalidateRect.Call(hwnd, 0, 1)
+			procInvalidateRect.Call(hwnd, 0, 1)
 		}
 		return ret
 	}

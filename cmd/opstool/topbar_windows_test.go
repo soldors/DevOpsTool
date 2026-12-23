@@ -39,7 +39,7 @@ func TestTopBarFolderOutlineIsClosedAtEveryDPI(t *testing.T) {
 	if screen == 0 {
 		t.Fatal("could not get a GDI device context")
 	}
-	defer releaseDC.Call(0, screen)
+	defer procReleaseDC.Call(0, screen)
 	getPixel := gdi32.NewProc("GetPixel")
 	for _, dpi := range [...]int32{96, 120, 144, 192} {
 		d := nativeWindow{dpi: dpi}

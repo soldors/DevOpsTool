@@ -145,7 +145,7 @@ func (d *nativeWindow) bringActiveModalToFront() bool {
 	h := d.activeModalHWND()
 	if h == 0 || !wapi.IsWindow(h) {
 		if !isWindowEnabledTest(d.hwnd) {
-			modalEnableWindow.Call(d.hwnd, 1)
+			procEnableWindow.Call(d.hwnd, 1)
 			return true
 		}
 		return false
@@ -202,7 +202,7 @@ func (d *nativeWindow) activateFromExternalLaunch() {
 		return
 	}
 	if !isWindowEnabledTest(d.hwnd) {
-		modalEnableWindow.Call(d.hwnd, 1)
+		procEnableWindow.Call(d.hwnd, 1)
 	}
 	forceForegroundWindow(d.hwnd)
 }

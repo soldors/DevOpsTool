@@ -73,12 +73,12 @@ func sdfPathFallback(dc uintptr, outline []iconPoint, color uint32, width float6
 	if filled {
 		brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 		pen, _, _ := getStockObject.Call(8)    // NULL_PEN
-		oldBrush, _, _ := selectObject.Call(dc, brush)
-		oldPen, _, _ := selectObject.Call(dc, pen)
+		oldBrush, _, _ := procSelectObject.Call(dc, brush)
+		oldPen, _, _ := procSelectObject.Call(dc, pen)
 		setBrushColor.Call(dc, colorRef(color))
 		gdiPolygon.Call(dc, uintptr(unsafe.Pointer(&points[0])), uintptr(len(points)))
-		selectObject.Call(dc, oldPen)
-		selectObject.Call(dc, oldBrush)
+		procSelectObject.Call(dc, oldPen)
+		procSelectObject.Call(dc, oldBrush)
 		return
 	}
 	if closed {

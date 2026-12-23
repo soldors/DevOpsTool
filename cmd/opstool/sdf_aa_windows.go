@@ -43,25 +43,25 @@ func sdfEnsureLocked(target uintptr, w, h int32) bool {
 	}
 	w, h = max(w, sdfW), max(h, sdfH)
 	sdfReleaseLocked()
-	dc, _, _ := createCompatibleDC.Call(target)
+	dc, _, _ := procCreateCompatibleDC.Call(target)
 	if dc == 0 {
 		return false
 	}
 	info := iconBitmapHeader{width: w, height: -h, planes: 1, bits: 32}
 	info.size = uint32(unsafe.Sizeof(info))
 	var data unsafe.Pointer
-	bitmap, _, _ := createIconDIB.Call(0, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
+	bitmap, _, _ := procCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
 	if bitmap == 0 || data == nil {
 		if bitmap != 0 {
-			deleteObject.Call(bitmap)
+			procDeleteObject.Call(bitmap)
 		}
-		deleteDC.Call(dc)
+		procDeleteDC.Call(dc)
 		return false
 	}
-	original, _, _ := selectObject.Call(dc, bitmap)
+	original, _, _ := procSelectObject.Call(dc, bitmap)
 	if original == 0 || original == ^uintptr(0) {
-		deleteObject.Call(bitmap)
-		deleteDC.Call(dc)
+		procDeleteObject.Call(bitmap)
+		procDeleteDC.Call(dc)
 		return false
 	}
 	sdfDC, sdfBitmap, sdfOriginal, sdfW, sdfH = dc, bitmap, original, w, h
@@ -74,12 +74,12 @@ func sdfReleaseLocked() {
 		return
 	}
 	if sdfOriginal != 0 {
-		selectObject.Call(sdfDC, sdfOriginal)
+		procSelectObject.Call(sdfDC, sdfOriginal)
 	}
 	if sdfBitmap != 0 {
-		deleteObject.Call(sdfBitmap)
+		procDeleteObject.Call(sdfBitmap)
 	}
-	deleteDC.Call(sdfDC)
+	procDeleteDC.Call(sdfDC)
 	sdfDC, sdfBitmap, sdfOriginal, sdfW, sdfH, sdfPixels = 0, 0, 0, 0, 0, nil
 }
 
@@ -206,10 +206,10 @@ func sdfSolid(dc uintptr, rect wapi.RECT, color uint32) {
 		return
 	}
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
-	previous, _, _ := selectObject.Call(dc, brush)
+	previous, _, _ := procSelectObject.Call(dc, brush)
 	setBrushColor.Call(dc, colorRef(color))
 	fillClientRect.Call(dc, uintptr(unsafe.Pointer(&rect)), brush)
-	selectObject.Call(dc, previous)
+	procSelectObject.Call(dc, previous)
 }
 
 // ---- 原语 ----
@@ -596,51 +596,51 @@ func DrawSoftShadow(pixels []uint32, w, h int32, card wapi.RECT, radius, dpi int
 // ---- 原生兜底（仅在 AlphaBlend 不可用时使用） ----
 
 func sdfNativeRoundRect(dc uintptr, rect wapi.RECT, radius int32, color uint32, stroke int32) {
-	pen, _, _ := gdiCreatePen.Call(0, uintptr(max32(1, stroke)), colorRef(color))
-	previous, _, _ := selectObject.Call(dc, pen)
+	pen, _, _ := gdiCreatePen.Call(0, uintptr(max(1, stroke)), colorRef(color))
+	previous, _, _ := procSelectObject.Call(dc, pen)
 	brush, _, _ := getStockObject.Call(5) // NULL_BRUSH
 	if stroke == 0 {
 		brush, _, _ = getStockObject.Call(18) // DC_BRUSH
 	}
-	brushPrevious, _, _ := selectObject.Call(dc, brush)
+	brushPrevious, _, _ := procSelectObject.Call(dc, brush)
 	if stroke == 0 {
 		setBrushColor.Call(dc, colorRef(color))
 	}
 	sdfGdiRoundRect.Call(dc, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right), uintptr(rect.Bottom),
 		uintptr(radius*2), uintptr(radius*2))
-	selectObject.Call(dc, brushPrevious)
-	selectObject.Call(dc, previous)
+	procSelectObject.Call(dc, brushPrevious)
+	procSelectObject.Call(dc, previous)
 	if pen != 0 {
-		deleteObject.Call(pen)
+		procDeleteObject.Call(pen)
 	}
 }
 
 func sdfNativeEllipse(dc uintptr, cx, cy, rx, ry int32, color uint32, stroke int32) {
-	pen, _, _ := gdiCreatePen.Call(0, uintptr(max32(1, stroke)), colorRef(color))
-	previous, _, _ := selectObject.Call(dc, pen)
+	pen, _, _ := gdiCreatePen.Call(0, uintptr(max(1, stroke)), colorRef(color))
+	previous, _, _ := procSelectObject.Call(dc, pen)
 	brush, _, _ := getStockObject.Call(5)
 	if stroke == 0 {
 		brush, _, _ = getStockObject.Call(18)
 	}
-	brushPrevious, _, _ := selectObject.Call(dc, brush)
+	brushPrevious, _, _ := procSelectObject.Call(dc, brush)
 	if stroke == 0 {
 		setBrushColor.Call(dc, colorRef(color))
 	}
 	sdfGdiEllipse.Call(dc, uintptr(cx-rx), uintptr(cy-ry), uintptr(cx+rx), uintptr(cy+ry))
-	selectObject.Call(dc, brushPrevious)
-	selectObject.Call(dc, previous)
+	procSelectObject.Call(dc, brushPrevious)
+	procSelectObject.Call(dc, previous)
 	if pen != 0 {
-		deleteObject.Call(pen)
+		procDeleteObject.Call(pen)
 	}
 }
 
 func sdfNativeLine(dc uintptr, x1, y1, x2, y2 int32, color uint32, stroke int32) {
-	pen, _, _ := gdiCreatePen.Call(0, uintptr(max32(1, stroke)), colorRef(color))
-	previous, _, _ := selectObject.Call(dc, pen)
+	pen, _, _ := gdiCreatePen.Call(0, uintptr(max(1, stroke)), colorRef(color))
+	previous, _, _ := procSelectObject.Call(dc, pen)
 	moveTo.Call(dc, uintptr(x1), uintptr(y1), 0)
 	lineTo.Call(dc, uintptr(x2), uintptr(y2))
-	selectObject.Call(dc, previous)
+	procSelectObject.Call(dc, previous)
 	if pen != 0 {
-		deleteObject.Call(pen)
+		procDeleteObject.Call(pen)
 	}
 }

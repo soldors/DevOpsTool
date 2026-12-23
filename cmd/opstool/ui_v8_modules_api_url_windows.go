@@ -196,11 +196,11 @@ func (d *nativeWindow) apiURLEditAt(x, y int32) {
 	if g.url != d.app.api.url || !inside(g.rect, max(g.rect.Left, min(x, g.rect.Right-1)), y) {
 		return
 	}
-	dc, _, _ := getDC.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return
 	}
-	defer releaseDC.Call(d.hwnd, dc)
+	defer procReleaseDC.Call(d.hwnd, dc)
 	offset := urlCaretFromX(dc, d.painter.code, g.text, x-g.rect.Left)
 	d.app.api.urlCaret = int32(g.start + offset)
 }

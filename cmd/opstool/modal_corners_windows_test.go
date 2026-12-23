@@ -17,12 +17,12 @@ func TestFormModalCorners(t *testing.T) {
 				if rgn == 0 {
 					t.Fatal("region allocation")
 				}
-				defer deleteObject.Call(rgn)
+				defer procDeleteObject.Call(rgn)
 				getRegion := user32.NewProc("GetWindowRgn")
 				d.instance = wapi.GetModuleHandleW("")
 				defer d.closeModal()
 				w, h := d.px(900), d.px(680)
-				popupSetWindowPos.Call(d.hwnd, 0, 0, 0, uintptr(w), uintptr(h), 0x14)
+				procSetWindowPos.Call(d.hwnd, 0, 0, 0, uintptr(w), uintptr(h), 0x14)
 				buf, _, ok := newIconBitmap(0, w)
 				if !ok {
 					t.Fatal("parent bitmap")

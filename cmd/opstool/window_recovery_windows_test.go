@@ -235,7 +235,7 @@ func TestCloseWhileSnippetPopupsOpenClosesTopPopup(t *testing.T) {
 
 func TestActivateAppHealsStrandedDisabledMainWindow(t *testing.T) {
 	d := recoveryTestWindow(t)
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	if isWindowEnabledTest(d.hwnd) {
 		t.Fatal("precondition: main window should be disabled")
 	}

@@ -64,7 +64,7 @@ func ensureSnippetManagerClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			snippetManagerClassOK = true
 		}
 	})
@@ -132,7 +132,7 @@ func (d *nativeWindow) openSnippetManager() {
 	snippetManagerOwners.Store(hwnd, d)
 	d.snippetManagerCreateFilter(hwnd)
 	applyPopupRegion(hwnd, w, h, d.px(10))
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalFirstFrame(hwnd, rect.Left, rect.Top, w, h, d.paintSnippetManager)
 	d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
@@ -245,11 +245,11 @@ func (d *nativeWindow) closeSnippetManager() {
 	d.snippetManagerDestroyFilter()
 	d.snippetMgr = snippetManagerState{}
 	if d.hwnd != 0 {
-		enableWindow.Call(d.hwnd, 1)
+		procEnableWindow.Call(d.hwnd, 1)
 	}
 	if hwnd != 0 {
 		snippetManagerOwners.Delete(hwnd)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if d.hwnd != 0 {
@@ -281,18 +281,18 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 1
 	case 0x000F: // WM_PAINT
 		var ps paintStruct
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if d != nil && dc != 0 {
 			w, h := d.snippetMgr.width, d.snippetMgr.height
 			p := func(mem uintptr) { d.paintSnippetManager(mem) }
 			popupPaintBuffered(hwnd, dc, w, h, p)
 		}
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0020: // WM_SETCURSOR
 		if d != nil {
 			if cur := snippetManagerCursor(d.snippetMgr.hover.kind); cur != 0 {
-				snippetSetCursor.Call(cur)
+				procSetCursor.Call(cur)
 				return 1
 			}
 		}
@@ -376,31 +376,28 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	return ret
 }
 
-var (
-	snippetLoadCursor = syscall.NewLazyDLL("user32.dll").NewProc("LoadCursorW")
-	snippetSetCursor  = syscall.NewLazyDLL("user32.dll").NewProc("SetCursor")
-)
+var ()
 
 // snippetManagerCursor 返回命中项对应的光标（按钮手型，其余箭头）。
 func snippetManagerCursor(hit string) uintptr {
-	cur, _, _ := snippetLoadCursor.Call(0, 32512) // IDC_ARROW
+	cur, _, _ := procLoadCursorW.Call(0, 32512) // IDC_ARROW
 	switch hit {
 	case "close", "add", "footer-close", "copy", "edit", "del", "cancel", "delete":
-		cur, _, _ = snippetLoadCursor.Call(0, 32649) // IDC_HAND
+		cur, _, _ = procLoadCursorW.Call(0, 32649) // IDC_HAND
 	case "filter":
-		cur, _, _ = snippetLoadCursor.Call(0, 32513) // IDC_IBEAM
+		cur, _, _ = procLoadCursorW.Call(0, 32513) // IDC_IBEAM
 	}
 	return cur
 }
 
 func captureSnippetMouse(hwnd uintptr) bool {
-	setCapture.Call(hwnd)
+	procSetCapture.Call(hwnd)
 	current, _, _ := getCapture.Call()
 	return current == hwnd
 }
 
 func releaseSnippetMouse(hwnd uintptr) {
 	if current, _, _ := getCapture.Call(); current == hwnd {
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 	}
 }

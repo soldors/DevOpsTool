@@ -108,7 +108,7 @@ func TestCTRenderMatrix(t *testing.T) {
 		draft.PreviewOpen = true
 		s := &session{id: 1, name: "新建表", view: defaultView(), ct: draft}
 		w, h := d.px(tc.width), d.px(760)
-		surface, _, ok := newIconBitmap(0, max32(w, h))
+		surface, _, ok := newIconBitmap(0, max(w, h))
 		if !ok {
 			d.painter.release()
 			t.Fatal("no memory DIB")

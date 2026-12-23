@@ -127,7 +127,7 @@ func (d *nativeWindow) finishGridCellInput(save bool) {
 		return
 	}
 	gridCellInputOwners.Delete(input.hwnd)
-	destroyWindowW.Call(input.hwnd)
+	procDestroyWindow.Call(input.hwnd)
 	if save && text != input.initial {
 		d.stageGridCell(input.session, input.edit, input.cell, gridEditValue{text: text})
 	}
@@ -201,8 +201,8 @@ func (d *nativeWindow) startEditTableCellInput(s *session, hit hitRegion) bool {
 		startedText: value.Text, reused: true}
 	r := hit.rect
 	if body := d.gridPaint.body; body.Bottom > body.Top {
-		r.Top = max32(r.Top, body.Top)
-		r.Bottom = min32(r.Bottom, body.Bottom)
+		r.Top = max(r.Top, body.Top)
+		r.Bottom = min(r.Bottom, body.Bottom)
 	}
 	d.layoutFlatSingleLineEdit(hwnd, r, flatEditUI, 0)
 	showWindowNative.Call(hwnd, 5) // SW_SHOW
@@ -316,12 +316,12 @@ func (d *nativeWindow) editTableCellRect(s *session, row, col int) (wapi.RECT, b
 		return wapi.RECT{}, false
 	}
 	rowH := d.preferenceRowHeight(tableRowHeight)
-	dc, _, _ := getDCW.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return wapi.RECT{}, false
 	}
 	widths, offsets, _ := d.gridLayout.columnGeometry(d, dc, s.result, body.Right-body.Left)
-	releaseDCW.Call(d.hwnd, dc)
+	procReleaseDC.Call(d.hwnd, dc)
 	if col < 0 || col >= len(widths) {
 		return wapi.RECT{}, false
 	}
@@ -331,7 +331,7 @@ func (d *nativeWindow) editTableCellRect(s *session, row, col int) (wapi.RECT, b
 	} else if body.Left+int32(offsets[col])-s.view.gridScrollX+widths[col] > body.Right {
 		s.view.gridScrollX = int32(offsets[col]) + widths[col] - (body.Right - body.Left)
 	}
-	s.view.gridScrollX = max32(0, min32(s.view.gridScrollLimit, s.view.gridScrollX))
+	s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, s.view.gridScrollX))
 	cell := box(body.Left+int32(offsets[col])-s.view.gridScrollX,
 		body.Top+int32(row)*rowH-int32(s.view.gridScrollY), widths[col], rowH)
 	if cell.Right <= body.Left || cell.Left >= body.Right || cell.Bottom <= body.Top || cell.Top >= body.Bottom {

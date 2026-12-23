@@ -198,8 +198,8 @@ func TestSettingsDropdownSwallowsOverlappingClick(t *testing.T) {
 		target = settingsHit{kind: "seg", id: "seg:fontsize:16",
 			rect: box(dd.rect.Left, dd.rect.Top+d.px(10), dd.rect.Right-dd.rect.Left, d.px(20))}
 	}
-	x := (max32(target.rect.Left, dd.rect.Left) + min32(target.rect.Right, dd.rect.Right)) / 2
-	y := (max32(target.rect.Top, dd.rect.Top) + min32(target.rect.Bottom, dd.rect.Bottom)) / 2
+	x := (max(target.rect.Left, dd.rect.Left) + min(target.rect.Right, dd.rect.Right)) / 2
+	y := (max(target.rect.Top, dd.rect.Top) + min(target.rect.Bottom, dd.rect.Bottom)) / 2
 	wantIndex := d.settingsDropdownItemAt(x, y)
 	wantFont := ""
 	if wantIndex >= 0 && wantIndex < len(d.settingsDlg.fontMenuItems) {
@@ -367,7 +367,7 @@ func TestSettingsDropdownPaintsOpaqueOverContent(t *testing.T) {
 				x = (inter.Left + inter.Right) / 2
 			}
 			for y := inter.Top + 1; y < inter.Bottom-1; y += d.px(5) {
-				row := int((y - dd.rect.Top - dd.padY + dd.scroll) / max32(1, dd.rowH))
+				row := int((y - dd.rect.Top - dd.padY + dd.scroll) / max(1, dd.rowH))
 				if row < 0 || row >= len(d.settingsDlg.fontMenuItems) || row == currentIdx {
 					continue
 				}

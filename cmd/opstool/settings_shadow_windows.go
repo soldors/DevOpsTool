@@ -78,8 +78,8 @@ func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) [
 // settingsShadowBitmap 生成卡片外扩阴影 alpha。返回缓冲四边留足 blur+offset，
 // 因此最外圈 1px 严格为 0，不会在窗口边缘硬切。
 func settingsShadowBitmap(cardW, cardH, radius, dpi int32, dark bool) ([]uint8, int32, int32, int32) {
-	nearBlur := max32(1, settingsScale(6, dpi))
-	farBlur := max32(1, settingsScale(24, dpi))
+	nearBlur := max(1, settingsScale(6, dpi))
+	farBlur := max(1, settingsScale(24, dpi))
 	nearOff := settingsScale(2, dpi)
 	farOff := settingsScale(10, dpi)
 	pad := shadowPadding(dpi) // 3 轮 box blur 的支持半径为 3*farBlur
@@ -193,5 +193,5 @@ func shadowPalette(dark bool) [256]uint32 {
 }
 
 func shadowPadding(dpi int32) int32 {
-	return max32(1, settingsScale(24, dpi))*3 + settingsScale(10, dpi) + 2
+	return max(1, settingsScale(24, dpi))*3 + settingsScale(10, dpi) + 2
 }

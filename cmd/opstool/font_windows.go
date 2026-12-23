@@ -44,11 +44,11 @@ var (
 func loadInstalledFonts() map[string]bool {
 	fontSetOnce.Do(func() {
 		fontSet = map[string]bool{}
-		dc, _, _ := getDC.Call(0)
+		dc, _, _ := procGetDC.Call(0)
 		if dc == 0 {
 			return
 		}
-		defer releaseDC.Call(0, dc)
+		defer procReleaseDC.Call(0, dc)
 		var lf logFontW
 		lf.charSet = 1 // DEFAULT_CHARSET，覆盖中英文
 		callback := func(logFont *enumLogFontEx, textMetric, fontType, lParam uintptr) uintptr {

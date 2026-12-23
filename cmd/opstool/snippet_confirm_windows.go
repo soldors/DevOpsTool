@@ -49,7 +49,7 @@ func ensureSnippetConfirmClass(instance uintptr) bool {
 		HInstance:     instance,
 		LpszClassName: uintptr(unsafe.Pointer(name)),
 	}
-	if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+	if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 		snippetConfirmClassOK = true
 	}
 	return snippetConfirmClassOK
@@ -98,7 +98,7 @@ func (d *nativeWindow) openSnippetConfirm(label, id string) {
 	d.snippetConfirm = snippetConfirmState{open: true, hwnd: hwnd, owner: owner, focus: focus, itemID: id, label: label}
 	snippetConfirmOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, w, h, d.px(10))
-	enableWindow.Call(owner, 0)
+	procEnableWindow.Call(owner, 0)
 	d.showModalFirstFrame(hwnd, x, y, w, h, d.paintSnippetConfirm)
 	d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
@@ -155,11 +155,11 @@ func (d *nativeWindow) closeSnippetConfirm() {
 	d.snippetConfirm = snippetConfirmState{}
 	restore := wapi.GetForegroundWindow() == m.hwnd
 	if m.owner != 0 && wapi.IsWindow(m.owner) {
-		enableWindow.Call(m.owner, 1)
+		procEnableWindow.Call(m.owner, 1)
 	}
 	if m.hwnd != 0 {
 		snippetConfirmOwners.Delete(m.hwnd)
-		destroyWindowW.Call(m.hwnd)
+		procDestroyWindow.Call(m.hwnd)
 		releasePopupBuffer(m.hwnd)
 	}
 	if restore {
@@ -202,17 +202,17 @@ func snippetConfirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 1
 	case 0x000F: // WM_PAINT
 		var ps paintStruct
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if d != nil && dc != 0 {
 			popupPaintBuffered(hwnd, dc, d.px(snippetConfirmW), d.px(snippetConfirmH),
 				func(mem uintptr) { d.paintSnippetConfirm(mem) })
 		}
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0020: // WM_SETCURSOR
 		if d != nil {
 			if cur := snippetManagerCursor(d.snippetConfirm.hover); cur != 0 {
-				snippetSetCursor.Call(cur)
+				procSetCursor.Call(cur)
 				return 1
 			}
 		}

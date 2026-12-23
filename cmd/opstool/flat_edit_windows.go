@@ -75,11 +75,11 @@ func (d *nativeWindow) fontLineHeight(font uintptr) int32 {
 	if font == 0 {
 		return 0
 	}
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		return 0
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 	h, _ := v4TextMetrics(dc, font)
 	return h
 }
@@ -141,7 +141,7 @@ func setEditCue(hwnd uintptr, cue string) {
 	if state.cue != cue {
 		state.cue = cue
 		flatEdits.Store(hwnd, state)
-		invalidateRect.Call(hwnd, 0, 1)
+		procInvalidateRect.Call(hwnd, 0, 1)
 	}
 }
 
@@ -163,7 +163,7 @@ func flatEditProc(hwnd, msg, wParam, lParam, id, multiline uintptr) uintptr {
 	}
 	switch msg {
 	case 0x000C, 0x0102, 0x0300, 0x0302, 0x0303, 0x0304: // set text, character, cut, paste, clear, undo
-		invalidateRect.Call(hwnd, 0, 1)
+		procInvalidateRect.Call(hwnd, 0, 1)
 	case uintptr(wapi.WM_PAINT):
 		if wapi.GetWindowTextLengthW(hwnd) == 0 {
 			dc := acquireDC(hwnd)

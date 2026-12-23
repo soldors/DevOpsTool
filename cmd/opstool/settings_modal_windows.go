@@ -80,12 +80,8 @@ var (
 	settingsClassOK   bool
 	settingsClassName = "OpsToolSettingsV41"
 	settingsOwners    sync.Map
-	settingsRegister  = user32.NewProc("RegisterClassExW")
-	settingsEnable    = user32.NewProc("EnableWindow")
-	settingsSetFore   = user32.NewProc("SetForegroundWindow")
 	settingsGetFocus  = user32.NewProc("GetFocus")
 	settingsUpdateULW = user32.NewProc("UpdateLayeredWindow")
-	settingsGetClient = user32.NewProc("GetClientRect")
 )
 
 type settingsBlend struct {
@@ -111,7 +107,7 @@ func ensureSettingsClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := settingsRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			settingsClassOK = true
 		}
 	})
@@ -150,7 +146,7 @@ func (d *nativeWindow) openSettings() {
 		d.app.settings.AllowMultipleInstances = initial.AllowMultipleInstances
 	}
 	var client wapi.RECT
-	settingsGetClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
+	procGetClientRect.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
 	pt := wapi.POINT{}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	cw, ch := client.Right-client.Left, client.Bottom-client.Top
@@ -179,12 +175,12 @@ func (d *nativeWindow) openSettings() {
 	d.settingsDlg.hwnd = hwnd
 	disableWindowTransitions(hwnd)
 	settingsOwners.Store(hwnd, d)
-	settingsEnable.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	// 设置窗走 UpdateLayeredWindow（自带完整离屏缓冲），首帧不会闪白；
 	// 这里保持"先渲染再显示"的顺序即可。
 	d.settingsModalRender()
 	showWindowNative.Call(hwnd, 5) // SW_SHOW
-	settingsSetFore.Call(hwnd)
+	procSetForegroundWindow.Call(hwnd)
 	wapi.SetFocus(hwnd)
 }
 
@@ -197,7 +193,7 @@ func (d *nativeWindow) closeSettings() {
 	prevFocus := d.settingsDlg.prevFocus
 	d.settingsDlg.open = false
 	if d.settingsDlg.previewFont != 0 {
-		deleteObject.Call(d.settingsDlg.previewFont)
+		procDeleteObject.Call(d.settingsDlg.previewFont)
 	}
 	d.settingsDlg = settingsModalState{}
 	// 铁律：先恢复主窗使能/前台/Z 序，再销毁设置窗。
@@ -205,7 +201,7 @@ func (d *nativeWindow) closeSettings() {
 	if hwnd != 0 {
 		settingsOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if d.hwnd != 0 {
@@ -220,9 +216,6 @@ func (d *nativeWindow) closeSettings() {
 }
 
 const settingsBufferTimer = 0x5342
-
-var settingsSetTimer = user32.NewProc("SetTimer")
-var settingsKillTimer = user32.NewProc("KillTimer")
 
 func (d *nativeWindow) settingsModalRender() {
 	s := &d.settingsDlg
@@ -243,7 +236,7 @@ func (d *nativeWindow) settingsModalRender() {
 		buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
 	// Reuse the DIB during rapid hover changes. Windows retains the last
 	// submitted frame, so idle settings dialogs need no backing store.
-	if id, _, _ := settingsSetTimer.Call(s.hwnd, settingsBufferTimer, 750, 0); id == 0 {
+	if id, _, _ := procSetTimer.Call(s.hwnd, settingsBufferTimer, 750, 0); id == 0 {
 		releasePopupBuffer(s.hwnd)
 	}
 }
@@ -267,13 +260,6 @@ func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32)
 	}
 }
 
-func max32(a, b int32) int32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func insideRect(r wapi.RECT, x, y int32) bool {
 	return x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom
 }
@@ -286,8 +272,8 @@ func insideRoundRect(r wapi.RECT, x, y, radius int32) bool {
 		return true
 	}
 	// 只在四个角做圆角判断。
-	cx := min32(max32(x, r.Left+radius), r.Right-radius)
-	cy := min32(max32(y, r.Top+radius), r.Bottom-radius)
+	cx := min(max(x, r.Left+radius), r.Right-radius)
+	cy := min(max(y, r.Top+radius), r.Bottom-radius)
 	dx, dy := int32(0), int32(0)
 	if x < r.Left+radius {
 		dx = r.Left + radius - x
@@ -303,13 +289,6 @@ func insideRoundRect(r wapi.RECT, x, y, radius int32) bool {
 		return true
 	}
 	return dx*dx+dy*dy <= radius*radius && cx >= 0 && cy >= 0
-}
-
-func min32(a, b int32) int32 {
-	if a < b {
-		return a
-	}
-	return b
 }
 
 func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
@@ -684,7 +663,7 @@ func (d *nativeWindow) settingsModalCopyPath(path string) {
 
 func (d *nativeWindow) settingsModalScrollTo(pos int64) {
 	s := &d.settingsDlg
-	s.scroll = max32(0, int32(pos))
+	s.scroll = max(0, int32(pos))
 	d.settingsModalRender()
 }
 
@@ -699,7 +678,7 @@ func (d *nativeWindow) settingsModalScroll(delta int32) {
 	if step == 0 {
 		step = delta
 	}
-	s.scroll = max32(0, min32(s.scroll-step, maxScroll))
+	s.scroll = max(0, min(s.scroll-step, maxScroll))
 	d.settingsModalRender()
 }
 
@@ -825,7 +804,7 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	switch msg {
 	case 0x0113: // WM_TIMER
 		if wParam == settingsBufferTimer {
-			settingsKillTimer.Call(hwnd, settingsBufferTimer)
+			procKillTimer.Call(hwnd, settingsBufferTimer)
 			releasePopupBuffer(hwnd)
 			return 0
 		}
@@ -840,9 +819,9 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		_ = dc
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {
@@ -929,18 +908,18 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			d.closeSettings()
 			return 0
 		}
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		settingsOwners.Delete(hwnd)
 		releasePopupBuffer(hwnd)
 		if d != nil && d.settingsDlg.hwnd == hwnd {
 			if d.settingsDlg.previewFont != 0 {
-				deleteObject.Call(d.settingsDlg.previewFont)
+				procDeleteObject.Call(d.settingsDlg.previewFont)
 			}
 			d.settingsDlg = settingsModalState{}
 			if d.hwnd != 0 {
-				settingsEnable.Call(d.hwnd, 1)
+				procEnableWindow.Call(d.hwnd, 1)
 			}
 		}
 		return 0
@@ -1047,7 +1026,7 @@ func (d *nativeWindow) settingsDropdownItemAt(x, y int32) int {
 	if !insideRect(inner, x, y) || (dd.options != nil && dd.maxScroll > 0 && x >= dd.rect.Right-d.px(12)) {
 		return -1
 	}
-	idx := int((y - inner.Top + dd.scroll) / max32(1, dd.rowH))
+	idx := int((y - inner.Top + dd.scroll) / max(1, dd.rowH))
 	if idx < 0 || idx >= len(s.fontMenuItems) {
 		return -1
 	}
@@ -1062,7 +1041,7 @@ func (d *nativeWindow) settingsDropdownScrollBy(steps int32) {
 		return
 	}
 	next := dd.scroll + steps*dd.rowH
-	dd.scroll = max32(0, min32(dirClampMax(dd.maxScroll), next))
+	dd.scroll = max(0, min(dirClampMax(dd.maxScroll), next))
 	dd.hover = -1
 	s.hoverID = ""
 	d.settingsModalRender()
@@ -1131,7 +1110,7 @@ func (d *nativeWindow) settingsDropdownMove(delta int) {
 		} else if top+s.dropdown.rowH > s.dropdown.scroll+viewH {
 			s.dropdown.scroll = top + s.dropdown.rowH - viewH
 		}
-		s.dropdown.scroll = max32(0, min32(s.dropdown.maxScroll, s.dropdown.scroll))
+		s.dropdown.scroll = max(0, min(s.dropdown.maxScroll, s.dropdown.scroll))
 	}
 	d.settingsModalRender()
 }

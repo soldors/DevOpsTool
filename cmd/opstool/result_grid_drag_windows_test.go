@@ -100,7 +100,7 @@ func TestResultGridDragShortTrackDoesNotMove(t *testing.T) {
 func TestResultGridDragNativeCaptureEndsWithoutButton(t *testing.T) {
 	d, s, bar := slimReviewGrid()
 	d.hwnd = v22CreateParent(t)
-	t.Cleanup(func() { releaseCapture.Call() })
+	t.Cleanup(func() { procReleaseCapture.Call() })
 	previous := nativeUI
 	nativeUI = d
 	d.ready = true
@@ -162,7 +162,7 @@ func TestResultGridDragRepaintsOnlyTheGrid(t *testing.T) {
 		t.Fatalf("install paint callback: %v", err)
 	}
 	t.Cleanup(func() { removeSubclass.Call(d.hwnd, callback, 3) })
-	t.Cleanup(func() { releaseCapture.Call() })
+	t.Cleanup(func() { procReleaseCapture.Call() })
 
 	s := d.app.currentSession()
 	s.result, s.status = d4WideResult(42, 300), statusDone

@@ -38,7 +38,7 @@ func ensureFindBarClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			findBarClassOK = true
 		}
 	})
@@ -76,7 +76,7 @@ func (d *nativeWindow) syncFindBarWindow(l layout) {
 	}
 	// 位置/尺寸同步 + 置顶到兄弟 Z 序顶部（覆盖 Scintilla）。
 	wapi.MoveWindow(d.findBarHwnd, bar.Left, bar.Top, bar.Right-bar.Left, bar.Bottom-bar.Top, true)
-	modalSetWindowPos.Call(d.findBarHwnd, hwndTop, 0, 0, 0, 0,
+	procSetWindowPos.Call(d.findBarHwnd, hwndTop, 0, 0, 0, 0,
 		swpNoSize|swpNoMove|swpNoActivate)
 	invalidate(d.findBarHwnd)
 }
@@ -89,7 +89,7 @@ func (d *nativeWindow) destroyFindBarWindow() {
 	d.findBarHwnd = 0
 	findBarOwners.Delete(hwnd)
 	findBarHits.Delete(hwnd)
-	destroyWindowW.Call(hwnd)
+	procDestroyWindow.Call(hwnd)
 }
 
 // paintFindBarOverlay 在查找条子窗 DC 上绘制（本地坐标 0,0,w,h）。
@@ -139,7 +139,7 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			var rc wapi.RECT
 			wapi.GetClientRect(hwnd, &rc)
@@ -152,7 +152,7 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.paintFindBarOverlay(dc, rc.Right, rc.Bottom)
 			}
 		}
-		endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0014: // WM_ERASEBKGND
 		return 1

@@ -228,7 +228,7 @@ func (d *nativeWindow) sshHostBuildEdits() int {
 	m.sshEditRects = m.sshEditRects[:common]
 	for _, edit := range removed {
 		if edit != 0 {
-			destroyWindowW.Call(edit)
+			procDestroyWindow.Call(edit)
 		}
 	}
 	for _, key := range fields[common:] {
@@ -381,11 +381,11 @@ func (d *nativeWindow) sshHostRelayoutEdits() {
 func (d *nativeWindow) sshHostDestroyEdits() {
 	for _, e := range d.modal.sshEdits {
 		if e != 0 {
-			destroyWindowW.Call(e)
+			procDestroyWindow.Call(e)
 		}
 	}
 	if d.modal.sshGroupEdit != 0 {
-		destroyWindowW.Call(d.modal.sshGroupEdit)
+		procDestroyWindow.Call(d.modal.sshGroupEdit)
 	}
 	d.modal.sshEdits = nil
 	d.modal.sshEditRects = nil
@@ -575,7 +575,7 @@ func (d *nativeWindow) openSSHHostModal() {
 		if backdrop != 0 {
 			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		return
 	}
@@ -590,7 +590,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	d.sshHostBuildGroupEdit()
 	d.sshHostRelayoutEdits()
 	modalOwners.Store(hwnd, d)
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
 	if len(d.modal.sshEdits) > 0 && d.modal.sshEdits[0] != 0 {
 		wapi.SetFocus(d.modal.sshEdits[0])
@@ -1179,7 +1179,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 		if backdrop != 0 {
 			releasePopupBuffer(backdrop)
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		return false
 	}
@@ -1194,7 +1194,7 @@ func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, heigh
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, h, d.px(10))
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y, width, h, true, func(dc uintptr) {
 		d.paintModal(dc)
 	})

@@ -25,20 +25,7 @@ var (
 	popupBuffers sync.Map // hwnd -> *popupBuffer
 
 	// GetDC/ReleaseDC 属于 user32（误放 gdi32 会在打开下拉时 panic 闪退）。
-	popupGetDC           = user32.NewProc("GetDC")
-	popupReleaseDC       = user32.NewProc("ReleaseDC")
-	popupCreateDC        = gdi32.NewProc("CreateCompatibleDC")
-	popupCreateDIB       = gdi32.NewProc("CreateDIBSection")
-	popupSelectObj       = gdi32.NewProc("SelectObject")
-	popupDeleteObj       = gdi32.NewProc("DeleteObject")
-	popupDeleteDC        = gdi32.NewProc("DeleteDC")
-	popupBitBlt          = gdi32.NewProc("BitBlt")
-	popupInvalidate      = user32.NewProc("InvalidateRect")
-	popupTrackMouseEvent = user32.NewProc("TrackMouseEvent")
-	popupCreateRoundRgn  = gdi32.NewProc("CreateRoundRectRgn")
-	popupSetWindowRgn    = user32.NewProc("SetWindowRgn")
-	popupSetWindowPos    = user32.NewProc("SetWindowPos")
-	popupRedrawWindow    = user32.NewProc("RedrawWindow")
+	popupCreateRoundRgn = gdi32.NewProc("CreateRoundRectRgn")
 )
 
 const (
@@ -102,12 +89,12 @@ func allocatePopupBuffer(w, h int32) *popupBuffer {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
-	screen, _, _ := popupGetDC.Call(0)
+	screen, _, _ := procGetDC.Call(0)
 	if screen == 0 {
 		return nil
 	}
-	defer popupReleaseDC.Call(0, screen)
-	mem, _, _ := popupCreateDC.Call(0, screen, 0, 0)
+	defer procReleaseDC.Call(0, screen)
+	mem, _, _ := procCreateCompatibleDC.Call(0, screen, 0, 0)
 	if mem == 0 {
 		return nil
 	}
@@ -120,13 +107,13 @@ func allocatePopupBuffer(w, h int32) *popupBuffer {
 	bi.Header.Compression = 0 // BI_RGB
 	var data unsafe.Pointer
 	// CreateDIBSection 需要 6 个参数：hdc, pbmi, usage, ppvBits, hSection, offset。
-	bmp, _, _ := popupCreateDIB.Call(screen, uintptr(unsafe.Pointer(&bi)), 0,
+	bmp, _, _ := procCreateDIBSection.Call(screen, uintptr(unsafe.Pointer(&bi)), 0,
 		uintptr(unsafe.Pointer(&data)), 0, 0)
 	if bmp == 0 {
-		popupDeleteDC.Call(mem)
+		procDeleteDC.Call(mem)
 		return nil
 	}
-	old, _, _ := popupSelectObj.Call(mem, bmp)
+	old, _, _ := procSelectObject.Call(mem, bmp)
 	buf := &popupBuffer{mem: mem, bmp: bmp, bits: data, old: old, w: w, h: h}
 	// 32bpp Top-Down PARGB：先清为全透明，再由调用方铺满 Alpha=255 的卡片底色。
 	pixels := unsafe.Slice((*uint32)(data), int(w)*int(h))
@@ -149,13 +136,13 @@ func releasePopupBuffer(hwnd uintptr) {
 
 func (buf *popupBuffer) release() {
 	if buf.old != 0 {
-		popupSelectObj.Call(buf.mem, buf.old)
+		procSelectObject.Call(buf.mem, buf.old)
 	}
 	if buf.bmp != 0 {
-		popupDeleteObj.Call(buf.bmp)
+		procDeleteObject.Call(buf.bmp)
 	}
 	if buf.mem != 0 {
-		popupDeleteDC.Call(buf.mem)
+		procDeleteDC.Call(buf.mem)
 	}
 }
 
@@ -195,7 +182,7 @@ func popupPaintBuffered(hwnd, hdc uintptr, w, h int32, draw func(memDC uintptr))
 	}
 	draw(buf.mem)
 	popupMarkOpaque(buf)
-	popupBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), buf.mem, 0, 0, 0x00CC0020) // SRCCOPY
+	procBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), buf.mem, 0, 0, 0x00CC0020) // SRCCOPY
 }
 
 // popupPixels 返回 32bpp Top-Down DIB 的可写像素。
@@ -277,9 +264,9 @@ func popupShowFirstFrame(hwnd uintptr, x, y, w, h int32, preRendered, activate b
 		flags |= popupSwinNoRedraw
 	}
 	// HWND_TOP：所有浮层都是 mainHWND 的 owned popup，不再越权 TOPMOST。
-	popupSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+	procSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	if preRendered {
-		popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+		procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
 	} else {
 		invalidatePopup(hwnd, nil)
 	}
@@ -301,13 +288,13 @@ func invalidatePopup(hwnd uintptr, rect *wapi.RECT) {
 	if hwnd == 0 {
 		return
 	}
-	popupInvalidate.Call(hwnd, uintptr(unsafe.Pointer(rect)), 0)
+	procInvalidateRect.Call(hwnd, uintptr(unsafe.Pointer(rect)), 0)
 }
 
 // trackPopupLeave 首次进入时请求 WM_MOUSELEAVE 通知。
 func trackPopupLeave(hwnd uintptr) {
 	tme := trackMouseEventData{CbSize: uint32(unsafe.Sizeof(trackMouseEventData{})), DwFlags: 0x00000002, HwndTrack: hwnd} // TME_LEAVE
-	popupTrackMouseEvent.Call(uintptr(unsafe.Pointer(&tme)))
+	procTrackMouseEvent.Call(uintptr(unsafe.Pointer(&tme)))
 }
 
 // applyPopupRegion 把弹窗裁成圆角矩形，避免圆角外的透明像素被 BitBlt 成黑边。
@@ -320,5 +307,5 @@ func applyPopupRegion(hwnd uintptr, w, h, radius int32) {
 	if rgn == 0 {
 		return
 	}
-	popupSetWindowRgn.Call(hwnd, rgn, 1)
+	procSetWindowRgn.Call(hwnd, rgn, 1)
 }

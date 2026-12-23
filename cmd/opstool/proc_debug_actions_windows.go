@@ -103,7 +103,7 @@ func (d *nativeWindow) procChooseMatch(index int) {
 func (d *nativeWindow) procApplyNullDisable(name string) {
 	for _, r := range procEditsByModal[d.modal.hwnd] {
 		if r.name == name && r.edit != 0 {
-			enableWindow.Call(r.edit, condUint(d.modal.proc.nulls[name], 0, 1))
+			procEnableWindow.Call(r.edit, condUint(d.modal.proc.nulls[name], 0, 1))
 		}
 	}
 }

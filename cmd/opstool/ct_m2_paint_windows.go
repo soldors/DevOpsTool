@@ -27,7 +27,7 @@ func ctSimpleTable(L ctPageLayout, d *nativeWindow, titles []string, weights []i
 	colRects := make([]wapi.RECT, 0, len(weights))
 	x := L.grid.Left
 	for i, w := range weights {
-		width := int32(float64(L.grid.Right-L.grid.Left) * float64(w) / float64(max32(1, total)))
+		width := int32(float64(L.grid.Right-L.grid.Left) * float64(w) / float64(max(1, total)))
 		if i == len(weights)-1 {
 			width = L.grid.Right - x
 		}

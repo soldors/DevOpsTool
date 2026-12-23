@@ -336,7 +336,7 @@ func (d *nativeWindow) startConnCaretBlink() {
 	d.conn.caretVisible = true
 	if d.popup != 0 {
 		if delay := connCaretBlinkMs(); delay != 0 {
-			connSetTimer.Call(d.popup, connCaretTimerID, uintptr(delay), 0)
+			procSetTimer.Call(d.popup, connCaretTimerID, uintptr(delay), 0)
 		}
 	}
 }
@@ -347,13 +347,13 @@ func (d *nativeWindow) stopConnCaretBlink() {
 		d.conn.caretVisible = false
 	}
 	if d.popup != 0 {
-		connKillTimer.Call(d.popup, connCaretTimerID)
+		procKillTimer.Call(d.popup, connCaretTimerID)
 	}
 }
 
 // connCaretBlinkMs 优先读取系统闪烁周期。
 func connCaretBlinkMs() int {
-	v, _, _ := connGetCaretBlinkTime.Call()
+	v, _, _ := procGetCaretBlinkTime.Call()
 	if uint32(v) == ^uint32(0) { // INFINITE: system caret should stay visible.
 		return 0
 	}
@@ -374,11 +374,7 @@ func connCaretBlinkMs() int {
 const connCaretTimerID = 0xC0
 
 // connDropTimerProcs / 光标闪烁所需的 user32 入口。
-var (
-	connSetTimer          = user32.NewProc("SetTimer")
-	connKillTimer         = user32.NewProc("KillTimer")
-	connGetCaretBlinkTime = user32.NewProc("GetCaretBlinkTime")
-)
+var ()
 
 // aaFillRoundRect 抗锯齿填充圆角矩形。
 func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fill uint32) {
@@ -424,11 +420,11 @@ func (d *nativeWindow) setConnCaretFromClick(hwnd uintptr, field wapi.RECT, x in
 		return
 	}
 	key := fields[d.popupFocus].key
-	dc, _, _ := getDC.Call(hwnd)
+	dc, _, _ := procGetDC.Call(hwnd)
 	if dc == 0 {
 		return
 	}
-	defer releaseDC.Call(hwnd, dc)
+	defer procReleaseDC.Call(hwnd, dc)
 	text := d.connVisibleText(dc, field, key)
 	best, bestDist := 0, int32(1<<30)
 	for i := 0; i <= len(text); i++ {

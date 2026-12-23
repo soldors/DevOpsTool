@@ -42,9 +42,7 @@ const (
 )
 
 var (
-	setCapture     = user32.NewProc("SetCapture")
-	releaseCapture = user32.NewProc("ReleaseCapture")
-	getCapture     = user32.NewProc("GetCapture")
+	getCapture = user32.NewProc("GetCapture")
 )
 
 func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
@@ -111,7 +109,7 @@ func (d *nativeWindow) releaseGridSelectionCapture() {
 	if current, _, _ := getCapture.Call(); current != d.hwnd {
 		return
 	}
-	if ok, _, _ := releaseCapture.Call(); ok != 0 {
+	if ok, _, _ := procReleaseCapture.Call(); ok != 0 {
 		d.gridReleaseSuppress = true
 	}
 }
@@ -133,7 +131,7 @@ func (d *nativeWindow) endExplorerScrollDrag(release bool) {
 	// Keep the press consumed until mouse-up, even when capture is lost.
 	if release && d.hwnd != 0 {
 		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
-			releaseCapture.Call()
+			procReleaseCapture.Call()
 		}
 	}
 	invalidateRegion(d.hwnd, &d.layout.sidebar)
@@ -211,8 +209,8 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	if r, ok := d.hits.at(x, y); ok {
 		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" {
-			if cur, _, _ := loadCursor.Call(0, 32649); cur != 0 { // IDC_HAND
-				setCursorNative.Call(cur)
+			if cur, _, _ := procLoadCursorW.Call(0, 32649); cur != 0 { // IDC_HAND
+				procSetCursor.Call(cur)
 			}
 			return
 		}
@@ -232,8 +230,8 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		cursorID = 32645
 	}
 	if cursorID != 0 {
-		if cursor, _, _ := loadCursor.Call(0, cursorID); cursor != 0 {
-			setCursorNative.Call(cursor)
+		if cursor, _, _ := procLoadCursorW.Call(0, cursorID); cursor != 0 {
+			procSetCursor.Call(cursor)
 		}
 	}
 
@@ -425,14 +423,14 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		}
 		d.dragStartR = d.app.resultsHeightRatio
 		// 捕获鼠标，保证在客户区外松开也能收到 WM_LBUTTONUP。
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.splitterCaptured = true
 		d.invalidate()
 	}
 	if ok && r.action.kind == "api-splitter" {
 		d.app.api.apiSplitDrag = true
 		d.app.api.apiSplitCapture = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -443,7 +441,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		if r.action.kind == "audit-split" {
 			d.explorerDragInset = d.app.audit.detailRect.Top - y
 		}
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		return
 	}
 	if ok && ((r.action.kind == "ssh-side-resize" && d.app.module == moduleSSH) || (r.action.kind == "trace-side-resize" && d.app.module == moduleTrace)) {
@@ -453,7 +451,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		}
 		d.explorerDragInset = r.rect.Left + d.px(ideDividerHitHalf()) - 1 - x
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -462,7 +460,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		sftp := d.sshSFTPRect(d.sshTerminalRectForPanel())
 		d.explorerDragInset = sftp.Left - x
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -474,7 +472,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 			d.explorerResizeKind = sshSplitDragY
 		}
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -483,7 +481,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.explorerDragInset = d.assetsSidebarWidth(d.layout.workArea) - x
 		d.explorerResizeKind = "inv-sidebar"
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -492,7 +490,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		_, side, _, _ := d.apiLayout(d.layout.workArea)
 		d.explorerDragInset = side.Right - side.Left - x
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 		return
 	}
@@ -507,7 +505,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 			a.apiScrollDrag = 2
 			a.apiScrollStart, a.apiScrollBase = x, a.sidebarScrollX
 		}
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		return
 	}
 	if ok && r.action.kind == "api-resp-sb-v" {
@@ -515,7 +513,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		a.apiScrollPressed = true
 		a.apiScrollDrag = 3
 		a.apiScrollStart, a.apiScrollBase = y, int32(a.respScroll)
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		return
 	}
 	if ok && (r.action.kind == "explorer-scroll-v" || r.action.kind == "explorer-scroll-h" || r.action.kind == "explorer-scroll-v-page" || r.action.kind == "explorer-scroll-h-page") {
@@ -548,7 +546,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 			if e.scrollDrag != 0 {
 				d.explorerScrollOwner = s
 				if d.hwnd != 0 {
-					setCapture.Call(d.hwnd)
+					procSetCapture.Call(d.hwnd)
 				}
 			}
 			invalidateRegion(d.hwnd, &d.layout.sidebar)
@@ -562,7 +560,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		if d.drawerBaseW < 240 {
 			d.drawerBaseW = 300
 		}
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		return
 	}
 	if ok && r.action.kind == "col-resize" {
@@ -572,7 +570,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		if d.colResizeBaseW == 0 {
 			d.colResizeBaseW = d.px(110)
 		}
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		return
 	}
 	if ok && r.action.kind == "cell" {
@@ -599,7 +597,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 				d.focusAfterPaint = r.action
 				if d.hwnd != 0 {
 					wapi.SetFocus(d.hwnd)
-					setCapture.Call(d.hwnd)
+					procSetCapture.Call(d.hwnd)
 				}
 				d.invalidate()
 				return
@@ -609,7 +607,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	if ok && r.action.kind == "explorer-resize" && !d.connPicker.open && !d.queryClosePrompt {
 		d.explorerDragInset = d.layout.sidebar.Right - x
 		d.explorerDragging = true
-		setCapture.Call(d.hwnd)
+		procSetCapture.Call(d.hwnd)
 		d.invalidate()
 	}
 	if d.app.module == moduleSQL {
@@ -631,7 +629,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	if d.app.api.apiSplitDrag {
 		d.app.api.apiSplitDrag = false
 		d.app.api.apiSplitCapture = false
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 		d.saveUIConfig()
 		d.invalidate()
 		return
@@ -642,7 +640,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.app.api.apiScrollPressed = false
 		d.app.api.apiScrollDrag = 0
 		if wasDragging {
-			releaseCapture.Call()
+			procReleaseCapture.Call()
 		}
 		d.invalidate()
 		return
@@ -668,13 +666,13 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 
 	if d.drawerDragging {
 		d.drawerDragging = false
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 		d.saveUIConfig()
 		return
 	}
 	if d.colResizeKey != "" {
 		d.colResizeKey = ""
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 		return
 	}
 	if d.gridSelecting {
@@ -689,7 +687,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 
 	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
 		s.view.gridDrag = 0
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 		return
 	}
 	pressed := d.pressedResultAction
@@ -740,7 +738,7 @@ func (d *nativeWindow) endExplorerResize(release bool) {
 	d.explorerDragging = false
 	d.explorerResizeKind = ""
 	if release {
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 	}
 	if d.app.module == moduleAPI {
 		d.saveUIConfig()
@@ -760,7 +758,7 @@ func (d *nativeWindow) endSplitDrag() {
 	d.dragSplit = false
 	if d.splitterCaptured {
 		d.splitterCaptured = false
-		releaseCapture.Call()
+		procReleaseCapture.Call()
 	}
 	d.invalidate()
 }
@@ -1904,7 +1902,7 @@ func (d *nativeWindow) dispatch(a action) {
 			} else {
 				s.view.dragStart, s.view.dragBase = 0, s.view.gridScrollX
 			}
-			setCapture.Call(d.hwnd)
+			procSetCapture.Call(d.hwnd)
 		}
 	case "grid-vscroll-page":
 		d.finishGridCellInput(true)
@@ -3178,8 +3176,6 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 	e.scrollX = max(0, min(e.maxScrollX, e.scrollX+delta*d.px(60)/120))
 	invalidateRegion(d.hwnd, &d.layout.sidebar)
 }
-
-var setCursorNative = user32.NewProc("SetCursor")
 
 // openDependencyTarget 点击依赖项：优先对象详情，其次按名称查找节点打开定义。
 func (d *nativeWindow) openDependencyTarget(name string, keyword ...string) {

@@ -54,7 +54,7 @@ func TestPaneContrastNativeDivider(t *testing.T) {
 					d.windowHover.x, d.windowHover.y, d.windowHover.active = hit.Right-1, mid, state == "hover"
 					d.explorerDragging = state == "drag"
 					d.paintFrame(frame.dc, client, false)
-					bitBlt.Call(frame.dc, uintptr(left), uintptr(top), uintptr(w), uintptr(h), child.dc, 0, 0, 0x00CC0020)
+					procBitBlt.Call(frame.dc, uintptr(left), uintptr(top), uintptr(w), uintptr(h), child.dc, 0, 0, 0x00CC0020)
 					flushIconGDI.Call()
 					for y := l.topBar.Bottom; y < l.statusBar.Top; y++ {
 						for dx := int32(-2); dx <= 2; dx++ {

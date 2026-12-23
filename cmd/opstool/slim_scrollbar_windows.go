@@ -39,16 +39,6 @@ var (
 	slimClassOK   bool
 	slimClassName = "OpsToolSlimScrollV1"
 	slimOwners    sync.Map
-
-	slimRegister   = user32.NewProc("RegisterClassExW")
-	slimBeginPaint = user32.NewProc("BeginPaint")
-	slimEndPaint   = user32.NewProc("EndPaint")
-	slimSetCapture = user32.NewProc("SetCapture")
-	slimReleaseCap = user32.NewProc("ReleaseCapture")
-	slimSetPos     = user32.NewProc("SetWindowPos")
-	slimDeferBegin = user32.NewProc("BeginDeferWindowPos")
-	slimDeferAdd   = user32.NewProc("DeferWindowPos")
-	slimDeferEnd   = user32.NewProc("EndDeferWindowPos")
 )
 
 func ensureSlimClass(instance uintptr) bool {
@@ -65,7 +55,7 @@ func ensureSlimClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := slimRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			slimClassOK = true
 		}
 	})
@@ -126,17 +116,17 @@ func (d *nativeWindow) resizeEditorWithBars(pane *editor.Pane, inner wapi.RECT) 
 	vR := box(inner.Right-track, inner.Top, track, sciH)
 	hR := box(inner.Left, inner.Bottom-track, sciW, track)
 	cR := box(inner.Right-track, inner.Bottom-track, track, track)
-	if hdwp, _, _ := slimDeferBegin.Call(3); hdwp != 0 {
-		slimDeferAdd.Call(hdwp, pair.v.hwnd, 0, uintptr(vR.Left), uintptr(vR.Top), uintptr(vR.Right-vR.Left), uintptr(vR.Bottom-vR.Top), 0x0010|0x0004)
-		slimDeferAdd.Call(hdwp, pair.h.hwnd, 0, uintptr(hR.Left), uintptr(hR.Top), uintptr(hR.Right-hR.Left), uintptr(hR.Bottom-hR.Top), 0x0010|0x0004)
-		slimDeferAdd.Call(hdwp, pair.corner.hwnd, 0, uintptr(cR.Left), uintptr(cR.Top), uintptr(cR.Right-cR.Left), uintptr(cR.Bottom-cR.Top), 0x0010|0x0004)
-		slimDeferEnd.Call(hdwp)
+	if hdwp, _, _ := procBeginDeferWindowPos.Call(3); hdwp != 0 {
+		procDeferWindowPos.Call(hdwp, pair.v.hwnd, 0, uintptr(vR.Left), uintptr(vR.Top), uintptr(vR.Right-vR.Left), uintptr(vR.Bottom-vR.Top), 0x0010|0x0004)
+		procDeferWindowPos.Call(hdwp, pair.h.hwnd, 0, uintptr(hR.Left), uintptr(hR.Top), uintptr(hR.Right-hR.Left), uintptr(hR.Bottom-hR.Top), 0x0010|0x0004)
+		procDeferWindowPos.Call(hdwp, pair.corner.hwnd, 0, uintptr(cR.Left), uintptr(cR.Top), uintptr(cR.Right-cR.Left), uintptr(cR.Bottom-cR.Top), 0x0010|0x0004)
+		procEndDeferWindowPos.Call(hdwp)
 	} else {
 		for _, item := range []struct {
 			hwnd uintptr
 			r    wapi.RECT
 		}{{pair.v.hwnd, vR}, {pair.h.hwnd, hR}, {pair.corner.hwnd, cR}} {
-			slimSetPos.Call(item.hwnd, 0, uintptr(item.r.Left), uintptr(item.r.Top),
+			procSetWindowPos.Call(item.hwnd, 0, uintptr(item.r.Left), uintptr(item.r.Top),
 				uintptr(item.r.Right-item.r.Left), uintptr(item.r.Bottom-item.r.Top), 0x0010|0x0004)
 		}
 	}
@@ -267,7 +257,7 @@ func (b *slimScrollBar) mouseDown(lParam uintptr) {
 		b.grab = length / 2
 	}
 	b.dragging = true
-	slimSetCapture.Call(b.hwnd)
+	procSetCapture.Call(b.hwnd)
 	b.applyMouse(mousePos)
 	invalidatePopup(b.hwnd, nil)
 }
@@ -287,13 +277,13 @@ func slimScrollProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := slimBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && b != nil {
 			var cr wapi.RECT
 			wapi.GetClientRect(hwnd, &cr)
 			popupPaintBuffered(hwnd, dc, cr.Right, cr.Bottom, func(mem uintptr) { b.paint(mem, cr.Right, cr.Bottom) })
 		}
-		slimEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0014:
 		return 1
@@ -336,7 +326,7 @@ func slimScrollProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if b != nil {
 			b.dragging = false
 			b.hover = false
-			slimReleaseCap.Call()
+			procReleaseCapture.Call()
 			invalidatePopup(hwnd, nil)
 		}
 		return 0

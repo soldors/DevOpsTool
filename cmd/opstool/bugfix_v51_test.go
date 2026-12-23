@@ -275,4 +275,3 @@ func TestCompletionExplorerFallback(t *testing.T) {
 		t.Fatalf("explorer fallback=%+v", items)
 	}
 }
-

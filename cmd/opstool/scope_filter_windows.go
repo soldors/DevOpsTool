@@ -354,7 +354,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 		}
 		return
 	}
@@ -376,7 +376,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y, d.modal.width, d.modal.height, true, func(dc uintptr) {
 		d.paintModal(dc)
 	})

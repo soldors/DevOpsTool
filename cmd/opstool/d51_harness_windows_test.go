@@ -88,11 +88,11 @@ func TestD51FontAndIconAnchors(t *testing.T) {
 func TestD51RepaintAnchor(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	screen, _, _ := getDC.Call(0)
+	screen, _, _ := procGetDC.Call(0)
 	if screen == 0 {
 		t.Skip("no GDI device context")
 	}
-	defer releaseDC.Call(0, screen)
+	defer procReleaseDC.Call(0, screen)
 	var b paintBuffer
 	defer b.release()
 	if !b.prepare(screen, 100, 80) {

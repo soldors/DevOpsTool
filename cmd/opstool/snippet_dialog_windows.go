@@ -89,7 +89,7 @@ func ensureSnippetDialogClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			snippetDialogOK = true
 		}
 	})
@@ -256,7 +256,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
 		return
@@ -311,7 +311,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	snippetDialogOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
-	enableWindow.Call(owner, 0)
+	procEnableWindow.Call(owner, 0)
 	// 首帧防闪白：先离屏预绘，再与遮罩同帧原子亮出。
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y, layout.width, layout.height, true, func(dc uintptr) {
 		d.paintSnippetDialog(dc)
@@ -496,15 +496,15 @@ func (d *nativeWindow) closeSnippetDialog() {
 	}
 	d.snippetDlg = snippetDialogState{}
 	if m.owner != 0 && wapi.IsWindow(m.owner) {
-		enableWindow.Call(m.owner, 1)
+		procEnableWindow.Call(m.owner, 1)
 	}
 	hideModalPairAtomically(m.hwnd, m.backdrop)
 	snippetDialogOwners.Delete(m.hwnd)
-	destroyWindowW.Call(m.hwnd)
+	procDestroyWindow.Call(m.hwnd)
 	releasePopupBuffer(m.hwnd)
 	if m.backdrop != 0 {
 		modalOwners.Delete(m.backdrop)
-		destroyWindowW.Call(m.backdrop)
+		procDestroyWindow.Call(m.backdrop)
 		releasePopupBuffer(m.backdrop)
 	}
 	if restore {
@@ -800,13 +800,13 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			popupPaintBuffered(hwnd, dc, d.snippetDlg.layout.width, d.snippetDlg.layout.height, func(mem uintptr) {
 				d.paintSnippetDialog(mem)
 			})
 		}
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
@@ -851,7 +851,7 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 			d.closeSnippetDialog()
 			return 0
 		}
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)

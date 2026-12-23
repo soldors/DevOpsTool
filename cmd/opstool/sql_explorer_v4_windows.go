@@ -942,8 +942,8 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
 		d.hits.addFocus(connR, act("explorer-select-conn", row.assetID, s.id), row.label)
 		// 箭头热区后加入 -> 命中优先级高于行主体；不小于 20×20 逻辑像素。
-		arrowH := max32(px(20), min32(connR.Bottom-connR.Top, px(24)))
-		arrowW := max32(px(20), px(22))
+		arrowH := max(px(20), min(connR.Bottom-connR.Top, px(24)))
+		arrowW := max(px(20), px(22))
 		d.hits.addFocus(box(connR.Left+px(2), row.y+(row.h-arrowH)/2, arrowW, arrowH),
 			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
 		d.hits.addFocus(box(connR.Right-px(22), connR.Top, px(22), connR.Bottom-connR.Top),

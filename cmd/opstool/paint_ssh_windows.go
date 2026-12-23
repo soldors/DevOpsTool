@@ -676,7 +676,7 @@ func (d *nativeWindow) sshTerminalFont() uintptr {
 
 func (d *nativeWindow) releaseSSHPreferenceFont() {
 	if d.sshPreferenceFont != 0 {
-		deleteObject.Call(d.sshPreferenceFont)
+		procDeleteObject.Call(d.sshPreferenceFont)
 		d.sshPreferenceFont = 0
 	}
 }

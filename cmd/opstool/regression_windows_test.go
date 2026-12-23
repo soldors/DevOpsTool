@@ -28,11 +28,11 @@ func TestD21WindowStyleClipsChildWindows(t *testing.T) {
 func TestD21PaintBufferSameSizeDedup(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	screen, _, _ := getDC.Call(0)
+	screen, _, _ := procGetDC.Call(0)
 	if screen == 0 {
 		t.Skip("no GDI device context")
 	}
-	defer releaseDC.Call(0, screen)
+	defer procReleaseDC.Call(0, screen)
 
 	var buffer paintBuffer
 	defer buffer.release()

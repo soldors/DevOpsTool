@@ -177,11 +177,11 @@ func (d *nativeWindow) explorerRowTooltip(label string) (string, string) {
 	if d == nil || strings.TrimSpace(label) == "" {
 		return "", ""
 	}
-	dc, _, _ := getDC.Call(0)
+	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		return "", ""
 	}
-	defer releaseDC.Call(0, dc)
+	defer procReleaseDC.Call(0, dc)
 	width := d.layout.sidebar.Right - d.layout.sidebar.Left
 	if width <= 0 {
 		width = d.px(268)

@@ -44,7 +44,7 @@ func effectiveEditClientRect(dialog, edit uintptr) wapi.RECT {
 	if hrgn == 0 {
 		return geo
 	}
-	defer deleteObject.Call(hrgn)
+	defer procDeleteObject.Call(hrgn)
 	if ret, _, _ := geoGetWindowRgn.Call(edit, hrgn); ret == 0 /*ERROR*/ {
 		return geo
 	}
@@ -335,6 +335,7 @@ func TestConnModalScrollGDIStable(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		cycle()
 	}
+	runtime.GC()
 	before := gdiHandleCount()
 	for i := 0; i < 10; i++ {
 		cycle()

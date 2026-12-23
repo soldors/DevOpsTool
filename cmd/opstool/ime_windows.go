@@ -186,9 +186,9 @@ func (d *nativeWindow) positionCompositionWindow() {
 	// CFS_POINT = 0x0002
 	cf.dwStyle = 0x0002
 	x := r.rect.Left + d.px(8)
-	dc, _, _ := getDC.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc != 0 {
-		defer releaseDC.Call(d.hwnd, dc)
+		defer procReleaseDC.Call(d.hwnd, dc)
 		switch r.action.kind {
 		case "api-url":
 			g := d.apiURL

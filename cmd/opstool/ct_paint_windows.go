@@ -112,7 +112,7 @@ func ctComputePageLayout(d *nativeWindow, draft *ctDraft, area wapi.RECT) ctPage
 	// 表名 / 注释
 	labelW := px(44)
 	L.nameLabel = box(L.content.Left, y, labelW, px(28))
-	nameBoxW := min32(px(320), L.content.Right-L.content.Left-labelW-px(260))
+	nameBoxW := min(px(320), L.content.Right-L.content.Left-labelW-px(260))
 	L.nameBox = box(L.content.Left+labelW, y, nameBoxW, px(28))
 	L.commentLabel = box(L.nameBox.Right+px(12), y, px(40), px(28))
 	L.commentBox = box(L.commentLabel.Right, y, L.content.Right-L.commentLabel.Right, px(28))
@@ -141,7 +141,7 @@ func ctComputePageLayout(d *nativeWindow, draft *ctDraft, area wapi.RECT) ctPage
 	if L.tabs[3].Top == y {
 		left = L.tabs[3].Right
 	}
-	searchW := min32(px(220), max32(0, x-left-px(4)))
+	searchW := min(px(220), max(0, x-left-px(4)))
 	L.search = box(x-searchW, y+px(3), searchW, btnH)
 	y += px(ctTabsH) + px(8)
 
@@ -164,7 +164,7 @@ func ctComputePageLayout(d *nativeWindow, draft *ctDraft, area wapi.RECT) ctPage
 	L.colRects = ctColumnRects(L.columns, L.grid, px)
 	L.rows, L.visible, L.scrollY, L.maxScroll = ctVisibleRows(d, draft, L)
 	L.emptyHint = box(L.grid.Left, L.gridHeader.Bottom, L.grid.Right-L.grid.Left,
-		max32(0, L.grid.Bottom-L.gridHeader.Bottom))
+		max(0, L.grid.Bottom-L.gridHeader.Bottom))
 	L.statusLine = box(L.content.Left, L.gridHeader.Top-px(1), L.content.Right-L.content.Left, px(0))
 	return L
 }
@@ -210,8 +210,8 @@ func ctVisibleRows(d *nativeWindow, draft *ctDraft, L ctPageLayout) ([]wapi.RECT
 		bodyH = 0
 	}
 	contentH := int32(len(visible)) * rowH
-	maxScroll := max32(0, contentH-bodyH)
-	scroll := max32(0, min32(draft.ScrollY, maxScroll))
+	maxScroll := max(0, contentH-bodyH)
+	scroll := max(0, min(draft.ScrollY, maxScroll))
 	var rows []wapi.RECT
 	for i := range visible {
 		top := bodyTop + int32(i)*rowH - scroll
@@ -277,10 +277,10 @@ func (d *nativeWindow) ctPaintPage(dc uintptr, s *session, area wapi.RECT) {
 	// 滚动条（字段表格）
 	if L.maxScroll > 0 {
 		track := box(L.grid.Right-px(8), L.gridHeader.Bottom+px(2), px(6),
-			max32(px(10), L.grid.Bottom-L.gridHeader.Bottom-px(4)))
+			max(px(10), L.grid.Bottom-L.gridHeader.Bottom-px(4)))
 		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
-		bodyH := max32(1, L.grid.Bottom-L.gridHeader.Bottom)
-		thumbH := max32(px(24), bodyH*bodyH/max32(1, bodyH+L.maxScroll))
+		bodyH := max(1, L.grid.Bottom-L.gridHeader.Bottom)
+		thumbH := max(px(24), bodyH*bodyH/max(1, bodyH+L.maxScroll))
 		off := int32(0)
 		if L.maxScroll > 0 {
 			off = (bodyH - thumbH) * L.scrollY / L.maxScroll

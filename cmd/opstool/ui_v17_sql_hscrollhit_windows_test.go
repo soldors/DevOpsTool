@@ -46,18 +46,18 @@ func TestD4HScrollHeaderHit(t *testing.T) {
 	body := resultBodyRect(d.layout.results, d.px)
 
 	// 内存 DC（与内存 DC 兼容的位图，可在无屏幕会话下测文字）。
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		t.Skip("no GDI DC")
 	}
-	defer deleteDC.Call(dc)
+	defer procDeleteDC.Call(dc)
 	bmp, _, _ := createCompatibleBitmap.Call(dc, 1200, 800)
 	if bmp == 0 {
 		t.Skip("no compatible bitmap")
 	}
-	prev, _, _ := selectObject.Call(dc, bmp)
+	prev, _, _ := procSelectObject.Call(dc, bmp)
 	if prev != 0 && prev != ^uintptr(0) {
-		defer selectObject.Call(dc, prev)
+		defer procSelectObject.Call(dc, prev)
 	}
 
 	// 首帧：宽表可横滚（limit>0）。

@@ -22,7 +22,6 @@ var (
 	k32              = windows.NewLazySystemDLL("kernel32.dll")
 	pGetModuleHandle = k32.NewProc("GetModuleHandleW")
 	pCreateWindowEx  = windows.NewLazySystemDLL("user32.dll").NewProc("CreateWindowExW")
-	pDestroyWindow   = windows.NewLazySystemDLL("user32.dll").NewProc("DestroyWindow")
 )
 
 func u20TestHostProvider(t *testing.T) (uintptr, uintptr) {
@@ -41,7 +40,7 @@ func u20TestHostProvider(t *testing.T) (uintptr, uintptr) {
 	var prov uintptr
 	hr, _, _ := u20HostProvider.Call(hwnd, uintptr(unsafe.Pointer(&prov)))
 	if int32(hr) != 0 || prov == 0 {
-		pDestroyWindow.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		t.Fatalf("UiaHostProviderFromHwnd hr=0x%x prov=0x%x", hr, prov)
 	}
 	return hwnd, prov
@@ -67,7 +66,7 @@ func TestD20VariantLayoutMatchesNative(t *testing.T) {
 
 func TestD20RaisePropertyBoolSOK(t *testing.T) {
 	hwnd, prov := u20TestHostProvider(t)
-	defer pDestroyWindow.Call(hwnd)
+	defer procDestroyWindow.Call(hwnd)
 	hr := u20RaisePropertyBool(prov, u20IsEnabledPropertyId, true, false)
 	if int32(hr) != 0 {
 		t.Fatalf("raise bool hr=0x%x want S_OK", hr)
@@ -77,7 +76,7 @@ func TestD20RaisePropertyBoolSOK(t *testing.T) {
 
 func TestD20RaisePropertyNameSOK(t *testing.T) {
 	hwnd, prov := u20TestHostProvider(t)
-	defer pDestroyWindow.Call(hwnd)
+	defer procDestroyWindow.Call(hwnd)
 	hr := u20RaisePropertyName(prov, "旧名", "新名")
 	if int32(hr) != 0 {
 		t.Fatalf("raise name hr=0x%x want S_OK", hr)
@@ -87,7 +86,7 @@ func TestD20RaisePropertyNameSOK(t *testing.T) {
 
 func TestD20RaiseStructureSOK(t *testing.T) {
 	hwnd, prov := u20TestHostProvider(t)
-	defer pDestroyWindow.Call(hwnd)
+	defer procDestroyWindow.Call(hwnd)
 	hr := u20RaiseStructure(prov, u20StructureChildrenInvalidated, nil)
 	if int32(hr) != 0 {
 		t.Fatalf("raise structure hr=0x%x want S_OK", hr)

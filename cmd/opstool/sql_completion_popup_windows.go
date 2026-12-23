@@ -47,8 +47,6 @@ var (
 	compClassOK   bool
 	compClassName = "OpsToolCompletionPopupV12"
 	compOwners    sync.Map
-	compRegister  = user32.NewProc("RegisterClassExW")
-	compDestroy   = user32.NewProc("DestroyWindow")
 )
 
 func ensureCompClass(instance uintptr) bool {
@@ -65,7 +63,7 @@ func ensureCompClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := compRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			compClassOK = true
 		}
 	})
@@ -122,7 +120,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	d.closeCompletionPopup()
 	const maxRows = 8
 	visibleRows := min(maxRows, len(rows))
-	dc, _, _ := getDCW.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return
 	}
@@ -138,7 +136,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	if detailVisible {
 		height += d.px(25)
 	}
-	releaseDCW.Call(d.hwnd, dc)
+	procReleaseDC.Call(d.hwnd, dc)
 	// 卡片左缘贴近词首（徽章在卡片内左侧缩进），避免整体压到行号槽。
 	x := wordScreenX - d.px(2)
 	if editorLeft != 0 && x < editorLeft+d.px(4) {
@@ -164,13 +162,13 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 			cp.sel = len(rows) - 1
 		}
 		cp.scroll = max(0, min(max(0, len(rows)-8), cp.scroll))
-		compSetWindowPos.Call(cp.hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height),
+		procSetWindowPos.Call(cp.hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height),
 			0x0010|0x0004) // SWP_NOACTIVATE | SWP_NOZORDER
 		if old != box(x, y, width, height) {
 			cp.rect = box(0, 0, width, height)
 			applyPopupRegion(cp.hwnd, width, height, d.px(RadiusMenu))
 			if cp.shadow != 0 {
-				destroyWindowW.Call(cp.shadow)
+				procDestroyWindow.Call(cp.shadow)
 			}
 			cp.shadow = d.showMenuShadow(cp.hwnd)
 		}
@@ -197,7 +195,7 @@ func (d *nativeWindow) closeCompletionPopup() {
 	if d.completionPopup.hwnd != 0 {
 		hwnd := d.completionPopup.hwnd
 		if sh := d.completionPopup.shadow; sh != 0 {
-			destroyWindowW.Call(sh)
+			procDestroyWindow.Call(sh)
 		}
 		d.completionPopup = completionPopup{}
 		compOwners.Delete(hwnd)
@@ -208,8 +206,6 @@ func (d *nativeWindow) closeCompletionPopup() {
 
 var (
 	compPostMessage = user32.NewProc("PostMessageW")
-	compBeginPaint  = user32.NewProc("BeginPaint")
-	compEndPaint    = user32.NewProc("EndPaint")
 )
 
 // paintCompletionPopup 绘制候选列表（最多 8 行 + 6px 自绘滚动条）。
@@ -352,26 +348,8 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 	}
 }
 func truncateStrText(dc uintptr, font uintptr, text string, maxW int32) string {
-	if maxW <= 0 || text == "" {
-		return ""
-	}
-	if textWidth(dc, font, text) <= maxW {
-		return text
-	}
-	ellipsis := "…"
-	ellipsisW := textWidth(dc, font, ellipsis)
-	var b []rune
-	for _, ch := range text {
-		next := string(b) + string(ch)
-		if textWidth(dc, font, next)+ellipsisW > maxW {
-			break
-		}
-		b = append(b, ch)
-	}
-	return string(b) + ellipsis
+	return truncateTextByWidth(dc, font, text, maxW, "…")
 }
-
-var compSetWindowPos = user32.NewProc("SetWindowPos")
 
 func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg uint32) {
 	switch kind {
@@ -551,12 +529,12 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			w, h := int32(d.completionPopup.rect.Right), int32(d.completionPopup.rect.Bottom)
 			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintCompletionPopup(mem) })
 		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0201: // LBUTTONDOWN：命中滚动条则开始拖拽
 		if d != nil {
@@ -566,7 +544,7 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				cp.dragging = true
 				cp.dragStartY = int32(int16((lParam >> 16) & 0xFFFF))
 				cp.dragScrollBase = cp.scroll
-				setCapture.Call(hwnd)
+				procSetCapture.Call(hwnd)
 				return 0
 			}
 		}
@@ -601,7 +579,7 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0202:
 		if d != nil && d.completionPopup.dragging {
 			d.completionPopup.dragging = false
-			releaseCapture.Call()
+			procReleaseCapture.Call()
 			return 0
 		}
 		if d != nil && d.completionPopup.hover >= 0 {

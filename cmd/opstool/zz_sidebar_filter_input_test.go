@@ -29,7 +29,7 @@ func newFilterHostWindow(t *testing.T) uintptr {
 		t.Fatal("无法创建宿主窗口")
 	}
 	t.Cleanup(func() {
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		runtime.UnlockOSThread()
 	})
 	return hwnd
@@ -60,7 +60,7 @@ func sidebarFilterFixture(t *testing.T) (*nativeWindow, uintptr, wapi.RECT) {
 	t.Cleanup(func() {
 		for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH} {
 			if h := d.sidebarFilterEdit(kind); h != 0 {
-				destroyWindowW.Call(h)
+				procDestroyWindow.Call(h)
 			}
 		}
 	})

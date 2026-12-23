@@ -27,8 +27,8 @@ func createExternalTopWindow(t *testing.T, title string) uintptr {
 		t.Skip("cannot create external window")
 	}
 	t.Cleanup(func() {
-		if destroyWindowW != nil {
-			destroyWindowW.Call(hwnd)
+		if procDestroyWindow != nil {
+			procDestroyWindow.Call(hwnd)
 		}
 	})
 	return hwnd

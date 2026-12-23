@@ -122,11 +122,11 @@ func TestVisibleRowOrderCacheInvalidatesOnFilterSortAndRevision(t *testing.T) {
 }
 
 func TestResultColumnWidthsCacheReusesBaseAcrossResize(t *testing.T) {
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		t.Fatal("DC")
 	}
-	defer deleteDC.Call(dc)
+	defer procDeleteDC.Call(dc)
 	d := &nativeWindow{dpi: 96, app: &appState{}}
 	r := &resultSnapshot{columns: []column{{key: "a", typ: colText}, {key: "b", typ: colNumber}, {key: "c", typ: colText}}, rows: []cellRow{{"a": "abc", "b": "23"}}}
 	base, total := d.resultColumnWidths(dc, r, 0)

@@ -23,7 +23,6 @@ type ThemePalette = colorToken
 
 var (
 	atomicSendMessage  = user32.NewProc("SendMessageW")
-	atomicRedrawWindow = user32.NewProc("RedrawWindow")
 	setWindowThemeProc = syscall.NewLazyDLL("uxtheme.dll").NewProc("SetWindowTheme")
 )
 
@@ -113,7 +112,7 @@ func (d *nativeWindow) modalEditBrush() uintptr {
 		return d.editBrush
 	}
 	if d.editBrush != 0 {
-		deleteObject.Call(d.editBrush)
+		procDeleteObject.Call(d.editBrush)
 		d.editBrush = 0
 	}
 	brush, _, _ := gdiCreateSolidBr.Call(uintptr(colorRef(d.ws().Surface)))
@@ -123,7 +122,7 @@ func (d *nativeWindow) modalEditBrush() uintptr {
 
 func (d *nativeWindow) releaseEditBrush() {
 	if d != nil && d.editBrush != 0 {
-		deleteObject.Call(d.editBrush)
+		procDeleteObject.Call(d.editBrush)
 		d.editBrush = 0
 	}
 }
@@ -152,7 +151,7 @@ func (d *nativeWindow) modalFieldBrush() uintptr {
 		return d.fieldBrush
 	}
 	if d.fieldBrush != 0 {
-		deleteObject.Call(d.fieldBrush)
+		procDeleteObject.Call(d.fieldBrush)
 		d.fieldBrush = 0
 	}
 	brush, _, _ := gdiCreateSolidBr.Call(uintptr(colorRef(d.modalFieldFill())))
@@ -162,7 +161,7 @@ func (d *nativeWindow) modalFieldBrush() uintptr {
 
 func (d *nativeWindow) releaseFieldBrush() {
 	if d != nil && d.fieldBrush != 0 {
-		deleteObject.Call(d.fieldBrush)
+		procDeleteObject.Call(d.fieldBrush)
 		d.fieldBrush = 0
 	}
 }
@@ -180,7 +179,7 @@ func (d *nativeWindow) paintModalFieldShell(dc uintptr, r wapi.RECT, focused boo
 		aaStrokeRoundRect(dc, p, box(r.Left-px(2), r.Top-px(2), r.Right-r.Left+px(4), r.Bottom-r.Top+px(4)),
 			radius+px(2), d.ws().AccentSoft, px(2))
 		aaFillRoundRect(dc, p, r, radius, d.modalFieldFill())
-		aaStrokeRoundRect(dc, p, r, radius, d.ws().Accent, max32(2, px(1)))
+		aaStrokeRoundRect(dc, p, r, radius, d.ws().Accent, max(2, px(1)))
 		return
 	}
 	aaFillRoundRect(dc, p, r, radius, d.modalFieldFill())
@@ -225,7 +224,7 @@ func (d *nativeWindow) applyAppearanceAtomic(nextTheme ThemeMode, accent AccentM
 		if frozen {
 			atomicSendMessage.Call(d.hwnd, 0x000B, 1, 0)
 			d.traceTheme("thaw")
-			atomicRedrawWindow.Call(d.hwnd, 0, 0,
+			procRedrawWindow.Call(d.hwnd, 0, 0,
 				uintptr(0x0001|0x0020|0x0100|0x0080)) // INVALIDATE|NOERASE|UPDATENOW|ALLCHILDREN
 			d.traceTheme("redraw")
 		}

@@ -15,11 +15,7 @@ type objectSearchField struct {
 
 const objectSearchTimerID = 0x531
 
-var (
-	objectSearchBlinkTime = user32.NewProc("GetCaretBlinkTime")
-	objectSearchSetTimer  = user32.NewProc("SetTimer")
-	objectSearchKillTimer = user32.NewProc("KillTimer")
-)
+var ()
 
 func (d *nativeWindow) paintObjectSearch(dc uintptr, field wapi.RECT, font uintptr, placeholder string,
 	fill, border, textColor, muted uint32) {
@@ -104,9 +100,9 @@ func (d *nativeWindow) paintObjectSearchCaret(dc uintptr) {
 	if state.paintedCaret != next {
 		d.destroyObjectSearchCaret()
 		state.paintedCaret = next
-		interval, _, _ := objectSearchBlinkTime.Call()
+		interval, _, _ := procGetCaretBlinkTime.Call()
 		if interval != 0 && uint32(interval) != ^uint32(0) {
-			id, _, _ := objectSearchSetTimer.Call(d.hwnd, objectSearchTimerID, interval, 0)
+			id, _, _ := procSetTimer.Call(d.hwnd, objectSearchTimerID, interval, 0)
 			state.blink = id != 0
 		}
 	}
@@ -118,7 +114,7 @@ func (d *nativeWindow) paintObjectSearchCaret(dc uintptr) {
 func (d *nativeWindow) destroyObjectSearchCaret() {
 	state := &d.objectSearch
 	if state.blink {
-		objectSearchKillTimer.Call(d.hwnd, objectSearchTimerID)
+		procKillTimer.Call(d.hwnd, objectSearchTimerID)
 	}
 	state.blink, state.blinkOff = false, false
 	state.paintedCaret = wapi.RECT{}

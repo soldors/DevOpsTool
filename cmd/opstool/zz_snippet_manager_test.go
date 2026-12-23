@@ -39,7 +39,7 @@ func TestSnippetManagerOpensWithoutSwitchingExplorer(t *testing.T) {
 	peer := v22CreateParent(t)
 	var bounds wapi.RECT
 	wapi.GetWindowRect(d.snippetMgr.hwnd, &bounds)
-	shown, _, err := popupSetWindowPos.Call(peer, 0, uintptr(bounds.Left), uintptr(bounds.Top),
+	shown, _, err := procSetWindowPos.Call(peer, 0, uintptr(bounds.Left), uintptr(bounds.Top),
 		uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), popupSwinShowWindow|popupSwinNoActivate)
 	if shown == 0 {
 		t.Fatalf("show independent window: %v", err)

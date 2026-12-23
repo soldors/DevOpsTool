@@ -27,9 +27,9 @@ const (
 // Measure both weights when the fonts are built, so selection keeps the same layout.
 func measureTopBarLabels(regular, selected uintptr) [len(moduleOrder)]int32 {
 	var widths [len(moduleOrder)]int32
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := procCreateCompatibleDC.Call(0)
 	if dc != 0 {
-		defer deleteDC.Call(dc)
+		defer procDeleteDC.Call(dc)
 		for _, m := range moduleOrder {
 			label := topBarLabels[m]
 			widths[m] = max(textWidth(dc, regular, label), textWidth(dc, selected, label))

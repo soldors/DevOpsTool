@@ -6,8 +6,6 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-var trackMouseEvent = user32.NewProc("TrackMouseEvent")
-
 const (
 	wmMouseLeave   = 0x02A3
 	trackMouseExit = 0x00000002
@@ -31,7 +29,7 @@ func (h *hoverState) move(hwnd uintptr, x, y int32) {
 	if !h.tracking {
 		req := mouseTrackRequest{flags: trackMouseExit, hwnd: hwnd}
 		req.size = uint32(unsafe.Sizeof(req))
-		ok, _, _ := trackMouseEvent.Call(uintptr(unsafe.Pointer(&req)))
+		ok, _, _ := procTrackMouseEvent.Call(uintptr(unsafe.Pointer(&req)))
 		h.tracking = ok != 0
 	}
 	if damage, changed := h.update(x, y, true); changed {

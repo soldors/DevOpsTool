@@ -130,9 +130,9 @@ func (d *nativeWindow) bodyClick(x, y int32) {
 	i := int((y - e.area.Top) / d.px(18))
 	if i >= 0 && i < len(e.rows) {
 		r := e.rows[i]
-		dc, _, _ := getDC.Call(d.hwnd)
+		dc, _, _ := procGetDC.Call(d.hwnd)
 		if dc != 0 {
-			defer releaseDC.Call(d.hwnd, dc)
+			defer procReleaseDC.Call(d.hwnd, dc)
 			runes := []rune(r.text)
 			// Search only visible glyphs, even for very long unwrapped JSON strings.
 			rel := x - e.area.Left

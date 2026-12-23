@@ -117,7 +117,7 @@ func (d *nativeWindow) confirmNoticeInput(hwnd uintptr, msg uint32, wParam, lPar
 			return false
 		}
 		if scroll.Dragging {
-			setCapture.Call(hwnd)
+			procSetCapture.Call(hwnd)
 			if capture, _, _ := getCapture.Call(); capture != hwnd {
 				scroll.OnMouseUp()
 			}
@@ -134,7 +134,7 @@ func (d *nativeWindow) confirmNoticeInput(hwnd uintptr, msg uint32, wParam, lPar
 	case wapi.WM_LBUTTONUP:
 		if scroll.Dragging {
 			scroll.OnMouseUp()
-			releaseCapture.Call()
+			procReleaseCapture.Call()
 		} else if inside(cp.okRect, x, y) || inside(cp.closeRect, x, y) {
 			wapi.DestroyWindow(hwnd)
 			return true

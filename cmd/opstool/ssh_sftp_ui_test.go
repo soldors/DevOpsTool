@@ -32,7 +32,7 @@ func sshP0HostWindow(t *testing.T) *nativeWindow {
 		d.closeConfirm()
 		for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH} {
 			if h := d.sidebarFilterEdit(kind); h != 0 {
-				destroyWindowW.Call(h)
+				procDestroyWindow.Call(h)
 			}
 		}
 		nativeUI = prev

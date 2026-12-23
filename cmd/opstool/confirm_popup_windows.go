@@ -83,7 +83,7 @@ func ensureConfirmClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			confirmClassOK = true
 		}
 	})
@@ -139,12 +139,12 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	d.clearToast()
 	d.ensureMainWindowVisibleForModal()
 	width := d.px(380)
-	dc, _, _ := getDCW.Call(d.hwnd)
+	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc == 0 {
 		return
 	}
 	lines := d.wrapConfirmText(dc, message, width-d.px(40))
-	releaseDCW.Call(d.hwnd, dc)
+	procReleaseDC.Call(d.hwnd, dc)
 	height := d.px(confirmBodyTop) + int32(len(lines))*d.px(confirmLineHeight) + d.px(confirmFooterHeight)
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
@@ -178,7 +178,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
 		return
@@ -191,7 +191,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintConfirm(mem) })
 	showModalPairAtomically(hwnd, backdrop, x, y, width, height, preRendered, activate)
-	enableWindow.Call(d.hwnd, 0)
+	procEnableWindow.Call(d.hwnd, 0)
 	if activate {
 		wapi.SetFocus(hwnd)
 	}
@@ -210,12 +210,12 @@ func (d *nativeWindow) closeConfirm() {
 		}
 		hideModalPairAtomically(hwnd, backdrop)
 		if hwnd != 0 {
-			destroyWindowW.Call(hwnd)
+			procDestroyWindow.Call(hwnd)
 			releasePopupBuffer(hwnd)
 		}
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
-			destroyWindowW.Call(backdrop)
+			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
 		if d.hwnd != 0 && ownerWasEnabled {
@@ -233,21 +233,9 @@ func (d *nativeWindow) closeConfirm() {
 }
 
 func (d *nativeWindow) wrapConfirmText(dc uintptr, text string, maxW int32) []string {
-	var out []string
-	for _, para := range strings.Split(text, "\n") {
-		line := ""
-		for _, r := range para {
-			next := line + string(r)
-			if textWidth(dc, d.painter.body, next) > maxW && line != "" {
-				out = append(out, line)
-				line = string(r)
-				continue
-			}
-			line = next
-		}
-		out = append(out, line)
-	}
-	return out
+	return wrapTextByMeasure(text, maxW, false, func(s string) int32 {
+		return textWidth(dc, d.painter.body, s)
+	})
 }
 
 const confirmBodyTop = 16 + 22 + 8
@@ -361,13 +349,13 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
 			popupPaintBuffered(hwnd, dc, confirmWidth(d), confirmHeight(d), func(mem uintptr) {
 				d.paintConfirm(mem)
 			})
 		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200:
 		if d != nil {
@@ -564,10 +552,10 @@ func (d *nativeWindow) confirmAction(title, message, okLabel string) bool {
 	previousFocus, _, _ := uiaNativeFocus.Call()
 	modal := d.modal.hwnd
 	if modal != 0 && wapi.GetWindowLongPtrW(modal, windowStyle)&int(xcc.WS_DISABLED) == 0 {
-		enableWindow.Call(modal, 0)
+		procEnableWindow.Call(modal, 0)
 		defer func() {
 			if wapi.IsWindow(modal) {
-				enableWindow.Call(modal, 1)
+				procEnableWindow.Call(modal, 1)
 				if previousFocus != 0 && wapi.IsWindow(previousFocus) {
 					wapi.SetFocus(previousFocus)
 				}

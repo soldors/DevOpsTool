@@ -218,4 +218,3 @@ func TestD69BrowseAndD70Download(t *testing.T) {
 
 // 确保 sshcfg 引用（信任断言类型）。
 var _ = sshcfg.TrustUnknown
-

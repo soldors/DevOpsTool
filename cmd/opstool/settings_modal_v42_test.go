@@ -204,7 +204,7 @@ func TestSettingsToggleHitAndPagePaint(t *testing.T) {
 	defer releasePopupBuffer(0)
 	defer func() {
 		if d.settingsDlg.previewFont != 0 {
-			deleteObject.Call(d.settingsDlg.previewFont)
+			procDeleteObject.Call(d.settingsDlg.previewFont)
 		}
 	}()
 	d.settingsModalPaint(buf.mem, 900, 700)

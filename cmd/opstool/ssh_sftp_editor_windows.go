@@ -76,7 +76,7 @@ func ensureSFTPEditorClass(instance uintptr) bool {
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
 		}
-		if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+		if atom, _, _ := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			sftpEditorClassOK = true
 		}
 	})
@@ -208,7 +208,7 @@ func (d *nativeWindow) openSFTPEditorWindow(sessionID int, hostID, hostName, rem
 	if err != nil {
 		sftpEditorOwners.Delete(hwnd)
 		d.sftpEditor = nil
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return false
 	}
 	ed.pane = pane
@@ -446,7 +446,7 @@ func (d *nativeWindow) closeSFTPEditor() {
 	d.sftpEditor = nil
 	sftpEditorOwners.Delete(ed.hwnd)
 	if wapi.IsWindow(ed.hwnd) {
-		destroyWindowW.Call(ed.hwnd)
+		procDestroyWindow.Call(ed.hwnd)
 	}
 	releasePopupBuffer(ed.hwnd)
 	if focusWasHere {
@@ -497,14 +497,14 @@ func sftpEditorProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			IncUpdate int32
 			Reserved  [32]byte
 		}
-		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil && d.sftpEditor != nil {
 			ed := d.sftpEditor
 			popupPaintBuffered(hwnd, dc, ed.width, ed.height, func(mem uintptr) {
 				d.paintSFTPEditor(mem)
 			})
 		}
-		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0005: // WM_SIZE
 		if d != nil && d.sftpEditor != nil {
@@ -555,7 +555,7 @@ func sftpEditorProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.sftpEditorRequestClose()
 			return 0
 		}
-		destroyWindowW.Call(hwnd)
+		procDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)

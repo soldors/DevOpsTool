@@ -45,8 +45,8 @@ func TestV12PopupWidthFitsMeta(t *testing.T) {
 	if w < d.px(300) {
 		t.Fatalf("弹窗宽度不足: %d", w)
 	}
-	dc, _, _ := getDCW.Call(d.hwnd)
-	defer releaseDCW.Call(d.hwnd, dc)
+	dc, _, _ := procGetDC.Call(d.hwnd)
+	defer procReleaseDC.Call(d.hwnd, dc)
 	need := d.px(4+8+16+8) + textWidth(dc, d.painter.tableMono, "visit_no") + d.px(16) +
 		textWidth(dc, d.painter.status, "varchar NOT NULL") + d.px(18)
 	if need > d.px(480) {
