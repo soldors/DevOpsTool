@@ -481,7 +481,7 @@ func (d *nativeWindow) paintTracerNetConfig(dc uintptr) {
 		okFill = blendColor(pal.Accent, pal.Text, 0.12)
 	}
 	aaFillRoundRect(dc, p, st.okRect, px(7), okFill)
-	p.textCenter(dc, st.okRect, p.bodyStrong, pal.AccentText, st.okLabel)
+	p.textCenter(dc, st.okRect, p.bodyStrong, p.col().PrimaryText, st.okLabel)
 }
 
 func (d *nativeWindow) tracerNetConfigSave() {
@@ -632,6 +632,53 @@ func (d *nativeWindow) copyTracerNetListenAddr() {
 	}
 }
 
+// tracerNetTNSNamesSnippet 按当前代理监听端口与服务名生成 tnsnames.ora 片段。
+func tracerNetTNSNamesSnippet(sess *tracerSession) string {
+	if sess == nil || sess.netCfg == nil {
+		return ""
+	}
+	port := sess.netCfg.ListenPort
+	svc := strings.TrimSpace(sess.netCfg.Service)
+	if svc == "" {
+		svc = strings.TrimSpace(sess.database)
+	}
+	if svc == "" {
+		svc = "ORCL"
+	}
+	alias := svc
+	if len(alias) > 32 {
+		alias = alias[:32]
+	}
+	return fmt.Sprintf("%s =\n  (DESCRIPTION =\n    (ADDRESS = (PROTOCOL = TCP)(HOST = 127.0.0.1)(PORT = %d))\n    (CONNECT_DATA =\n      (SERVICE_NAME = %s)\n    )\n  )", alias, port, svc)
+}
+
+func (d *nativeWindow) copyTracerNetTNSNames() {
+	sess := d.app.tracer.activeSession()
+	if sess == nil || sess.mode != tracer.ModeOracleProxy || sess.netCfg == nil {
+		d.setToast("当前没有 TNS 代理会话")
+		return
+	}
+	snippet := tracerNetTNSNamesSnippet(sess)
+	if snippet == "" {
+		d.setToast("代理尚未监听")
+		return
+	}
+	if setClipboardText(d.hwnd, snippet) {
+		d.setToast("已复制 tnsnames 片段")
+	}
+}
+
+func (d *nativeWindow) tracerNetProxyConnCount(sess *tracerSession) int {
+	if sess == nil || sess.impl == nil {
+		return 0
+	}
+	if st, ok := sess.impl.(interface{ ConnStats() (int, int64) }); ok {
+		active, _ := st.ConnStats()
+		return active
+	}
+	return 0
+}
+
 func (d *nativeWindow) paintTracerNetEntry(dc uintptr, row wapi.RECT, i int) {
 	p, pal, px := d.painter, d.ws(), d.px
 	name, sub, badgeText := "Oracle 网络嗅探", "网卡抓包 · 默认 1521 · 需管理员", "SN"
@@ -651,6 +698,13 @@ func (d *nativeWindow) paintTracerNetEntry(dc uintptr, row wapi.RECT, i int) {
 	w := row.Right - px(4) - x
 	p.textLeft(dc, box(x, row.Top+px(9), w, px(18)), p.bodyStrong, pal.Text, name)
 	p.textLeft(dc, box(x, row.Top+px(27), w, px(16)), p.status, p.col().Muted, sub)
+	if recording, paused := d.tracerNetEntryState(kind); recording || paused {
+		dotColor := d.painter.col().Success
+		if paused && !recording {
+			dotColor = d.painter.col().Warning
+		}
+		p.dot(dc, row.Right-px(10), row.Top+px(18), px(3), dotColor)
+	}
 	d.hits.addFocus(row, act("tracer-net-entry", kind, i), name+" · "+sub)
 }
 

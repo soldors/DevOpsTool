@@ -271,6 +271,8 @@ type nativeWindow struct {
 	paintCount   int64
 	bufferedHits int64
 	gdiFontCount int64
+	// invalidateCount 供回归测试观察「仅状态提示变化也会触发重绘」。
+	invalidateCount int64
 }
 
 func runNative(opts startOptions) error {
@@ -780,6 +782,7 @@ func (d *nativeWindow) sessionID() int {
 }
 
 func (d *nativeWindow) invalidate() {
+	d.invalidateCount++
 	if d.hwnd != 0 {
 		invalidate(d.hwnd)
 	}

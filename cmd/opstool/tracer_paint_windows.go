@@ -161,9 +161,9 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 	}
 	policy := d.app.settings.LocalOracle
 	if !policy.Disabled && (s.engineFilter == "" || s.engineFilter == "local") {
+		kw := lowerTrim(s.search)
 		n := len(rows)
 		header("local", "本机客户端", 0)
-		kw := lowerTrim(s.search)
 		for i, c := range s.oci.rows {
 			if kw == "" || strings.Contains(lowerTrim(c.label()+" "+c.arch+" OCI"), kw) {
 				card("local", i)
@@ -171,12 +171,6 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		}
 		if policy.showsSelf() && strings.Contains("opstool.exe 本机 sql 当前进程 仅本机 oracle", kw) {
 			card("local", -1)
-		}
-		if kw == "" || strings.Contains(tracerNetSniffSearch, kw) {
-			rows = append(rows, traceSideRow{group: "net", index: 0, height: px(tracerTargetRowH)})
-		}
-		if kw == "" || strings.Contains(tracerNetProxySearch, kw) {
-			rows = append(rows, traceSideRow{group: "net", index: 1, height: px(tracerTargetRowH)})
 		}
 		count := len(rows) - n - 1
 		rows[n].title = "本机客户端 (" + itoa(count) + ")"
@@ -186,6 +180,18 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		if s.localClosed {
 			rows = rows[:n+1]
 		}
+		// 「网络捕获」独立分组：两个固定网络入口不再混入本机扫描客户端计数。
+		nNet := len(rows)
+		header("net", "网络捕获", 0)
+		if !s.netClosed {
+			if kw == "" || strings.Contains(tracerNetSniffSearch, kw) {
+				rows = append(rows, traceSideRow{group: "net", index: 0, height: px(tracerTargetRowH)})
+			}
+			if kw == "" || strings.Contains(tracerNetProxySearch, kw) {
+				rows = append(rows, traceSideRow{group: "net", index: 1, height: px(tracerTargetRowH)})
+			}
+		}
+		rows[nNet].title = "网络捕获 (" + itoa(len(rows)-nNet-1) + ")"
 	}
 	// 以整行为滚动单位，末页从底部回算，避免末张卡片被页脚截断。
 	room := list.Bottom - list.Top
@@ -213,6 +219,9 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 				d.drawTracerGlyph(dc, insetRect(ref, px(6), px(6)), tracerGlyphRefresh, pal.Text2)
 				d.hits.addFocus(ref, act("tracer-oci", "", 0), "刷新本机客户端")
 				row.Right = ref.Left
+			}
+			if item.group == "net" {
+				closed = s.netClosed
 			}
 			drawChevron(dc, p, row.Left+px(12), (row.Top+row.Bottom)/2, px(4), !closed, pal.Text2)
 			label := row
@@ -285,6 +294,42 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 	}
 }
 
+// tracerOCIClientState 按 pid + created 匹配本机 OCI 会话的录制/暂停态。
+func (d *nativeWindow) tracerOCIClientState(c ociClient) (recording, paused bool) {
+	for _, sess := range d.app.tracer.sessions {
+		if sess.mode != tracer.ModeLocalOCI || sess.client.pid != c.pid || sess.client.created != c.created {
+			continue
+		}
+		switch sess.status {
+		case tracerRecording:
+			recording = true
+		case tracerPaused:
+			paused = true
+		}
+	}
+	return
+}
+
+// tracerNetEntryState 返回网络嗅探 / TNS 代理入口的录制/暂停态。
+func (d *nativeWindow) tracerNetEntryState(kind string) (recording, paused bool) {
+	mode := tracer.ModeOracleSniff
+	if kind == "proxy" {
+		mode = tracer.ModeOracleProxy
+	}
+	for _, sess := range d.app.tracer.sessions {
+		if sess.mode != mode {
+			continue
+		}
+		switch sess.status {
+		case tracerRecording:
+			recording = true
+		case tracerPaused:
+			paused = true
+		}
+	}
+	return
+}
+
 func (d *nativeWindow) paintTracerClient(dc uintptr, row wapi.RECT, i int) {
 	p, pal, px := d.painter, d.ws(), d.px
 	o := &d.app.tracer.oci
@@ -312,6 +357,15 @@ func (d *nativeWindow) paintTracerClient(dc uintptr, row wapi.RECT, i int) {
 	}
 	p.textLeft(dc, title, p.bodyStrong, pal.Text, name)
 	p.textLeft(dc, box(x, row.Top+px(27), w, px(16)), p.status, p.col().Muted, sub)
+	if i >= 0 {
+		if recording, paused := d.tracerOCIClientState(o.rows[i]); recording || paused {
+			dotColor := d.painter.col().Success
+			if paused && !recording {
+				dotColor = d.painter.col().Warning
+			}
+			p.dot(dc, row.Right-px(10), row.Top+px(18), px(3), dotColor)
+		}
+	}
 	d.hits.addFocus(row, act("tracer-client", key, i), name+" · "+sub)
 }
 
@@ -653,7 +707,13 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 	}
 	if s := d.app.tracer.activeSession(); s != nil && s.mode == tracer.ModeLocalOracle {
 		base = append(base, tracerColumn{key: "clientpid", label: "PID", w: px(70)}, tracerColumn{key: "db", label: "数据库", w: px(106)}, tracerColumn{key: "clientstate", label: "结果", w: px(84)})
-	} else if s != nil && (s.mode == tracer.ModeLocalOCI || isTracerNetMode(s.mode)) {
+	} else if s != nil && isTracerNetMode(s.mode) {
+		base = append(base,
+			tracerColumn{key: "clientpid", label: "PID", w: px(70)},
+			tracerColumn{key: "app", label: "程序", w: px(140)},
+			tracerColumn{key: "route", label: "流向(目标)", w: px(210)},
+		)
+	} else if s != nil && s.mode == tracer.ModeLocalOCI {
 		base = append(base,
 			tracerColumn{key: "clientpid", label: "PID", w: px(70)},
 			tracerColumn{key: "app", label: "程序", w: px(140)},
@@ -792,6 +852,10 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 	}
 
 	if len(events) == 0 {
+		if sess.mode == tracer.ModeOracleProxy && sess.status == tracerRecording && sess.ring.Len() == 0 {
+			d.paintTracerProxyGuide(dc, r, bodyTop, sess)
+			return
+		}
 		msg, sub := tracerEmptyText(sess.status)
 		if sess.status == tracerStarting {
 			msg, sub = "正在验证采集权限…", "首次采样成功后开始录制"
@@ -849,6 +913,70 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		d.hits.addFocus(row, act("tracer-row", "", i), "事件行")
 	}
 
+}
+
+// paintTracerProxyGuide 在 TNS 代理已就绪但尚无事件时展示结构化接入引导卡片，
+// 替代单行灰字：转发链路、活跃连接数、说明与两个可点击复制按钮同屏呈现。
+func (d *nativeWindow) paintTracerProxyGuide(dc uintptr, area wapi.RECT, bodyTop int32, sess *tracerSession) {
+	p, pal, px := d.painter, d.ws(), d.px
+	avail := area.Right - area.Left
+	cardW := min(avail-px(48), px(640))
+	if cardW < px(280) {
+		cardW = avail - px(24)
+	}
+	if cardW <= 0 {
+		return
+	}
+	cardH := px(208)
+	x := area.Left + (avail-cardW)/2
+	room := area.Bottom - bodyTop
+	y := bodyTop + max(px(10), (room-cardH)/2)
+	if y+cardH > area.Bottom {
+		y = max(bodyTop, area.Bottom-cardH-px(6))
+	}
+	card := box(x, y, cardW, cardH)
+	aaFillRoundRect(dc, p, card, px(RadiusModal), pal.Surface2)
+	aaStrokeRoundRect(dc, p, card, px(RadiusModal), pal.Border, 1)
+	pad := px(22)
+	tx := card.Left + pad
+	tw := cardW - 2*pad
+	p.textLeft(dc, box(tx, card.Top+px(16), tw, px(22)), p.bodyStrong, pal.Text, "TNS 代理已就绪，等待客户端接入")
+	listen := d.tracerNetListenAddr(sess)
+	if listen == "" && sess.netCfg != nil {
+		listen = "127.0.0.1:" + strconv.Itoa(sess.netCfg.ListenPort)
+	}
+	target := "目标数据库"
+	if sess.netCfg != nil {
+		target = sess.netCfg.TargetHost + ":" + strconv.Itoa(sess.netCfg.TargetPort)
+	}
+	p.textLeft(dc, box(tx, card.Top+px(46), tw, px(24)), p.code, pal.Accent, listen+"  →  "+target)
+	active := d.tracerNetProxyConnCount(sess)
+	p.textLeft(dc, box(tx, card.Top+px(74), tw, px(18)), p.status, pal.Text3, "当前活跃连接 "+itoa(active))
+	desc := "请将客户端连接地址改为上述本地地址并重连；如不想修改客户端配置，请改用左侧「本机 OCI」或「网络嗅探」。"
+	dy := card.Top + px(98)
+	for _, line := range wrapTracerText(dc, p.table, desc, tw) {
+		p.textLeft(dc, box(tx, dy, tw, px(18)), p.table, pal.Text2, line)
+		dy += px(18)
+	}
+	by := card.Bottom - px(16) - px(30)
+	btnH := px(30)
+	w1 := textWidth(dc, p.bodyStrong, "复制监听地址") + px(28)
+	b1 := box(tx, by, w1, btnH)
+	bg := pal.Accent
+	if d.hoverIn(b1) {
+		bg = pal.AccentHover
+	}
+	aaFillRoundRect(dc, p, b1, px(7), bg)
+	p.textCenter(dc, b1, p.bodyStrong, p.col().PrimaryText, "复制监听地址")
+	d.hits.addFocus(b1, act("tracer-net-copy", "", 0), "复制监听地址")
+	w2 := textWidth(dc, p.bodyStrong, "复制 tnsnames 片段") + px(28)
+	b2 := box(b1.Right+px(8), by, w2, btnH)
+	if d.hoverIn(b2) {
+		aaFillRoundRect(dc, p, b2, px(7), p.col().Hover)
+	}
+	aaStrokeRoundRect(dc, p, b2, px(7), pal.Border, 1)
+	p.textCenter(dc, b2, p.bodyStrong, pal.Text2, "复制 tnsnames 片段")
+	d.hits.addFocus(b2, act("tracer-net-copy-tns", "", 0), "复制 tnsnames 片段")
 }
 
 // tracerDrawCell 绘制一个表格单元格。
@@ -917,6 +1045,12 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = itoa(ev.ClientPID)
 	case "clientstate":
 		text = ev.Raw["result"]
+	case "route":
+		text = ev.Raw["route"]
+		if text == "" {
+			text = ev.Database
+		}
+		ink = c.Muted
 	case "rows":
 		text = itoa64(ev.RowCount)
 		ink = c.Muted
@@ -1181,20 +1315,24 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 	}
 	headerH := px(28)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), pal.Surface2)
-	cols := []struct {
+	type topCol struct {
 		label string
 		w     int32
 		right bool
-	}{
+	}
+	sess := d.app.tracer.activeSession()
+	hideLogical := sess != nil && (sess.mode == tracer.ModeLocalOCI || sess.mode == tracer.ModeLocalOracle || isTracerNetMode(sess.mode))
+	cols := []topCol{
 		{"执行次数", px(80), true},
 		{"总耗时(ms)", px(96), true},
 		{"平均(ms)", px(88), true},
 		{"最大(ms)", px(88), true},
-		{"总逻辑读", px(96), true},
-		{"异常", px(56), true},
-		{"SQL 摘要", 0, false},
 	}
-	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+	if !hideLogical {
+		cols = append(cols, topCol{"总逻辑读", px(96), true})
+	}
+	cols = append(cols, topCol{"异常", px(56), true}, topCol{"SQL 摘要", 0, false})
+	if sess != nil && sess.engine == tracer.EngineOracle {
 		cols[3].label = "峰值均耗"
 	}
 	fixed := int32(0)
@@ -1234,17 +1372,20 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 			p.fillRect(dc, row, blendColor(pal.Surface, pal.Surface2, 0.5))
 		}
 		cx := r.Left + px(12)
-		vals := []struct {
+		type topVal struct {
 			text string
 			ink  uint32
-		}{
+		}
+		vals := []topVal{
 			{itoa64(t.Calls), pal.Text},
 			{formatFloat1(t.TotalMS), tracerSlowInk(d.painter.col(), t.TotalMS)},
 			{formatFloat1(t.AvgMS()), pal.Text2},
 			{formatFloat1(t.MaxMS), tracerSlowInk(d.painter.col(), t.MaxMS)},
-			{itoa64(t.TotalLogical), pal.Text2},
-			{itoa64(t.Errors), condU32(t.Errors > 0, d.painter.col().Danger, pal.Text3)},
 		}
+		if !hideLogical {
+			vals = append(vals, topVal{itoa64(t.TotalLogical), pal.Text2})
+		}
+		vals = append(vals, topVal{itoa64(t.Errors), condU32(t.Errors > 0, d.painter.col().Danger, pal.Text3)})
 		for ci, c := range cols {
 			w := c.w
 			if w == 0 {
@@ -1289,6 +1430,11 @@ func (d *nativeWindow) paintTracerBlocking(dc uintptr, r wapi.RECT, events []tra
 	lineH := px(20)
 	y := r.Top + px(10)
 	if ev.Engine == tracer.EngineOracle && ev.OracleSample != "" {
+		if ev.OracleSample == "本机 OCI" || ev.OracleSample == "网络嗅探" || ev.OracleSample == "TNS 代理" {
+			lines := tracerCaptureContextLines(ev)
+			d.paintOracleLines(dc, r, lines)
+			return
+		}
 		text := "等待事件  " + firstNonEmpty(ev.WaitType, "无") + "   阻塞链（阻塞者 → 等待者）  " + firstNonEmpty(ev.Blocker, "无")
 		d.paintOracleLines(dc, r, wrapTracerText(dc, p.table, text, r.Right-r.Left-2*pad))
 		return
@@ -1348,6 +1494,31 @@ func (d *nativeWindow) paintTracerBlocking(dc uintptr, r wapi.RECT, events []tra
 			tracer.Summarize(ev.Raw[k], 300))
 		y += lineH
 	}
+}
+
+// tracerCaptureContextLines 把本机 OCI / 网络捕获事件的结构化上下文拼成
+// 键值对行（这些事件没有服务端阻塞链，阻塞/属性页签仍应给出可读信息）。
+func tracerCaptureContextLines(ev tracer.TraceEvent) []string {
+	rows := [][2]string{
+		{"采集模式", ev.OracleSample},
+		{"进程名 / PID", firstNonEmpty(ev.AppName, "—") + " / " + itoa(ev.ClientPID)},
+		{"客户端主机 / IP", firstNonEmpty(ev.ClientHost, "—") + " / " + firstNonEmpty(ev.ClientIP, "—")},
+		{"连接路由", firstNonEmpty(ev.Raw["route"], "—")},
+		{"服务 / 库名", firstNonEmpty(ev.Database, "—")},
+		{"用户名", firstNonEmpty(ev.Login, "—")},
+		{"执行状态 / 行数", condStr(ev.Error, "失败", "成功") + " / " + itoa64(ev.RowCount)},
+	}
+	if ev.Raw["oraCode"] != "" {
+		rows = append(rows, [2]string{"错误码", ev.Raw["oraCode"]})
+	}
+	if ev.Raw["message"] != "" {
+		rows = append(rows, [2]string{"错误消息", ev.Raw["message"]})
+	}
+	lines := make([]string, 0, len(rows))
+	for _, kv := range rows {
+		lines = append(lines, kv[0]+"："+kv[1])
+	}
+	return lines
 }
 
 // paintTracerWelcome 绘制 0 会话欢迎页（1:1 对齐 SQL/SSH 空态）。

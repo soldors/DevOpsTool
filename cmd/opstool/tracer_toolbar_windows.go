@@ -80,8 +80,14 @@ func (d *nativeWindow) paintTracerPrimaryGroup(dc uintptr, bar wapi.RECT, x, y, 
 		modeW := d.tracerSelectWidth(dc, modeLabel, px(132))
 		if x+modeW <= rightLimit {
 			modeR := box(x, y, modeW, h)
-			drawSelect(dc, p, d.painter.col(), modeR, modeLabel,
-				sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.mode == tracer.ModeLocalOCI || isTracerNetMode(sess.mode) || sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay, d.hoverIn(modeR))
+			if sess.machine != nil || sess.mode == tracer.ModeLocalOracle || sess.mode == tracer.ModeLocalOCI || isTracerNetMode(sess.mode) {
+				// 固定模式：只读胶囊，不画下拉箭头。
+				aaFillRoundRect(dc, p, modeR, px(RadiusControl), d.ws().Surface2)
+				p.textLeft(dc, box(modeR.Left+px(10), modeR.Top, modeW-px(16), h), p.status, d.ws().Text2, modeLabel)
+			} else {
+				drawSelect(dc, p, d.painter.col(), modeR, modeLabel,
+					sess.machine != nil || sess.status == tracerRecording || sess.status == tracerStarting || sess.status == tracerReplay, d.hoverIn(modeR))
+			}
 			d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
 			x = modeR.Right + px(8)
 		}
@@ -429,15 +435,22 @@ func (d *nativeWindow) paintTracerDetailHeaderFor(dc uintptr, head wapi.RECT, ev
 			a := tracerDetailActionDefs[i]
 			w := d.tracerDetailActionWidth(dc, a)
 			btn := box(bx-w, head.Top+px(5), w, headH-px(10))
-			ink := p.col().DisabledText
-			if tracerActionEnabled(a.kind, sess, ev, selected) {
+			ink := pal.Disabled
+			enabled := tracerActionEnabled(a.kind, sess, ev, selected)
+			label := a.glyph + " " + a.label
+			if enabled {
 				ink = pal.Text2
 				if d.hoverIn(btn) {
 					aaFillRoundRect(dc, p, btn, px(RadiusControl), p.col().Hover)
 				}
 				d.hits.addFocus(btn, act(a.kind, "", 0), a.label)
 			}
-			p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top), p.status, ink, a.glyph+" "+a.label)
+			if enabled && a.kind == "tracer-sql-preview-toggle" && s.sqlPreview {
+				aaFillRoundRect(dc, p, btn, px(RadiusControl), pal.AccentSoft)
+				ink = pal.AccentText
+				label = a.glyph + " 带参预览"
+			}
+			p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top), p.status, ink, label)
 			bx = btn.Left - px(4)
 		}
 	} else {
@@ -570,8 +583,12 @@ func (d *nativeWindow) openTracerDetailMoreMenu() {
 }
 
 func (d *nativeWindow) tracerSlowControlText() string {
-	if !d.app.tracer.filter.SlowOnly && !d.app.tracer.filter.ErrorOnly {
-		return "慢/错筛选"
+	text := "慢/错筛选"
+	if d.app.tracer.filter.SlowOnly || d.app.tracer.filter.ErrorOnly {
+		text = d.tracerSlowLabel()
 	}
-	return d.tracerSlowLabel()
+	if d.app.tracer.filter.HideNoise {
+		text += " · 已隐藏噪音"
+	}
+	return text
 }

@@ -535,3 +535,54 @@ func TestEnginePreexistingSessionIdentityLazyLookup(t *testing.T) {
 		t.Fatalf("pre-existing session metadata not lazily completed: login=%q database=%q", first.Login, first.Database)
 	}
 }
+
+// TestEnginePreexistingSessionIdentityFallbacks 模拟真实 32 位 oci.dll：
+// OCIAttrGet 的 SESSION/SERVER 指针属性必须带非空 sizep；OCIServer 的
+// OCI_ATTR_DBNAME 为空、OCI_ATTR_USERNAME 为空时，回退 EXTERNAL_NAME 与
+// CURRENT_SCHEMA 仍能补齐存量会话的用户名和服务名。
+func TestEnginePreexistingSessionIdentityFallbacks(t *testing.T) {
+	if runtime.GOARCH != "amd64" {
+		t.Skip("uses amd64 mock client")
+	}
+	t.Setenv("OPS_OCI_MOCK_EMPTY_USERNAME", "1")
+	ready := filepath.Join(t.TempDir(), "prelogin-fallback.ready")
+	pid := startMockClient(t, "amd64", "--seconds", "12", "--workers", "1",
+		"--pre-login-wait-ms", "3000", "--ready-file", ready)
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("mock did not report pre-hook login")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	e := NewEngine(Config{PID: pid, AppName: "mock_client.exe", Host: "testhost"})
+	sctx, scancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer scancel()
+	if err := e.Start(sctx); err != nil {
+		t.Fatalf("Start after pre-login: %v", err)
+	}
+	defer func() { _ = e.Stop(context.Background()) }()
+	evs := pollUntil(t, e, 10*time.Second, func(evs []tracer.TraceEvent) bool {
+		for _, ev := range evs {
+			if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+				eventParam(ev, ":empno") == "7000" {
+				return true
+			}
+		}
+		return false
+	})
+	var first tracer.TraceEvent
+	for _, ev := range evs {
+		if ev.Kind == tracer.KindSQL && strings.HasPrefix(strings.TrimSpace(ev.SQL), "SELECT empno") &&
+			eventParam(ev, ":empno") == "7000" {
+			first = ev
+			break
+		}
+	}
+	if first.Login != "SCOTT" || first.Database != "ORCLPDB1" {
+		t.Fatalf("fallback identity attributes not used: login=%q database=%q", first.Login, first.Database)
+	}
+}

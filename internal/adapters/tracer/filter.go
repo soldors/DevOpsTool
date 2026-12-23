@@ -40,6 +40,9 @@ func (f FilterSpec) Match(ev TraceEvent) bool {
 	if f.ExcludeSystem && isSystemNoise(ev) {
 		return false
 	}
+	if f.HideNoise && isTransactionProbeNoise(ev) {
+		return false
+	}
 	if f.SQLID != "" && !strings.EqualFold(ev.SQLID, f.SQLID) {
 		return false
 	}
@@ -47,6 +50,23 @@ func (f FilterSpec) Match(ev TraceEvent) bool {
 		return false
 	}
 	return true
+}
+
+// isTransactionProbeNoise 命中高频事务边界与框架探测噪音：
+// COMMIT / ROLLBACK / SELECT SYSDATE FROM DUAL / DBMS_TRANSACTION / SELECT 1 FROM DUAL。
+func isTransactionProbeNoise(ev TraceEvent) bool {
+	kind := strings.ToUpper(strings.TrimSpace(string(ev.Kind)))
+	if kind == "COMMIT" || kind == "ROLLBACK" {
+		return true
+	}
+	sql := strings.Join(strings.Fields(strings.ToUpper(strings.TrimSpace(ev.SQL))), " ")
+	sql = strings.TrimSpace(strings.TrimSuffix(sql, ";"))
+	if sql == "COMMIT" || sql == "COMMIT WORK" || sql == "ROLLBACK" || sql == "ROLLBACK WORK" {
+		return true
+	}
+	return strings.Contains(sql, "DBMS_TRANSACTION") ||
+		strings.Contains(sql, "SELECT SYSDATE FROM DUAL") ||
+		strings.Contains(sql, "SELECT 1 FROM DUAL")
 }
 
 // matchKeyword 在 SQL/库/Schema/会话/应用/主机/登录名里做大小写不敏感子串匹配。

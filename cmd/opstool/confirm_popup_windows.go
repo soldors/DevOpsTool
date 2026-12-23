@@ -58,6 +58,9 @@ type confirmPopup struct {
 	thirdRect  wapi.RECT
 	onThird    func()
 	notice     *confirmNotice
+	// primaryAccent 让通用确认（如本机 OCI 挂载告知）的主按钮使用主题强调色，
+	// 而不是删除/退出类确认的告警红；kind/thirdLabel 的红色语义保持不变。
+	primaryAccent bool
 	// onOK is the action taken after a generic confirmation is accepted.
 	onOK func()
 }
@@ -306,7 +309,7 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 		}
 	}
 	okColor := pal.Accent
-	if cp.kind == confirmDefaultCancel && cp.thirdLabel == "" {
+	if cp.kind == confirmDefaultCancel && cp.thirdLabel == "" && !cp.primaryAccent {
 		okColor = pal.RedHard
 	}
 	if cp.hover == 1 || cp.keyboardOK {
@@ -543,6 +546,17 @@ func (d *nativeWindow) showConfirmWith(title, message, okLabel string, onOK func
 	d.showConfirm(confirmDefaultCancel, title, message, okLabel, 0)
 	if d.confirm.open {
 		d.confirm.onOK = onOK
+	}
+}
+
+// showConfirmAccent 打开主按钮使用主题强调色的通用确认框。
+func (d *nativeWindow) showConfirmAccent(title, message, okLabel string, onOK func()) {
+	d.showConfirmWith(title, message, okLabel, onOK)
+	if d.confirm.open {
+		d.confirm.primaryAccent = true
+		if d.confirm.hwnd != 0 {
+			invalidatePopup(d.confirm.hwnd, nil)
+		}
 	}
 }
 

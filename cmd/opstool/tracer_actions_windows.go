@@ -31,13 +31,19 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-net-copy":
 		d.copyTracerNetListenAddr()
 		return true
+	case "tracer-net-copy-tns":
+		d.copyTracerNetTNSNames()
+		return true
 	case "tracer-oracle-machine":
 		d.openOracleMachine()
 		return true
 	case "tracer-group":
-		if a.a == "db" {
+		switch a.a {
+		case "db":
 			s.dbClosed = !s.dbClosed
-		} else {
+		case "net":
+			s.netClosed = !s.netClosed
+		default:
 			s.localClosed = !s.localClosed
 		}
 		d.invalidate()
@@ -99,6 +105,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		s.resetTargetSelection()
 		if a.a == "local" {
 			s.localClosed = false
+			s.netClosed = false
 			d.refreshOCIClients()
 		} else if a.a != "" {
 			s.dbClosed = false
@@ -342,6 +349,13 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-slow-error":
 		d.tracerSetSlowFilter(tracerAdvSlowErr)
 		return true
+	case "tracer-slow-noise":
+		d.tracerSetHideNoise(!s.filter.HideNoise)
+		return true
+	case "tracer-adv-noise":
+		s.advancedDraft.HideNoise = !s.advancedDraft.HideNoise
+		d.reopenTracerAdvanced()
+		return true
 	case "tracer-adv-edit-db", "tracer-adv-edit-exdb", "tracer-adv-edit-schema",
 		"tracer-adv-edit-app", "tracer-adv-edit-client", "tracer-adv-edit-ip", "tracer-adv-edit-login",
 		"tracer-adv-edit-sqlid", "tracer-adv-edit-slowms":
@@ -419,11 +433,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.invalidate()
 		return true
 	case "tracer-top-row":
-		// 单击 Top SQL 行：切到 SQL 详情并展示该指纹的示例语句。
+		// 单击 Top SQL 行：切到 SQL 详情并在当前可见事件中选中该指纹的最新一条。
 		if top := d.tracerTopSQL(); a.n >= 0 && a.n < len(top) {
-			s.detailTab = 0
-			d.setToast(tracer.Summarize(top[a.n].Sample, 80))
-			d.invalidate()
+			d.tracerSelectTopSQLRow(top[a.n])
 		}
 		return true
 	case "tracer-oracle-binds":
@@ -1000,4 +1012,49 @@ func (d *nativeWindow) tracerShortcut(vk uintptr, ctrl, shift bool) bool {
 func (s *tracerState) resetTargetSelection() {
 	s.oci.clearSelection()
 	s.hostSel, s.targetOffset, s.targetWheel = 0, 0, 0
+}
+
+// tracerSelectTopSQLRow 在当前可见事件中定位匹配该指纹的最新事件，同步
+// 选中并滚动主事件表使其可见（看 Top SQL → 立即看明细和绑定参数）。
+func (d *nativeWindow) tracerSelectTopSQLRow(row tracer.TopSQL) {
+	s := &d.app.tracer
+	s.detailTab = 0
+	events := d.tracerVisibleEvents()
+	pick := -1
+	for i := range events {
+		if tracer.Fingerprint(events[i]) != row.Fingerprint {
+			continue
+		}
+		if pick < 0 || !events[i].At.Before(events[pick].At) {
+			pick = i
+		}
+	}
+	if pick < 0 && row.Sample != "" {
+		for i := range events {
+			if events[i].SQL == row.Sample {
+				pick = i
+				break
+			}
+		}
+	}
+	if pick >= 0 {
+		s.selected = pick
+		s.follow = false
+		s.view.selectedID = ""
+		s.view.sql.Pos = 0
+		visible := int(s.view.vbar.Viewport)
+		if visible > 0 {
+			if pick < s.scroll {
+				s.scroll = pick
+			} else if pick >= s.scroll+visible {
+				s.scroll = pick - visible + 1
+			}
+		} else if pick < s.scroll || pick > s.scroll+8 {
+			s.scroll = max(0, pick-3)
+		}
+		d.autoOracleBindings()
+	} else {
+		d.setToast("未在当前可见事件中找到该 SQL 的明细")
+	}
+	d.invalidate()
 }

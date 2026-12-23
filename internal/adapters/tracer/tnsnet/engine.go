@@ -218,6 +218,19 @@ func (e *ProxyEngine) ListenAddr() string {
 	return p.listenAddr
 }
 
+// ConnStats returns the live active connection count and the cumulative
+// accepted count. Consumers use it for the proxy onboarding card.
+func (e *ProxyEngine) ConnStats() (active int, accepted int64) {
+	e.mu.Lock()
+	p := e.proxy
+	e.mu.Unlock()
+	if p == nil {
+		return 0, 0
+	}
+	st := p.snapshot()
+	return int(st.active), st.accepted
+}
+
 func (e *ProxyEngine) Pause()  { e.current().paused.Store(true) }
 func (e *ProxyEngine) Resume() { e.current().paused.Store(false) }
 
