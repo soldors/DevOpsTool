@@ -438,7 +438,11 @@ func (d *nativeWindow) closeSFTPEditor() {
 		return
 	}
 	focusWasHere := wapi.GetForegroundWindow() == ed.hwnd
+	var dropped uint64
 	if ed.pane != nil {
+		if n := ed.pane.TextLength(); n > 0 {
+			dropped = uint64(n)
+		}
 		sftpEditorPanes.Delete(ed.pane.Hwnd())
 		ed.pane.Destroy()
 		ed.pane = nil
@@ -449,6 +453,7 @@ func (d *nativeWindow) closeSFTPEditor() {
 		procDestroyWindow.Call(ed.hwnd)
 	}
 	releasePopupBuffer(ed.hwnd)
+	d.memoryDropped(dropped, true)
 	if focusWasHere {
 		if ed.prevFocus != 0 && wapi.IsWindow(ed.prevFocus) {
 			wapi.SetFocus(ed.prevFocus)

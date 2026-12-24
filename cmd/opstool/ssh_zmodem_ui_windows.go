@@ -19,7 +19,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -408,7 +407,7 @@ func (d *nativeWindow) sshZmodemStart(sess *sshSession, st *sshZmodemSession, di
 		if d.app != nil {
 			initial = d.settingsDownloadDir()
 		}
-		path, ok := pickSSHZmodemUploadFile(initial)
+		path, ok := pickSSHZmodemUploadFile(d.fileDialogOwner(), initial)
 		if !ok || strings.TrimSpace(path) == "" {
 			// 用户取消：向远端发送标准中止序列，清理状态并恢复终端。
 			_, _ = d.sshZmodemWriteRaw(sess, sshZmodemAbortSeq)
@@ -683,36 +682,12 @@ func (d *nativeWindow) sshFeedOutputToTerminal(sess *sshSession, data []byte) {
 
 // ---- 文件选择（comdlg32，与 SSH 私钥选择同源） ----
 
-func pickSSHZmodemUploadFile(initialDir string) (string, bool) {
+func pickSSHZmodemUploadFile(owner uintptr, initialDir string) (string, bool) {
 	if sshZmodemPickFile != nil {
 		return sshZmodemPickFile(initialDir)
 	}
-	buf := make([]uint16, 1024)
-	var dirPtr *uint16
-	if initialDir != "" {
-		dirPtr = mustUTF16(initialDir)
-	}
-	ofn := openFileNameW{
-		owner:       0,
-		filter:      mustUTF16("所有文件 (*.*)\x00*.*\x00\x00"),
-		filterIndex: 1,
-		file:        &buf[0],
-		maxFile:     uint32(len(buf)),
-		initialDir:  dirPtr,
-		title:       mustUTF16("选择要上传的文件（ZMODEM）"),
-		flags:       ofnFileMustExist | ofnPathMustExist | ofnNoChangeDir | ofnHideReadOnly | ofnExplorer,
-	}
-	ofn.structSize = uint32(unsafe.Sizeof(ofn))
-	ofn.instance = wapi.GetModuleHandleW("")
-	ret, _, _ := getOpenFileNameW.Call(uintptr(unsafe.Pointer(&ofn)))
-	if ret == 0 {
-		return "", false
-	}
-	path := utf16PtrToString(&buf[0])
-	if path == "" {
-		return "", false
-	}
-	return path, true
+	return pickOwnedOpenFile(owner, initialDir, "选择要上传的文件（ZMODEM）",
+		mustUTF16("所有文件 (*.*)\x00*.*\x00\x00"))
 }
 
 // ---- 底部进度条 ----

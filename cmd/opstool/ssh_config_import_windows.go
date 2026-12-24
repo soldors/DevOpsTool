@@ -889,7 +889,7 @@ func (d *nativeWindow) sshConfigBrowse() {
 	} else {
 		dir = sshKeyInitialDir()
 	}
-	path, ok := pickSSHConfigFile(dir)
+	path, ok := pickSSHConfigFile(d.fileDialogOwner(), dir)
 	if !ok || path == "" {
 		return
 	}

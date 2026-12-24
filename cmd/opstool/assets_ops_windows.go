@@ -337,31 +337,14 @@ func (d *nativeWindow) deleteDatabaseAsset(id string) {
 	d.setToast("已删除数据库连接")
 }
 
-// closeSQLTabsForAsset 关闭绑定该连接的查询标签。
+// closeSQLTabsForAsset 关闭绑定该连接的查询标签，并复用 removeQuerySession
+// 的全部资源回收路径（中止查询、取消浏览、销毁 Scintilla 面板与结果集、上报回收）。
 func (d *nativeWindow) closeSQLTabsForAsset(assetID string) {
-	kept := make([]*session, 0, len(d.app.sessions))
-	active, removedBefore := d.app.active, 0
-	removedActive := false
-	for i, s := range d.app.sessions {
-		if s.assetID == assetID {
-			if i == active {
-				removedActive = true
-			}
-			if i < active {
-				removedBefore++
-			}
-			continue
+	for i := len(d.app.sessions) - 1; i >= 0; i-- {
+		s := d.app.sessions[i]
+		if s != nil && s.assetID == assetID {
+			d.removeQuerySession(i)
 		}
-		kept = append(kept, s)
-	}
-	d.app.sessions = kept
-	switch {
-	case len(kept) == 0:
-		d.app.active = -1
-	case removedActive:
-		d.app.active = min(max(0, active-removedBefore), len(kept)-1)
-	default:
-		d.app.active = min(max(0, active-removedBefore), len(kept)-1)
 	}
 }
 

@@ -635,7 +635,7 @@ func (b *sshLive) taskAuditWrite() ssh.TaskAuditWriteFunc {
 		appended, err := b.audit.RecordOnce(rec)
 		if appended {
 			b.d.postToUI(func() {
-				b.d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, b.d.app.history...)
+				b.d.prependAuditHistory(auditHistoryEntry(rec))
 				b.d.invalidate()
 			})
 		}
@@ -671,7 +671,7 @@ func (b *sshLive) record(rec audit.Record) {
 	appended, err := b.audit.RecordOnce(rec)
 	if appended {
 		b.d.postToUI(func() {
-			b.d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, b.d.app.history...)
+			b.d.prependAuditHistory(auditHistoryEntry(rec))
 			b.d.invalidate()
 		})
 	} else if err != nil {

@@ -363,9 +363,13 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		d.sshLive.disconnect(sess.id)
 	}
 	sess.gen++ // 使迟到事件失效
-	d.memoryDropped(sshDropSize(sess, true), false)
-	// 关闭会话前确保其监控运行已停止。
+	dropped := sshDropSize(sess, true)
+	// 关闭会话前确保其监控运行已停止并断开大对象引用。
 	d.stopSSHRemoteMonitorRun(sess)
+	sess.monitor = sshRemoteMonitorState{}
+	sess.scrollback = nil
+	sess.mainGrid = nil
+	sess.altGrid = nil
 	s.sessions = slices.Delete(s.sessions, index, index+1)
 	if len(s.sessions) == 0 {
 		s.active = -1
@@ -380,6 +384,7 @@ func (d *nativeWindow) closeSSHSession(index int) {
 	} else {
 		d.sshPruneSplit()
 	}
+	d.memoryDropped(dropped, len(s.sessions) == 0)
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()
@@ -572,6 +577,7 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 		return
 	}
 	keep := d.app.ssh.sessions[index]
+	var totalDropped uint64
 	for i, sess := range d.app.ssh.sessions {
 		if i == index || sess == nil {
 			continue
@@ -586,11 +592,15 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 			d.sshLive.disconnect(sess.id)
 		}
 		sess.gen++
-		d.memoryDropped(sshDropSize(sess, true), false)
+		totalDropped += sshDropSize(sess, true)
+		sess.scrollback = nil
+		sess.mainGrid = nil
+		sess.altGrid = nil
 	}
 	d.app.ssh.sessions = []*sshSession{keep}
 	d.app.ssh.active = 0
 	d.app.ssh.clearSplit()
+	d.memoryDropped(totalDropped, false)
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()
@@ -598,16 +608,34 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 
 // closeSSHAllSessions 关闭全部会话。
 func (d *nativeWindow) closeSSHAllSessions() {
+	var totalDropped uint64
 	for _, sess := range d.app.ssh.sessions {
+		if sess == nil {
+			continue
+		}
+		delete(d.app.inventory.sshOK, "ssh:"+sess.hostID)
+		delete(d.app.inventory.tests, "ssh:"+sess.hostID)
+		sess.userDisconnected = true
 		d.cancelSSHAutoReconnect(sess)
+		sess.gen++
 		d.cancelSSHWork(sess)
+		if d.sshLive != nil {
+			d.sshLive.disconnect(sess.id)
+		}
+		sess.gen++
 		d.stopSSHRemoteMonitorRun(sess)
+		sess.monitor = sshRemoteMonitorState{}
+		totalDropped += sshDropSize(sess, true)
+		sess.scrollback = nil
+		sess.mainGrid = nil
+		sess.altGrid = nil
 	}
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
 	d.app.ssh.clearSplit()
 	d.sshBroadcastDisable()
 	d.sshTermBlurViewport()
+	d.memoryDropped(totalDropped, true)
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()

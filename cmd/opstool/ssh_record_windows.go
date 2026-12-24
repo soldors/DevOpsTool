@@ -62,7 +62,7 @@ func (d *nativeWindow) sshAuditAppend(rec audit.Record) {
 			if d.app == nil {
 				return
 			}
-			d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, d.app.history...)
+			d.prependAuditHistory(auditHistoryEntry(rec))
 			d.invalidate()
 		})
 	} else if err != nil {

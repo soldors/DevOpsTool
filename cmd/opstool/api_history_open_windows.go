@@ -55,9 +55,21 @@ func (d *nativeWindow) openAPIHistoryDraft(index int) {
 		return
 	}
 	// 原请求已删除：建立独立未挂靠草稿，不落库、不影响任何已保存请求。
-	base := &apiRequestSpec{id: core.NewID("history"), name: "历史 · " + firstNonEmptyString(e.label, e.method), method: e.method, url: e.url, auth: "none"}
 	d.apiPruneTabs()
-	a.openTabs = append(a.openTabs, apiRequestTab{history: base})
+	for i, tab := range a.openTabs {
+		if tab.history == nil || tab.historyEntryID != e.id {
+			continue
+		}
+		if !a.apiTabDirty(tab) {
+			d.activateCurrentAPITab(i)
+			d.setToast("已切换到已有历史草稿")
+			d.invalidate()
+			return
+		}
+	}
+	// 创建独立历史草稿标签（可见、不影响任何已保存请求）。
+	base := &apiRequestSpec{id: core.NewID("history"), name: "历史 · " + firstNonEmptyString(e.label, e.method), method: e.method, url: e.url, auth: "none"}
+	a.openTabs = append(a.openTabs, apiRequestTab{history: base, historyEntryID: e.id})
 	d.activateCurrentAPITab(len(a.openTabs) - 1)
 	if !envOK {
 		d.setToast("已打开历史草稿：原请求与环境均已删除，仅回填方法与地址")

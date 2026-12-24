@@ -831,9 +831,10 @@ func newAPIState() apiState {
 
 // apiRequestTab 是一个打开中的请求标签（只保存稳定身份，不复制草稿）。
 type apiRequestTab struct {
-	history *apiRequestSpec // 独立历史标签的只读基线
-	collID  string
-	reqID   string
+	history        *apiRequestSpec // 独立历史标签的只读基线
+	historyEntryID uint64          // 来源历史条目 ID（已删请求草稿去重）
+	collID         string
+	reqID          string
 }
 
 // activeRequestSpec 返回当前选中集合/请求的规格（无选中时返回 nil）。

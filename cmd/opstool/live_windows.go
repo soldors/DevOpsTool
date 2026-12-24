@@ -190,7 +190,9 @@ func (d *nativeWindow) initLive(dir string) error {
 		return err
 	}
 	d.live = b
-	records, _, err := b.history.ReadAll()
+	// 只加载最近 auditMemoryLimit 条常驻 UI 内存；完整历史仍保留在磁盘。
+	records, _, err := b.history.QuerySnapshot(context.Background(), b.history.TakeSnapshot(),
+		audit.Filter{NewestFirst: true}, audit.QueryPage{Limit: auditMemoryLimit})
 	if err != nil {
 		b.close()
 		return err
@@ -198,8 +200,8 @@ func (d *nativeWindow) initLive(dir string) error {
 	d.app = newWorkbenchState()
 	d.reloadLiveAssets()
 	d.app.history = make([]historyEntry, 0, len(records))
-	for i := len(records) - 1; i >= 0; i-- {
-		d.app.history = append(d.app.history, auditHistoryEntry(records[i]))
+	for _, rec := range records {
+		d.app.history = append(d.app.history, auditHistoryEntry(rec))
 	}
 	if b.api != nil {
 		b.api.loadIntoUI(&d.app.api)
@@ -512,7 +514,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 					return
 				}
 			}
-			d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, d.app.history...)
+			d.prependAuditHistory(auditHistoryEntry(rec))
 			d.invalidate()
 		}
 		if ev.Err != nil {

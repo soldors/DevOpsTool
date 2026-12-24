@@ -607,6 +607,9 @@ func scintillaPointSize(logicalPx, targetDPI, deviceDPI int32) uintptr {
 }
 
 // GetText 读取完整正文（UTF-8）。
+// TextLength returns the document byte length without copying the text.
+func (p *Pane) TextLength() int { return int(p.send(sciGetTextLength, 0, 0)) }
+
 func (p *Pane) GetText() string {
 	length := p.send(sciGetTextLength, 0, 0)
 	if length <= 0 {

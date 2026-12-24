@@ -30,37 +30,16 @@ const wmDropFiles = 0x0233
 // sshSFTPFilePicker 可注入的本地文件选择入口（测试避免弹起真实对话框）。
 var sshSFTPFilePicker func(title string) (string, bool)
 
-// pickLocalUploadFile 使用系统 GetOpenFileNameW 选择本地文件。
-func pickLocalUploadFile(title string) (string, bool) {
+// pickLocalUploadFile 使用系统文件框选择本地文件（复用 pickOwnedOpenFile）。
+func pickLocalUploadFile(owner uintptr, title string) (string, bool) {
 	if sshSFTPFilePicker != nil {
 		return sshSFTPFilePicker(title)
 	}
-	buf := make([]uint16, 1024)
-	filter := "所有文件 (*.*)\x00*.*\x00\x00"
-	var initialDir *uint16
+	initialDir := ""
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		initialDir = mustUTF16(home)
+		initialDir = home
 	}
-	ofn := openFileNameW{
-		filter:      mustUTF16(filter),
-		filterIndex: 1,
-		file:        &buf[0],
-		maxFile:     uint32(len(buf)),
-		initialDir:  initialDir,
-		title:       mustUTF16(title),
-		flags:       ofnFileMustExist | ofnPathMustExist | ofnNoChangeDir | ofnExplorer,
-	}
-	ofn.structSize = uint32(unsafe.Sizeof(ofn))
-	ofn.instance = wapi.GetModuleHandleW("")
-	ret, _, _ := getOpenFileNameW.Call(uintptr(unsafe.Pointer(&ofn)))
-	if ret == 0 {
-		return "", false
-	}
-	p := utf16PtrToString(&buf[0])
-	if p == "" {
-		return "", false
-	}
-	return p, true
+	return pickOwnedOpenFile(owner, initialDir, title, mustUTF16("所有文件 (*.*)\x00*.*\x00\x00"))
 }
 
 // enableWindowDropFiles 为主窗口启用文件拖放接收（WM_DROPFILES）。
@@ -99,7 +78,7 @@ func (d *nativeWindow) sftpPickAndUpload() {
 		d.invalidate()
 		return
 	}
-	p, ok := pickLocalUploadFile("上传文件到 SSH 主机")
+	p, ok := pickLocalUploadFile(d.fileDialogOwner(), "上传文件到 SSH 主机")
 	if !ok || p == "" {
 		return
 	}

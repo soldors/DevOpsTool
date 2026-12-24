@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"opstool/internal/core"
 	"opstool/internal/core/audit"
 	"os"
@@ -40,8 +39,7 @@ func (d *nativeWindow) refreshAudit(notify bool) {
 	a.refreshing = true
 	go func() {
 		defer cancel()
-		recs, _, err := store.QuerySnapshot(ctx, store.TakeSnapshot(), audit.Filter{}, audit.QueryPage{Limit: math.MaxInt})
-		slices.Reverse(recs)
+		recs, _, err := store.QuerySnapshot(ctx, store.TakeSnapshot(), audit.Filter{NewestFirst: true}, audit.QueryPage{Limit: auditMemoryLimit})
 		rows := make([]historyEntry, len(recs))
 		for i, r := range recs {
 			rows[i] = auditHistoryEntry(r)
@@ -87,7 +85,12 @@ func mergeRefreshedAuditHistory(current, refreshed []historyEntry, prevIDs map[s
 			head = append(head, h)
 		}
 	}
-	return append(head, refreshed...)
+	out := append(head, refreshed...)
+	if len(out) > auditMemoryLimit {
+		clear(out[auditMemoryLimit:])
+		out = out[:auditMemoryLimit]
+	}
+	return out
 }
 
 func auditEvidenceRecord(h historyEntry) audit.Record {

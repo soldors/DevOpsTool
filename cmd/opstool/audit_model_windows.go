@@ -54,6 +54,28 @@ func auditTimeLabel(h historyEntry) string {
 	return t.Format("01-02 15:04:05")
 }
 
+// auditMemoryLimit caps the in-memory UI audit list. Disk storage keeps the
+// complete history; only the resident list is bounded to protect long runs.
+const auditMemoryLimit = 5000
+
+// prependAuditHistory inserts entry at the head and trims old tail entries,
+// releasing their references and invalidating the audit row cache.
+func (d *nativeWindow) prependAuditHistory(entry historyEntry) {
+	if d == nil || d.app == nil {
+		return
+	}
+	old := d.app.history
+	n := min(len(old)+1, auditMemoryLimit)
+	next := make([]historyEntry, n)
+	next[0] = entry
+	copy(next[1:], old[:n-1])
+	if len(old) > n-1 {
+		clear(old[n-1:])
+	}
+	d.app.history = next
+	d.app.audit.rowsCache = nil
+}
+
 func sameAudit(a, b historyEntry) bool { return a.id != "" && a.id == b.id || a == b }
 func formatAuditDuration(t time.Duration) string {
 	switch {

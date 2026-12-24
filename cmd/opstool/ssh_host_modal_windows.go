@@ -1118,7 +1118,7 @@ func sshCredRefForHost(name string) string {
 // sshHostBrowseKey 打开文件选择框并把结果写回「私钥路径」字段。
 func (d *nativeWindow) sshHostBrowseKey() {
 	f := &d.app.ssh.hostForm
-	path, ok := pickSSHKeyFile(sshKeyInitialDir())
+	path, ok := pickSSHKeyFile(d.fileDialogOwner(), sshKeyInitialDir())
 	if !ok || path == "" {
 		return
 	}

@@ -404,7 +404,7 @@ func (d *nativeWindow) addHistoryFor(s *session, e runEvent) {
 		// Live runs arrive as a sanitized EventAudit only after RecordOnce succeeds.
 		return
 	}
-	d.app.history = append([]historyEntry{h}, d.app.history...)
+	d.prependAuditHistory(h)
 }
 
 func (d *nativeWindow) stopCurrent() {

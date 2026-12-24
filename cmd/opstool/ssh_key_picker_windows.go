@@ -85,12 +85,24 @@ func sshKeyFilter() *uint16 {
 	return mustUTF16(filter)
 }
 
+// fileDialogOwner returns the active modal window when present, otherwise the
+// main window, so system file dialogs stay owned and never sink behind the app.
+func (d *nativeWindow) fileDialogOwner() uintptr {
+	if d == nil {
+		return 0
+	}
+	if d.modal.hwnd != 0 {
+		return d.modal.hwnd
+	}
+	return d.hwnd
+}
+
 // pickSSHKeyFile 弹出系统文件选择框，返回所选路径。
-func pickSSHKeyFile(initialDir string) (string, bool) {
+func pickSSHKeyFile(owner uintptr, initialDir string) (string, bool) {
 	if sshHostFilePicker != nil {
 		return sshHostFilePicker(initialDir)
 	}
-	return pickSSHOpenFile(initialDir, "选择私钥文件", sshKeyFilter())
+	return pickSSHOpenFile(owner, initialDir, "选择私钥文件", sshKeyFilter())
 }
 
 // sshConfigFilter 构造 SSH Config 文件选择器的过滤器串。
@@ -101,16 +113,16 @@ func sshConfigFilter() *uint16 {
 }
 
 // pickSSHConfigFile 弹出系统文件选择框选择 OpenSSH 客户端配置。
-func pickSSHConfigFile(initialDir string) (string, bool) {
+func pickSSHConfigFile(owner uintptr, initialDir string) (string, bool) {
 	if sshConfigFilePicker != nil {
 		return sshConfigFilePicker(initialDir)
 	}
-	return pickSSHOpenFile(initialDir, "选择 SSH Config 文件", sshConfigFilter())
+	return pickSSHOpenFile(owner, initialDir, "选择 SSH Config 文件", sshConfigFilter())
 }
 
 // pickSSHOpenFile 是 SSH 相关文件选择框的共用实现（comdlg32!GetOpenFileNameW）。
-func pickSSHOpenFile(initialDir, title string, filter *uint16) (string, bool) {
-	return pickOwnedOpenFile(0, initialDir, title, filter)
+func pickSSHOpenFile(owner uintptr, initialDir, title string, filter *uint16) (string, bool) {
+	return pickOwnedOpenFile(owner, initialDir, title, filter)
 }
 func pickOwnedOpenFile(owner uintptr, initialDir, title string, filter *uint16) (string, bool) {
 	buf := make([]uint16, 1024)

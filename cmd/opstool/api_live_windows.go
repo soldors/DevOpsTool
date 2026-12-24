@@ -277,7 +277,7 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 	}
 	d.postToUI(func() {
 		if saved {
-			d.app.history = append([]historyEntry{auditHistoryEntry(record)}, d.app.history...)
+			d.prependAuditHistory(auditHistoryEntry(record))
 			if d.app.module == moduleAudit {
 				d.invalidate()
 			}

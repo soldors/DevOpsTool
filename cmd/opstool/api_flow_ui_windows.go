@@ -165,7 +165,7 @@ func (d *nativeWindow) apiFlowAction(op string) {
 			d.setToast("目标已改变，请先清空附件")
 			return
 		}
-		path, ok := pickLocalUploadFile("选择上传文件")
+		path, ok := pickLocalUploadFile(d.fileDialogOwner(), "选择上传文件")
 		if !ok {
 			return
 		}
@@ -243,7 +243,7 @@ func (d *nativeWindow) importAPICollection() {
 	if a.pending || a.batch.active {
 		return
 	}
-	path, ok := pickLocalUploadFile("导入 Postman / OpenAPI / Swagger 集合（JSON）")
+	path, ok := pickLocalUploadFile(d.fileDialogOwner(), "导入 Postman / OpenAPI / Swagger 集合（JSON）")
 	if !ok {
 		return
 	}

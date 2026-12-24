@@ -153,7 +153,11 @@ func sqlDropSize(res *resultSnapshot) uint64 {
 	}
 	return uint64(len(res.raw.Rows)) * (uint64(unsafe.Sizeof(core.Row{})) + uint64(len(res.columns))*uint64(unsafe.Sizeof(core.Cell{})))
 }
-func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool) {
+
+// dropAPIResponse releases response buffers and reports dropped bytes. Passing
+// last=true lets closing the final tab trigger an idle heap check even when the
+// response body itself is small.
+func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool, last ...bool) {
 	n := uint64(len(a.respRawBody)) + uint64(cap(a.respFindMatches))*uint64(unsafe.Sizeof([]int{})) + uint64(len(a.respFindMatches))*2*uint64(unsafe.Sizeof(int(0)))
 	if a.response != nil {
 		n += uint64(cap(a.response.tree))*uint64(unsafe.Sizeof(apiJSONNode{})) + uint64(len(a.response.body)) + uint64(cap(a.response.lineIndex.starts))*uint64(unsafe.Sizeof(int(0)))
@@ -163,7 +167,8 @@ func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool) {
 	} else {
 		a.releaseResponseBody()
 	}
-	d.memoryDropped(n, false)
+	isLast := len(last) > 0 && last[0]
+	d.memoryDropped(n, isLast)
 }
 func sshDropSize(s *sshSession, grids bool) uint64 {
 	var n uint64

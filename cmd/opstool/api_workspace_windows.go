@@ -212,7 +212,7 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 		a.viewID++
 		a.resetWorkingFields()
 		a.method = "GET"
-		d.dropAPIResponse(a, true)
+		d.dropAPIResponse(a, true, true)
 		d.invalidate()
 		return
 	}
