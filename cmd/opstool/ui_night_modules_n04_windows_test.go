@@ -239,9 +239,26 @@ func TestN04G147AuthModalFlow(t *testing.T) {
 	d.paintAPI(0, area)
 	d.paintAuthModal(0, area)
 	hits := nightHits(d)
-	for _, k := range []string{"api-auth-save", "api-auth-cancel", "api-auth-field"} {
+	for _, k := range []string{"api-auth-style", "api-auth-save", "api-auth-cancel"} {
 		if len(hits[k]) == 0 {
 			t.Fatalf("弹窗缺命中 %s", k)
+		}
+	}
+	if len(hits["api-auth-field"]) != 0 {
+		t.Fatal("无认证模式不应渲染无用的凭据输入框")
+	}
+	// 切到 Bearer 后凭据字段命中才完整。
+	d.dispatch(act("api-auth-style", "", 0))
+	if d.app.api.authDraftStyle != "bearer" {
+		t.Fatalf("切换后的草稿方式=%q want bearer", d.app.api.authDraftStyle)
+	}
+	d.hits.reset()
+	d.paintAPI(0, area)
+	d.paintAuthModal(0, area)
+	hits = nightHits(d)
+	for _, k := range []string{"api-auth-field", "api-auth-save", "api-auth-cancel"} {
+		if len(hits[k]) == 0 {
+			t.Fatalf("Bearer 模式弹窗缺命中 %s", k)
 		}
 	}
 	// 引用缺失提示路径：draft ref 为空 + secret 空值 → 错误提示字段存在（绘制不 panic）。

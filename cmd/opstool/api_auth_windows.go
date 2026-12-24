@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -143,6 +144,98 @@ func authStateLabel(a *apiState) string {
 	return "未知"
 }
 
+// effectiveAuthDraftStyle 读取弹窗草稿态认证方式；未初始化草稿时回退到
+// 已保存的 authStyle（兼容直接操作 authStyle 的旧测试与旧状态）。
+func effectiveAuthDraftStyle(a *apiState) string {
+	if a == nil {
+		return "none"
+	}
+	if a.authDraftStyle != "" {
+		return a.authDraftStyle
+	}
+	if a.authStyle != "" {
+		return a.authStyle
+	}
+	return "none"
+}
+
+// normalizeAPIAuthRef 把用户输入的简短名称归一化为 API 作用域引用。
+// 只允许 cred://api/ 命名空间，拒绝其它 cred:// 引用，避免跨模块凭据泄露。
+func normalizeAPIAuthRef(raw string) (string, string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", "凭据名称或引用不能为空"
+	}
+	hasSpace := false
+	for _, r := range trimmed {
+		if unicode.IsSpace(r) {
+			hasSpace = true
+			break
+		}
+	}
+	if strings.HasPrefix(trimmed, "cred://api/") {
+		if strings.TrimPrefix(trimmed, "cred://api/") == "" {
+			return "", "凭据名称或引用不能为空"
+		}
+		if hasSpace {
+			return "", "凭据引用不能包含空白字符"
+		}
+		return trimmed, ""
+	}
+	if strings.HasPrefix(trimmed, "cred://") {
+		return "", "API 凭据引用必须位于 cred://api/ 命名空间下"
+	}
+	if hasSpace {
+		return "", "凭据名称或引用不能包含空白字符"
+	}
+	return "cred://api/" + trimmed, ""
+}
+
+// authDraftStateKind 返回弹窗草稿态状态：none/unconfigured/referenced/new/invalid。
+func authDraftStateKind(a *apiState) string {
+	style := effectiveAuthDraftStyle(a)
+	if !isProtectedAuthStyle(style) {
+		return "none"
+	}
+	if a == nil {
+		return "unconfigured"
+	}
+	ref := strings.TrimSpace(a.authDraftRef)
+	if ref == "" {
+		return "unconfigured"
+	}
+	norm, msg := normalizeAPIAuthRef(ref)
+	if msg != "" {
+		return "invalid"
+	}
+	kind := string(authKindForStyle(style))
+	for _, r := range a.authRefs {
+		if r.ref == norm && r.kind == kind {
+			return "referenced"
+		}
+	}
+	if strings.TrimSpace(a.authDraftKey) != "" {
+		return "new"
+	}
+	return "invalid"
+}
+
+func authDraftStateLabel(kind string) string {
+	switch kind {
+	case "none":
+		return "无认证"
+	case "unconfigured":
+		return "未配置凭据"
+	case "referenced":
+		return "已关联凭据"
+	case "new":
+		return "将新建凭据"
+	case "invalid":
+		return "引用已失效"
+	}
+	return "未知"
+}
+
 // refreshAuthRefs 从提供者刷新可选择的凭据引用元数据（不含秘密）。
 func (d *nativeWindow) refreshAuthRefs() {
 	a := &d.app.api
@@ -165,6 +258,9 @@ func (d *nativeWindow) refreshAuthRefs() {
 
 // openAuthModal 打开认证设置弹窗，预填当前引用与认证方式。
 func (d *nativeWindow) openAuthModal() {
+	if d.modal.kind == modalAPIAuth && d.modal.open {
+		return
+	}
 	a := &d.app.api
 	a.authModal = true
 	a.authErr = ""
@@ -175,11 +271,28 @@ func (d *nativeWindow) openAuthModal() {
 	a.authDraftKey = ""
 	a.authField = 0
 	d.refreshAuthRefs()
+	if d.hwnd != 0 {
+		if d.openModalFrame(modalAPIAuth, "认证设置", d.px(540), d.px(440), func() {
+			d.modal.apiAuth = &apiAuthModalState{}
+			d.apiAuthBuildEdits()
+		}) {
+			d.apiAuthFocusFirst()
+			return
+		}
+	}
 	d.invalidate()
 }
 
 // cancelAuthModal 取消录入：不改动既有绑定。
 func (d *nativeWindow) cancelAuthModal() {
+	d.apiAuthResetDraft()
+	if d.modal.kind == modalAPIAuth && d.modal.open {
+		d.closeModal()
+	}
+}
+
+// apiAuthResetDraft 执行取消的纯状态回滚；closeModal 与显式取消共用。
+func (d *nativeWindow) apiAuthResetDraft() {
 	a := &d.app.api
 	a.authModal = false
 	a.authStyle = a.authOriginalStyle
@@ -197,23 +310,28 @@ func (d *nativeWindow) commitAuthDraft() bool {
 	fail := func(message string) bool {
 		a.authErr = message
 		d.invalidate()
+		if d.modal.kind == modalAPIAuth {
+			invalidatePopup(d.modal.hwnd, nil)
+		}
 		return false
 	}
-	if !isProtectedAuthStyle(a.authDraftStyle) {
-		a.authStyle = a.authDraftStyle
+	style := effectiveAuthDraftStyle(a)
+	if !isProtectedAuthStyle(style) {
+		a.authStyle = style
 		d.applyAuthBinding("")
 		return true
 	}
 	// 保存动作：此刻才把草稿认证方式落到请求配置（取消/切换不改动）。
-	a.authStyle = a.authDraftStyle
-	ref := strings.TrimSpace(a.authDraftRef)
-	if ref == "" {
-		return fail("凭据引用不能为空")
+	ref, msg := normalizeAPIAuthRef(a.authDraftRef)
+	if msg != "" {
+		return fail(msg)
 	}
+	a.authDraftRef = ref
+	a.authStyle = style
 	if d.authProv == nil {
 		return fail("未启用凭据服务（-live）")
 	}
-	kind := authKindForStyle(a.authDraftStyle)
+	kind := authKindForStyle(style)
 	if strings.TrimSpace(a.authDraftKey) == "" {
 		for _, saved := range a.authRefs {
 			if saved.ref == ref && saved.kind == string(kind) {
@@ -248,6 +366,9 @@ func (d *nativeWindow) applyAuthBinding(ref string) {
 	d.refreshAuthRefs()
 	d.setToast("已保存认证设置")
 	d.invalidate()
+	if d.modal.kind == modalAPIAuth && d.modal.open {
+		d.closeModal()
+	}
 }
 
 // scrubAuthErr 脱敏错误文案（不泄露秘密）。
@@ -262,7 +383,7 @@ func scrubAuthErr(err error) string {
 func (d *nativeWindow) appendAuthDraft(text string) {
 	a := &d.app.api
 	// 无认证模式下凭证输入框禁用：忽略文本输入。
-	if a.authStyle == "none" {
+	if effectiveAuthDraftStyle(a) == "none" {
 		return
 	}
 	switch a.authField {
@@ -303,6 +424,7 @@ func maskedSecret(s string) string {
 func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	a := &d.app.api
+	style := effectiveAuthDraftStyle(a)
 	// 冷暗半透明遮罩：保留主界面可见，避免整张纯白画布盖掉工作区。
 	scrimBase := c.Text
 	if d.app.theme.dark {
@@ -320,23 +442,42 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	p.roundFrame(dc, card, px(radiusPanel), c.Border, 1)
 	p.textLeft(dc, box(card.Left+px(20), card.Top+px(16), w-px(40), px(30)), p.pageTitle, c.Text, "认证设置")
 	// 认证方式（点击循环）
-	styleLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[a.authDraftStyle]
+	styleLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[style]
 	styleR := box(card.Left+px(20), card.Top+px(56), px(220), px(28))
 	drawSelect(dc, p, c, styleR, "方式："+styleLabel, false, d.hoverIn(styleR))
 	d.hits.addFocus(styleR, act("api-auth-style", "", 0), "认证方式")
 
 	// 状态行
+	draftState := authDraftStateKind(a)
 	stateColor := c.Muted
-	switch authStateKind(a) {
+	switch draftState {
 	case "referenced":
 		stateColor = c.Success
+	case "new":
+		stateColor = c.Accent
 	case "invalid":
 		stateColor = c.Danger
 	}
-	p.textLeft(dc, box(card.Left+px(252), card.Top+px(58), px(290), px(24)), p.status, stateColor, authStateLabel(a))
+	p.textLeft(dc, box(card.Left+px(252), card.Top+px(58), px(290), px(24)), p.status, stateColor, authDraftStateLabel(draftState))
 
-	// 认证方式为「无认证」时，下方凭证输入框必须禁用（视觉弱化且不可输入）。
-	credDisabled := a.authDraftStyle == "none"
+	// 无认证模式：不绘制任何凭据输入框/列表，展示干净说明卡和「保存」。
+	if style == "none" {
+		info := box(card.Left+px(20), card.Top+px(108), w-px(40), px(120))
+		aaFillRoundRect(dc, p, info, px(8), d.ws().Surface2)
+		p.textCenter(dc, box(info.Left, info.Top+px(32), info.Right-info.Left, px(24)), p.bodyStrong, c.Text, "认证凭据加密保存在本机，跨请求可复用")
+		p.textCenter(dc, box(info.Left, info.Top+px(64), info.Right-info.Left, px(22)), p.status, c.Muted, "如需启用，请点击上方认证方式切换")
+		by := card.Bottom - px(52)
+		save := box(card.Right-px(104), by, px(84), px(30))
+		p.roundRect(dc, save, px(radiusControl), c.Primary)
+		p.textCenter(dc, save, p.bodyStrong, c.PrimaryText, "保存")
+		d.hits.addFocus(save, act("api-auth-save", "", 0), "保存")
+		cancel := box(card.Right-px(200), by, px(84), px(30))
+		drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
+		d.hits.addFocus(cancel, act("api-auth-cancel", "", 0), "取消")
+		return
+	}
+
+	credDisabled := false
 	refTop := card.Top + px(106)
 	refLabel := box(card.Left+px(20), refTop-px(18), px(200), px(14))
 	p.textLeft(dc, refLabel, p.status, c.Text, "凭据引用")
@@ -357,7 +498,8 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "" || credDisabled, c.Muted, c.Text), refShown)
 	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
 
-	if a.authDraftStyle == "basic" {
+	if style == "basic" {
+		extra = fieldStep
 		userTop := refTop + fieldStep
 		p.textLeft(dc, box(card.Left+px(20), userTop-px(18), px(200), px(14)), p.status, c.Muted, "Basic 用户名")
 		userRect := box(card.Left+px(20), userTop, px(360), px(30))
@@ -397,7 +539,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	y += px(20)
 	shown := 0
 	for _, r := range a.authRefs {
-		if r.kind != string(authKindForStyle(a.authDraftStyle)) {
+		if r.kind != string(authKindForStyle(style)) {
 			continue
 		}
 		if shown >= 3 {
@@ -405,7 +547,8 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 		}
 		row := box(card.Left+px(20), y, px(360), px(24))
 		selColor := c.Text
-		if r.ref == a.credRef {
+		selectedRef, _ := normalizeAPIAuthRef(a.authDraftRef)
+		if r.ref == selectedRef || r.ref == a.credRef {
 			p.roundRect(dc, row, px(4), c.Selected)
 			selColor = c.Accent
 		} else if d.hoverIn(row) {

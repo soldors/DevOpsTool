@@ -1426,7 +1426,7 @@ func (d *nativeWindow) pasteToFocus() bool {
 	kind := d.inputTarget().field.kind
 	switch kind {
 	case "api-auth-field":
-		if d.app.api.authStyle == "none" {
+		if effectiveAuthDraftStyle(&d.app.api) == "none" {
 			return false
 		}
 	case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-sidebar-search", "api-resp-find",
@@ -2389,12 +2389,16 @@ func (d *nativeWindow) dispatch(a action) {
 		// D57：点击认证徽标打开认证设置弹窗（方式/引用/遮蔽录入）。
 		d.openAuthModal()
 	case "api-auth-style":
-		d.cycleAPIAuth()
-		d.app.api.authField = 0
-		d.app.api.authDraftKey = ""
-		d.app.api.authDraftUser = ""
-		d.refreshAuthRefs()
-		d.invalidate()
+		if a.a != "" {
+			d.apiAuthSetDraftStyle(a.a)
+		} else {
+			d.cycleAPIAuth()
+			d.app.api.authField = 0
+			d.app.api.authDraftKey = ""
+			d.app.api.authDraftUser = ""
+			d.refreshAuthRefs()
+			d.invalidate()
+		}
 	case "api-auth-save":
 		d.commitAuthDraft()
 	case "api-auth-cancel":
@@ -2403,11 +2407,9 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.authField = a.n
 		d.invalidate()
 	case "api-auth-pick":
-		d.app.api.authDraftRef = a.a
-		d.app.api.authDraftKey = ""
-		d.app.api.authDraftUser = ""
-		d.app.api.authErr = ""
-		d.invalidate()
+		d.apiAuthPickRef(a.a)
+	case "api-auth-delete":
+		d.apiAuthDeleteRef(a.a)
 	case "api-coll-toggle":
 		d.toggleAPICollection(a.a)
 	case "api-diag-link":

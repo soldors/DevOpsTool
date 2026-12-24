@@ -24,7 +24,7 @@ func (d *nativeWindow) paintModule(dc uintptr, l layout) {
 		d.paintHome(dc, r)
 	case moduleAPI:
 		d.paintAPI(dc, r)
-		if d.app.api.authModal {
+		if d.app.api.authModal && d.modal.kind != modalAPIAuth {
 			d.paintAuthModal(dc, r)
 		}
 	case moduleSSH:
