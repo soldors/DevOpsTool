@@ -43,6 +43,18 @@ func TestAPIAuthDraftSwitchAllowsTypingAndPaste(t *testing.T) {
 	}
 }
 
+func TestAPIAuthFailedSaveKeepsRequestBinding(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState(), authProv: newMockAuthProvider()}
+	a := &d.app.api
+	a.authStyle, a.credRef = "bearer", "cred://api/original"
+	d.openAuthModal()
+	d.apiAuthSetDraftStyle("basic")
+	a.authDraftRef, a.authDraftKey, a.authDraftUser = "new", "test", "invalid:name"
+	if d.commitAuthDraft() || a.authErr == "" || a.authStyle != "bearer" || a.credRef != "cred://api/original" || a.authDraftStyle != "basic" {
+		t.Fatal("failed save must retain the draft and leave the request binding unchanged")
+	}
+}
+
 func TestAPIAuthShortNameNormalizedToAPIScope(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState(), authProv: newMockAuthProvider()}
 	a := &d.app.api

@@ -250,6 +250,7 @@ type Pane struct {
 	fontFace                                      string
 	fontSize                                      int32
 	fontQuality                                   int
+	tabWidth                                      int
 	noAutoIndent, wordWrap                        bool
 	dpi                                           int32
 }
@@ -299,9 +300,8 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.send(sciSetHScrollbar, 0, 0)
 	p.send(sciSetScrollWidthTracking, 1, 0)
 	p.send(sciSetScrollWidth, 1, 0)
-	p.send(sciSetTabWidth, 2, 0)
-	p.send(sciSetIndent, 2, 0)
-	p.send(sciSetUseTabs, 0, 0)
+	p.tabWidth = 2
+	p.applyIndentation()
 	p.send(sciSetTabIndents, 1, 0)
 	p.send(sciSetBackSpaceUnIndents, 1, 0)
 	p.ApplyTheme(false, dpi)
@@ -384,8 +384,15 @@ func (p *Pane) SetEditorOptions(opt Options) {
 	if tab != 2 && tab != 4 {
 		tab = 4
 	}
-	p.send(sciSetTabWidth, uintptr(tab), 0)
-	p.send(sciSetIndent, uintptr(tab), 0)
+	p.tabWidth = tab
+	p.applyIndentation()
+}
+
+// Scintilla stores indentation on each document, including inactive tabs.
+func (p *Pane) applyIndentation() {
+	p.send(sciSetTabWidth, uintptr(p.tabWidth), 0)
+	p.send(sciSetIndent, uintptr(p.tabWidth), 0)
+	p.send(sciSetUseTabs, 0, 0)
 }
 
 // rgb 把 RGB 三元组打包成 Win32 COLORREF 值（0x00BBGGRR）。
@@ -665,6 +672,8 @@ func (p *Pane) AttachSQLLexer() error {
 // 同步行号栏与外部细滚动条。
 func (p *Pane) SetDocPointer(doc uintptr) {
 	p.send(sciSetDocPointer, 0, doc)
+	p.send(sciSetCodePage, 65001, 0)
+	p.applyIndentation()
 	p.braceCaret = -1
 	p.gutterDigits = 0
 	p.UpdateGutterWidth()

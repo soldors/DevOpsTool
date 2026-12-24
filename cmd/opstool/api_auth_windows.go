@@ -319,8 +319,7 @@ func (d *nativeWindow) commitAuthDraft() bool {
 	}
 	style := effectiveAuthDraftStyle(a)
 	if !isProtectedAuthStyle(style) {
-		a.authStyle = style
-		d.applyAuthBinding("")
+		d.applyAuthBinding(style, "")
 		return true
 	}
 	// 保存动作：此刻才把草稿认证方式落到请求配置（取消/切换不改动）。
@@ -329,7 +328,6 @@ func (d *nativeWindow) commitAuthDraft() bool {
 		return fail(msg)
 	}
 	a.authDraftRef = ref
-	a.authStyle = style
 	if d.authProv == nil {
 		return fail("未启用凭据服务（-live）")
 	}
@@ -337,7 +335,7 @@ func (d *nativeWindow) commitAuthDraft() bool {
 	if strings.TrimSpace(a.authDraftKey) == "" {
 		for _, saved := range a.authRefs {
 			if saved.ref == ref && saved.kind == string(kind) {
-				d.applyAuthBinding(ref)
+				d.applyAuthBinding(style, ref)
 				return true
 			}
 		}
@@ -354,13 +352,13 @@ func (d *nativeWindow) commitAuthDraft() bool {
 	if err := d.authProv.Put(core.CredentialRef(ref), kind, fields); err != nil {
 		return fail("保存失败：" + scrubAuthErr(err))
 	}
-	d.applyAuthBinding(ref)
+	d.applyAuthBinding(style, ref)
 	return true
 }
 
-func (d *nativeWindow) applyAuthBinding(ref string) {
+func (d *nativeWindow) applyAuthBinding(style, ref string) {
 	a := &d.app.api
-	a.credRef = ref
+	a.authStyle, a.credRef = style, ref
 	a.authDraftKey = ""
 	a.authDraftUser = ""
 	a.authErr = ""

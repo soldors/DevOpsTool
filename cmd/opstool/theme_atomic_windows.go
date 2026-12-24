@@ -251,10 +251,7 @@ func (d *nativeWindow) applyAppearanceAtomic(nextTheme ThemeMode, accent AccentM
 	d.markSlimScrollbarsDirty()
 
 	d.traceTheme("scintilla")
-	for _, pane := range d.panes {
-		if pane == nil {
-			continue
-		}
+	for pane := range d.sqlEditorPanes {
 		applyScintillaTheme(pane.Hwnd(), bool(nextTheme))
 		pane.ApplyTheme(bool(nextTheme), d.dpi)
 		d.applyPaneAccent(pane)

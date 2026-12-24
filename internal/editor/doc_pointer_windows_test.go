@@ -35,9 +35,16 @@ func TestDocPointerMultipleDocumentsIndependentUndoAndHighlight(t *testing.T) {
 	}
 	defer pane.ReleaseDocument(doc1)
 	defer pane.ReleaseDocument(doc2)
-	if doc1 != doc2 {
-		pane.SetDocPointer(doc1)
+	checkIndent := func(width int) {
+		t.Helper()
+		const getTabWidth, getIndent, getUseTabs = 2121, 2123, 2125
+		if tab, indent, tabs := pane.send(getTabWidth, 0, 0), pane.send(getIndent, 0, 0), pane.send(getUseTabs, 0, 0); tab != width || indent != width || tabs != 0 {
+			t.Fatalf("tab=%d indent=%d useTabs=%d, want %d spaces", tab, indent, tabs, width)
+		}
 	}
+	pane.SetEditorOptions(Options{TabWidth: 2})
+	pane.SetDocPointer(doc1)
+	checkIndent(2)
 	if got := pane.DocPointer(); got != doc1 {
 		t.Fatalf("DocPointer after SetDocPointer = %#x want %#x", got, doc1)
 	}
@@ -53,6 +60,8 @@ func TestDocPointerMultipleDocumentsIndependentUndoAndHighlight(t *testing.T) {
 	}
 
 	pane.SetDocPointer(doc2)
+	checkIndent(2)
+	pane.SetEditorOptions(Options{TabWidth: 4})
 	if err := pane.AttachSQLLexer(); err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +74,7 @@ func TestDocPointerMultipleDocumentsIndependentUndoAndHighlight(t *testing.T) {
 	}
 
 	pane.SetDocPointer(doc1)
+	checkIndent(4)
 	if got := pane.GetText(); got != "select alphax" {
 		t.Fatalf("doc1 text after switch back = %q", got)
 	}

@@ -149,3 +149,47 @@ func TestSQLSinglePaneSupports50TabsWithOneHWND(t *testing.T) {
 		t.Fatalf("GDI handle net growth after closing 50 tabs: before=%d end=%d", gdiBefore, gdiEnd)
 	}
 }
+
+func TestSQLSinglePaneAppearanceIncludesHiddenPaneOnce(t *testing.T) {
+	shared := new(editor.Pane)
+	d := &nativeWindow{sqlPane: shared, panes: map[int]*editor.Pane{}}
+	for _, visible := range []bool{false, true} {
+		if visible {
+			d.panes[1] = shared
+		}
+		count := 0
+		for p := range d.sqlEditorPanes {
+			if p != shared {
+				t.Fatal("unexpected pane")
+			}
+			count++
+		}
+		if count != 1 {
+			t.Fatalf("visible=%t got %d appearance updates", visible, count)
+		}
+	}
+}
+
+func TestSQLSinglePaneSwitchKeepsCollapsedEditorHidden(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := editor.Load()
+	if err != nil {
+		t.Skipf("editor runtime unavailable: %v", err)
+	}
+	d := &nativeWindow{hwnd: v22CreateParent(t), dpi: 96, app: newAppState(), editorLib: lib, panes: map[int]*editor.Pane{}}
+	t.Cleanup(d.releaseAllPanes)
+	d.app.module = moduleSQL
+	d.newSession()
+	index := d.app.active
+	d.app.currentSession().editTable = &editTableState{binding: editTableBinding{SQLCollapsed: true}}
+	d.newSession()
+	visible := func() bool { return d.sqlPane != nil && wapi.GetWindowLongPtrW(d.sqlPane.Hwnd(), -16)&0x10000000 != 0 }
+	if !visible() {
+		t.Fatal("query editor not shown")
+	}
+	d.activateSession(index)
+	if visible() {
+		t.Fatal("tab activation exposed the collapsed SQL editor")
+	}
+}

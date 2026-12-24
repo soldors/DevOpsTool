@@ -546,10 +546,9 @@ func (d *nativeWindow) syncWindowDPI() {
 	d.painter.rebuildFonts(next)
 	d.releaseSSHPreferenceFont()
 	d.refreshSidebarFilterFonts()
-	for _, pane := range d.panes {
-		if pane != nil {
-			pane.ApplyTheme(d.app.theme.dark, next)
-		}
+	for pane := range d.sqlEditorPanes {
+		pane.ApplyTheme(d.app.theme.dark, next)
+		d.applyPaneAccent(pane)
 	}
 	d.relayout()
 }
@@ -580,8 +579,9 @@ func (d *nativeWindow) onDpiChanged(wParam, lParam uintptr) {
 		d.painter.rebuildFonts(newDPI)
 		d.refreshSidebarFilterFonts()
 		if d.editorLib != nil {
-			for _, pane := range d.panes {
+			for pane := range d.sqlEditorPanes {
 				pane.ApplyTheme(d.app.theme.dark, newDPI)
+				d.applyPaneAccent(pane)
 			}
 		}
 	}
@@ -793,18 +793,12 @@ func (d *nativeWindow) activateSession(index int) {
 		d.restoreSessionView(s)
 	}
 	d.relayout()
-	if d.sqlPane != nil {
-		d.sqlPane.Show()
-		if d.keyboardFocus {
-			wapi.SetFocus(d.hwnd)
-		} else {
-			d.sqlPane.Focus()
-		}
-	}
+	// relayout owns visibility, including collapsed table editors.
 	d.ensureTabVisible(index)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
-	if d.sqlPane != nil {
-		d.sqlPane.Show()
+	if d.keyboardFocus || d.sqlPane == nil || !wapi.IsWindowVisible(d.sqlPane.Hwnd()) {
+		wapi.SetFocus(d.hwnd)
+	} else {
 		d.sqlPane.Focus()
 	}
 	d.invalidate()

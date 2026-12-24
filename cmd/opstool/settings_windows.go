@@ -589,7 +589,6 @@ func (d *nativeWindow) applyEditorSettingsToPane(pane *editor.Pane, s AppSetting
 		Font: font, FontSize: s.EditorFontSize, TabWidth: s.TabWidth,
 		LineNumbers: s.ShowLineNumbers, WordWrap: s.WordWrap, FontQuality: quality,
 	})
-	d.applyPaneAccent(pane)
 	targetTech := editor.TechnologyDefault
 	if s.EditorDirectWrite {
 		targetTech = editor.TechnologyDirectWrite
@@ -598,20 +597,29 @@ func (d *nativeWindow) applyEditorSettingsToPane(pane *editor.Pane, s AppSetting
 		pane.SetTechnology(targetTech)
 		pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	}
+	d.applyPaneAccent(pane)
 }
 
-func (d *nativeWindow) applyEditorSettings(s AppSettings) {
+// A design tab hides the shared SQL pane and clears the active tab mapping.
+// Keep the hidden pane in sync with appearance changes as well.
+func (d *nativeWindow) sqlEditorPanes(yield func(*editor.Pane) bool) {
 	seen := false
 	for _, pane := range d.panes {
 		if pane == d.sqlPane {
 			seen = true
 		}
-		d.applyEditorSettingsToPane(pane, s)
+		if pane != nil && !yield(pane) {
+			return
+		}
 	}
-	// 设计页会暂时隐藏 SQL 面板并清空 d.panes；settings 变更仍须刷新唯一
-	// 物理面板，切回 SQL 时才不会沿用旧字体/主题。
 	if d.sqlPane != nil && !seen {
-		d.applyEditorSettingsToPane(d.sqlPane, s)
+		yield(d.sqlPane)
+	}
+}
+
+func (d *nativeWindow) applyEditorSettings(s AppSettings) {
+	for pane := range d.sqlEditorPanes {
+		d.applyEditorSettingsToPane(pane, s)
 	}
 	if d.sftpEditor != nil && d.sftpEditor.pane != nil {
 		d.applyEditorSettingsToPane(d.sftpEditor.pane, s)
@@ -651,10 +659,9 @@ func (d *nativeWindow) applyUIScale(percent int) {
 		d.painter.rebuildFonts(next)
 	}
 	d.releaseSSHPreferenceFont()
-	for _, pane := range d.panes {
-		if pane != nil {
-			pane.ApplyTheme(d.app.theme.dark, next)
-		}
+	for pane := range d.sqlEditorPanes {
+		pane.ApplyTheme(d.app.theme.dark, next)
+		d.applyPaneAccent(pane)
 	}
 	d.applyEditorSettings(d.app.settings)
 	d.relayout()
