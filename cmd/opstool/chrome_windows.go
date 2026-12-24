@@ -325,6 +325,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		return
 	}
 	target := d.focusTargetForPaint()
+	d.paintFocusAction = target
 	d.hits.reset()
 	d.gridPaint = resultGridPaint{}
 	d.objectSearch.field, d.objectSearch.caret = wapi.RECT{}, wapi.RECT{}
@@ -351,6 +352,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	}
 	d.paintToast(dc, l)
 	d.restorePaintedFocus(target)
+	d.paintFocusAction = action{}
 	d.clampFocusIndex()
 	d.paintObjectSearchCaret(dc)
 	if d.keyboardFocus {

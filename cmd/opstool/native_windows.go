@@ -122,6 +122,7 @@ type nativeWindow struct {
 	lastExplorerOpenAt    time.Time
 	paintedFocusView      focusView
 	hasPaintedFocusView   bool
+	paintFocusAction      action // 绘制前算好的焦点动作，供绘制期自绘全选态判定
 	focusMemory           map[focusView]action
 
 	hwnd        uintptr

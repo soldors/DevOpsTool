@@ -216,8 +216,17 @@ func (d *nativeWindow) paintBodyEditor(dc uintptr, r wapi.RECT) {
 			line.text = line.text[:end]
 		}
 	}
+	sel := d.apiFieldAllSelected(act("api-body", "", 0)) && a.body != ""
+	if sel {
+		selBg := apiFieldSelectionBg(p.col())
+		for idx, line := range e.rows {
+			y := r.Top + int32(idx)*px(18)
+			lineRect := box(e.area.Left, y, e.area.Right-e.area.Left, px(18))
+			aaFillRoundRect(dc, p, apiFieldSelectionRect(lineRect, textWidth(dc, p.code, line.text), px(2), px), px(3), selBg)
+		}
+	}
 	drawAPIJSONCodeRows(d, dc, p, p.col(), r, a.body, e.rows, 0, e.top, a.bodyLineNo, nil)
-	if a.editField == "body" && row >= e.top && row-e.top < len(e.rows) {
+	if a.editField == "body" && !sel && row >= e.top && row-e.top < len(e.rows) {
 		line := e.rows[row-e.top]
 		x := e.area.Left + textWidth(dc, p.code, a.body[line.start:e.pos])
 		p.fillRect(dc, box(x, r.Top+int32(row-e.top)*px(18), px(1), px(17)), p.col().Accent)

@@ -187,12 +187,16 @@ func (d *nativeWindow) paintAPIAddressBar(dc uintptr, row2 wapi.RECT) {
 			offset := min(max(0, int(api.urlCaret)-d.apiURL.start), len(runes))
 			text = string(runes[:offset]) + preedit + string(runes[offset:])
 		}
+		sel := d.apiFieldAllSelected(act("api-url", "", 0)) && text != ""
 		if text == "" && api.editField != "url" && d.compositionText("api-url") == "" {
 			p.textLeft(dc, textRect, p.code, c.Muted, "输入请求 URL，例如 https://api.example.com/v1/users")
 		} else {
+			if sel {
+				aaFillRoundRect(dc, p, apiFieldSelectionRect(textRect, textWidth(dc, p.code, text), px(5), px), px(3), apiFieldSelectionBg(c))
+			}
 			p.textLeft(dc, textRect, p.code, c.Text, text)
 		}
-		if api.editField == "url" {
+		if api.editField == "url" && !sel {
 			caretRel := int(api.urlCaret) - d.apiURL.start
 			caretX := textRect.Left + urlCaretX(dc, p.code, d.apiURL.text, caretRel) + px(1)
 			if caretX < urlR.Right-px(8) {
