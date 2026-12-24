@@ -265,6 +265,7 @@ type nativeWindow struct {
 	explorerV4                bool
 	eventMu                   sync.Mutex
 	pending                   []func()
+	wakeupPosted              bool // protected by eventMu
 	closed                    bool
 
 	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
@@ -1555,6 +1556,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closed = true
 		d.reclaim.stop()
 		d.pending = nil
+		d.wakeupPosted = false
 		d.eventMu.Unlock()
 		d.closeUIARoot()
 		d.ime = imeState{}
@@ -1594,8 +1596,8 @@ func (d *nativeWindow) postToUI(fn func()) {
 	}
 	d.pending = append(d.pending, fn)
 	// One wakeup drains the full queue, including bursts of terminal output.
-	if d.hwnd != 0 && len(d.pending) == 1 {
-		wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
+	if d.hwnd != 0 && !d.wakeupPosted {
+		d.wakeupPosted = wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
 	}
 }
 
@@ -1603,6 +1605,7 @@ func (d *nativeWindow) drainPending() {
 	d.eventMu.Lock()
 	fns := d.pending
 	d.pending = nil
+	d.wakeupPosted = false
 	d.eventMu.Unlock()
 	for _, fn := range fns {
 		fn()

@@ -5,18 +5,23 @@ package mssql
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
+	"io"
+	"net"
 	"strings"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
 
-func (a *Adapter) ListProcedures(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcSummary, error) {
+func (a *Adapter) ListProcedures(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) (result []browse.ProcSummary, retErr error) {
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return nil, err
 	}
+	defer watchProcPool(ctx, t, s, db)(&retErr)
 	q := `SELECT SCHEMA_NAME(o.schema_id) AS sch, o.name
 FROM sys.procedures o
 WHERE o.is_ms_shipped = 0`
@@ -28,7 +33,7 @@ WHERE o.is_ms_shipped = 0`
 	q += " ORDER BY sch, o.name"
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, classifyDBErr(err, "mssql.proc.list")
+		return nil, classify(err, "mssql.proc.list", s)
 	}
 	defer rows.Close()
 	var out []browse.ProcSummary
@@ -43,11 +48,12 @@ WHERE o.is_ms_shipped = 0`
 }
 
 // ListProceduresWithParams 在小清单中合并参数读取。较大的清单或参数集按选择加载。
-func (a *Adapter) ListProceduresWithParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcSummary, map[browse.ProcSummary][]browse.ProcParam, error) {
+func (a *Adapter) ListProceduresWithParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) (result []browse.ProcSummary, prefetched map[browse.ProcSummary][]browse.ProcParam, retErr error) {
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return nil, nil, err
 	}
+	defer watchProcPool(ctx, t, s, db)(&retErr)
 	const maxProcedures, maxParams = 12, 128
 	const q = `
 DECLARE @listed TABLE (object_id int PRIMARY KEY, sch sysname, name sysname);
@@ -70,7 +76,7 @@ END;`
 	rows, err := db.QueryContext(ctx, q, sql.Named("schema", strings.TrimSpace(req.Schema)),
 		sql.Named("maxProcedures", maxProcedures), sql.Named("rowLimit", maxParams+1))
 	if err != nil {
-		return nil, nil, classifyDBErr(err, "mssql.proc.list")
+		return nil, nil, classify(err, "mssql.proc.list", s)
 	}
 	defer rows.Close()
 	var procs []browse.ProcSummary
@@ -116,27 +122,16 @@ END;`
 const procParamFields = `p.name, p.parameter_id, p.is_output, p.is_nullable, p.has_default_value,
        ty.name, p.max_length, p.precision, p.scale`
 
-func (a *Adapter) ProcedureParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcParam, error) {
+func (a *Adapter) ProcedureParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) (result []browse.ProcParam, retErr error) {
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return nil, err
 	}
-	const prefix = `SELECT ` + procParamFields + `
-FROM sys.parameters p
-JOIN sys.types ty ON ty.user_type_id = p.user_type_id
-WHERE p.parameter_id > 0 AND `
-	const byQualifiedName = prefix + `p.object_id = OBJECT_ID(QUOTENAME(@schema) + N'.' + QUOTENAME(@name))
-AND EXISTS (SELECT 1 FROM sys.procedures WHERE object_id = p.object_id)
-ORDER BY p.parameter_id`
-	const byName = prefix + `p.object_id IN (SELECT object_id FROM sys.procedures WHERE name = @name) ORDER BY p.parameter_id`
-	schema := strings.TrimSpace(req.Schema)
-	query, args := byName, []any{sql.Named("name", req.Name)}
-	if schema != "" {
-		query, args = byQualifiedName, append(args, sql.Named("schema", schema))
-	}
+	defer watchProcPool(ctx, t, s, db)(&retErr)
+	query, args := procParamsQuery(req)
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, classifyDBErr(err, "mssql.proc.params")
+		return nil, classify(err, "mssql.proc.params", s)
 	}
 	defer rows.Close()
 	var out []browse.ProcParam
@@ -202,9 +197,46 @@ func formatMSSQLParamType(typeName string, maxLen int64, precision, scale int) s
 	return typeName
 }
 
-func classifyDBErr(err error, stage string) error {
-	if err == nil {
-		return nil
+func procParamsQuery(req browse.ProcRequest) (string, []any) {
+	q := `SELECT ` + procParamFields + `
+FROM sys.procedures o
+JOIN sys.schemas sc ON sc.schema_id = o.schema_id
+JOIN sys.parameters p ON p.object_id = o.object_id
+JOIN sys.types ty ON ty.user_type_id = p.user_type_id
+WHERE o.is_ms_shipped = 0`
+	args := []any{sql.Named("name", req.Name)}
+	if schema := strings.TrimSpace(req.Schema); schema != "" {
+		q += " AND sc.name = @schema"
+		args = append(args, sql.Named("schema", schema))
 	}
-	return core.NewError(core.ErrState, stage, err.Error(), err)
+	return q + ` AND o.name = @name AND p.parameter_id > 0
+ORDER BY p.parameter_id
+OPTION (RECOMPILE)`, args
+}
+
+// Detach the pool even if the driver is still waiting for cancellation.
+// discardPool checks db identity so a late callback cannot retire a replacement.
+func watchProcPool(ctx context.Context, t core.Target, s core.Secrets, db *sql.DB) func(*error) {
+	discard := func() { discardPool(t, s, db) }
+	stop := context.AfterFunc(ctx, discard)
+	return func(ret *error) {
+		if !stop() {
+			return
+		}
+		err := *ret
+		if ctx.Err() != nil {
+			discard()
+			return
+		}
+		if err == nil {
+			return
+		}
+		var transport net.Error
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, driver.ErrBadConn) ||
+			errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &transport) ||
+			core.IsKind(err, core.ErrAddress) || core.IsKind(err, core.ErrTimeout) ||
+			classify(err, "mssql.proc", s).Kind == core.ErrAddress {
+			discard()
+		}
+	}
 }

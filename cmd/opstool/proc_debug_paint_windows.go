@@ -177,7 +177,12 @@ func (d *nativeWindow) paintProcParams(dc uintptr, l *procHitLayout, pal wsPalet
 		} else if !st.paramsReady {
 			message = "正在读取参数…"
 		}
-		p.textLeft(dc, box(l.selection.Left, l.fields.Top-l.scrollY, l.selection.Right-l.selection.Left, px(28)), p.body, ink, message)
+		right := l.selection.Right
+		if st.paramsErr != "" {
+			right = l.retry.Left - px(8)
+			d.paintProcOutline(dc, l.retry, "重试", pal)
+		}
+		p.textLeft(dc, box(l.selection.Left, l.fields.Top-l.scrollY, right-l.selection.Left, px(28)), p.body, ink, message)
 	}
 	for i, row := range l.rows {
 		param := st.params[i]

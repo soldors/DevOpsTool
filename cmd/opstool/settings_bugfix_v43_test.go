@@ -255,3 +255,16 @@ func TestShadowTwoSizesAndClipping(t *testing.T) {
 		}
 	}
 }
+
+func TestReleaseShadowCacheClearsRetainedBuffers(t *testing.T) {
+	card := box(90, 90, 200, 120)
+	for _, dark := range []bool{true, false} {
+		settingsShadowOverlay(card, 380, 300, 10, 96, dark)
+	}
+	releaseShadowCache()
+	settingsShadowMu.Lock()
+	defer settingsShadowMu.Unlock()
+	if settingsShadowLastPixels != nil || settingsShadowPreviousPixels != nil || settingsShadowLastKey != (settingsShadowKey{}) || settingsShadowPreviousKey != (settingsShadowKey{}) {
+		t.Fatal("shadow cache retained after release")
+	}
+}

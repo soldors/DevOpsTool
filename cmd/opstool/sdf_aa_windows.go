@@ -85,6 +85,7 @@ func sdfReleaseLocked() {
 
 // releaseSDFScratch 释放复用的离屏表面与覆盖率缓存（主题切换 / 窗口销毁时调用）。
 func releaseSDFScratch() {
+	releaseShadowCache()
 	sdfMu.Lock()
 	defer sdfMu.Unlock()
 	sdfReleaseLocked()

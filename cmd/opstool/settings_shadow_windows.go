@@ -26,6 +26,13 @@ var (
 	settingsShadowBuilds         int
 )
 
+func releaseShadowCache() {
+	settingsShadowMu.Lock()
+	defer settingsShadowMu.Unlock()
+	settingsShadowLastKey, settingsShadowPreviousKey = settingsShadowKey{}, settingsShadowKey{}
+	settingsShadowLastPixels, settingsShadowPreviousPixels = nil, nil
+}
+
 func settingsScale(v, dpi int32) int32 {
 	if dpi <= 0 {
 		dpi = 96
@@ -84,51 +91,110 @@ func settingsShadowBitmap(cardW, cardH, radius, dpi int32, dark bool) ([]uint8, 
 	farOff := settingsScale(10, dpi)
 	pad := shadowPadding(dpi) // 3 轮 box blur 的支持半径为 3*farBlur
 	sw, sh := cardW+pad*2, cardH+pad*2
-	mask := make([]uint8, int(sw*sh))
-	card := wapi.RECT{Left: pad, Top: pad, Right: pad + cardW, Bottom: pad + cardH}
-	radius = sdfCornerRadius(card, radius)
+	radius = sdfCornerRadius(box(0, 0, cardW, cardH), radius)
+	// Three passes cannot see past this margin. Collapse the uniform middle
+	// of each axis, preserving parity so the half-size grid stays aligned.
+	margin := radius + 3*(farBlur+1) + 4
+	w, h := 2*pad+min(cardW, 2*margin+cardW%2), 2*pad+min(cardH, 2*margin+cardH%2)
+	card := box(pad, pad, w-2*pad, h-2*pad)
+	near := make([]byte, w*h)
 	for y := card.Top; y < card.Bottom; y++ {
 		for x := card.Left; x < card.Right; x++ {
-			mask[y*sw+x] = sdfCoverage(sdfRoundedRectDistance(card, float64(x)+0.5, float64(y)+0.5, radius))
+			a := uint8(255)
+			if (x < card.Left+radius || x >= card.Right-radius) && (y < card.Top+radius || y >= card.Bottom-radius) {
+				a = sdfCoverage(sdfRoundedRectDistance(card, float64(x)+.5, float64(y)+.5, radius))
+			}
+			near[y*w+x] = a
 		}
 	}
-	near := boxBlur3Alpha(mask, sw, sh, int(nearBlur))
-	far := boxBlur3Alpha(mask, sw, sh, int(farBlur))
+	half := sw >= 256 && sh >= 256
+	fw, fh := w, h
+	if half {
+		fw, fh = (w+1)/2, (h+1)/2
+		farBlur = (farBlur + 1) / 2
+	}
+	far := make([]byte, fw*fh)
+	if half {
+		// The unpaired last row/column, if any, is transparent padding.
+		for y := int32(0); y < h/2; y++ {
+			for x := int32(0); x < w/2; x++ {
+				i := 2 * (y*w + x)
+				far[y*fw+x] = byte((int(near[i]) + int(near[i+1]) + int(near[i+w]) + int(near[i+w+1]) + 2) / 4)
+			}
+		}
+	} else {
+		copy(far, near)
+	}
+	// Both layers borrow the final pixel buffer for their horizontal pass.
+	out := make([]byte, sw*sh)
+	boxBlur3Alpha(near, out, w, h, int(nearBlur))
+	boxBlur3Alpha(far, out, fw, fh, int(farBlur))
 	peakNear, peakFar := 15, 38 // 6% / 15%
 	if dark {
 		peakNear, peakFar = 46, 102 // 18% / 40%
 	}
-	out := mask // 模糊结束后复用原始掩码。
-	for y := int32(0); y < sh; y++ {
+	// Composite bottom-up into near: positive offsets only read earlier rows.
+	for y := h - 1; y >= 0; y-- {
 		ny, fy := y-nearOff, y-farOff
-		for x := int32(0); x < sw; x++ {
+		for x := int32(0); x < w; x++ {
 			na, fa := 0, 0
-			if ny >= 0 && ny < sh {
-				na = int(near[ny*sw+x]) * peakNear / 255
+			if ny >= 0 {
+				na = int(near[ny*w+x]) * peakNear / 255
 			}
-			if fy >= 0 && fy < sh {
-				fa = int(far[fy*sw+x]) * peakFar / 255
+			if fy >= 0 {
+				if half {
+					fa = shadowBilinear(far, fw, x, fy) * peakFar / 255
+				} else {
+					fa = int(far[fy*w+x]) * peakFar / 255
+				}
 			}
-			out[y*sw+x] = uint8(na + fa*(255-na)/255)
+			near[y*w+x] = byte(na + fa*(255-na)/255)
 		}
 	}
+	for y := int32(0); y < sh; y++ {
+		row := out[y*sw : (y+1)*sw]
+		if y >= h/2 && y < h/2+sh-h {
+			copy(row, out[(h/2-1)*sw:h/2*sw])
+			continue
+		}
+		sy := y
+		if y >= h/2 {
+			sy -= sh - h
+		}
+		src := near[sy*w : (sy+1)*w]
+		copy(row, src[:w/2])
+		for x := w / 2; x < w/2+sw-w; x++ {
+			row[x] = src[w/2]
+		}
+		copy(row[w/2+sw-w:], src[w/2:])
+		row[0], row[sw-1] = 0, 0
+	}
+	clear(out[:sw])
+	clear(out[len(out)-int(sw):])
 	return out, sw, sh, pad
 }
 
-// boxBlur3Alpha 做 3 轮可分离一维滑动窗口模糊；输入不被修改。
-func boxBlur3Alpha(src []uint8, w, h int32, radius int) []uint8 {
-	if radius < 1 {
-		radius = 1
+// Map pixel centers to half-resolution texels at quarter-pixel offsets.
+// The one-pixel boundary lies entirely in transparent padding.
+func shadowBilinear(src []byte, w, x, y int32) int {
+	if x == 0 || y == 0 {
+		return 0
 	}
-	cur := src
-	tmp := make([]uint8, len(src))
-	dst := make([]uint8, len(src))
+	i := (y-1)/2*w + (x-1)/2
+	if i%w == w-1 || i+w+1 >= int32(len(src)) {
+		return 0
+	}
+	wx, wy := int(3-2*(x&1)), int(3-2*(y&1))
+	a := int(src[i])*(4-wx) + int(src[i+1])*wx
+	b := int(src[i+w])*(4-wx) + int(src[i+w+1])*wx
+	return (a*(4-wy) + b*wy + 8) / 16
+}
+
+func boxBlur3Alpha(mask, tmp []byte, w, h int32, radius int) {
 	for pass := 0; pass < 3; pass++ {
-		boxBlurH(cur, tmp, w, h, radius)
-		boxBlurV(tmp, dst, w, h, radius)
-		cur = dst
+		boxBlurH(mask, tmp, w, h, radius)
+		boxBlurV(tmp, mask, w, h, radius)
 	}
-	return cur
 }
 
 func boxBlurH(src, dst []uint8, w, h int32, radius int) {

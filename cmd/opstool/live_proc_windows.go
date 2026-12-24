@@ -108,11 +108,19 @@ func (b *liveWorkbench) ListProcedures(ctx context.Context, t core.Target, s cor
 		procCachePut(c.lists, key, procs, now)
 		for proc, fields := range params {
 			paramKey := key
+			paramKey.request.OID = proc.OID
 			paramKey.request.Schema, paramKey.request.Package, paramKey.request.Name = proc.Schema, proc.Package, proc.Name
 			procCachePut(c.params, paramKey, fields, now)
 		}
 	}
 	return procs, nil
+}
+
+func (c *procCatalogCache) forgetParams(key procCacheKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.generation++ // prevent in-flight prefetch from repopulating this entry
+	delete(c.params, key)
 }
 
 func (b *liveWorkbench) ProcedureParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcParam, error) {

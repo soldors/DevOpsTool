@@ -43,6 +43,10 @@ func (d *nativeWindow) procModalClick(x, y int32) bool {
 			return true
 		}
 	}
+	if st.paramsErr != "" && inside(l.fields, x, y) && inside(l.retry, x, y) {
+		d.procDebugSelectProc(&st.selected)
+		return true
+	}
 	d.procCommitEdits()
 	if inside(l.fields, x, y) {
 		for i, row := range l.rows {
@@ -253,6 +257,8 @@ func (d *nativeWindow) procDebugExecute(st *procDebugState) {
 		return
 	}
 	sql := st.preview
+	// Snapshot bound values before closeModal releases the dialog's input maps.
+	call := procInvocationSpec(st, proc)
 	d.closeModal()
 	s := d.newExplorerQuerySchema(st.assetID, current.Database, firstNonEmpty(proc.Schema, st.schema), proc.Display()+" 调用", sql)
 	if owner != nil {
@@ -265,7 +271,7 @@ func (d *nativeWindow) procDebugExecute(st *procDebugState) {
 	}
 	d.beginSQLHistory(s, sql)
 	if current.Driver == core.DriverMSSQL || current.Driver == core.DriverPostgres {
-		op := browse.ProcedureAction{Verb: "call", Schema: s.ctxSchema, Name: proc.Name, OID: proc.OID, Call: procInvocationSpec(st, proc)}
+		op := browse.ProcedureAction{Verb: "call", Schema: s.ctxSchema, Name: proc.Name, OID: proc.OID, Call: call}
 		if st.openingNode != nil && proc == procSummaryFromNode(st.openingNode.entry, st.dialect) {
 			op.OID = st.openingNode.entry.OID
 		}
@@ -316,8 +322,17 @@ func (d *nativeWindow) procDebugOnClose() {
 		if st.paramCancel != nil {
 			st.paramCancel()
 		}
+		st.listRequest++
+		st.paramRequest++
+		st.listCancel, st.paramCancel = nil, nil
 	}
 	d.procDestroyEdits()
+	if st := d.modal.proc; st != nil {
+		st.procs, st.filtered, st.params = nil, nil, nil
+		st.procOrder, st.procSource, st.procSearchKeys = nil, nil, nil
+		st.values, st.nulls, st.remembered = nil, nil, nil
+		st.preview, st.previewErr = "", ""
+	}
 	d.modal.proc = nil
 	d.modal.procLayout = nil
 }

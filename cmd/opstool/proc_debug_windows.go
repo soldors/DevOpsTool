@@ -8,10 +8,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -30,15 +30,20 @@ type procDebugState struct {
 	openingNode *explorerNode
 	execTarget  core.Target
 
-	procs       []browse.ProcSummary
-	filtered    []int // 下标指向 procs
-	filter      string
-	listOpen    bool
-	listSel     int // 高亮项在 filtered 中的下标
-	listStart   int
-	listLoading bool
-	listErr     string
-	listCancel  context.CancelFunc
+	procs          []browse.ProcSummary
+	procSource     *browse.ProcSummary
+	procSearchKeys []string
+	procOrder      []int
+	listRequest    uint64
+	loadTimeout    time.Duration
+	filtered       []int // 下标指向 procs
+	filter         string
+	listOpen       bool
+	listSel        int // 高亮项在 filtered 中的下标
+	listStart      int
+	listLoading    bool
+	listErr        string
+	listCancel     context.CancelFunc
 
 	selected     browse.ProcSummary
 	paramRequest uint64
@@ -213,6 +218,40 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	d.procDebugLoadProcs(st)
 }
 
+func (st *procDebugState) metadataTimeout() time.Duration {
+	if st.loadTimeout > 0 {
+		return st.loadTimeout
+	}
+	return 8 * time.Second
+}
+
+// A driver may block waiting for a cancellation acknowledgement. Only this
+// monitor publishes to the UI. A late worker has one buffered slot to exit.
+func awaitProcMetadata[T any](ctx context.Context, read func() (T, error)) (T, error) {
+	type result struct {
+		data T
+		err  error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		data, err := read()
+		ch <- result{data, err}
+	}()
+	select {
+	case r := <-ch:
+		if ctx.Err() == nil {
+			return r.data, r.err
+		}
+	case <-ctx.Done():
+	}
+	var zero T
+	return zero, ctx.Err()
+}
+
+func procReadTimedOut(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) || core.IsKind(err, core.ErrTimeout)
+}
+
 // procDebugLoadProcs 在后台解析凭据并读取清单，关闭弹窗时取消。
 func (d *nativeWindow) procDebugLoadProcs(st *procDebugState) {
 	live := d.live
@@ -224,25 +263,36 @@ func (d *nativeWindow) procDebugLoadProcs(st *procDebugState) {
 	invalidatePopup(d.modal.hwnd, nil)
 	assetID := st.assetID
 	req := browse.ProcRequest{Database: st.database, Schema: st.schema}
-	ctx, cancel := context.WithTimeout(live.ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(live.ctx, st.metadataTimeout())
 	st.listCancel = cancel
+	st.listRequest++
+	request := st.listRequest
 	go func() {
 		defer cancel()
-		target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, req.Schema)
-		var procs []browse.ProcSummary
-		if err == nil {
-			procs, err = live.ListProcedures(ctx, target, secrets, req)
-		}
+		procs, err := awaitProcMetadata(ctx, func() ([]browse.ProcSummary, error) {
+			target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, req.Schema)
+			if err != nil {
+				return nil, err
+			}
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return live.ListProcedures(ctx, target, secrets, req)
+		})
 		d.postToUI(func() {
-			if d.modal.kind != modalProcDebug || d.modal.proc != st {
+			if d.modal.kind != modalProcDebug || d.modal.proc != st || st.listRequest != request {
 				return
 			}
 			st.listCancel = nil
 			st.listLoading = false
 			if err != nil {
 				st.listErr = err.Error()
+				if procReadTimedOut(err) {
+					st.listErr = "读取过程清单超时，请点击「刷新」重试或检查数据库锁和连接状态"
+				}
 			} else {
 				st.procs = procs
+				st.procSource = nil
 				d.procDebugApplyFilter()
 			}
 			invalidatePopup(d.modal.hwnd, nil)
@@ -256,17 +306,30 @@ func (d *nativeWindow) procDebugApplyFilter() {
 	if st == nil {
 		return
 	}
-	needle := strings.ToLower(strings.TrimSpace(st.filter))
-	idx := make([]int, 0, len(st.procs))
-	for i := range st.procs {
-		name := strings.ToLower(st.procs[i].Schema + "." + st.procs[i].Display())
-		if needle == "" || fuzzyMatchProc(needle, name) {
+	var source *browse.ProcSummary
+	if len(st.procs) > 0 {
+		source = &st.procs[0]
+	}
+	if st.procSource != source || len(st.procOrder) != len(st.procs) {
+		st.procSource = source
+		st.procOrder = make([]int, len(st.procs))
+		st.procSearchKeys = make([]string, len(st.procs))
+		names := make([]string, len(st.procs))
+		for i, p := range st.procs {
+			st.procOrder[i] = i
+			names[i] = strings.ToLower(p.Display())
+			st.procSearchKeys[i] = strings.ToLower(p.Schema) + "." + names[i]
+		}
+		sort.SliceStable(st.procOrder, func(i, j int) bool { return names[st.procOrder[i]] < names[st.procOrder[j]] })
+		st.filtered = make([]int, 0, len(st.procs))
+	}
+	needle := []rune(strings.ToLower(strings.TrimSpace(st.filter)))
+	idx := st.filtered[:0]
+	for _, i := range st.procOrder {
+		if matchProcKey(needle, st.procSearchKeys[i]) {
 			idx = append(idx, i)
 		}
 	}
-	sort.SliceStable(idx, func(a, b int) bool {
-		return strings.ToLower(st.procs[idx[a]].Display()) < strings.ToLower(st.procs[idx[b]].Display())
-	})
 	st.filtered = idx
 	st.listStart = 0
 	st.listSel = -1
@@ -277,15 +340,17 @@ func (d *nativeWindow) procDebugApplyFilter() {
 
 // fuzzyMatchProc 简单的子序列模糊匹配（支持 1000+ 流畅过滤）。
 func fuzzyMatchProc(needle, hay string) bool {
-	if needle == "" {
+	return matchProcKey([]rune(strings.ToLower(needle)), strings.ToLower(hay))
+}
+
+func matchProcKey(needle []rune, hay string) bool {
+	if len(needle) == 0 {
 		return true
 	}
-	ni := 0
-	nr := []rune(needle)
 	for _, r := range hay {
-		if ni < len(nr) && unicode.ToLower(r) == nr[ni] {
-			ni++
-			if ni == len(nr) {
+		if r == needle[0] {
+			needle = needle[1:]
+			if len(needle) == 0 {
 				return true
 			}
 		}

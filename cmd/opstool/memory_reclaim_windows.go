@@ -95,6 +95,7 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 		d.scheduleReclaim()
 		return
 	}
+	releaseShadowCache()
 	d.app.tracer.viewCache = nil
 	d.app.audit.rowsCache = nil
 	for _, s := range d.app.sessions {

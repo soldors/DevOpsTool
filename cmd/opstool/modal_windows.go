@@ -574,6 +574,8 @@ func (d *nativeWindow) closeModal() {
 	}
 	if d.modal.hwnd != 0 {
 		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
+		dropped := uint64(max(0, d.modal.width)) * uint64(max(0, d.modal.height)) * 4
+		reclaimModal := d.modal.kind == modalProcDebug || dropped >= 1<<20
 		if d.app != nil {
 			for _, s := range d.app.ssh.sessions {
 				if s != nil {
@@ -646,6 +648,9 @@ func (d *nativeWindow) closeModal() {
 			modalOwners.Delete(backdrop)
 			procDestroyWindow.Call(backdrop)
 			releasePopupBuffer(backdrop)
+		}
+		if reclaimModal {
+			d.memoryDropped(dropped, true)
 		}
 		// 子窗销毁后必须再次把前台牢牢钉回主窗。被销毁的 dialog 往往正是
 		// 当时的 foreground window，Windows 会把前台交给 Z 序下一个候选

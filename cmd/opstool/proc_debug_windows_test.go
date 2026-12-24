@@ -459,3 +459,164 @@ func TestProcDebugPrimedParamsAvoidExtraCatalogCalls(t *testing.T) {
 		t.Fatalf("refresh reused primed parameters: calls=%d err=%v", reader.onDemand, err)
 	}
 }
+
+func BenchmarkProcDebugFilter1000(b *testing.B) {
+	d := &nativeWindow{}
+	st := &procDebugState{filter: "god14"}
+	d.modal.proc = st
+	for i := 0; i < 1000; i++ {
+		st.procs = append(st.procs, browse.ProcSummary{Schema: "dbo", Name: fmt.Sprintf("GetOrderDetail_%d", i)})
+	}
+	d.procDebugApplyFilter()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		d.procDebugApplyFilter()
+	}
+}
+
+func BenchmarkSettingsShadowBitmapProcModal(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		settingsShadowBitmap(1020, 930, 15, 144, false)
+	}
+}
+
+type procStalledCatalog struct {
+	procDialogCatalog
+	release chan struct{}
+	started chan struct{}
+	calls   atomic.Int32
+}
+
+func (c *procStalledCatalog) ListProcedures(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcSummary, error) {
+	<-c.release
+	return []browse.ProcSummary{{Name: "late"}}, nil
+}
+
+func (c *procStalledCatalog) ProcedureParams(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcParam, error) {
+	if c.calls.Add(1) == 1 {
+		close(c.started)
+		<-c.release // deliberately ignore cancellation until test cleanup
+		return []browse.ProcParam{{Name: "late"}}, nil
+	}
+	return nil, nil
+}
+
+func TestProcDebugSelectProcHardTimeoutDoesNotHang(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	wb, err := openLiveWorkbench(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wb.close()
+	rec := assets.Record{ID: "stall", Name: "Stalled", Driver: core.DriverMSSQL, Environment: core.EnvTesting, Host: "127.0.0.1", Port: 1433, Database: "master", CredentialRef: "stall"}
+	if err := wb.assets.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.creds.Put(rec.CredentialRef, credentials.KindUserPass, map[string]string{"username": "test", "password": "test"}); err != nil {
+		t.Fatal(err)
+	}
+	c := &procStalledCatalog{release: make(chan struct{}), started: make(chan struct{})}
+	defer close(c.release)
+	wb.procReaders[rec.Driver] = c
+	d := &nativeWindow{dpi: 96, app: newAppState(), live: wb}
+	st := &procDebugState{assetID: "stall", database: "master", loadTimeout: 150 * time.Millisecond}
+	d.modal = modalDialog{proc: st, kind: modalProcDebug, width: 680, height: 620}
+	defer d.procDebugOnClose()
+	wait := func(ready func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for !ready() {
+			if time.Now().After(deadline) {
+				t.Fatalf("UI blocked, err=%q", st.paramsErr)
+			}
+			d.drainPending()
+			time.Sleep(time.Millisecond)
+		}
+	}
+	proc := browse.ProcSummary{Schema: "dbo", Name: "slow"}
+	d.procDebugLoadProcs(st)
+	d.procDebugSelectProc(&proc)
+	wait(func() bool { return st.paramsErr != "" && !st.listLoading })
+	if !strings.Contains(st.listErr, "超时") {
+		t.Fatalf("list error: %q", st.listErr)
+	}
+	select {
+	case <-c.started:
+	default:
+		t.Fatal("reader did not start")
+	}
+	if !strings.Contains(st.paramsErr, "超时") || st.paramsReady {
+		t.Fatal(st.paramsErr)
+	}
+	target, secrets, err := wb.procDebugTarget(wb.ctx, st.assetID, st.database, st.schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := procMetadataKey(target, secrets, browse.ProcRequest{Database: st.database, Schema: proc.Schema, Name: proc.Name})
+	wb.procCache.mu.Lock()
+	procCachePut(wb.procCache.params, key, []browse.ProcParam{{Name: "stale"}}, time.Now())
+	wb.procCache.mu.Unlock()
+	l := d.procLayout()
+	d.procComputeLayout(l)
+	if !d.procModalClick(l.retry.Left+2, l.retry.Top+2) {
+		t.Fatal("retry ignored")
+	}
+	wait(func() bool { return st.paramsReady })
+	if c.calls.Load() != 2 || len(st.params) != 0 || st.paramsErr != "" {
+		t.Fatal("retry used stale parameters")
+	}
+}
+
+func TestProcDebugCloseSignalsMemoryReclaim(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := &nativeWindow{hwnd: v22CreateParent(t), instance: wapi.GetModuleHandleW(""), dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer d.painter.release()
+	d.app.module = moduleSQL
+	d.reclaim.enabled = true
+	defer d.reclaim.stop()
+	d.closeModal()
+	if d.reclaim.checkLast {
+		t.Fatal("empty close scheduled reclaim")
+	}
+	st := &procDebugState{procs: make([]browse.ProcSummary, 1000), params: []browse.ProcParam{{Name: "a", Direction: "IN"}}, values: map[string]string{}, remembered: map[string]map[string]string{}}
+	d.openProcDebugModal(st)
+	if d.modal.hwnd == 0 || d.modal.kind != modalProcDebug {
+		t.Fatal("dialog not opened")
+	}
+	d.procDebugApplyFilter()
+	d.closeModal()
+	if st.procs != nil || st.filtered != nil || st.params != nil || st.values != nil || st.remembered != nil || st.procSource != nil || st.procOrder != nil || st.procSearchKeys != nil {
+		t.Fatal("dialog retained data")
+	}
+	if !d.reclaim.checkLast || d.reclaim.timer == nil || d.reclaim.dropped == 0 {
+		t.Fatal("no reclaim scheduled")
+	}
+}
+
+func TestProcDebugWakeupRetriesAfterFailedPost(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	// An invalid HWND must not mark the pending queue as already signalled.
+	d := &nativeWindow{hwnd: uintptr(0x7fffdead)}
+	calls := 0
+	fn := func() { calls++ }
+	d.postToUI(fn)
+	if d.wakeupPosted {
+		t.Fatal("failed post marked as delivered")
+	}
+	d.hwnd = parent
+	d.postToUI(fn)
+	if !d.wakeupPosted {
+		t.Fatal("second enqueue did not retry")
+	}
+	d.drainPending()
+	if calls != 2 || d.wakeupPosted {
+		t.Fatal("pending queue not drained")
+	}
+}

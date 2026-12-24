@@ -7,13 +7,11 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 
-	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
@@ -34,14 +32,14 @@ type procParamLayout struct {
 
 // procHitLayout 供绘制、命中与原生输入控件共用。
 type procHitLayout struct {
-	search, matchCount, refresh            wapi.RECT
-	selection, bodyRect, fields, banner    wapi.RECT
-	items                                  []wapi.RECT
-	rows                                   []procParamLayout
-	previewTitle, preview                  wapi.RECT
-	btnCopy, btnCancel, btnNewTab, btnExec wapi.RECT
-	headerH, footerH, scrollY              int32
-	paramScroll                            SlimScrollBarCore
+	search, matchCount, refresh                wapi.RECT
+	selection, bodyRect, fields, banner, retry wapi.RECT
+	items                                      []wapi.RECT
+	rows                                       []procParamLayout
+	previewTitle, preview                      wapi.RECT
+	btnCopy, btnCancel, btnNewTab, btnExec     wapi.RECT
+	headerH, footerH, scrollY                  int32
+	paramScroll                                SlimScrollBarCore
 }
 
 func (d *nativeWindow) procLayout() *procHitLayout {
@@ -212,6 +210,7 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 		st.remembered[st.curKey] = st.values
 	}
 
+	retry := st.paramsErr != "" && st.selected == *proc
 	st.selected = *proc
 	st.listOpen = false
 	key := procRememberKey(st, *proc)
@@ -240,16 +239,24 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 	}
 	assetID, schema := st.assetID, st.schema
 	req := browse.ProcRequest{OID: proc.OID, Database: st.database, Schema: proc.Schema, Package: proc.Package, Name: proc.Name}
-	ctx, cancel := context.WithTimeout(live.ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(live.ctx, st.metadataTimeout())
 	st.paramCancel = cancel
 	go func() {
 		defer cancel()
-		target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, schema)
-		var params []browse.ProcParam
-		if err == nil {
-			params, err = live.ProcedureParams(ctx, target, secrets, req)
-		}
-		timedOut := ctx.Err() == context.DeadlineExceeded || core.IsKind(err, core.ErrTimeout)
+		params, err := awaitProcMetadata(ctx, func() ([]browse.ProcParam, error) {
+			target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, schema)
+			if err != nil {
+				return nil, err
+			}
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if retry {
+				live.procCache.forgetParams(procMetadataKey(target, secrets, req))
+			}
+			return live.ProcedureParams(ctx, target, secrets, req)
+		})
+		timedOut := procReadTimedOut(err)
 		d.postToUI(func() {
 			if d.modal.kind != modalProcDebug || d.modal.proc != st || st.paramRequest != request {
 				return
@@ -258,7 +265,7 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 			if err != nil {
 				st.paramsErr = err.Error()
 				if timedOut {
-					st.paramsErr = "读取参数超时，请重新选择存储过程重试"
+					st.paramsErr = "读取参数超时，请点击「重试」或检查数据库锁和连接状态"
 				}
 				invalidatePopup(d.modal.hwnd, nil)
 				return
@@ -351,6 +358,7 @@ func (d *nativeWindow) procComputeLayout(l *procHitLayout) {
 	viewport := fieldsBottom - fieldsTop
 	l.scrollY = max(0, min(l.scrollY, contentH-viewport))
 	top := fieldsTop - l.scrollY
+	l.retry = box(l.selection.Right-ph(64), top, ph(64), ph(28))
 	l.previewTitle = box(left, top+rowsH+ph(8), right-left, ph(20))
 	l.preview = box(left, l.previewTitle.Bottom+ph(2), right-left, previewH)
 
