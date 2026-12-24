@@ -179,30 +179,27 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		drawn++
 		tr := d.workspaceTabRect(box(r.Left, r.Top, r.Right-r.Left, tabH), tx, w)
 		font, tc := d.paintWorkspaceTab(dc, tr, i == s.active)
-		// 会话标签环境色条（仅语义主题色）：生产 Danger / 测试 Accent / 开发 Success / 自定义 Muted。
-		if env, ok := d.sshEnvForHost(sess.hostID); ok {
-			if strip := box(tr.Left, tr.Top+px(7), px(3), tr.Bottom-tr.Top-px(14)); strip.Bottom > strip.Top {
-				aaFillRoundRect(dc, p, strip, px(2), envRiskColor(c, env))
-			}
-		}
 		dotColor := sshStatusColor(c, sess.status)
 		p.dot(dc, tr.Left+px(14), (tr.Top+tr.Bottom)/2, px(3), dotColor)
-		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), font, tc, sess.title)
+		// 关闭按钮槽位与 SQL/追踪标签统一：右侧内缩 20、18×18 槽位。
+		cl := box(tr.Right-px(20), tr.Top+(tr.Bottom-tr.Top-px(18))/2, px(18), px(18))
+		nameX := tr.Left + px(24)
+		p.textLeft(dc, box(nameX, tr.Top, max(0, cl.Left-nameX-px(4)), tr.Bottom-tr.Top), font, tc, sess.title)
 		// 先登记标签切换区，关闭 × 随后登记 —— 后登记者优先命中，
 		// 保证 × 的命中优先级严格高于外层标签（此前 × 被标签吞掉无法关闭）。
 		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)
-		// 关闭 ×：激活标签常显；非激活标签悬停时显示（对齐 SQL/API）。
+		// 关闭 ×：激活标签常显；非激活标签悬停时显示（对齐 SQL/追踪标签）。
 		if i == s.active || d.hoverIn(tr) {
-			cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
-			ink := c.Muted
-			if i == s.active {
-				ink = c.Text
+			closeHover := d.hoverIn(cl)
+			if closeHover {
+				aaFillRoundRect(dc, p, cl, px(4), pal.Surface3)
 			}
-			if d.hoverIn(cl) {
-				p.roundRect(dc, cl, px(radiusControl), c.Hover)
+			ink := pal.Text3
+			if closeHover {
+				ink = pal.RedHard
 			}
-			aaLine(dc, cl.Left+px(4), cl.Top+px(4), cl.Right-px(4), cl.Bottom-px(4), ink, 1.3)
-			aaLine(dc, cl.Left+px(4), cl.Bottom-px(4), cl.Right-px(4), cl.Top+px(4), ink, 1.3)
+			aaLine(dc, cl.Left+px(5), cl.Top+px(5), cl.Right-px(5), cl.Bottom-px(5), ink, 1.2)
+			aaLine(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), ink, 1.2)
 			d.hits.addFocus(cl, act("ssh-sess-close", "", i), "关闭会话")
 		}
 		tx = tr.Right + px(tabGap)

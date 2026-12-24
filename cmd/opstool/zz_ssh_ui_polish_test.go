@@ -186,4 +186,66 @@ func TestSSHUIPolish(t *testing.T) {
 	})
 }
 
+// TestSSHWorkspaceTabsUnifiedStyle 验证激活 SSH 标签与 SQL/API/追踪共用同一
+// 槽底样式：左缘只保留公共圆角边框，不再叠加额外 3px 环境色条。
+func TestSSHWorkspaceTabsUnifiedStyle(t *testing.T) {
+	for _, dpi := range []int32{96, 144} {
+		for _, dark := range []bool{false, true} {
+			name := itoa(int(dpi)) + "dpi"
+			if dark {
+				name += "-dark"
+			} else {
+				name += "-light"
+			}
+			t.Run(name, func(t *testing.T) {
+				d := uiGateWindow(dpi, dark)
+				defer d.painter.release()
+				d.app.module = moduleSSH
+				d.app.ssh = newSSHState()
+				d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22", user: "ops", env: envProd}}
+				d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", title: "worker", status: sshDisconnected, gen: 1}}
+				d.app.ssh.active = 0
+				edge := d.px(1024)
+				surface, pixels, ok := newIconBitmap(0, edge)
+				if !ok {
+					t.Fatal("SSH tab frame allocation")
+				}
+				defer surface.release()
+				work := box(0, 0, edge, d.px(500))
+				d.hits.reset()
+				d.paintSSHMain(surface.dc, work)
+				var tab wapi.RECT
+				found := false
+				for _, hit := range d.hits.regions {
+					if hit.action.kind == "ssh-sess" && hit.action.n == 0 {
+						tab, found = hit.rect, true
+						break
+					}
+				}
+				if !found {
+					t.Fatal("active SSH tab hit missing")
+				}
+				pal := d.ws()
+				envInk := envRiskColor(d.painter.col(), envProd)
+				y := (tab.Top + tab.Bottom) / 2
+				at := func(x, y int32) uint32 {
+					return pixels[int(y)*int(edge)+int(x)] & 0xffffff
+				}
+				left := at(tab.Left, y)
+				if left != pal.Border {
+					t.Fatalf("left edge=%06x want workspace border=%06x", left, pal.Border)
+				}
+				if left == envInk {
+					t.Fatalf("left edge still painted env risk color %06x", envInk)
+				}
+				for x := tab.Left + 1; x <= tab.Left+d.px(3); x++ {
+					if got := at(x, y); got == envInk {
+						t.Fatalf("extra env strip at x=%d y=%d color=%06x", x, y, got)
+					}
+				}
+			})
+		}
+	}
+}
+
 var _ = wapi.RECT{}
