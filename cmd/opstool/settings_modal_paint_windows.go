@@ -513,7 +513,7 @@ func (d *nativeWindow) settingsPageHeight(dc uintptr, page int, width int32) int
 	case 0:
 		return heading + field*4 + px(62) + px(12)
 	case 1:
-		h := heading + px(settingsControlH) + gap + 2*field + 3*toggle + px(80) + px(12)
+		h := heading + px(settingsControlH) + gap + 2*field + 4*toggle + px(80) + px(12)
 		if fontFallbackLabel(d.settingsDlg.working) != "" {
 			h += px(6) + px(16)
 		}
@@ -643,6 +643,8 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "autocomplete", "自动补全", d.settingsDlg.working.AutoComplete, pal)
 	y += rowH + px(settingsItemGap)
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "wordwrap", "自动换行", d.settingsDlg.working.WordWrap, pal)
+	y += rowH + px(settingsItemGap)
+	d.settingsToggle(dc, box(content.Left, y, w, rowH), "directwrite", "DirectWrite 字体渲染（高清晰，占较多内存）", d.settingsDlg.working.EditorDirectWrite, pal)
 	y += rowH + px(settingsItemGap)
 	if content.Bottom-y >= px(20) {
 		d.settingsCodePreview(dc, box(content.Left, y, w, min(px(80), content.Bottom-y)), pal)

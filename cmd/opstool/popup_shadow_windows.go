@@ -15,19 +15,31 @@ func floatingShadow(w, h, pad, radius int32, dark bool) []byte {
 	if dark {
 		peak = 82
 	}
+	eval := func(x, y int32) {
+		dist := sdfRoundedRectDistance(card, float64(x)+0.5, float64(y)+0.5, radius)
+		if dist <= 0 {
+			return
+		}
+		falloff := 1 - dist/float64(pad)
+		if falloff > 0 {
+			mask[y*w+x] = byte(peak*falloff*falloff*falloff + 0.5)
+		}
+	}
+	// Only the outer shadow band can have non-zero alpha: full-width top/bottom
+	// corner rows and the left/right columns of the middle rows. Skip the
+	// card interior entirely instead of walking every pixel of every row.
 	for y := int32(0); y < h; y++ {
-		for x := int32(0); x < w; x++ {
-			if y >= card.Top+radius && y < card.Bottom-radius && x == pad {
-				x = card.Right
+		if y < card.Top+radius || y >= card.Bottom-radius {
+			for x := int32(0); x < w; x++ {
+				eval(x, y)
 			}
-			dist := sdfRoundedRectDistance(card, float64(x)+0.5, float64(y)+0.5, radius)
-			if dist <= 0 {
-				continue
-			}
-			falloff := 1 - dist/float64(pad)
-			if falloff > 0 {
-				mask[y*w+x] = byte(peak*falloff*falloff*falloff + 0.5)
-			}
+			continue
+		}
+		for x := int32(0); x < card.Left; x++ {
+			eval(x, y)
+		}
+		for x := card.Right; x < w; x++ {
+			eval(x, y)
 		}
 	}
 	return mask

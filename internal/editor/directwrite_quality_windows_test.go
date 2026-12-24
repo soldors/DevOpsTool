@@ -26,12 +26,14 @@ func TestEditorDirectWriteAndFontQualityApplied(t *testing.T) {
 	}
 	defer pane.Destroy()
 
-	wantTech := technologyDefault
-	if directWriteAvailable() {
-		wantTech = technologyDirectWrite
+	if got := pane.send(sciGetTechnology, 0, 0); got != technologyDefault {
+		t.Fatalf("NewPane(d2d=false) technology = %d, want GDI %d", got, technologyDefault)
 	}
-	if got := pane.send(sciGetTechnology, 0, 0); got != wantTech {
-		t.Fatalf("default editor technology = %d, want %d (directWriteAvailable=%t)", got, wantTech, directWriteAvailable())
+	if got := pane.Technology(); got != technologyDefault {
+		t.Fatalf("default Pane.Technology()=%d want %d", got, technologyDefault)
+	}
+	if got := pane.send(sciGetBufferedDraw, 0, 0); got != 1 {
+		t.Fatalf("GDI buffered draw=%d, want 1", got)
 	}
 
 	for _, quality := range []int{2, 3, 1, 3} {
@@ -66,5 +68,42 @@ func TestEditorDirectWriteAndFontQualityApplied(t *testing.T) {
 		if got := uiFore(pane, 10); got != tc.operatorFg {
 			t.Fatalf("dark=%v operator colour=%#x want %#x", tc.dark, got, tc.operatorFg)
 		}
+	}
+
+	if directWriteAvailable() {
+		if got := pane.SetTechnology(technologyDirectWrite); got != technologyDirectWrite {
+			t.Fatalf("SetTechnology(DirectWrite) = %d, want %d", got, technologyDirectWrite)
+		}
+		if got := pane.send(sciGetBufferedDraw, 0, 0); got != 0 {
+			t.Fatalf("DirectWrite buffered draw=%d, want 0", got)
+		}
+		if got := pane.SetTechnology(technologyDefault); got != technologyDefault {
+			t.Fatalf("SetTechnology(GDI) = %d, want %d", got, technologyDefault)
+		}
+		if got := pane.send(sciGetBufferedDraw, 0, 0); got != 1 {
+			t.Fatalf("GDI buffered draw after switch=%d, want 1", got)
+		}
+	}
+
+	// Explicit d2d=true selects DirectWrite only on systems that expose it.
+	d2dPane, err := lib.NewPane(parent, "select * from t where a = 1", 96, true, func(Shortcut) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2dPane.Destroy()
+	want := technologyDefault
+	wantBuffered := 1
+	if directWriteAvailable() {
+		want = technologyDirectWrite
+		wantBuffered = 0
+	}
+	if got := d2dPane.send(sciGetTechnology, 0, 0); got != want {
+		t.Fatalf("NewPane(d2d=true) technology=%d want %d", got, want)
+	}
+	if got := d2dPane.Technology(); got != want {
+		t.Fatalf("NewPane(d2d=true) Pane.Technology()=%d want %d", got, want)
+	}
+	if got := d2dPane.send(sciGetBufferedDraw, 0, 0); got != wantBuffered {
+		t.Fatalf("NewPane(d2d=true) buffered draw=%d want %d", got, wantBuffered)
 	}
 }

@@ -61,6 +61,7 @@ type AppSettings struct {
 	ShowLineNumbers             bool              `json:"showLineNumbers"`
 	AutoComplete                bool              `json:"autoComplete"`
 	WordWrap                    bool              `json:"wordWrap"`
+	EditorDirectWrite           bool              `json:"editorDirectWrite"`
 	TimeoutSec                  int               `json:"timeoutSec"`
 	MaxRows                     int               `json:"maxRows"`
 	ReadOnlyPolicy              ReadOnlyPolicy    `json:"readOnlyPolicy"`
@@ -123,7 +124,7 @@ func defaultSettings() AppSettings {
 	return AppSettings{
 		LocalOracle: localOraclePolicy{Mode: "all"}, Version: settingsVersion, Theme: "light", Accent: AccentIndigo, UIScale: 100,
 		FontRendering: FontRenderingStandard, EditorFont: "Cascadia Mono", EditorFontSize: 13,
-		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
+		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false, EditorDirectWrite: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 		SSHAutoReconnect: true, SSHTermTheme: "follow", SSHTermFont: "", SSHTermFontSize: 13,
@@ -259,6 +260,7 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.ShowLineNumbers != snapshot.ShowLineNumbers ||
 		draft.AutoComplete != snapshot.AutoComplete ||
 		draft.WordWrap != snapshot.WordWrap ||
+		draft.EditorDirectWrite != snapshot.EditorDirectWrite ||
 		draft.TimeoutSec != snapshot.TimeoutSec ||
 		draft.MaxRows != snapshot.MaxRows ||
 		draft.ReadOnlyPolicy != snapshot.ReadOnlyPolicy ||
@@ -588,6 +590,14 @@ func (d *nativeWindow) applyEditorSettingsToPane(pane *editor.Pane, s AppSetting
 		LineNumbers: s.ShowLineNumbers, WordWrap: s.WordWrap, FontQuality: quality,
 	})
 	d.applyPaneAccent(pane)
+	targetTech := editor.TechnologyDefault
+	if s.EditorDirectWrite {
+		targetTech = editor.TechnologyDirectWrite
+	}
+	if pane.Technology() != targetTech {
+		pane.SetTechnology(targetTech)
+		pane.ApplyTheme(d.app.theme.dark, d.dpi)
+	}
 }
 
 func (d *nativeWindow) applyEditorSettings(s AppSettings) {
@@ -602,6 +612,9 @@ func (d *nativeWindow) applyEditorSettings(s AppSettings) {
 	// 物理面板，切回 SQL 时才不会沿用旧字体/主题。
 	if d.sqlPane != nil && !seen {
 		d.applyEditorSettingsToPane(d.sqlPane, s)
+	}
+	if d.sftpEditor != nil && d.sftpEditor.pane != nil {
+		d.applyEditorSettingsToPane(d.sftpEditor.pane, s)
 	}
 }
 

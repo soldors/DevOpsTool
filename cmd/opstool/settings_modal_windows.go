@@ -503,6 +503,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.ShowLineNumbers = !s.working.ShowLineNumbers
 	case "wordwrap":
 		s.working.WordWrap = !s.working.WordWrap
+	case "directwrite":
+		s.working.EditorDirectWrite = !s.working.EditorDirectWrite
 	case "closeconfirm":
 		s.working.CloseConfirm = !s.working.CloseConfirm
 	case "multiinstance":
@@ -761,7 +763,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.Theme, s.Accent, s.UIScale, s.FontRendering = def.Theme, def.Accent, def.UIScale, def.FontRendering
 	case 1:
 		s.EditorFont, s.EditorFontSize, s.TabWidth = def.EditorFont, def.EditorFontSize, def.TabWidth
-		s.ShowLineNumbers, s.AutoComplete, s.WordWrap = def.ShowLineNumbers, def.AutoComplete, def.WordWrap
+		s.ShowLineNumbers, s.AutoComplete, s.WordWrap, s.EditorDirectWrite = def.ShowLineNumbers, def.AutoComplete, def.WordWrap, def.EditorDirectWrite
 	case 2:
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:

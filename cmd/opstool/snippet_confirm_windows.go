@@ -19,14 +19,15 @@ const (
 )
 
 type snippetConfirmState struct {
-	open    bool
-	hwnd    uintptr
-	owner   uintptr
-	focus   uintptr
-	itemID  string
-	label   string
-	hover   string
-	pressed string
+	open       bool
+	hwnd       uintptr
+	owner      uintptr
+	focus      uintptr
+	itemID     string
+	label      string
+	hover      string
+	pressed    string
+	shadowHwnd uintptr
 }
 
 var (
@@ -100,7 +101,7 @@ func (d *nativeWindow) openSnippetConfirm(label, id string) {
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	procEnableWindow.Call(owner, 0)
 	d.showModalFirstFrame(hwnd, x, y, w, h, d.paintSnippetConfirm)
-	d.showFloatingShadow(hwnd, d.px(RadiusModal))
+	d.snippetConfirm.shadowHwnd = d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
 	wapi.SetFocus(hwnd)
 }
@@ -162,6 +163,10 @@ func (d *nativeWindow) closeSnippetConfirm() {
 		procDestroyWindow.Call(m.hwnd)
 		releasePopupBuffer(m.hwnd)
 	}
+	if m.shadowHwnd != 0 {
+		procDestroyWindow.Call(m.shadowHwnd)
+	}
+	d.memoryDropped(uint64(d.px(snippetConfirmW)*d.px(snippetConfirmH)*4), false)
 	if restore {
 		restoreSnippetFocus(m.owner, m.focus)
 	}

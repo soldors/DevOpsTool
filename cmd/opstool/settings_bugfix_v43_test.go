@@ -89,6 +89,7 @@ func TestSettingsDirtyDiffAllFields(t *testing.T) {
 		{"ShowLineNumbers", func(s *AppSettings) { s.ShowLineNumbers = false }},
 		{"AutoComplete", func(s *AppSettings) { s.AutoComplete = false }},
 		{"WordWrap", func(s *AppSettings) { s.WordWrap = true }},
+		{"EditorDirectWrite", func(s *AppSettings) { s.EditorDirectWrite = true }},
 		{"TimeoutSec", func(s *AppSettings) { s.TimeoutSec = 120 }},
 		{"MaxRows", func(s *AppSettings) { s.MaxRows = 1000 }},
 		{"ReadOnlyPolicy", func(s *AppSettings) { s.ReadOnlyPolicy = ReadOnlyForceLocked }},
@@ -106,6 +107,43 @@ func TestSettingsDirtyDiffAllFields(t *testing.T) {
 		if !SettingsDirtyDiff(draft, snapshot) {
 			t.Fatalf("%s was not detected", tc.name)
 		}
+	}
+}
+
+func TestEditorDirectWriteSettingDefaultToggleAndRoundTrip(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
+	if defaultSettings().EditorDirectWrite {
+		t.Fatal("default EditorDirectWrite must be false (lightweight GDI)")
+	}
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.app.settings = defaultSettings()
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 1}
+	surface := testOffscreenSurface(t, 2000)
+	d.settingsModalPaint(surface.dc, d.px(940), d.px(667))
+	found := false
+	for _, hit := range d.settingsDlg.hits {
+		if hit.id == "toggle:directwrite" {
+			found = true
+			if hit.rect.Right > d.settingsDlg.content.Right-d.px(16) {
+				t.Fatalf("directwrite toggle intersects scrollbar gutter: %+v", hit.rect)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("editor page did not register the directwrite toggle")
+	}
+	d.settingsModalToggle("directwrite")
+	if !d.settingsDlg.working.EditorDirectWrite || !d.app.settings.EditorDirectWrite {
+		t.Fatal("directwrite toggle did not apply to working/app settings")
+	}
+	if got := loadSettingsFile(settingsPath()); !got.EditorDirectWrite {
+		t.Fatal("directwrite=true did not persist across reload")
+	}
+	d.settingsModalToggle("directwrite")
+	if d.settingsDlg.working.EditorDirectWrite || d.app.settings.EditorDirectWrite ||
+		loadSettingsFile(settingsPath()).EditorDirectWrite {
+		t.Fatal("directwrite toggle did not round-trip back to false")
 	}
 }
 
