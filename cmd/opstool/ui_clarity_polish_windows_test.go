@@ -7,6 +7,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/twgh/xcgui/wapi"
+
 	"opstool/internal/editor"
 	"opstool/internal/homemon"
 )
@@ -183,6 +185,55 @@ func TestHomeAreaPlotRendersGradientWithoutGDILeak(t *testing.T) {
 				}
 			}()
 		}
+	}
+}
+
+func TestHomePlotRejectsNonPositiveBounds(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	d.app.module = moduleHome
+	d.paintHover = &d.windowHover
+	now := time.Now()
+	d.home.mon.History = nil
+	for i := 0; i < 12; i++ {
+		d.home.mon.History = append(d.home.mon.History, homemon.Snapshot{
+			At:     now.Add(time.Duration(i-12) * 10 * time.Second),
+			Values: [5]float64{50, 62, 71, 1.4, 0.7},
+		})
+	}
+	surface, _, ok := newIconBitmap(0, 200)
+	if !ok {
+		t.Fatal("allocate plot guard DIB")
+	}
+	defer surface.release()
+	c := d.painter.col()
+	rects := []wapi.RECT{
+		{Left: 0, Top: 0, Right: 0, Bottom: 100},
+		{Left: 100, Top: 100, Right: 40, Bottom: 40},
+		{Left: 20, Top: 50, Right: 20, Bottom: 10},
+		{Left: 0, Top: 80, Right: 180, Bottom: 30},
+		{Left: 0, Top: 0, Right: 30, Bottom: 120}, // narrower than the 36px axis
+	}
+	run := func() {
+		for _, r := range rects {
+			for index := 0; index < 4; index++ {
+				d.homePlot(surface.dc, r, index, c.Accent)
+			}
+		}
+	}
+	run()
+	before := gdiHandleCount()
+	if before == 0 {
+		t.Fatal("GetGuiResources could not read GDI objects")
+	}
+	for i := 0; i < 20; i++ {
+		run()
+	}
+	after := gdiHandleCount()
+	if after > before {
+		t.Fatalf("non-positive homePlot bounds leaked GDI handles: %d -> %d", before, after)
 	}
 }
 

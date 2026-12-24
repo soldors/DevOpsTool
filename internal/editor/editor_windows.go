@@ -76,6 +76,7 @@ const (
 	sciPointXFromPosition            = 2164
 	sciPointYFromPosition            = 2165
 	sciLineFromPosition              = 2166
+	sciPositionFromLine              = 2167
 	sciGetFirstVisibleLine           = 2152
 	sciTextHeightForLine             = 2279
 	sciSetMarginBackN                = 2252
@@ -1029,7 +1030,7 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		// when the next paint happens to ask the lexer for styles.
 		switch message {
 		case wmChar, 0x0300, 0x0302, 0x0303, 0x0304: // WM_CHAR / CUT / PASTE / CLEAR / UNDO
-			pane.send(sciColourise, 0, ^uintptr(0))
+			pane.colouriseAroundCaret()
 		}
 	}
 	if pane != nil && pane.scrollChanged != nil {
@@ -1056,6 +1057,53 @@ func (p *Pane) UndoGroup(fn func()) {
 	p.send(sciBeginUndoAction, 0, 0)
 	defer p.send(sciEndUndoAction, 0, 0)
 	fn()
+}
+
+// colouriseAroundCaret refreshes lexer styles for the caret line and the
+// current visible window (with small buffer margins) right after typing or
+// editing. Small documents still take the simple full-document path.
+func (p *Pane) colouriseAroundCaret() {
+	const smallDocumentBytes = 16 * 1024
+	length := p.send(sciGetTextLength, 0, 0)
+	if length <= 0 {
+		return
+	}
+	if length <= smallDocumentBytes {
+		p.send(sciColourise, 0, ^uintptr(0))
+		return
+	}
+	lineCount := int(p.send(sciGetLineCount, 0, 0))
+	if lineCount <= 0 {
+		p.send(sciColourise, 0, ^uintptr(0))
+		return
+	}
+	caret := p.send(sciGetCurrentPos, 0, 0)
+	curLine := int(p.send(sciLineFromPosition, uintptr(caret), 0))
+	firstVisible := int(p.send(sciGetFirstVisibleLine, 0, 0))
+	onScreen := int(p.send(sciLinesOnScreen, 0, 0))
+	if onScreen <= 0 {
+		onScreen = 24
+	}
+	startLine := max(0, min(curLine, firstVisible)-2)
+	endLine := min(lineCount-1, max(curLine, firstVisible+onScreen)+4)
+	if endLine < startLine {
+		endLine = startLine
+	}
+	startPos := int(p.send(sciPositionFromLine, uintptr(startLine), 0))
+	endPos := int(p.send(sciGetLineEndPosition, uintptr(endLine), 0))
+	if endPos < startPos {
+		endPos = startPos
+	}
+	// SCI_COLOURISE end is inclusive; clamp to the document length.
+	end := min(int(length), endPos+1)
+	if end < startPos {
+		end = startPos
+	}
+	if startPos == 0 && endLine == lineCount-1 {
+		p.send(sciColourise, 0, ^uintptr(0))
+		return
+	}
+	p.send(sciColourise, uintptr(startPos), uintptr(end))
 }
 
 // ReplaceRange 用 text 替换 [start,end) 并按选区语义保留光标。

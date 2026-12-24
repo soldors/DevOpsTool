@@ -254,6 +254,9 @@ func (d *nativeWindow) homeMSSQL() bool {
 func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) {
 	h, p, c := &d.home, d.painter, d.painter.col()
 	w, height := b.Right-b.Left, b.Bottom-b.Top
+	if w <= 0 || height <= 0 {
+		return
+	}
 	for j := int32(0); j <= 3; j++ {
 		p.hLine(dc, b.Left, b.Top+j*height/3, w, c.SoftBorder)
 	}
@@ -277,6 +280,9 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		p.textLeft(dc, box(b.Left, b.Bottom-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, "0")
 		b.Left += axis
 		w -= axis
+		if w <= 0 {
+			return
+		}
 	}
 	end := h.latest().At
 	lineWidth := float32(1.8 * float64(d.dpi) / 96)

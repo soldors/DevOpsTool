@@ -72,6 +72,49 @@ func TestSQLHighlightingThemeColors(t *testing.T) {
 	}
 }
 
+func TestSQLHighlightingLargeDocumentTypingColourisesImmediately(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := Load()
+	if err != nil {
+		t.Skipf("editor runtime unavailable: %v", err)
+	}
+	parent := wapi.CreateWindowEx(0, "STATIC", "large editor test", 0x80000000, 0, 0, 900, 620,
+		0, 0, wapi.GetModuleHandleW(""), 0)
+	if parent == 0 {
+		t.Fatal("cannot create parent window")
+	}
+	defer wapi.DestroyWindow(parent)
+	body := strings.Repeat("SELECT 1;\n", 2100)
+	if len(body) <= 16*1024 {
+		t.Fatalf("fixture must exceed the small-document fast path: %d bytes", len(body))
+	}
+	pane, err := lib.NewPane(parent, body, 96, false, func(Shortcut) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pane.Destroy()
+	if lines := pane.LineCount(); lines < 2100 {
+		t.Fatalf("fixture line count=%d, want >= 2100", lines)
+	}
+	typedAt := len(body)
+	pane.SetCaret(typedAt)
+	const typed = "select * from t"
+	for _, r := range typed {
+		wapi.SendMessageW(pane.hwnd, wmChar, uintptr(r), 1)
+	}
+	styleAt := func(pos int) int { return int(pane.send(sciGetStyleAt, uintptr(pos), 0)) }
+	if got := styleAt(typedAt); got != 5 {
+		t.Fatalf("typed keyword 'select' style=%d want 5", got)
+	}
+	if got := styleAt(typedAt + 7); got != 10 {
+		t.Fatalf("typed operator '*' style=%d want 10", got)
+	}
+	if got := styleAt(typedAt + len("select * ")); got != 5 {
+		t.Fatalf("typed keyword 'from' style=%d want 5", got)
+	}
+}
+
 func uiFore(p *Pane, style uintptr) uint32 {
 	return uint32(p.send(sciStyleGetFore, style, 0))
 }
