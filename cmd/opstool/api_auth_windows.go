@@ -297,8 +297,10 @@ func (d *nativeWindow) apiAuthResetDraft() {
 	a.authModal = false
 	a.authStyle = a.authOriginalStyle
 	a.authDraftStyle = a.authOriginalStyle
+	a.authDraftRef = a.credRef
 	a.authDraftUser = ""
 	a.authDraftKey = ""
+	a.authField = 0
 	a.authErr = ""
 	d.invalidate()
 }

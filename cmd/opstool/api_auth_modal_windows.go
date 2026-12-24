@@ -37,15 +37,15 @@ type apiAuthModalState struct {
 	focus      string
 	pwVisible  bool
 
-	refShell, userShell, secretShell      wapi.RECT
-	refEditRect, userEditRect, secretRect wapi.RECT
-	segRects                              []wapi.RECT
-	pickRects                             []wapi.RECT
-	pickRefs                              []string
-	deleteRects                           []wapi.RECT
-	deleteRefs                            []string
-	eyeRect                               wapi.RECT
-	errorRect, cancelRect, saveRect       wapi.RECT
+	refShell, userShell, secretShell          wapi.RECT
+	refEditRect, userEditRect, secretEditRect wapi.RECT
+	segRects                                  []wapi.RECT
+	pickRects                                 []wapi.RECT
+	pickRefs                                  []string
+	deleteRects                               []wapi.RECT
+	deleteRefs                                []string
+	eyeRect                                   wapi.RECT
+	errorRect, cancelRect, saveRect           wapi.RECT
 }
 
 type apiAuthModalLayout struct {
@@ -234,7 +234,7 @@ func (d *nativeWindow) apiAuthDestroyEdits() {
 	m.apiAuth.refEdit, m.apiAuth.userEdit, m.apiAuth.secretEdit = 0, 0, 0
 	m.apiAuth.focus = ""
 	m.apiAuth.refShell, m.apiAuth.userShell, m.apiAuth.secretShell = wapi.RECT{}, wapi.RECT{}, wapi.RECT{}
-	m.apiAuth.refEditRect, m.apiAuth.userEditRect, m.apiAuth.secretRect = wapi.RECT{}, wapi.RECT{}, wapi.RECT{}
+	m.apiAuth.refEditRect, m.apiAuth.userEditRect, m.apiAuth.secretEditRect = wapi.RECT{}, wapi.RECT{}, wapi.RECT{}
 	m.apiAuth.segRects = nil
 	m.apiAuth.pickRects, m.apiAuth.pickRefs = nil, nil
 	m.apiAuth.deleteRects, m.apiAuth.deleteRefs = nil, nil
@@ -248,7 +248,7 @@ func (d *nativeWindow) apiAuthRelayoutEdits() {
 	l := d.apiAuthModalLayout()
 	st := d.modal.apiAuth
 	st.refShell, st.userShell, st.secretShell = l.refShell, l.userShell, l.secretShell
-	st.refEditRect, st.userEditRect, st.secretRect = l.refEditRect, l.userEditRect, l.secretEditRect
+	st.refEditRect, st.userEditRect, st.secretEditRect = l.refEditRect, l.userEditRect, l.secretEditRect
 	places := make([]editPlacement, 0, 3)
 	add := func(h uintptr, r wapi.RECT) {
 		if h == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
@@ -306,6 +306,7 @@ func (d *nativeWindow) apiAuthSetDraftStyle(style string) {
 	if d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
 		d.modal.apiAuth.pwVisible = false
 		d.apiAuthBuildEdits()
+		d.apiAuthFocusFirst()
 		d.invalidateAPIAuthModal()
 	}
 }
@@ -476,7 +477,7 @@ func (d *nativeWindow) paintAPIAuthModal(dc uintptr, r wapi.RECT) {
 	style := effectiveAuthDraftStyle(a)
 	l := d.apiAuthModalLayout()
 	st.refShell, st.userShell, st.secretShell = l.refShell, l.userShell, l.secretShell
-	st.refEditRect, st.userEditRect, st.secretRect = l.refEditRect, l.userEditRect, l.secretEditRect
+	st.refEditRect, st.userEditRect, st.secretEditRect = l.refEditRect, l.userEditRect, l.secretEditRect
 	st.errorRect, st.cancelRect, st.saveRect = l.errorRect, l.cancelRect, l.saveRect
 	st.eyeRect = wapi.RECT{}
 
@@ -539,9 +540,7 @@ func (d *nativeWindow) paintAPIAuthModal(dc uintptr, r wapi.RECT) {
 			continue
 		}
 		row := box(l.listArea.Left, y, l.listArea.Right-l.listArea.Left, px(apiAuthListRowH))
-		_, delOK := d.authProv.(interface {
-			Delete(core.CredentialRef) error
-		})
+		delOK := d.apiAuthHasDeleter()
 		delW := int32(0)
 		if delOK {
 			delW = px(22)

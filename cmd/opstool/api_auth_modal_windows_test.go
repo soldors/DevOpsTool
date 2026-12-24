@@ -172,6 +172,11 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 		if len(d.modal.connSegRects["apiAuthStyle"]) != 4 {
 			t.Fatalf("api auth segments=%d want 4", len(d.modal.connSegRects["apiAuthStyle"]))
 		}
+		seg := d.modal.connSegRects["apiAuthStyle"][2]
+		if !d.apiAuthModalClick((seg.Left+seg.Right)/2, (seg.Top+seg.Bottom)/2) || a.authDraftStyle != "basic" {
+			t.Fatalf("direct segment click did not select basic: %q", a.authDraftStyle)
+		}
+		d.apiAuthSetDraftStyle("bearer")
 		capture := func() {
 			st := d.modal.apiAuth
 			for _, h := range []uintptr{st.refEdit, st.userEdit, st.secretEdit} {
@@ -183,6 +188,10 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 		capture()
 		if d.modal.apiAuth.refEdit == 0 || d.modal.apiAuth.userEdit != 0 || d.modal.apiAuth.secretEdit == 0 {
 			t.Fatal("bearer mode should create ref+secret only")
+		}
+		wapi.SendMessageW(d.modal.apiAuth.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("cred://api/typed"))))
+		if a.authDraftRef != "cred://api/typed" {
+			t.Fatalf("native EDIT -> draft sync missed: %q", a.authDraftRef)
 		}
 		for _, style := range []string{"none", "bearer", "basic", "apikey"} {
 			d.apiAuthSetDraftStyle(style)
@@ -203,6 +212,10 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 				}
 			}
 		}
+		wapi.SendMessageW(d.modal.apiAuth.secretEdit, 0x0102, 'x', 1)
+		if a.authDraftKey != "x" {
+			t.Fatalf("WM_CHAR edit sync missed: %q", a.authDraftKey)
+		}
 		// apikey 当前生效：点眼睛切换密码显隐。
 		d.modal.apiAuth.eyeRect = d.apiAuthModalLayout().eye
 		e := d.modal.apiAuth.eyeRect
@@ -215,8 +228,10 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 		if d.modal.open || d.modal.hwnd != 0 || d.app.api.authModal {
 			t.Fatal("auth modal did not close cleanly")
 		}
-		if d.app.api.authStyle != "bearer" || d.app.api.credRef != "cred://api/existing" {
-			t.Fatalf("cancel changed old binding: style=%q ref=%q", d.app.api.authStyle, d.app.api.credRef)
+		if d.app.api.authStyle != "bearer" || d.app.api.credRef != "cred://api/existing" ||
+			d.app.api.authDraftRef != "cred://api/existing" || d.app.api.authDraftStyle != "bearer" || d.app.api.authField != 0 {
+			t.Fatalf("cancel did not fully roll back draft: style=%q ref=%q draftRef=%q draftStyle=%q field=%d",
+				d.app.api.authStyle, d.app.api.credRef, d.app.api.authDraftRef, d.app.api.authDraftStyle, d.app.api.authField)
 		}
 	}
 
