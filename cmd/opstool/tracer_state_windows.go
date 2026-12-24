@@ -101,6 +101,7 @@ type tracerSession struct {
 	lastTick            time.Time
 	lastLen             int64
 	replay              []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
+	replayPath          string              // 回放标签对应的快照文件路径（去重）
 
 	paused        atomic.Bool
 	cancel        context.CancelFunc
@@ -180,7 +181,6 @@ type tracerState struct {
 	thresholdAnchor wapi.RECT // 下拉锚点（paint 时更新）
 	noticeToast     string
 	capture         *oracleCapture
-	importing       bool
 	// ociConfirmedThisRun 仅本次进程生命周期有效：首次同意 OCI Hook 安全告知后，
 	// 后续附加其他本机进程无需重复确认（不持久化，重启恢复首次告知）。
 	ociConfirmedThisRun bool
@@ -388,6 +388,29 @@ func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mod
 
 // ---------- 标签生命周期 ----------
 
+// tracerActivateSession switches the active tab and binds its filter state.
+func (d *nativeWindow) tracerActivateSession(index int) {
+	s := &d.app.tracer
+	if index < 0 || index >= len(s.sessions) {
+		return
+	}
+	s.active = index
+	if sess := s.sessions[index]; sess != nil {
+		s.filter = sess.filter
+		s.advancedDraft = sess.filter
+	}
+}
+
+// tracerSyncActiveFilter mirrors the active tab filter into the global view
+// state after tab switches/closes without touching other tabs.
+func (d *nativeWindow) tracerSyncActiveFilter() {
+	s := &d.app.tracer
+	if s.active >= 0 && s.active < len(s.sessions) && s.sessions[s.active] != nil {
+		s.filter = s.sessions[s.active].filter
+		s.advancedDraft = s.filter
+	}
+}
+
 // tracerOpenTab 新建追踪标签并立即开始采集。
 func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, startNow bool) *tracerSession {
 	target, ok := d.tracerTargetByID(assetID)
@@ -411,8 +434,7 @@ func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, s
 	s.nextID++
 	sess.connName = tracerTabTitle(s.sessions, sess.connName)
 	s.sessions = append(s.sessions, sess)
-	s.active = len(s.sessions) - 1
-	s.filter = filter
+	d.tracerActivateSession(len(s.sessions) - 1)
 	if target.engine == tracer.EngineOracle && (filter.ClientIP != "" || filter.ClientHost != "") {
 		s.machine = currentOracleMachine()
 	}
@@ -465,18 +487,19 @@ func (d *nativeWindow) tracerStart(sess *tracerSession) {
 	sess.paused.Store(false)
 	sess.started = time.Now()
 	sess.notice, sess.lastErr = "", ""
-	if sess.engine == tracer.EngineOracle {
-		sess.status = tracerStarting
-		d.invalidate()
-		go func() {
-			probe, done := context.WithTimeout(ctx, 15*time.Second)
-			defer done()
-			err := impl.Start(probe)
-			d.postToUI(func() { d.tracerStarted(sess, ctx, impl, err) })
-		}()
-		return
+	if st := &d.app.tracer; st.active >= 0 && st.active < len(st.sessions) && st.sessions[st.active] == sess {
+		sess.filter = st.filter
 	}
-	d.tracerStarted(sess, ctx, impl, impl.Start(ctx))
+	// Start remote engines asynchronously (Oracle and SQL Server alike) so
+	// connection/precheck/DDL round-trips never block the UI thread.
+	sess.status = tracerStarting
+	d.invalidate()
+	go func() {
+		probe, done := context.WithTimeout(ctx, 15*time.Second)
+		err := impl.Start(probe)
+		done()
+		d.postToUI(func() { d.tracerStarted(sess, ctx, impl, err) })
+	}()
 }
 
 func (d *nativeWindow) tracerStarted(sess *tracerSession, ctx context.Context, impl tracerSessionEngine, err error) {
@@ -710,18 +733,14 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	}
 	sess.diag = oracleDiagnosticView{}
 	sess.pendingSQL = nil
+	sess.oracleHistory = nil
+	sess.sqlCoverage = nil
+	sess.binds = oracleBindView{}
 	impl := sess.impl
-	if oe, ok := impl.(*tracer.OracleEngine); ok {
-		sess.oracleHistory = oe.OracleHistory()
-		if sess.mode == tracer.ModeSQLV {
-			sess.sqlCoverage = oe.SQLCoverage()
-		}
-	}
 	cancel := sess.cancel
 	sess.impl = nil
 	sess.cancel = nil
 	sess.runCtx = nil
-	sess.binds = oracleBindView{}
 	if impl != nil {
 		ctx, done := context.WithTimeout(context.Background(), 8*time.Second)
 		_ = impl.Stop(ctx)
@@ -744,14 +763,36 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	d.invalidate()
 }
 
+func tracerReleaseSession(sess *tracerSession) {
+	if sess == nil {
+		return
+	}
+	if sess.ring != nil {
+		sess.ring.Clear()
+	}
+	if sess.alternateOracleRing != nil {
+		sess.alternateOracleRing.Clear()
+	}
+	sess.replay = nil
+	sess.replayPath = ""
+	sess.pendingSQL = nil
+	sess.oracleHistory = nil
+	sess.sqlCoverage = nil
+	sess.diag = oracleDiagnosticView{}
+	sess.binds = oracleBindView{}
+}
+
 // tracerCloseTab 关闭标签：运行中先安全停止再移除。
 func (d *nativeWindow) tracerCloseTab(index int) {
 	s := &d.app.tracer
 	if index < 0 || index >= len(s.sessions) {
 		return
 	}
-	d.tracerStop(s.sessions[index])
-	d.memoryDropped(traceDropSize(s.sessions[index]), false)
+	sess := s.sessions[index]
+	wasLive := sess.impl != nil || sess.status == tracerRecording || sess.status == tracerPaused
+	dropped := traceDropSize(sess)
+	d.tracerStop(sess)
+	tracerReleaseSession(sess)
 	s.viewCache = nil
 	s.sessions = slices.Delete(s.sessions, index, index+1)
 	switch {
@@ -762,7 +803,9 @@ func (d *nativeWindow) tracerCloseTab(index int) {
 	case s.active >= len(s.sessions):
 		s.active = len(s.sessions) - 1
 	}
+	d.tracerSyncActiveFilter()
 	s.selected = 0
+	d.memoryDropped(dropped, len(s.sessions) == 0 || wasLive)
 	d.invalidate()
 }
 
@@ -773,26 +816,40 @@ func (d *nativeWindow) tracerCloseOthers(index int) {
 		return
 	}
 	keep := s.sessions[index]
+	var totalDropped uint64
+	closed := 0
 	for i, sess := range s.sessions {
-		if i != index {
-			d.tracerStop(sess)
+		if i == index {
+			continue
 		}
+		totalDropped += traceDropSize(sess)
+		d.tracerStop(sess)
+		tracerReleaseSession(sess)
+		closed++
 	}
 	s.viewCache = nil
 	s.sessions = []*tracerSession{keep}
 	s.active, s.selected = 0, 0
+	d.tracerSyncActiveFilter()
+	if closed > 0 {
+		d.memoryDropped(totalDropped, true)
+	}
 	d.invalidate()
 }
 
 // tracerCloseAll 关闭全部追踪标签（含服务端清理）。
 func (d *nativeWindow) tracerCloseAll() {
 	s := &d.app.tracer
+	var totalDropped uint64
 	for _, sess := range s.sessions {
+		totalDropped += traceDropSize(sess)
 		d.tracerStop(sess)
+		tracerReleaseSession(sess)
 	}
 	s.viewCache = nil
 	s.sessions = nil
 	s.active, s.selected = -1, 0
+	d.memoryDropped(totalDropped, true)
 	d.invalidate()
 }
 

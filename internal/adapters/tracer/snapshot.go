@@ -104,7 +104,30 @@ type SnapshotFile struct {
 	Err      string
 }
 
-// ListSnapshots 扫描目录下的快照文件（按保存时间倒序）。
+// snapshotHeader 只承载列表页需要的版本与元信息，解码时由 encoding/json
+// 跳过 events 内容而不分配事件结构体，避免扫描记录目录时把全部历史事件读入内存。
+type snapshotHeader struct {
+	Version int          `json:"version"`
+	Meta    SnapshotMeta `json:"meta"`
+}
+
+func loadSnapshotHeader(path string) (snapshotHeader, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return snapshotHeader{}, err
+	}
+	defer f.Close()
+	var h snapshotHeader
+	if err := json.NewDecoder(f).Decode(&h); err != nil {
+		return snapshotHeader{}, fmt.Errorf("tracer: 快照格式无效: %w", err)
+	}
+	if h.Version > SnapshotVersion {
+		return snapshotHeader{}, fmt.Errorf("tracer: 快照版本 %d 高于当前支持 %d", h.Version, SnapshotVersion)
+	}
+	return h, nil
+}
+
+// ListSnapshots 扫描目录下的快照文件（按保存时间倒序），仅解析轻量头部。
 func ListSnapshots(dir string) []SnapshotFile {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -116,15 +139,15 @@ func ListSnapshots(dir string) []SnapshotFile {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		snap, err := LoadSnapshot(path)
+		h, err := loadSnapshotHeader(path)
 		if err != nil {
 			out = append(out, SnapshotFile{Path: path, Name: e.Name(), Err: err.Error()})
 			continue
 		}
 		out = append(out, SnapshotFile{
-			Path: path, Name: snap.Meta.Name, Engine: snap.Meta.Engine, Mode: snap.Meta.Mode,
-			Host: snap.Meta.Host, Database: snap.Meta.Database,
-			SavedAt: snap.Meta.SavedAt, Events: snap.Meta.Events,
+			Path: path, Name: h.Meta.Name, Engine: h.Meta.Engine, Mode: h.Meta.Mode,
+			Host: h.Meta.Host, Database: h.Meta.Database,
+			SavedAt: h.Meta.SavedAt, Events: h.Meta.Events,
 		})
 	}
 	sortSnapshots(out)

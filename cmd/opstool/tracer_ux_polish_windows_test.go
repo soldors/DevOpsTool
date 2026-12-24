@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -434,6 +435,132 @@ func TestTracerNetTNSNamesSnippet(t *testing.T) {
 }
 
 // ---------- 改造 6: OCI 本次运行二次附加免弹窗 ----------
+
+func TestTracerNoTraceFileImportEntryOrMenu(t *testing.T) {
+	d := tracerTestWindow(t)
+	t.Cleanup(d.painter.release)
+	d.app.tracer.sidebarTab = 2
+	surface := testOffscreenSurface(t, d.px(1200))
+	d.hits.reset()
+	d.paintTracerSidebar(surface.dc, box(0, 0, d.px(268), d.px(680)))
+	if tracerHits(d)["tracer-import-trc"] != 0 {
+		t.Fatal("records tab still exposes tracer-import-trc")
+	}
+	if d.tracerDispatch(act("tracer-import-trc", "", 0)) {
+		t.Fatal("tracer-import-trc action still handled")
+	}
+	ev := tracer.TraceEvent{Engine: tracer.EngineOracle, ID: "snap:1", OracleSample: "SQL Trace",
+		SQLID: "abc", SQL: "SELECT 1 FROM dual", Executions: 1, DurationMS: 10}
+	d.app.tracer.sessions = []*tracerSession{{
+		id: 1, engine: tracer.EngineOracle, status: tracerReplay, connName: "回放 · sample",
+		replay: []tracer.TraceEvent{ev}, replayPath: "sample.json",
+	}}
+	d.app.tracer.active, d.app.tracer.selected = 0, 0
+	d.oracleDiagnosticMenu()
+	if !d.explorerMenu.open {
+		t.Fatal("oracle diagnostic menu did not open")
+	}
+	for _, it := range d.explorerMenu.items {
+		if it.kind == "import" || strings.Contains(it.label, ".trc") || strings.Contains(it.label, "导入") {
+			t.Fatalf("oracle diagnostic menu still exposes .trc import: %+v", it)
+		}
+	}
+}
+
+func TestTracerTemplateReuseCapAndFilterIsolation(t *testing.T) {
+	d := tracerTestWindow(t)
+	t.Cleanup(d.painter.release)
+	for i := 0; i < 10; i++ {
+		d.tracerApplyTemplate(0)
+	}
+	if n := len(d.app.tracer.sessions); n == 0 || n > tracerMaxConcurrentPerTarget {
+		t.Fatalf("repeated template clicks created %d sessions, want 1..%d", n, tracerMaxConcurrentPerTarget)
+	}
+
+	d2 := tracerTestWindow(t)
+	t.Cleanup(d2.painter.release)
+	s := &d2.app.tracer
+	s1 := d2.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
+	s1.assetID, s1.status, s1.filter = "ms1", tracerRecording, tracer.FilterSpec{Keyword: "one"}
+	s2 := d2.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
+	s2.assetID, s2.status, s2.filter = "ms1", tracerRecording, tracer.FilterSpec{Keyword: "two"}
+	s.active = 0
+	s.filter = s1.filter
+	d2.tracerApplyTemplate(1)
+	if len(s.sessions) != 2 || s.active != 0 {
+		t.Fatalf("template cap failed: sessions=%d active=%d", len(s.sessions), s.active)
+	}
+	d2.tracerDispatch(act("tracer-tab", "", 1))
+	if s.filter.Keyword != "two" || s1.filter.Keyword != "one" || s2.filter.Keyword != "two" {
+		t.Fatalf("tab switch did not isolate filters: global=%+v s1=%+v s2=%+v", s.filter, s1.filter, s2.filter)
+	}
+	// Reuse the stopped same-target tab and update only its filter.
+	s2.status, s2.impl = tracerStopped, nil
+	d2.tracerApplyTemplate(1)
+	if len(s.sessions) != 2 {
+		t.Fatalf("stopped tab was not reused: %d", len(s.sessions))
+	}
+	if s2.filter.MinDurationMS != 500 || s.filter.MinDurationMS != 500 {
+		t.Fatalf("reused tab filter not updated: s2=%+v global=%+v", s2.filter, s.filter)
+	}
+	if s1.filter.Keyword != "one" || s1.filter.MinDurationMS != 0 {
+		t.Fatalf("template polluted other tab filter: %+v", s1.filter)
+	}
+}
+
+func TestTracerReplayDedupeRecordMenuAndDelete(t *testing.T) {
+	d := tracerTestWindow(t)
+	t.Cleanup(d.painter.release)
+	dir := t.TempDir()
+	d.app.tracer.snapshotDir = dir
+	path, err := tracer.SaveSnapshot(dir, tracer.SnapshotMeta{Name: "orders", Engine: tracer.EngineMSSQL, Mode: tracer.ModeXEvents},
+		[]tracer.TraceEvent{msEvent(51, 20, "SELECT 1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.tracerReloadRecords()
+	if len(d.app.tracer.records) != 1 {
+		t.Fatalf("records=%d", len(d.app.tracer.records))
+	}
+	d.app.tracer.sidebarTab = 2
+	d.tracerOpenReplay(path)
+	d.tracerOpenReplay(path)
+	if len(d.app.tracer.sessions) != 1 {
+		t.Fatalf("duplicate replay tabs=%d", len(d.app.tracer.sessions))
+	}
+	sess := d.app.tracer.activeSession()
+	if sess == nil || sess.replayPath == "" || sess.ring != nil {
+		t.Fatalf("replay session should dedupe by path and keep a nil ring: %+v", sess)
+	}
+	surface := testOffscreenSurface(t, d.px(1000))
+	d.hits.reset()
+	d.paintTracerSidebar(surface.dc, box(0, 0, d.px(268), d.px(680)))
+	var recRect wapi.RECT
+	found := false
+	for _, h := range d.hits.regions {
+		if h.action.kind == "tracer-record" {
+			recRect, found = h.rect, true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("records tab did not register snapshot row")
+	}
+	if !d.openTracerContextMenu(recRect.Left+d.px(8), (recRect.Top+recRect.Bottom)/2) {
+		t.Fatal("snapshot right-click menu did not open")
+	}
+	if !d.explorerMenu.open || len(d.explorerMenu.items) != 2 ||
+		d.explorerMenu.items[0].kind != "open" || d.explorerMenu.items[1].kind != "delete" {
+		t.Fatalf("snapshot context menu items=%+v", d.explorerMenu.items)
+	}
+	d.tracerDeleteRecordConfirmed(path)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("snapshot file still exists after delete: %v", err)
+	}
+	if len(d.app.tracer.records) != 0 || len(d.app.tracer.sessions) != 0 {
+		t.Fatalf("delete did not refresh records/close replay: records=%d sessions=%d", len(d.app.tracer.records), len(d.app.tracer.sessions))
+	}
+}
 
 func TestTracerOCIConfirmOncePerRun(t *testing.T) {
 	c := startOCITestMock(t)

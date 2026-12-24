@@ -148,10 +148,13 @@ func BuildMSSQLDMVQuery(cfg MSSQLConfig) string {
 	return buildMSSQLDMVQuery(cfg, true)
 }
 
-// BuildMSSQLDeadlockHealthQuery 从 system_health 会话取死锁报告（无 XEvents 权限时的死锁来源）。
-const BuildMSSQLDeadlockHealthQuery = `SELECT CAST(t.target_data AS nvarchar(max)) AS target_data
+// BuildMSSQLDeadlockHealthQuery 在 SQL Server 侧用 .nodes(...) 只取
+// system_health 中的 xml_deadlock_report 节点，避免把整份 ring_buffer 拉回客户端。
+const BuildMSSQLDeadlockHealthQuery = `SELECT CAST(x.event_data AS nvarchar(max)) AS target_data
 FROM sys.dm_xe_session_targets AS t
 JOIN sys.dm_xe_sessions AS s ON s.address = t.event_session_address
+CROSS APPLY (SELECT CAST(t.target_data AS xml) AS data) AS rb
+CROSS APPLY rb.data.nodes('/RingBufferTarget/event[@name="xml_deadlock_report"]') AS x(event_data)
 WHERE s.name = N'system_health' AND t.target_name = N'ring_buffer'`
 
 // ---------- XEvent XML 解析 ----------
@@ -173,23 +176,29 @@ type xeEvent struct {
 	Actions   []xeField `xml:"action"`
 }
 
-type xeTarget struct {
-	Events []xeEvent `xml:"event"`
-}
-
-// ParseRingBuffer 解析 ring_buffer XML 为统一事件。
+// ParseRingBuffer 流式解析 ring_buffer XML 为统一事件：只逐个解码 <event>，
+// 不再整包复制 []byte 或构造包含全部事件的巨型 XML 结构树。
 func ParseRingBuffer(raw string, cfg MSSQLConfig) []TraceEvent {
 	cfg = cfg.withDefaults()
 	idx := strings.Index(raw, "<RingBufferTarget")
 	if idx < 0 {
 		return nil
 	}
-	var target xeTarget
-	if err := xml.Unmarshal([]byte(raw[idx:]), &target); err != nil {
-		return nil
-	}
-	out := make([]TraceEvent, 0, len(target.Events))
-	for _, item := range target.Events {
+	dec := xml.NewDecoder(strings.NewReader(raw[idx:]))
+	var out []TraceEvent
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok || start.Name.Local != "event" {
+			continue
+		}
+		var item xeEvent
+		if err := dec.DecodeElement(&item, &start); err != nil {
+			break
+		}
 		if ev, ok := parseXEvent(item, cfg); ok {
 			out = append(out, ev)
 		}
@@ -698,26 +707,9 @@ func (e *MSSQLEngine) pollXEvents(ctx context.Context) ([]TraceEvent, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil
 	}
-	events := ParseRingBuffer(raw, e.cfg)
-	// 死锁额外从 system_health 补一份（覆盖无自建会话权限的情形）。
-	if len(events) == 0 {
-		var health string
-		_, _ = e.runner.StreamQuery(ctx, e.target, e.secrets, BuildMSSQLDeadlockHealthQuery,
-			func(cols []string, row []string) error {
-				if len(row) > 0 {
-					health = row[0]
-				}
-				return nil
-			})
-		if strings.TrimSpace(health) != "" {
-			for _, ev := range ParseRingBuffer(health, e.cfg) {
-				if ev.Kind == KindDeadlock {
-					events = append(events, ev)
-				}
-			}
-		}
-	}
-	return events, nil
+	// XEvents 模式的自建会话已订阅 sqlserver.xml_deadlock_report；空闲轮询
+	// 不再拉取 system_health 的整份 ring_buffer，避免多标签并发时内存暴涨。
+	return ParseRingBuffer(raw, e.cfg), nil
 }
 
 func (e *MSSQLEngine) pollDMV(ctx context.Context) ([]TraceEvent, error) {

@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	reclaimTrigger  = 16 << 20
-	reclaimIdle     = 32 << 20
+	reclaimTrigger  = 8 << 20
+	reclaimIdle     = 8 << 20
 	reclaimDelay    = 2 * time.Second
-	reclaimCooldown = 30 * time.Second
+	reclaimCooldown = 10 * time.Second
 )
 
 // All scheduling state belongs to the UI thread. The timer and worker only post callbacks.
@@ -103,7 +103,7 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 			s.result.colWidthCache = resultWidthCache{}
 		}
 	}
-	large := r.dropped >= reclaimTrigger
+	large := r.dropped >= reclaimTrigger || r.checkLast
 	r.dropped, r.checkLast, r.running = 0, false, true
 	go func() {
 		didGC := reclaimHeap(large, runtime.ReadMemStats, runtime.GC, debug.FreeOSMemory)
@@ -120,17 +120,22 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 	}()
 }
 
-// FreeOSMemory runs its own GC. Skip the preliminary collection when there
-// are already enough idle spans. Never trim the Windows working set directly.
+// FreeOSMemory runs its own GC. For large drops / last-tab checks, run a
+// preliminary GC first so freshly released objects become HeapIdle, then
+// release idle physical pages via debug.FreeOSMemory when enough accumulated.
+// Never trim the Windows working set directly.
 func reclaimHeap(large bool, read func(*runtime.MemStats), gc, release func()) bool {
 	var m runtime.MemStats
 	read(&m)
 	idle := func() bool { return m.HeapIdle >= m.HeapReleased+reclaimIdle }
-	if idle() {
-		release()
-		return true
+	if !large {
+		if idle() {
+			release()
+			return true
+		}
+		return false
 	}
-	if !large || m.HeapAlloc < reclaimTrigger {
+	if m.HeapAlloc < reclaimTrigger && !idle() {
 		return false
 	}
 	gc()

@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -72,9 +73,6 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		if sess := s.activeSession(); sess != nil && sess.mode == tracer.ModeLocalOCI && sess.client.pid != 0 {
 			d.openOCIClient(sess.client)
 		}
-		return true
-	case "tracer-import-trc":
-		d.importOracleTrace()
 		return true
 	case "tracer-api-clear":
 		if sess := s.activeSession(); sess != nil {
@@ -196,7 +194,7 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 			return true
 		}
 		s.viewCache = nil
-		s.active = a.n
+		d.tracerActivateSession(a.n)
 		s.selected = 0
 		d.invalidate()
 		return true
@@ -690,7 +688,11 @@ func (d *nativeWindow) tracerOpenExplain() {
 	d.setToast("已在 SQL 编辑器打开；按 Ctrl+E 或点击「执行计划」查看计划")
 }
 
-// tracerApplyTemplate 双击模板：应用到当前选中目标并直接启动追踪。
+// tracerMaxConcurrentPerTarget caps parallel active traces for one target.
+const tracerMaxConcurrentPerTarget = 2
+
+// tracerApplyTemplate 双击模板：复用空闲标签（优先）或新建标签并启动追踪，
+// 同一目标最多保留 tracerMaxConcurrentPerTarget 个并发活跃标签。
 func (d *nativeWindow) tracerApplyTemplate(index int) {
 	s := &d.app.tracer
 	if index < 0 || index >= len(s.templates) {
@@ -703,30 +705,80 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		return
 	}
 	target := targets[min(s.hostSel, len(targets)-1)]
-	s.filter = tpl.Filter
-	if tab := d.tracerOpenTab(target.assetID, tpl.Filter, false); tab != nil {
-		if tab.engine == tracer.EngineOracle && tpl.Filter.LocksOnly {
-			tab.mode = tracer.ModeSessionV
+	reuseIdx, activeIdx, activeCount := -1, -1, 0
+	for i, sess := range s.sessions {
+		if sess == nil || sess.assetID != target.assetID || sess.status == tracerReplay {
+			continue
 		}
-		d.tracerStart(tab)
+		switch sess.status {
+		case tracerIdle, tracerStopped, tracerFailed:
+			if reuseIdx < 0 {
+				reuseIdx = i
+			}
+		case tracerRecording, tracerStarting, tracerPaused:
+			activeCount++
+			if activeIdx < 0 {
+				activeIdx = i
+			}
+		}
 	}
+	if activeCount >= tracerMaxConcurrentPerTarget {
+		if activeIdx >= 0 {
+			d.tracerActivateSession(activeIdx)
+			s.selected = 0
+		}
+		d.setToast("该目标已有 " + itoa(tracerMaxConcurrentPerTarget) + " 个并行追踪标签，已切换到现有标签")
+		d.invalidate()
+		return
+	}
+	var tab *tracerSession
+	if reuseIdx >= 0 {
+		d.tracerActivateSession(reuseIdx)
+		tab = s.sessions[reuseIdx]
+		tab.lastErr, tab.notice = "", ""
+		tab.mode = tracer.Modes(tab.engine)[0]
+	} else {
+		tab = d.tracerOpenTab(target.assetID, tpl.Filter, false)
+	}
+	if tab == nil {
+		return
+	}
+	tab.filter = tpl.Filter
+	s.filter = tpl.Filter
+	s.advancedDraft = tpl.Filter
+	if tab.engine == tracer.EngineOracle && tpl.Filter.LocksOnly {
+		tab.mode = tracer.ModeSessionV
+	}
+	d.tracerStart(tab)
 	d.setToast("已按模板「" + tpl.Name + "」启动追踪")
 }
 
-// tracerOpenReplay 打开历史快照进行离线回放（不建立真实连接）。
+// tracerOpenReplay 打开历史快照进行离线回放（不建立真实连接）；同一路径复用已有回放标签。
 func (d *nativeWindow) tracerOpenReplay(path string) {
+	s := &d.app.tracer
+	cleanPath := filepath.Clean(path)
+	for i, sess := range s.sessions {
+		if sess != nil && sess.status == tracerReplay && sess.replayPath != "" && filepath.Clean(sess.replayPath) == cleanPath {
+			s.enabled = true
+			d.tracerActivateSession(i)
+			s.viewCache = nil
+			s.selected, s.follow = 0, true
+			d.setToast("已切换到回放标签")
+			d.invalidate()
+			return
+		}
+	}
 	snap, err := tracer.LoadSnapshot(path)
 	if err != nil {
 		d.setToast("无法打开快照：" + err.Error())
 		return
 	}
-	s := &d.app.tracer
 	s.enabled = true
 	sess := &tracerSession{
 		id: s.nextID, assetID: "", connName: snap.Meta.Name, engine: snap.Meta.Engine,
 		mode: snap.Meta.Mode, status: tracerReplay, host: snap.Meta.Host,
 		database: snap.Meta.Database, filter: snap.Meta.Filter,
-		ring: tracer.NewRing(tracer.DefaultRingCapacity), replay: snap.Events,
+		ring: nil, replay: snap.Events, replayPath: cleanPath,
 	}
 	if sess.connName == "" {
 		sess.connName = "回放"
@@ -734,10 +786,76 @@ func (d *nativeWindow) tracerOpenReplay(path string) {
 	sess.connName = "回放 · " + sess.connName
 	s.nextID++
 	s.sessions = append(s.sessions, sess)
-	s.active = len(s.sessions) - 1
+	d.tracerActivateSession(len(s.sessions) - 1)
+	s.viewCache = nil
 	s.selected, s.follow = 0, true
 	d.setToast("已载入快照，共 " + itoa(len(snap.Events)) + " 条事件")
 	d.invalidate()
+}
+
+// tracerDeleteRecord 弹出确认框后删除快照并关闭对应回放标签。
+func (d *nativeWindow) tracerDeleteRecord(path string) {
+	name := "该快照"
+	for _, rec := range d.app.tracer.records {
+		if rec.Path == path && rec.Name != "" {
+			name = rec.Name
+			break
+		}
+	}
+	d.showConfirmWith("删除快照", "确认删除快照「"+name+"」？删除后不可恢复。", "删除", func() {
+		d.tracerDeleteRecordConfirmed(path)
+	})
+}
+
+func (d *nativeWindow) tracerDeleteRecordConfirmed(path string) {
+	if err := tracer.DeleteSnapshot(path); err != nil {
+		d.setToast("删除快照失败：" + err.Error())
+		return
+	}
+	s := &d.app.tracer
+	clean := filepath.Clean(path)
+	var oldActive *tracerSession
+	if s.active >= 0 && s.active < len(s.sessions) {
+		oldActive = s.sessions[s.active]
+	}
+	kept := s.sessions[:0]
+	for _, sess := range s.sessions {
+		if sess != nil && sess.status == tracerReplay && sess.replayPath != "" && filepath.Clean(sess.replayPath) == clean {
+			tracerReleaseSession(sess)
+			continue
+		}
+		kept = append(kept, sess)
+	}
+	clear(s.sessions[len(kept):])
+	s.sessions = kept
+	s.viewCache = nil
+	s.active = -1
+	if oldActive != nil {
+		for i, sess := range s.sessions {
+			if sess == oldActive {
+				s.active = i
+				break
+			}
+		}
+	}
+	if s.active < 0 && len(s.sessions) > 0 {
+		s.active = min(s.activeIndexOr(len(s.sessions)-1), len(s.sessions)-1)
+	}
+	if len(s.sessions) == 0 {
+		s.active = -1
+	}
+	d.tracerSyncActiveFilter()
+	s.selected = 0
+	d.tracerReloadRecords()
+	d.setToast("已删除快照")
+	d.invalidate()
+}
+
+func (s *tracerState) activeIndexOr(fallback int) int {
+	if s.active >= 0 && s.active < len(s.sessions) {
+		return s.active
+	}
+	return fallback
 }
 
 // tracerSortBy 点击表头排序。
@@ -768,7 +886,34 @@ func (d *nativeWindow) tracerSortBy(key string) {
 
 // openTracerContextMenu 使用右键事件坐标，键盘和行末入口共享菜单。
 func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
-	if d.app.module != moduleTrace || !d.app.tracer.enabled || d.app.tracer.sidebarTab != 0 || d.modal.open || d.confirm.open {
+	if d.app.module != moduleTrace || !d.app.tracer.enabled || d.modal.open || d.confirm.open {
+		return false
+	}
+	if d.app.tracer.sidebarTab == 2 {
+		h, ok := d.hits.at(x, y)
+		if !ok || h.action.kind != "tracer-record" || h.action.a == "" {
+			return false
+		}
+		path := h.action.a
+		items := []explorerMenuEntry{
+			{label: "打开回放", kind: "open"},
+			{label: "删除快照", kind: "delete", danger: true},
+		}
+		pt := wapi.POINT{X: x, Y: y}
+		if d.hwnd != 0 {
+			wapi.ClientToScreen(d.hwnd, &pt)
+		}
+		d.openTitledContextMenu("快照", items, pt.X, pt.Y, func(kind string) {
+			switch kind {
+			case "open":
+				d.tracerOpenReplay(path)
+			case "delete":
+				d.tracerDeleteRecord(path)
+			}
+		})
+		return true
+	}
+	if d.app.tracer.sidebarTab != 0 {
 		return false
 	}
 	h, ok := d.hits.at(x, y)

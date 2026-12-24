@@ -101,12 +101,6 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 		y += px(tracerPillH) + px(8)
 	}
 
-	if s.sidebarTab == 2 {
-		btn := box(search.Left, y, search.Right-search.Left, px(tracerPillH))
-		p.textCenter(dc, btn, p.status, pal.Accent, "导入 Oracle 跟踪文件 (.trc)")
-		d.hits.addFocus(btn, act("tracer-import-trc", "", 0), "导入 Oracle 跟踪文件")
-		y = btn.Bottom + px(8)
-	}
 	list := box(body.Left, y, body.Right-body.Left, body.Bottom-y-px(4))
 	switch s.sidebarTab {
 	case 0:
@@ -1687,6 +1681,9 @@ func (d *nativeWindow) paintTracerSearch(dc uintptr, r wapi.RECT, kind string) {
 }
 func (d *nativeWindow) tracerFilterChanged() {
 	s := &d.app.tracer
+	if sess := s.activeSession(); sess != nil {
+		sess.filter = s.filter
+	}
 	for _, sess := range s.sessions {
 		if sess.mode == tracer.ModeSessionV && sess.machine == nil {
 			if oe, ok := sess.impl.(*tracer.OracleEngine); ok {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -611,4 +612,122 @@ func TestSnapshotDirMissingReturnsEmpty(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(t.TempDir(), "x")); err == nil {
 		t.Fatal("测试环境异常")
 	}
+}
+
+func TestMSSQLXEventsIdlePollSkipsSystemHealth(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rows map[string][][]string
+	}{
+		{"empty-ring-xml", map[string][][]string{"ring_buffer": {{`<RingBufferTarget eventCount="0"></RingBufferTarget>`}}}},
+		{"empty-raw", map[string][][]string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &fakeRunner{rows: tc.rows}
+			e := NewMSSQLEngine(r, core.Target{}, core.Secrets{}, MSSQLConfig{SessionName: "OpsTool_Trace_idle", AppName: "OpsTool"})
+			e.mode, e.running = ModeXEvents, true
+			events, err := e.pollXEvents(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(events) != 0 {
+				t.Fatalf("idle poll returned %d events", len(events))
+			}
+			if len(r.queries) != 1 || !strings.Contains(r.queries[0], "ring_buffer") {
+				t.Fatalf("idle poll queries=%v, want only our session ring_buffer", r.queries)
+			}
+			for _, q := range r.queries {
+				if strings.Contains(strings.ToLower(q), "system_health") {
+					t.Fatalf("idle XEvents poll queried system_health: %s", q)
+				}
+			}
+		})
+	}
+	if !strings.Contains(BuildMSSQLDeadlockHealthQuery, ".nodes(") || !strings.Contains(BuildMSSQLDeadlockHealthQuery, "xml_deadlock_report") {
+		t.Fatalf("health fallback query must filter deadlock nodes server-side: %s", BuildMSSQLDeadlockHealthQuery)
+	}
+}
+
+func TestParseRingBufferStreamingNormalAndDeadlock(t *testing.T) {
+	raw := "prefix-before-xml " + sampleRingXML
+	events := ParseRingBuffer(raw, MSSQLConfig{AppName: "OpsTool"})
+	if len(events) != 4 {
+		t.Fatalf("streaming parse events=%d want 4", len(events))
+	}
+	if events[0].Kind != KindBatch || events[0].SQL != "SELECT * FROM Orders" {
+		t.Fatalf("normal event lost: %+v", events[0])
+	}
+	if events[1].Kind != KindRPC || events[1].SQL != "exec proc_x @P1 = '9'" {
+		t.Fatalf("rpc event lost: %+v", events[1])
+	}
+	if events[3].Kind != KindDeadlock || events[3].Deadlock == nil || events[3].Deadlock.Victim.SPID != 54 {
+		t.Fatalf("deadlock event lost: %+v", events[3])
+	}
+}
+
+func TestListSnapshotsHeaderPreservesMetadata(t *testing.T) {
+	dir := t.TempDir()
+	savedAt := time.Date(2026, 12, 12, 3, 4, 5, 0, time.UTC)
+	events := make([]TraceEvent, 3)
+	for i := range events {
+		events[i] = TraceEvent{ID: itoa(int64(i)), Engine: EngineOracle, Kind: KindSQL, SQL: strings.Repeat("SELECT * FROM dual;", 64)}
+	}
+	path, err := SaveSnapshot(dir, SnapshotMeta{
+		Name: "orders", Engine: EngineOracle, Mode: ModeSQLV, Host: "10.0.0.9:1521",
+		Database: "ORCL", Filter: FilterSpec{MinDurationMS: 500, SlowOnly: true},
+	}, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Pin SavedAt so the header metadata is deterministic across timezones.
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var full Snapshot
+	if err := json.Unmarshal(raw, &full); err != nil {
+		t.Fatal(err)
+	}
+	full.Meta.SavedAt = savedAt
+	if err := os.WriteFile(path, mustJSON(t, full), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list := ListSnapshots(dir)
+	if len(list) != 1 {
+		t.Fatalf("snapshot list=%+v", list)
+	}
+	got := list[0]
+	if got.Err != "" || got.Name != "orders" || got.Engine != EngineOracle || got.Mode != ModeSQLV ||
+		got.Host != "10.0.0.9:1521" || got.Database != "ORCL" || got.Events != 3 || !got.SavedAt.Equal(savedAt) {
+		t.Fatalf("snapshot header metadata lost: %+v", got)
+	}
+	// Corrupt and newer-version files stay reported as list errors.
+	if err := os.WriteFile(filepath.Join(dir, "bad.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "future.json"), []byte(`{"version":99,"meta":{"name":"future"},"events":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list = ListSnapshots(dir)
+	seenFuture, seenBad := false, false
+	for _, item := range list {
+		if strings.HasSuffix(item.Path, "future.json") && strings.Contains(item.Err, "版本") {
+			seenFuture = true
+		}
+		if strings.HasSuffix(item.Path, "bad.json") && item.Err != "" {
+			seenBad = true
+		}
+	}
+	if !seenFuture || !seenBad {
+		t.Fatalf("header error cases missing: %+v", list)
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }

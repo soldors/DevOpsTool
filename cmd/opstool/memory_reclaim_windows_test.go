@@ -16,11 +16,12 @@ func TestReclaimPolicy(t *testing.T) {
 		alloc, idle, released, after uint64
 		want                         string
 	}{
-		{"small", false, 80, 31, 0, 0, ""},
-		{"already released", false, 80, 64, 48, 0, ""},
-		{"last tab check", false, 1, 48, 16, 0, "release"},
-		{"low live heap", true, 3, 8, 0, 0, ""},
-		{"collection sufficient", true, 60, 4, 0, 20, "gc"},
+		{"small", false, 80, 4, 0, 0, ""},
+		{"already released", false, 80, 64, 48, 0, "release"},
+		{"last tab check", true, 1, 48, 16, 48, "gcrelease"},
+		{"low live heap", true, 3, 4, 0, 0, ""},
+		{"collection insufficient", true, 60, 4, 0, 4, "gc"},
+		{"collection sufficient", true, 60, 4, 0, 20, "gcrelease"},
 		{"after collection", true, 60, 4, 0, 40, "gcrelease"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -43,7 +44,7 @@ func TestReclaimScheduler(t *testing.T) {
 	r.enabled = true
 	defer r.stop()
 	now := time.Now()
-	if r.note(now, 10<<20, false) || r.note(now.Add(3*time.Second), 10<<20, false) {
+	if r.note(now, 4<<20, false) || r.note(now.Add(3*time.Second), 4<<20, false) {
 		t.Fatal("stale small drops combined")
 	}
 	r.lastDrop = now
@@ -133,5 +134,53 @@ func TestReclaimSignals(t *testing.T) {
 	d.tracerCloseTab(0)
 	if r.dropped <= before+8 {
 		t.Fatal("tracer")
+	}
+}
+
+func TestReclaimTracerClosePathsSchedule(t *testing.T) {
+	d := &nativeWindow{app: newWorkbenchState()}
+	r := &d.reclaim
+	r.enabled = true
+	defer r.stop()
+	reset := func() {
+		r.stop()
+		r.timer = nil
+		r.dropped, r.checkLast, r.running = 0, false, false
+	}
+	// Closing the last, zero-event live recording tab still triggers a check.
+	sess := &tracerSession{id: 1, status: tracerRecording, ring: tracer.NewRing(1), replay: []tracer.TraceEvent{{SQL: "select 1"}}}
+	d.app.tracer.sessions = []*tracerSession{sess}
+	d.app.tracer.active = 0
+	d.tracerCloseTab(0)
+	if r.timer == nil || !r.checkLast {
+		t.Fatalf("closing last live tab did not schedule reclaim: timer=%v checkLast=%v", r.timer != nil, r.checkLast)
+	}
+	if sess.ring.Len() != 0 || sess.replay != nil {
+		t.Fatalf("closed tab retained ring/replay references")
+	}
+
+	// Closing all other empty tabs (including zero-event stopped tabs) schedules reclaim.
+	reset()
+	keep := &tracerSession{id: 2, status: tracerStopped, ring: tracer.NewRing(1)}
+	other := &tracerSession{id: 3, status: tracerStopped, ring: tracer.NewRing(1)}
+	d.app.tracer.sessions = []*tracerSession{keep, other}
+	d.app.tracer.active = 0
+	d.tracerCloseOthers(0)
+	if r.timer == nil || !r.checkLast || other.ring.Len() != 0 {
+		t.Fatalf("close others did not schedule reclaim or clear session: timer=%v checkLast=%v", r.timer != nil, r.checkLast)
+	}
+
+	// Closing all tabs, even with zero events and no live engine, schedules reclaim.
+	reset()
+	a := &tracerSession{id: 4, status: tracerStopped, ring: tracer.NewRing(1)}
+	b := &tracerSession{id: 5, status: tracerIdle, ring: tracer.NewRing(1), replay: []tracer.TraceEvent{{SQL: "select 2"}}}
+	d.app.tracer.sessions = []*tracerSession{a, b}
+	d.app.tracer.active = 1
+	d.tracerCloseAll()
+	if r.timer == nil || !r.checkLast || len(d.app.tracer.sessions) != 0 {
+		t.Fatalf("close all did not schedule reclaim: timer=%v checkLast=%v", r.timer != nil, r.checkLast)
+	}
+	if a.ring.Len() != 0 || b.ring.Len() != 0 || b.replay != nil {
+		t.Fatalf("close all retained ring/replay references")
 	}
 }

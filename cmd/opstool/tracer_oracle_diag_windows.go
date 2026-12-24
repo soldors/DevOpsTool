@@ -4,15 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"strconv"
 	"time"
-	"unicode/utf16"
 
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/adapters/tracer"
 )
+
+var _ = tracer.ModeTraceFile // kept for read-only compatibility with older snapshots
 
 type oracleDiagnosticView struct {
 	open    bool
@@ -62,7 +61,7 @@ func (d *nativeWindow) paintOracleDiagnosticBar(dc uintptr, r wapi.RECT, s *trac
 		}
 	}
 	if s.status == tracerReplay {
-		text = "离线回放 · 资源排行 · 导入 .trc"
+		text = "离线回放 · 资源排行"
 	}
 	if s.mode == tracer.ModeLocalOracle && s.status != tracerReplay {
 		text = "仅 OpsTool SQL 工作区 · 客户端耗时 · SQL 原文可能含敏感数据"
@@ -130,7 +129,6 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 		{label: "指定会话 SQL Trace…", kind: "pick-session", disabled: !live || st.capture != nil},
 		{label: "停止 SQL Trace", kind: "stop", disabled: st.capture == nil},
 		{label: "复制服务端跟踪文件路径", kind: "path", disabled: s.tracePath == ""},
-		{label: "导入 .trc 文件…", kind: "import", disabled: st.importing},
 	}
 	if s.mode == tracer.ModeLocalOCI {
 		items[0].label, items[0].disabled = "查看缓存执行计划（本机 OCI 不可用）", true
@@ -205,8 +203,6 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 			if setClipboardText(d.hwnd, s.tracePath) {
 				d.setToast("已复制服务器上的文件路径")
 			}
-		case "import":
-			d.importOracleTrace()
 		default:
 			d.oracleRank(s, kind)
 		}
@@ -396,56 +392,10 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 					d.showOracleDiagnostic(s, "SQL Trace 提示", []string{target, err.Error()})
 				} else {
 					d.setToast("SQL Trace 已停止，文件位于数据库服务器")
-					d.showOracleDiagnostic(s, "SQL Trace 已停止", []string{target, s.tracePath, "从服务器取回文件后，使用「Oracle 诊断 → 导入 .trc 文件」逐次分析。"})
+					d.showOracleDiagnostic(s, "SQL Trace 已停止", []string{target, s.tracePath, "可按需从数据库服务器取回跟踪文件留档。"})
 				}
 				d.invalidate()
 			})
 		}()
 	})
-}
-
-func (d *nativeWindow) importOracleTrace() {
-	st := &d.app.tracer
-	if st.importing {
-		return
-	}
-	filter := utf16.Encode([]rune("Oracle SQL Trace (*.trc)\x00*.trc\x00所有文件\x00*.*\x00\x00"))
-	path, ok := pickSSHOpenFile("", "导入 Oracle SQL Trace", &filter[0])
-	if !ok {
-		return
-	}
-	st.importing = true
-	d.setToast("正在解析 SQL Trace…")
-	go func() {
-		var events []tracer.TraceEvent
-		f, err := os.Open(path)
-		if err == nil {
-			events, err = tracer.ParseOracleTrace(f)
-			f.Close()
-		}
-		d.postToUI(func() {
-			st.importing = false
-			if err != nil {
-				d.setToast("导入失败：" + err.Error())
-				return
-			}
-			d.loadOracleTrace(filepath.Base(path), events)
-		})
-	}()
-}
-
-func (d *nativeWindow) loadOracleTrace(name string, events []tracer.TraceEvent) {
-	st := &d.app.tracer
-	st.enabled = true
-	s := &tracerSession{id: st.nextID, engine: tracer.EngineOracle, mode: tracer.ModeTraceFile, status: tracerReplay, connName: "SQL Trace · " + name, replay: events, ring: tracer.NewRing(tracer.DefaultRingCapacity)}
-	st.nextID++
-	st.sessions = append(st.sessions, s)
-	st.active = len(st.sessions) - 1
-	st.selected, st.detailTab = 0, 0
-	st.follow = false
-	st.view.selectedID = ""
-	st.view.vbar.Pos = 0
-	st.view.sql.Pos = 0
-	d.setToast("已载入 " + itoa(len(events)) + " 条 SQL Trace 记录")
-	d.invalidate()
 }
