@@ -1491,7 +1491,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 		return true
 	case "tracer-quick-search":
 		d.app.tracer.filter.Keyword += text
-		d.invalidate()
+		d.tracerFilterChanged()
 		return true
 	}
 	return d.applyTextToField(text)
@@ -1583,7 +1583,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			return true
 		case "tracer-quick-search":
 			d.app.tracer.filter.Keyword = trimLastRune(d.app.tracer.filter.Keyword)
-			d.invalidate()
+			d.tracerFilterChanged()
 			return true
 		case "sql-obj-search":
 			d.sqlObjSearchBackspace()

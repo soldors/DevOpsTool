@@ -704,7 +704,7 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		d.setToast("没有可追踪的连接，请先在 SQL 模块新建 SQL Server / Oracle 连接")
 		return
 	}
-	target := targets[min(s.hostSel, len(targets)-1)]
+	target := targets[max(0,min(s.hostSel, len(targets)-1))]
 	reuseIdx, activeIdx, activeCount := -1, -1, 0
 	for i, sess := range s.sessions {
 		if sess == nil || sess.assetID != target.assetID || sess.status == tracerReplay {
@@ -712,7 +712,10 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		}
 		switch sess.status {
 		case tracerIdle, tracerStopped, tracerFailed:
-			if reuseIdx < 0 {
+			// Keep scoped tabs and previously captured events available for inspection.
+			if reuseIdx < 0 && sess.machine==nil && sess.client.pid==0 && sess.netCfg==nil &&
+				sess.apiWindow==(apiTimeWindow{}) && sess.engine==target.engine && sess.eventCount()==0 &&
+				(sess.alternateOracleRing==nil || sess.alternateOracleRing.Len()==0) {
 				reuseIdx = i
 			}
 		case tracerRecording, tracerStarting, tracerPaused:
@@ -735,7 +738,11 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 	if reuseIdx >= 0 {
 		d.tracerActivateSession(reuseIdx)
 		tab = s.sessions[reuseIdx]
-		tab.lastErr, tab.notice = "", ""
+		tracerReleaseSession(tab)
+		tab.alternateOracleRing=nil
+		tab.rate,tab.lastLen,tab.lastTick=0,0,time.Time{}
+		tab.lastErr, tab.notice,tab.tracePath = "", "",""
+		s.viewCache=nil
 		tab.mode = tracer.Modes(tab.engine)[0]
 	} else {
 		tab = d.tracerOpenTab(target.assetID, tpl.Filter, false)
@@ -743,6 +750,9 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 	if tab == nil {
 		return
 	}
+	s.view.selectedID=""
+	s.selected,s.scroll=-1,0
+	s.follow=true
 	tab.filter = tpl.Filter
 	s.filter = tpl.Filter
 	s.advancedDraft = tpl.Filter
@@ -819,8 +829,12 @@ func (d *nativeWindow) tracerDeleteRecordConfirmed(path string) {
 		oldActive = s.sessions[s.active]
 	}
 	kept := s.sessions[:0]
+	var totalDropped uint64
+	closed := 0
 	for _, sess := range s.sessions {
 		if sess != nil && sess.status == tracerReplay && sess.replayPath != "" && filepath.Clean(sess.replayPath) == clean {
+			totalDropped += traceDropSize(sess)
+			closed++
 			tracerReleaseSession(sess)
 			continue
 		}
@@ -846,6 +860,9 @@ func (d *nativeWindow) tracerDeleteRecordConfirmed(path string) {
 	}
 	d.tracerSyncActiveFilter()
 	s.selected = 0
+	if closed > 0 {
+		d.memoryDropped(totalDropped, len(s.sessions) == 0)
+	}
 	d.tracerReloadRecords()
 	d.setToast("已删除快照")
 	d.invalidate()

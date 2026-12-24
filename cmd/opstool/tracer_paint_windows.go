@@ -398,7 +398,7 @@ func (d *nativeWindow) paintTracerRecords(dc uintptr, list wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
 	kw := lowerTrim(s.search)
-	if s.records == nil {
+	if s.records == nil && !s.recordsLoading {
 		d.tracerReloadRecords()
 	}
 	y := list.Top
@@ -1683,8 +1683,6 @@ func (d *nativeWindow) tracerFilterChanged() {
 	s := &d.app.tracer
 	if sess := s.activeSession(); sess != nil {
 		sess.filter = s.filter
-	}
-	for _, sess := range s.sessions {
 		if sess.mode == tracer.ModeSessionV && sess.machine == nil {
 			if oe, ok := sess.impl.(*tracer.OracleEngine); ok {
 				oe.SetRecentHost(oracleMachineName(s.filter.ClientHost))

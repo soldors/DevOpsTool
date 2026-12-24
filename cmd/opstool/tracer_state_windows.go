@@ -161,6 +161,7 @@ type tracerState struct {
 
 	templates []tracerTemplate
 	records   []tracer.SnapshotFile
+	recordsLoading,recordsPending bool
 
 	view       tracerViewport
 	splitRatio float64 // 手动拖动后的结果区占比，0 表示自动布局
@@ -393,6 +394,11 @@ func (d *nativeWindow) tracerActivateSession(index int) {
 	s := &d.app.tracer
 	if index < 0 || index >= len(s.sessions) {
 		return
+	}
+	if s.active!=index {
+		s.viewCache=nil
+		s.view.selectedID=""
+		s.selected,s.scroll=0,0
 	}
 	s.active = index
 	if sess := s.sessions[index]; sess != nil {
@@ -840,6 +846,9 @@ func (d *nativeWindow) tracerCloseOthers(index int) {
 // tracerCloseAll 关闭全部追踪标签（含服务端清理）。
 func (d *nativeWindow) tracerCloseAll() {
 	s := &d.app.tracer
+	if len(s.sessions) == 0 {
+		return
+	}
 	var totalDropped uint64
 	for _, sess := range s.sessions {
 		totalDropped += traceDropSize(sess)
@@ -1104,5 +1113,24 @@ func (d *nativeWindow) enterTracer() {
 
 // tracerReloadRecords 重新扫描快照目录。
 func (d *nativeWindow) tracerReloadRecords() {
-	d.app.tracer.records = tracer.ListSnapshots(d.tracerSnapshotDirOrDefault())
+	s:=&d.app.tracer
+	dir:=d.tracerSnapshotDirOrDefault()
+	if d.hwnd==0 { s.records=tracer.ListSnapshots(dir);return }
+	if s.recordsLoading {s.recordsPending=true;return}
+	s.recordsLoading=true
+	go func(){
+		rows:=tracer.ListSnapshots(dir)
+		d.postToUI(func(){
+			s.recordsLoading=false
+			if s!=&d.app.tracer{return}
+			if s.recordsPending || dir!=d.tracerSnapshotDirOrDefault(){
+				s.recordsPending=false
+				d.tracerReloadRecords()
+				return
+			}
+			if rows==nil {rows=[]tracer.SnapshotFile{}}
+			s.records=rows
+			d.invalidate()
+		})
+	}()
 }

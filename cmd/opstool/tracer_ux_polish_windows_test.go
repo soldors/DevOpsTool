@@ -553,12 +553,73 @@ func TestTracerReplayDedupeRecordMenuAndDelete(t *testing.T) {
 		d.explorerMenu.items[0].kind != "open" || d.explorerMenu.items[1].kind != "delete" {
 		t.Fatalf("snapshot context menu items=%+v", d.explorerMenu.items)
 	}
+	d.reclaim.enabled = true
+	t.Cleanup(d.reclaim.stop)
 	d.tracerDeleteRecordConfirmed(path)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("snapshot file still exists after delete: %v", err)
 	}
 	if len(d.app.tracer.records) != 0 || len(d.app.tracer.sessions) != 0 {
 		t.Fatalf("delete did not refresh records/close replay: records=%d sessions=%d", len(d.app.tracer.records), len(d.app.tracer.sessions))
+	}
+	if !d.reclaim.checkLast || d.reclaim.timer == nil {
+		t.Fatalf("deleting open replay did not signal reclaim: checkLast=%v timer=%v", d.reclaim.checkLast, d.reclaim.timer != nil)
+	}
+}
+
+func TestTracerQuickSearchFallbackSyncsSessionFilter(t *testing.T) {
+	d := tracerTestWindow(t)
+	t.Cleanup(d.painter.release)
+	s := &d.app.tracer
+	s.sessions = []*tracerSession{
+		{id: 1, connName: "one", status: tracerStopped, filter: tracer.FilterSpec{Keyword: "alpha"}},
+		{id: 2, connName: "two", status: tracerStopped, filter: tracer.FilterSpec{Keyword: "beta"}},
+	}
+	s.active = 0
+	s.filter = s.sessions[0].filter
+
+	// 兜底字符输入路径。
+	d.textTargetKind = traceQuickEdit
+	if !d.applyTextToFocus("xy") {
+		t.Fatal("quick-search fallback input not accepted")
+	}
+	if s.filter.Keyword != "alphaxy" || s.sessions[0].filter.Keyword != "alphaxy" {
+		t.Fatalf("fallback input did not sync session filter: global=%q active=%q", s.filter.Keyword, s.sessions[0].filter.Keyword)
+	}
+	// 兜底退格路径。
+	d.hits.reset()
+	d.hits.addFocus(box(0, 0, 10, 10), act(traceQuickEdit, "", 0), "快速搜索")
+	d.focusIndex = 0
+	if !d.applyBackspaceToFocus() {
+		t.Fatal("quick-search fallback backspace not accepted")
+	}
+	if s.filter.Keyword != "alphax" || s.sessions[0].filter.Keyword != "alphax" {
+		t.Fatalf("fallback backspace did not sync session filter: global=%q active=%q", s.filter.Keyword, s.sessions[0].filter.Keyword)
+	}
+	// 切换标签再切回，关键字应保留且不串改另一标签。
+	d.tracerDispatch(act("tracer-tab", "", 1))
+	if s.filter.Keyword != "beta" || s.sessions[1].filter.Keyword != "beta" {
+		t.Fatalf("tab switch polluted second tab: global=%q s1=%q", s.filter.Keyword, s.sessions[1].filter.Keyword)
+	}
+	d.tracerDispatch(act("tracer-tab", "", 0))
+	if s.filter.Keyword != "alphax" || s.sessions[0].filter.Keyword != "alphax" {
+		t.Fatalf("quick-search keyword lost after tab switch: global=%q s0=%q", s.filter.Keyword, s.sessions[0].filter.Keyword)
+	}
+}
+
+func TestTracerCloseAllEmptyDoesNotScheduleReclaim(t *testing.T) {
+	d := tracerTestWindow(t)
+	t.Cleanup(d.painter.release)
+	d.reclaim.enabled = true
+	d.reclaim.timer = nil
+	d.reclaim.dropped, d.reclaim.checkLast = 0, false
+	t.Cleanup(d.reclaim.stop)
+	s := &d.app.tracer
+	s.sessions = nil
+	s.active = -1
+	d.tracerCloseAll()
+	if d.reclaim.timer != nil || d.reclaim.checkLast || d.reclaim.dropped != 0 {
+		t.Fatalf("empty tracerCloseAll scheduled reclaim: timer=%v checkLast=%v dropped=%d", d.reclaim.timer != nil, d.reclaim.checkLast, d.reclaim.dropped)
 	}
 }
 
