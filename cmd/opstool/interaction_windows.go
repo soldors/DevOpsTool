@@ -2847,6 +2847,8 @@ func (d *nativeWindow) saveSessionView() {
 	if s := d.app.currentSession(); s != nil {
 		if pane, ok := d.panes[s.id]; ok {
 			s.text = pane.GetText()
+			s.docTextHash = sessionTextHash(s.text)
+			s.docSynced = true
 			s.anchor, s.cursor = pane.SelectionEndpoints()
 			s.scrollTop = pane.FirstVisibleLine()
 			s.viewSaved = true
@@ -2866,6 +2868,9 @@ func (d *nativeWindow) restoreSessionView(s *session) {
 		return pos
 	}
 	pane := d.panes[s.id]
+	if pane == nil {
+		return
+	}
 	pane.SetSelection(clampPosition(s.anchor), clampPosition(s.cursor))
 	// SetSelection scrolls the caret into view, even when the saved viewport starts at line zero.
 	pane.SetFirstVisibleLine(max(0, s.scrollTop))
@@ -3047,6 +3052,12 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	d.releasePane(removing.id)
 	d.memoryDropped(sqlDropSize(removing.result), len(d.app.sessions) == 1)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
+	if len(d.app.sessions) == 0 && d.sqlPane != nil {
+		// 最后一个 SQL 标签：销毁唯一物理 Scintilla 视图及 3 条细滚动条。
+		d.destroySQLPane()
+		const estimatedSurfaceBytes = uint64(12 << 20)
+		d.memoryDropped(estimatedSurfaceBytes, true)
+	}
 	// 关闭标签（含最后一个进入 0 标签空态）后状态栏立即重算。
 	d.refreshConnectionStatusBar()
 	next := activeAfterRemove(d.app.active, index, len(d.app.sessions))

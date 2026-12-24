@@ -567,7 +567,11 @@ func (d *nativeWindow) applyFontRendering(mode FontRenderingMode) {
 	d.relayout()
 }
 
-func (d *nativeWindow) applyEditorSettings(s AppSettings) {
+// applyEditorSettingsToPane 把当前设置应用到单个物理编辑器面板。
+func (d *nativeWindow) applyEditorSettingsToPane(pane *editor.Pane, s AppSettings) {
+	if pane == nil {
+		return
+	}
 	quality := 3
 	switch s.FontRendering {
 	case FontRenderingSoft:
@@ -579,15 +583,25 @@ func (d *nativeWindow) applyEditorSettings(s AppSettings) {
 	if fontFallbackLabel(s) != "" {
 		font = pickAvailable([]string{s.EditorFont, "Consolas", "Courier New"})
 	}
+	pane.SetEditorOptions(editor.Options{
+		Font: font, FontSize: s.EditorFontSize, TabWidth: s.TabWidth,
+		LineNumbers: s.ShowLineNumbers, WordWrap: s.WordWrap, FontQuality: quality,
+	})
+	d.applyPaneAccent(pane)
+}
+
+func (d *nativeWindow) applyEditorSettings(s AppSettings) {
+	seen := false
 	for _, pane := range d.panes {
-		if pane == nil {
-			continue
+		if pane == d.sqlPane {
+			seen = true
 		}
-		pane.SetEditorOptions(editor.Options{
-			Font: font, FontSize: s.EditorFontSize, TabWidth: s.TabWidth,
-			LineNumbers: s.ShowLineNumbers, WordWrap: s.WordWrap, FontQuality: quality,
-		})
-		d.applyPaneAccent(pane)
+		d.applyEditorSettingsToPane(pane, s)
+	}
+	// 设计页会暂时隐藏 SQL 面板并清空 d.panes；settings 变更仍须刷新唯一
+	// 物理面板，切回 SQL 时才不会沿用旧字体/主题。
+	if d.sqlPane != nil && !seen {
+		d.applyEditorSettingsToPane(d.sqlPane, s)
 	}
 }
 

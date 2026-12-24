@@ -86,24 +86,27 @@ func TestCloseSQLTabsForAssetReleasesPanesAndSignalsReclaim(t *testing.T) {
 	d.reclaim.enabled = true
 	defer d.reclaim.stop()
 
-	var handles []uintptr
-	for _, s := range d.app.sessions {
-		pane := d.panes[s.id]
-		if pane == nil || pane.Hwnd() == 0 || !wapi.IsWindow(pane.Hwnd()) {
-			t.Fatalf("session %d missing real Scintilla pane", s.id)
-		}
-		handles = append(handles, pane.Hwnd())
+	if d.sqlPane == nil || d.sqlPane.Hwnd() == 0 || !wapi.IsWindow(d.sqlPane.Hwnd()) {
+		t.Fatal("missing shared real Scintilla pane")
+	}
+	handle := d.sqlPane.Hwnd()
+	if len(d.panes) != 1 {
+		t.Fatalf("panes map must only hold the active session: %d", len(d.panes))
+	}
+	if len(d.slimBySci) != 1 {
+		t.Fatalf("expected exactly one slim scrollbar set, got %d", len(d.slimBySci))
 	}
 
 	d.closeSQLTabsForAsset("a1")
 
-	if len(d.app.sessions) != 0 || len(d.panes) != 0 {
-		t.Fatalf("sessions/panes retained: sessions=%d panes=%d", len(d.app.sessions), len(d.panes))
+	if len(d.app.sessions) != 0 || len(d.panes) != 0 || d.sqlPane != nil {
+		t.Fatalf("sessions/panes retained: sessions=%d panes=%d sqlPane=%v", len(d.app.sessions), len(d.panes), d.sqlPane)
 	}
-	for _, h := range handles {
-		if wapi.IsWindow(h) {
-			t.Fatalf("Scintilla pane window %#x leaked after asset deletion", h)
-		}
+	if wapi.IsWindow(handle) {
+		t.Fatalf("Scintilla pane window %#x leaked after asset deletion", handle)
+	}
+	if len(d.slimBySci) != 0 {
+		t.Fatalf("slim scrollbars retained after last SQL tab closed: %d", len(d.slimBySci))
 	}
 	if d.emptyExplorer == nil {
 		t.Fatal("empty explorer state not retained when all SQL tabs removed")

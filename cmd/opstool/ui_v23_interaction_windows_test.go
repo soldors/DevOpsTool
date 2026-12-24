@@ -28,6 +28,7 @@ func TestD23ScintillaRestoresReverseSelectionAndTopOfDocument(t *testing.T) {
 	if original == nil {
 		t.Fatal("first session did not create an editor")
 	}
+	firstDoc := first.docPtr
 	if got := original.GetText(); got != first.text {
 		t.Fatalf("initial editor text has %d bytes, want %d", len(got), len(first.text))
 	}
@@ -46,12 +47,21 @@ func TestD23ScintillaRestoresReverseSelectionAndTopOfDocument(t *testing.T) {
 	if other == nil {
 		t.Fatal("second session did not create an editor")
 	}
+	if other != original {
+		t.Fatal("all SQL tabs must share one physical editor pane")
+	}
 	other.SetText("SELECT 'neighbor';")
 	d.releasePane(first.id)
+	if first.docPtr != 0 {
+		t.Fatal("releasePane did not clear the document pointer")
+	}
 	d.activateSession(0)
 	restored := d.panes[first.id]
-	if restored == nil || restored == original || !v22WindowExists(restored.Hwnd()) {
-		t.Fatal("session did not create a replacement editor window")
+	if restored == nil || restored != original || !v22WindowExists(restored.Hwnd()) {
+		t.Fatal("session did not recreate its document in the shared editor pane")
+	}
+	if first.docPtr == 0 || first.docPtr == firstDoc {
+		t.Fatal("recreated document pointer was not new")
 	}
 	if got := restored.GetText(); got != longSQL {
 		t.Errorf("recreated editor text has %d bytes, want %d", len(got), len(longSQL))
@@ -62,8 +72,8 @@ func TestD23ScintillaRestoresReverseSelectionAndTopOfDocument(t *testing.T) {
 	if got := restored.FirstVisibleLine(); got != 0 {
 		t.Errorf("restored first visible line = %d, want 0", got)
 	}
-	if d.panes[second.id] != other || other.GetText() != "SELECT 'neighbor';" {
-		t.Fatal("recreating the first editor changed its neighbor")
+	if d.currentTabText(second) != "SELECT 'neighbor';" {
+		t.Fatalf("recreating the first editor changed its neighbor: %q", d.currentTabText(second))
 	}
 
 	d.activateSession(1)

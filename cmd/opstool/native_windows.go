@@ -193,7 +193,9 @@ type nativeWindow struct {
 	gridLayout         resultGridLayout
 	layout             layout
 	editorLib          *editor.Library
-	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	panes              map[int]*editor.Pane // 仅当前激活 SQL 会话 → 唯一物理 sqlPane
+	sqlPane            *editor.Pane         // 全工作台唯一物理 Scintilla 视图
+	sqlScratchDoc      uintptr              // 切换/回收文档时承载视图的空文档
 	mock               *mockService
 	querySvc           queryService // 测试可注入的执行服务；nil 时回退 mock
 	live               *liveWorkbench
@@ -485,8 +487,8 @@ func (d *nativeWindow) create() error {
 	applyDWMDecoration(d.hwnd)
 	enableWindowDropFiles(d.hwnd)
 	d.updateWindowShadow()
-	// 预先为初始会话创建 Scintilla 面板。
-	for _, s := range d.app.sessions {
+	// 预先为当前激活会话创建唯一的物理 Scintilla 视图。
+	if s := d.app.currentSession(); s != nil {
 		if err := d.ensurePane(s); err != nil {
 			return err
 		}
@@ -595,50 +597,133 @@ func (d *nativeWindow) configureEditorPreferences(pane *editor.Pane) {
 	}
 }
 
-// ensurePane 为会话建 Scintilla 面板（若不存在）。
+// ensurePane 把唯一物理 Scintilla 视图切到会话 s 的文档。
+// 只有首次创建 d.sqlPane 时才配置字体、主题和滚动条，之后仅在 doc 间切换。
 func (d *nativeWindow) ensurePane(s *session) error {
-	if _, ok := d.panes[s.id]; ok {
-		return nil
+	if s == nil {
+		return fmt.Errorf("空会话")
 	}
-	pane, err := d.editorLib.NewPane(d.hwnd, s.text, d.dpi, false, d.shortcut)
-	if err != nil {
-		return err
+	if d.sqlPane == nil {
+		if d.editorLib == nil {
+			return fmt.Errorf("编辑器未加载")
+		}
+		pane, err := d.editorLib.NewPane(d.hwnd, "", d.dpi, false, d.shortcut)
+		if err != nil {
+			return err
+		}
+		pane.SurfaceColors = func() (uint32, uint32) {
+			t := d.activeTheme()
+			return t.WorkspaceSurface, t.EditorGutter
+		}
+		applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
+		pane.ApplyTheme(d.app.theme.dark, d.dpi)
+		d.applyEditorSettingsToPane(pane, d.app.settings)
+		d.configureEditorPreferences(pane)
+		d.applyPaneAccent(pane)
+		pane.OnTabExpand = func() bool {
+			cur := d.app.currentSession()
+			if cur == nil {
+				return false
+			}
+			return d.tryExpandSnippet(pane, cur)
+		}
+		pane.OnCompletion(func(event editor.CompletionEvent, label string) {
+			cur := d.app.currentSession()
+			if cur == nil {
+				return
+			}
+			d.onSQLCompletionInput(cur, pane, event, label)
+		})
+		pane.SetContextMenuHandler(func(x, y int32, inSelection bool) {
+			d.showEditorContextMenu(pane, x, y, inSelection)
+		})
+		pane.SetNativeDismiss(d.closeContextMenu)
+		d.ensureSlimScrollbars(pane)
+		d.sqlPane = pane
+		d.sqlScratchDoc = pane.CreateDocument()
 	}
-	pane.SurfaceColors = func() (uint32, uint32) {
-		t := d.activeTheme()
-		return t.WorkspaceSurface, t.EditorGutter
+	pane := d.sqlPane
+	if s.docPtr == 0 {
+		doc := pane.CreateDocument()
+		if doc == 0 {
+			return fmt.Errorf("创建 Scintilla 文档失败")
+		}
+		pane.SetDocPointer(doc)
+		if err := pane.AttachSQLLexer(); err != nil {
+			pane.SetDocPointer(d.sqlScratchDoc)
+			pane.ReleaseDocument(doc)
+			return err
+		}
+		pane.SetReadOnly(false)
+		pane.SetText(s.text)
+		pane.EmptyUndoBuffer()
+		s.docPtr = doc
+		s.docSynced = true
+		s.docTextHash = sessionTextHash(s.text)
+	} else {
+		pane.SetDocPointer(s.docPtr)
+		if !s.docSynced || sessionTextHash(s.text) != s.docTextHash {
+			pane.SetReadOnly(false)
+			pane.SetText(s.text)
+			s.docTextHash = sessionTextHash(s.text)
+			s.docSynced = true
+		}
 	}
-	pane.OnTabExpand = func() bool { return d.tryExpandSnippet(pane, s) }
-	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
-	pane.ApplyTheme(d.app.theme.dark, d.dpi)
-	d.panes[s.id] = pane
-	d.applyEditorSettings(d.app.settings)
-	d.configureEditorPreferences(pane)
-	d.applyPaneAccent(pane)
 	pane.SetReadOnly(s.definitionReadOnly)
-	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
-		d.onSQLCompletionInput(s, pane, event, label)
-	})
-	pane.SetContextMenuHandler(func(x, y int32, inSelection bool) {
-		d.showEditorContextMenu(pane, x, y, inSelection)
-	})
-	pane.SetNativeDismiss(d.closeContextMenu)
-	d.ensureSlimScrollbars(pane)
+	clear(d.panes)
+	d.panes[s.id] = pane
 	return nil
 }
 
 func (d *nativeWindow) releasePane(id int) {
+	var target *session
+	for _, s := range d.app.sessions {
+		if s != nil && s.id == id {
+			target = s
+			break
+		}
+	}
+	if d.sqlPane != nil && target != nil && target.docPtr != 0 {
+		doc := target.docPtr
+		if d.sqlPane.DocPointer() == doc {
+			d.sqlPane.SetDocPointer(d.sqlScratchDoc)
+		}
+		d.sqlPane.ReleaseDocument(doc)
+		target.docPtr = 0
+		target.docSynced = false
+		target.docTextHash = [32]byte{}
+	}
 	if pane, ok := d.panes[id]; ok {
 		view, job := d.sqlCompletion.view, d.sqlCompletion.parse
 		if (view != nil && view.pane == pane) || (job != nil && job.view.pane == pane) {
 			d.dismissSQLCompletion()
 		}
-		if d.slimBySci != nil {
-			delete(d.slimBySci, pane.Hwnd())
-		}
-		pane.Destroy()
 		delete(d.panes, id)
 	}
+}
+
+// destroySQLPane 在最后一个 SQL 标签关闭或退出时销毁唯一物理视图，
+// 一并释放三条自绘滚动条（Pane.Destroy 会销毁 vBar/hBar/cornerBar）。
+func (d *nativeWindow) destroySQLPane() {
+	pane := d.sqlPane
+	if pane == nil {
+		clear(d.panes)
+		return
+	}
+	view, job := d.sqlCompletion.view, d.sqlCompletion.parse
+	if (view != nil && view.pane == pane) || (job != nil && job.view.pane == pane) {
+		d.dismissSQLCompletion()
+	}
+	if d.sqlScratchDoc != 0 {
+		pane.ReleaseDocument(d.sqlScratchDoc)
+		d.sqlScratchDoc = 0
+	}
+	if d.slimBySci != nil {
+		delete(d.slimBySci, pane.Hwnd())
+	}
+	d.sqlPane = nil
+	pane.Destroy()
+	clear(d.panes)
 }
 
 // activateSession 切换到指定会话，显示其面板。
@@ -682,43 +767,36 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 
 	if s.ct != nil {
-		// 设计页没有 Scintilla 面板：隐藏其它面板并重绘即可。
-		for _, other := range d.app.sessions {
-			if pane, ok := d.panes[other.id]; ok {
-				pane.Hide()
-			}
+		// 设计页没有 Scintilla 面板：隐藏唯一物理面板并重绘即可。
+		if d.sqlPane != nil {
+			d.sqlPane.Hide()
 		}
 		d.relayout()
 		d.invalidate()
 		return
 	}
-	recreated := d.panes[s.id] == nil
-	_ = d.ensurePane(s)
-	for _, other := range d.app.sessions {
-		if pane, ok := d.panes[other.id]; ok {
-			if other.id == s.id {
-				pane.Show()
-			} else {
-				pane.Hide()
-			}
-		}
+	if err := d.ensurePane(s); err != nil {
+		d.setToast("编辑器初始化失败：" + err.Error())
+		d.invalidate()
+		return
+	}
+	if s.viewSaved {
+		d.restoreSessionView(s)
 	}
 	d.relayout()
-	if pane, ok := d.panes[s.id]; ok {
-		if recreated {
-			d.restoreSessionView(s)
-		}
+	if d.sqlPane != nil {
+		d.sqlPane.Show()
 		if d.keyboardFocus {
 			wapi.SetFocus(d.hwnd)
 		} else {
-			pane.Focus()
+			d.sqlPane.Focus()
 		}
 	}
 	d.ensureTabVisible(index)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
-	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
-		pane.Show()
-		pane.Focus()
+	if d.sqlPane != nil {
+		d.sqlPane.Show()
+		d.sqlPane.Focus()
 	}
 	d.invalidate()
 }
@@ -835,14 +913,32 @@ func (d *nativeWindow) selectTabForSmoke() {
 }
 
 func (d *nativeWindow) verifyControls() error {
-	for _, s := range d.app.sessions {
+	if d.sqlPane == nil || d.panes[d.sessionID()] != d.sqlPane {
+		return fmt.Errorf("没有当前激活 SQL 会话的编辑面板")
+	}
+	if d.app.module != moduleSQL {
+		// 非 SQL 模块不会切换到 SQL 文档；SQL 面板保持在外层隐藏即可。
+		return nil
+	}
+	orig := d.app.active
+	for i, s := range d.app.sessions {
+		if s == nil {
+			continue
+		}
+		d.activateSession(i)
+		if s.docPtr == 0 {
+			return fmt.Errorf("会话 %d 没有文档指针", s.id)
+		}
 		pane, ok := d.panes[s.id]
-		if !ok {
+		if !ok || pane == nil {
 			return fmt.Errorf("会话 %d 没有编辑面板", s.id)
 		}
 		if !pane.HasSQLHighlight() {
 			return fmt.Errorf("会话 %s 的 SQL 关键字未高亮", s.name)
 		}
+	}
+	if orig >= 0 && orig < len(d.app.sessions) {
+		d.activateSession(orig)
 	}
 	return nil
 }
@@ -1584,9 +1680,26 @@ func (d *nativeWindow) releaseAllPanes() {
 		d.toastTimer.Stop()
 		d.toastTimer = nil
 	}
-	for id := range d.panes {
-		d.releasePane(id)
+	if pane := d.sqlPane; pane != nil {
+		for _, s := range d.app.sessions {
+			if s == nil || s.docPtr == 0 {
+				continue
+			}
+			if pane.DocPointer() == s.docPtr {
+				pane.SetDocPointer(d.sqlScratchDoc)
+			}
+			pane.ReleaseDocument(s.docPtr)
+			s.docPtr, s.docSynced, s.docTextHash = 0, false, [32]byte{}
+		}
+		d.destroySQLPane()
+	} else {
+		for _, s := range d.app.sessions {
+			if s != nil {
+				s.docPtr, s.docSynced, s.docTextHash = 0, false, [32]byte{}
+			}
+		}
 	}
+	clear(d.panes)
 }
 
 func (d *nativeWindow) postToUI(fn func()) {
