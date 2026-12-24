@@ -99,6 +99,7 @@ func TestSnippetManagerGDIStable(t *testing.T) {
 	}
 	runtime.GC()
 	after := gdiHandleCount()
+	t.Logf("10 open/close cycles: before=%d after=%d delta=%d", before, after, after-before)
 	if after != before {
 		t.Fatalf("snippet manager GDI leak: before=%d after=%d net=%+d", before, after, after-before)
 	}
@@ -350,4 +351,71 @@ func sendSnippetSaveShortcut(t *testing.T, edit uintptr) {
 	ctrlDownOverride = &pressed
 	defer func() { ctrlDownOverride = old }()
 	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkReturn, 1)
+}
+
+func TestSnippetManagerFirstFrameFilter(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
+			d := &nativeWindow{hwnd: v22CreateParent(t), instance: wapi.GetModuleHandleW(""), dpi: 96, app: newAppState()}
+			d.app.theme = newTheme(dark)
+			d.painter = newNativePainter(d.dpi, d.app.theme)
+			defer d.painter.release()
+			defer d.releaseFieldBrush()
+			d.openSnippetManager()
+			defer d.closeSnippetManager()
+			parent, edit := d.snippetMgr.hwnd, d.snippetMgr.filterHwnd
+			if parent == 0 || edit == 0 || !wapi.IsWindowVisible(edit) {
+				t.Fatal("filter EDIT not visible on first frame")
+			}
+			if wapi.GetWindowLongPtrW(parent, -20)&0x02000000 == 0 {
+				t.Error("missing WS_EX_COMPOSITED")
+			}
+			var r wapi.RECT
+			wapi.GetClientRect(edit, &r)
+			if r.Right < 8 || r.Bottom < 2 {
+				t.Fatalf("empty filter: %+v", r)
+			}
+			edge := max(r.Right, r.Bottom)
+			surface, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Fatal("cannot create EDIT capture bitmap")
+			}
+			defer surface.release()
+			// Start with a contrasting sentinel. GDI paints BGRX, not a meaningful alpha byte.
+			want := d.modalFieldFill()
+			for i := range pixels {
+				pixels[i] = want ^ 0xffffff
+			}
+			wapi.SendMessageW(edit, 0x0318 /* WM_PRINTCLIENT */, surface.dc, 0xC /* PRF_CLIENT | PRF_ERASEBKGND */)
+			flushIconGDI.Call()
+			for y := int32(0); y < r.Bottom; y++ {
+				for x := r.Right - 6; x < r.Right; x++ {
+					if got := pixels[y*edge+x] & 0xffffff; got != want {
+						t.Fatalf("filter background at (%d,%d)=%x want %x", x, y, got, want)
+					}
+				}
+			}
+			stock, _, _ := getStockObject.Call(18)
+			for _, msg := range []uint32{0x0133, 0x0138} {
+				brush := uintptr(wapi.SendMessageW(parent, msg, surface.dc, edit))
+				if brush == 0 || brush == stock || brush != d.modalFieldBrush() {
+					t.Fatalf("message %x returned brush %x", msg, brush)
+				}
+			}
+		})
+	}
+}
+
+func TestSnippetManagerCenterUsesOwner(t *testing.T) {
+	d := &nativeWindow{hwnd: v22CreateParent(t), dpi: 96}
+	moveWindow.Call(d.hwnd, 37, 51, 960, 640, 0)
+	var owner wapi.RECT
+	if !wapi.GetWindowRect(d.hwnd, &owner) {
+		t.Fatal("owner rectangle unavailable")
+	}
+	got := d.snippetManagerCenter(snippetMgrWidth, snippetMgrHeight)
+	want := box(owner.Left+160, owner.Top+60, snippetMgrWidth, snippetMgrHeight)
+	if got != want {
+		t.Fatalf("owner=%+v center=%+v want=%+v", owner, got, want)
+	}
 }

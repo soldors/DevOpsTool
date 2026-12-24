@@ -2131,7 +2131,7 @@ func showModalPairAtomically(hwnd, backdrop uintptr, x, y, w, h int32, preRender
 	if batch != 0 {
 		if ok, _, _ := procEndDeferWindowPos.Call(batch); ok != 0 {
 			if preRendered {
-				procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+				procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwErase|popupRdwUpdateNow|popupRdwAllChildren)
 			} else {
 				invalidatePopup(hwnd, nil)
 			}

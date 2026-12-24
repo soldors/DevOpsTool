@@ -76,7 +76,7 @@ type editPlacement struct {
 func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement, repaintParent uintptr) {
 	if len(places) == 0 {
 		if repaintParent != 0 {
-			procRedrawWindow.Call(repaintParent, 0, 0, 0, rdwInvalidate|rdwUpdateNow)
+			procRedrawWindow.Call(repaintParent, 0, 0, rdwInvalidate|rdwUpdateNow)
 		}
 		return
 	}
@@ -127,8 +127,7 @@ func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement
 		d.clipEditToViewport(p.hwnd, p.rect, view)
 	}
 	if repaintParent != 0 {
-		procRedrawWindow.Call(repaintParent, 0, 0, 0,
-			rdwInvalidate|rdwUpdateNow|rdwErase)
+		procRedrawWindow.Call(repaintParent, 0, 0, rdwInvalidate|rdwUpdateNow|rdwErase|rdwAllChildren)
 	}
 }
 

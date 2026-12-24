@@ -122,7 +122,7 @@ func (d *nativeWindow) openSnippetManager() {
 	rect := d.snippetManagerCenter(w, h)
 	x, y := clampRectToMonitorWork(d.hwnd, rect.Left, rect.Top, w, h)
 	rect = box(x, y, w, h)
-	hwnd := wapi.CreateWindowEx(xcc.WS_EX_TOOLWINDOW, "OpsToolSnippetManager", "SQL 快捷输入",
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), "OpsToolSnippetManager", "SQL 快捷输入",
 		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, rect.Left, rect.Top, w, h, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		return
@@ -134,17 +134,21 @@ func (d *nativeWindow) openSnippetManager() {
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalFirstFrame(hwnd, rect.Left, rect.Top, w, h, d.paintSnippetManager)
+	if edit := d.snippetMgr.filterHwnd; edit != 0 {
+		procRedrawWindow.Call(edit, 0, 0, popupRdwInvalidate|popupRdwErase|popupRdwUpdateNow)
+	}
 	d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
 	d.invalidate()
 }
 
-// snippetManagerCenter 在主窗显示器工作区内居中。
+// snippetManagerCenter 优先相对主窗居中，上屏前再由调用方钳位到显示器工作区。
 func (d *nativeWindow) snippetManagerCenter(w, h int32) wapi.RECT {
-	work := monitorInfo(d.hwnd).RcWork
-	left := work.Left + (work.Right-work.Left-w)/2
-	top := work.Top + (work.Bottom-work.Top-h)/2
-	return wapi.RECT{Left: left, Top: top, Right: left + w, Bottom: top + h}
+	var owner wapi.RECT
+	if !wapi.GetWindowRect(d.hwnd, &owner) {
+		owner = monitorInfo(d.hwnd).RcWork
+	}
+	return box(owner.Left+(owner.Right-owner.Left-w)/2, owner.Top+(owner.Bottom-owner.Top-h)/2, w, h)
 }
 
 // snippetManagerCount 返回当前片段条数。
@@ -185,7 +189,7 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	p.textLeft(dc, box(l.hint.Left, l.hint.Top+px(20), l.hint.Right-l.hint.Left, px(18)),
 		p.status, pal.text3, "支持 $CURSOR 定位光标、$DATE 插入当天日期，短语保存在本机。")
 	// 操作栏（占位：筛选框外壳 + 新增按钮）
-	aaFillRoundRect(dc, p, l.filterShell, px(6), pal.surface)
+	aaFillRoundRect(dc, p, l.filterShell, px(6), d.modalFieldFill())
 	aaStrokeRoundRect(dc, p, l.filterShell, px(6), pal.border, 1)
 	// 占位提示由原生 EDIT 的 EM_SETCUEBANNER 负责（避免被 EDIT 遮挡只剩半个字）。
 	aaFillRoundRect(dc, p, l.addBtn, px(6), pal.accent)
@@ -243,6 +247,7 @@ func (d *nativeWindow) closeSnippetManager() {
 		d.closeSnippetDialog()
 	}
 	d.snippetManagerDestroyFilter()
+	d.releaseFieldBrush()
 	d.snippetMgr = snippetManagerState{}
 	if d.hwnd != 0 {
 		procEnableWindow.Call(d.hwnd, 1)
@@ -267,15 +272,11 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
-	case 0x0133: // WM_CTLCOLOREDIT
-		if d != nil && lParam == d.snippetMgr.filterHwnd {
-			pal := d.settingsPalette()
-			ink := d.painter.col()
-			setTextColor.Call(wParam, colorRef(ink.Text))
-			gdiSetBkColor.Call(wParam, colorRef(pal.surface))
-			brush, _, _ := getStockObject.Call(18)
-			setBrushColor.Call(wParam, colorRef(pal.surface))
-			return brush
+	case 0x0133, 0x0138: // WM_CTLCOLOREDIT / WM_CTLCOLORSTATIC
+		if d != nil && lParam != 0 && lParam == d.snippetMgr.filterHwnd {
+			setTextColor.Call(wParam, colorRef(d.painter.col().Text))
+			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
+			return d.modalFieldBrush()
 		}
 	case 0x0014: // WM_ERASEBKGND
 		return 1

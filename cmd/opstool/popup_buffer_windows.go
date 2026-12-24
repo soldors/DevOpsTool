@@ -34,7 +34,8 @@ const (
 	popupSwinShowWindow = 0x0040
 	popupSwinNoRedraw   = 0x0008
 	popupRdwInvalidate  = 0x0001
-	popupRdwNoErase     = 0x0020
+	popupRdwErase       = 0x0004
+	popupRdwAllChildren = 0x0080
 	popupRdwUpdateNow   = 0x0100
 
 	// 首帧一次性提交的合成 Alpha 必须为 255，不做渐显。
@@ -266,7 +267,7 @@ func popupShowFirstFrame(hwnd uintptr, x, y, w, h int32, preRendered, activate b
 	// HWND_TOP：所有浮层都是 mainHWND 的 owned popup，不再越权 TOPMOST。
 	procSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	if preRendered {
-		procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+		procRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwErase|popupRdwUpdateNow|popupRdwAllChildren)
 	} else {
 		invalidatePopup(hwnd, nil)
 	}
