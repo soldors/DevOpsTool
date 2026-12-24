@@ -152,7 +152,7 @@ func sshHostFieldIsPassword(key string) bool { return key == "password" || key =
 func TestSSHHostModalPasswordMaskToggle(t *testing.T) {
 	d := sshHostModalTestWindow(t)
 	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
-	d.modal = modalDialog{kind: modalSSHHost, open: true, width: d.px(560), height: d.px(360),
+	d.modal = modalDialog{kind: modalSSHHost, open: true, width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight(),
 		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
 	// 先绘制一帧，填充眼睛命中矩形
 	surface, _, ok := newIconBitmap(0, d.px(600))
@@ -161,7 +161,7 @@ func TestSSHHostModalPasswordMaskToggle(t *testing.T) {
 	}
 	defer surface.release()
 	d.sshHostModalLayout()
-	d.paintSSHHostModal(surface.dc, box(0, 0, d.px(560), d.px(360)))
+	d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
 	eye := d.modal.sshEyeRect
 	if eye.Right <= eye.Left {
 		t.Fatalf("眼睛命中矩形未登记: %+v", eye)

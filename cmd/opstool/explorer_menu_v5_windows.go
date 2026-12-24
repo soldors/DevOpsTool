@@ -61,6 +61,11 @@ type explorerMenuState struct {
 	header       string
 	scroll       int
 	maxScroll    int
+	// 锚定菜单的屏幕锚点与首选方向（用于下拉框与资产页新建菜单）。
+	anchor          wapi.RECT
+	anchorSet       bool
+	anchorUp        bool
+	anchorAlignLeft bool
 	// 鼠标离开追踪：避免悬停胶囊在指针移出菜单窗口后粘滞。
 	mouseTracking    bool
 	subMouseTracking bool

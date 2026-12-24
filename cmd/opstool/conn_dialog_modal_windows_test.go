@@ -302,7 +302,7 @@ func TestConnNativeMaskDriverSwitchAndFeedback(t *testing.T) {
 		paint()
 		test, cancel := m.connFooterBtns["test"], m.connFooterBtns["cancel"]
 		feedback := d.connectionFeedbackRect(test, cancel)
-		if feedback.Left <= test.Right || feedback.Right >= cancel.Left || feedback.Top != test.Top || feedback.Bottom != test.Bottom || feedback.Top < m.connBodyRect.Bottom || feedback.Right-feedback.Left < textWidth(surface.dc, d.painter.status, m.conn.tested) {
+		if feedback.Left != test.Left || feedback.Right < cancel.Right || feedback.Top < m.connBodyRect.Bottom || feedback.Bottom > test.Top || feedback.Bottom-feedback.Top < d.px(24) || feedback.Right-feedback.Left < textWidth(surface.dc, d.painter.status, m.conn.tested) {
 			t.Fatalf("bad feedback area %+v", feedback)
 		}
 	}

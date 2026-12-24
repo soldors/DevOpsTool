@@ -34,6 +34,7 @@ func (d *nativeWindow) paintAssetsSidebar(dc uintptr, r wapi.RECT) {
 
 	// 新建连接固定在侧栏底部（复用既有弹窗）。
 	addR := box(r.Left+px(PaneContentPad), r.Bottom-px(44), r.Right-r.Left-px(2*PaneContentPad), px(32))
+	d.app.inventory.addBtnRect = addR
 	label := d.assetsNewLabel()
 	aaFillRoundRect(dc, p, addR, px(RadiusControl), c.Primary)
 	x := addR.Left + max(px(8), (addR.Right-addR.Left-textWidth(dc, p.bodyStrong, label)-px(20))/2)

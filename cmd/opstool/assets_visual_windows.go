@@ -378,7 +378,7 @@ func assetBrand(a asset, c colorToken) (string, uint32) {
 	case "MySQL":
 		return "MY", c.AccentPressed
 	case "Oracle":
-		return "ORA", c.Danger
+		return "OR", c.Danger
 	}
 	return "DB", c.Muted
 }

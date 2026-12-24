@@ -12,6 +12,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/core"
+	"opstool/internal/core/apicfg"
 )
 
 // assetsSyncFromModules 把 API 集合 / SSH 主机同步进资产列表（幂等）。
@@ -58,6 +59,100 @@ func (d *nativeWindow) refreshAssetsFromModules() {
 // assetsKindOf 返回资产在左侧分类中的键。
 func assetsKindOf(a asset) string { return kindKey(a.kind) }
 
+// apiTopLevelCollectionNameTaken 报告顶层集合是否已有同名项。
+func (d *nativeWindow) apiTopLevelCollectionNameTaken(name string) bool {
+	name = strings.TrimSpace(name)
+	if name == "" || d == nil || d.app == nil {
+		return false
+	}
+	for _, c := range d.app.api.collections {
+		if c.parentID == "" && strings.EqualFold(strings.TrimSpace(c.name), name) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *nativeWindow) nextAPICollectionDefaultName() string {
+	n := len(d.app.api.collections) + 1
+	for {
+		name := fmt.Sprintf("集合 %d", n)
+		if !d.apiTopLevelCollectionNameTaken(name) {
+			return name
+		}
+		n++
+	}
+}
+
+// openNewAPICollectionModal 在资产页新建入口弹出自绘命名模态框，
+// 校验非空与重名后再创建集合（不自动塞入空请求或跳转模块）。
+func (d *nativeWindow) openNewAPICollectionModal() {
+	if d == nil || d.app == nil {
+		return
+	}
+	a := &d.app.api
+	if a.unavailable != "" {
+		d.setToast(a.unavailable)
+		return
+	}
+	defaultName := d.nextAPICollectionDefaultName()
+	d.showModalValidatedBranded("API", modalInput, "新建 API 集合", "请输入集合名称", defaultName, "", false, "", "", "创建",
+		func(text string) string {
+			name := strings.TrimSpace(text)
+			if name == "" {
+				return "集合名称不能为空"
+			}
+			if d.apiTopLevelCollectionNameTaken(name) {
+				return "已存在同名集合"
+			}
+			return ""
+		},
+		func(text string, _ bool) {
+			d.createAPICollectionFromAssets(strings.TrimSpace(text))
+		})
+}
+
+func (d *nativeWindow) createAPICollectionFromAssets(name string) {
+	a := &d.app.api
+	if name == "" || d.apiTopLevelCollectionNameTaken(name) {
+		d.setToast("集合名称无效或已存在")
+		return
+	}
+	id := core.NewID("apicoll")
+	if d.live != nil && d.live.api != nil && d.live.api.store != nil {
+		if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: id, Name: name}); err != nil {
+			d.setToast("无法新建 API 集合：" + err.Error())
+			d.invalidate()
+			return
+		}
+	}
+	a.rememberAPIDraft()
+	a.collections = append(a.collections, apiCollection{id: id, name: name})
+	a.sidebarCollID = ""
+	if a.activeColl < 0 || a.activeColl >= len(a.collections)-1 {
+		a.activeColl, a.activeReq = len(a.collections)-1, -1
+	}
+	d.refreshAssetsFromModules()
+	d.app.assetSelection = "api:" + id
+	d.setToast("已新建 API 集合「" + name + "」")
+	d.invalidate()
+}
+
+func (d *nativeWindow) assetsNewMenuAnchor() wapi.RECT {
+	btn := d.app.inventory.addBtnRect
+	if btn.Right <= btn.Left || btn.Bottom <= btn.Top {
+		return wapi.RECT{}
+	}
+	if d.hwnd == 0 {
+		return btn
+	}
+	var origin wapi.POINT
+	if !wapi.ClientToScreen(d.hwnd, &origin) {
+		return btn
+	}
+	return box(btn.Left+origin.X, btn.Top+origin.Y, btn.Right-btn.Left, btn.Bottom-btn.Top)
+}
+
 // assetsNewForKind 按当前分类拉起对应的新建流程。
 func (d *nativeWindow) assetsNewForKind() {
 	switch d.app.inventory.kind {
@@ -66,7 +161,7 @@ func (d *nativeWindow) assetsNewForKind() {
 	case "ssh":
 		d.openSSHHostForm()
 	case "api":
-		d.addAPICollection()
+		d.openNewAPICollectionModal()
 	default:
 		items := []explorerMenuEntry{
 			sshMenuSection("新建"),
@@ -74,20 +169,26 @@ func (d *nativeWindow) assetsNewForKind() {
 			{label: "新建 API 集合", kind: "api", icon: menuIconPlus},
 			{label: "新建 SSH 主机", kind: "ssh", icon: menuIconPlus},
 		}
-		pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
-		if d.hwnd != 0 {
-			wapi.ClientToScreen(d.hwnd, &pt)
-		}
-		d.openTitledContextMenu("新建资产", items, pt.X, pt.Y, func(choice string) {
+		onChoose := func(choice string) {
 			switch choice {
 			case "db":
 				d.openConnectionDialog()
 			case "api":
-				d.addAPICollection()
+				d.openNewAPICollectionModal()
 			case "ssh":
 				d.openSSHHostForm()
 			}
-		})
+		}
+		if anchor := d.assetsNewMenuAnchor(); anchor.Right > anchor.Left && anchor.Bottom > anchor.Top {
+			d.openTitledContextMenuAt("新建资产", items, anchor.Left, anchor.Top, onChoose, &anchor,
+				menuPlacement{upward: true, alignLeft: true})
+			return
+		}
+		pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
+		if d.hwnd != 0 {
+			wapi.ClientToScreen(d.hwnd, &pt)
+		}
+		d.openTitledContextMenu("新建资产", items, pt.X, pt.Y, onChoose)
 	}
 }
 

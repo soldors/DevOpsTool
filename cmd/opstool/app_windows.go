@@ -1224,6 +1224,7 @@ type inventoryState struct {
 	env                                    string
 	cardRow                                int
 	detailsOpen                            bool
+	addBtnRect                             wapi.RECT // 左下角「+ 新建资产」按钮本地矩形（菜单锚点）
 }
 
 // setLoadingToast 记录一条"异步加载中"提示，并登记为可被完成回调清理的 token。

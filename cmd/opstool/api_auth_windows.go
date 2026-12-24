@@ -84,6 +84,13 @@ func (m *mockAuthProvider) Resolve(ctx context.Context, ref core.CredentialRef) 
 	return nil, core.NewError(core.ErrNotFound, "mock.resolve", "凭据引用不存在", nil)
 }
 
+// Delete removes a mock credential; used for rollback when host persistence fails.
+func (m *mockAuthProvider) Delete(ref core.CredentialRef) error {
+	delete(m.entries, ref)
+	delete(m.secrets, ref)
+	return nil
+}
+
 // isProtectedAuthStyle 判断认证方式是否需要凭据。
 func isProtectedAuthStyle(style string) bool {
 	switch style {

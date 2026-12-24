@@ -34,8 +34,10 @@ const (
 )
 
 type flatEditState struct {
-	owner *nativeWindow
-	cue   string
+	owner           *nativeWindow
+	cue             string
+	password        bool
+	passwordVisible bool
 }
 
 var flatEdits sync.Map
@@ -111,10 +113,10 @@ func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind
 		return 0
 	}
 	d.applyFlatEditFont(edit, kind)
+	flatEdits.Store(edit, flatEditState{owner: d, password: style&editPassword != 0})
 	if style&editPassword != 0 {
 		setEditPasswordVisible(edit, false)
 	}
-	flatEdits.Store(edit, flatEditState{owner: d})
 	if ok, _, _ := editSubclass.Call(edit, flatEditCallback, 301, uintptr(style&editMultiline)); ok == 0 {
 		flatEdits.Delete(edit)
 		wapi.DestroyWindow(edit)
@@ -129,6 +131,11 @@ func setEditPasswordVisible(edit uintptr, visible bool) {
 		mask = 0
 	}
 	wapi.SendMessageW(edit, 0x00CC, mask, 0) // EM_SETPASSWORDCHAR
+	if value, ok := flatEdits.Load(edit); ok {
+		state := value.(flatEditState)
+		state.password, state.passwordVisible = true, visible
+		flatEdits.Store(edit, state)
+	}
 	invalidate(edit)
 }
 
@@ -158,6 +165,14 @@ func flatEditProc(hwnd, msg, wParam, lParam, id, multiline uintptr) uintptr {
 		return ret
 	}
 	state := value.(flatEditState)
+	if msg == 0x000C && state.password {
+		// WM_SETTEXT can reset the edit's password mask; restore the tracked state.
+		mask := uintptr(editPasswordMaskChar)
+		if state.passwordVisible {
+			mask = 0
+		}
+		wapi.SendMessageW(hwnd, 0x00CC, mask, 0)
+	}
 	if state.cue == "" {
 		return ret
 	}

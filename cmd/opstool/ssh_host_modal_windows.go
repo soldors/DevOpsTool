@@ -19,6 +19,7 @@ package main
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -86,25 +87,99 @@ func sshHostRowLabel(key string) string {
 }
 
 // sshHostModalLabelW 返回标签列宽（逻辑 px）。
-func sshHostModalLabelW(px func(int32) int32) int32 { return px(96) }
+func sshHostModalLabelW(px func(int32) int32) int32 { return px(100) }
 
 // sshHostModalWidth 返回卡片宽度（与新建数据库连接同宽）。
-func (d *nativeWindow) sshHostModalWidth() int32 { return d.px(560) }
+func (d *nativeWindow) sshHostModalWidth() int32 { return d.px(connModalDefaultWidth) }
 
-// 三种认证方式共用私钥表单的高度，切换时只替换凭据控件。
+// 三种认证方式共用固定高度，切换时只替换凭据控件。
 const (
-	sshHostHeader  = 56
-	sshHostFooter  = 60
-	sshHostRowStep = 36
+	sshHostHeader       = formModalHeaderH
+	sshHostFooter       = formModalFooterH
+	sshHostRowStep      = 36
+	sshHostSectionH     = 24
+	sshHostSectionGap   = 6
+	sshHostFieldPad     = 8
+	sshHostFieldH       = 30
+	sshHostInlineLabelW = 36
+	sshHostEyeTrailing  = 30
 )
 
-func (d *nativeWindow) sshHostModalDesiredHeight() int32 {
-	rows := len(sshHostModalRows(&sshHostForm{authMode: sshAuthKey}))
-	rows++ // 分组
-	if d.app.ssh.hostForm.editingHostID != "" {
-		rows++ // 编辑时保留运行环境
+type sshHostSectionTitle struct {
+	title string
+	top   int32
+}
+
+type sshHostLayoutPlan struct {
+	rowTops    map[string]int32
+	metaTops   map[string]int32
+	order      []string
+	basicTitle int32
+	advDivider int32
+	advTitle   int32
+	contentH   int32
+}
+
+// sshHostPlan 计算与认证方式无关的视觉顺序：基础连接在上，认证与路由在下。
+// sshHostModalRows 的字段数组顺序契约保持不变，本计划只决定布局位置。
+func sshHostPlan(f *sshHostForm, px func(int32) int32) sshHostLayoutPlan {
+	if f == nil {
+		f = &sshHostForm{}
 	}
-	return d.px(sshHostHeader) + int32(rows)*d.px(sshHostRowStep) + d.px(16) + d.px(sshHostFooter)
+	plan := sshHostLayoutPlan{rowTops: map[string]int32{}, metaTops: map[string]int32{}}
+	rowH := px(sshHostRowStep)
+	y := int32(0)
+	plan.basicTitle = y
+	y += px(sshHostSectionH)
+	addRow := func(key string, rowH int32) {
+		plan.order = append(plan.order, key)
+		plan.rowTops[key] = y
+		y += rowH
+	}
+	// 基础连接：名称、主机+端口同排、用户名、分组，编辑态再加运行环境。
+	addRow("name", rowH)
+	plan.order = append(plan.order, "host", "port")
+	plan.rowTops["host"] = y
+	plan.rowTops["port"] = y
+	y += rowH
+	addRow("user", rowH)
+	plan.order = append(plan.order, "group")
+	plan.metaTops["group"] = y
+	y += rowH
+	if f.editingHostID != "" {
+		plan.order = append(plan.order, "env")
+		plan.metaTops["env"] = y
+		y += rowH
+	}
+	y += px(sshHostSectionGap)
+	plan.advDivider = y
+	y += px(8)
+	plan.advTitle = y
+	y += px(sshHostSectionH)
+	// 认证与路由：认证方式、凭据字段、跳板机。
+	addRow("auth", rowH)
+	switch f.authMode {
+	case sshAuthKey:
+		addRow("keyPath", rowH)
+		addRow("keyPass", rowH)
+	case sshAuthAgent:
+		// Agent 无密码/口令输入框。
+	default:
+		addRow("password", rowH)
+	}
+	addRow("jump", rowH)
+	plan.contentH = px(sshHostFieldPad) + y + px(sshHostFieldPad)
+	return plan
+}
+
+func (d *nativeWindow) sshHostModalDesiredHeight() int32 {
+	maxForm := sshHostForm{}
+	if d.app != nil {
+		maxForm = d.app.ssh.hostForm
+	}
+	maxForm.authMode = sshAuthKey // 私钥态占两行凭据，保证三种认证方式高度恒定
+	plan := sshHostPlan(&maxForm, d.px)
+	return d.px(sshHostHeader) + plan.contentH + d.px(sshHostFooter)
 }
 
 // sshHostModalLayout 返回卡片内布局（绘制与 EDIT 定位的唯一真源）。
@@ -116,6 +191,10 @@ type sshHostModalLayout struct {
 	rowTops  map[string]int32
 	metaTops map[string]int32
 	segRects map[string]wapi.RECT
+	sections []sshHostSectionTitle
+	dividers []int32
+	order    []string
+	contentH int32
 }
 
 func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
@@ -130,22 +209,29 @@ func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 	m.sshBodyRect = l.body
 
 	f := &d.app.ssh.hostForm
-	rows := sshHostModalRows(f)
-	rowH := ph(sshHostRowStep)
-	contentTop := l.body.Top + ph(8)
-	labelW := sshHostModalLabelW(ph)
-	for i, key := range rows {
-		top := contentTop + int32(i)*rowH
-		l.rowTops[key] = top
-		if key == "auth" {
-			l.segRects[key] = box(ph(24)+labelW, top+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
-		}
+	plan := sshHostPlan(f, ph)
+	l.contentH = plan.contentH
+	contentTop := l.body.Top + ph(sshHostFieldPad)
+	for key, top := range plan.rowTops {
+		l.rowTops[key] = contentTop + top
 	}
-	metaTop := contentTop + int32(len(rows))*rowH
-	l.metaTops["group"] = metaTop
-	if f.editingHostID != "" {
-		l.metaTops["env"] = metaTop + rowH
-		l.segRects["sshEnv"] = box(ph(24)+labelW, metaTop+rowH+ph(4), m.width-ph(24)-labelW-ph(24), ph(30))
+	for key, top := range plan.metaTops {
+		l.metaTops[key] = contentTop + top
+	}
+	l.order = append(l.order, plan.order...)
+	l.sections = []sshHostSectionTitle{
+		{title: "基础连接", top: contentTop + plan.basicTitle},
+		{title: "认证与路由", top: contentTop + plan.advTitle},
+	}
+	l.dividers = append(l.dividers, contentTop+plan.advDivider)
+	labelW := sshHostModalLabelW(ph)
+	fieldX := ph(24) + labelW
+	fieldW := max(0, m.width-fieldX-ph(24))
+	if top, ok := l.rowTops["auth"]; ok {
+		l.segRects["auth"] = box(fieldX, top, fieldW, ph(sshHostFieldH))
+	}
+	if top, ok := l.metaTops["env"]; ok {
+		l.segRects["sshEnv"] = box(fieldX, top, fieldW, ph(sshHostFieldH))
 	}
 	return l
 }
@@ -162,13 +248,23 @@ func (d *nativeWindow) sshHostFieldShell(key string) wapi.RECT {
 	}
 	ph := d.px
 	labelW := sshHostModalLabelW(ph)
-	w := max(0, d.modal.width-ph(24)-labelW-ph(24))
-	// 密码/口令行的眼睛图标放在输入框右边框之外（与「新建数据库连接」一致），
-	// 因此外壳右侧让出图标位，避免图标压在输入区内。
-	if key == "password" || key == "keyPass" || key == "group" {
-		w -= ph(34)
+	fieldX := ph(24) + labelW
+	fieldW := max(0, d.modal.width-fieldX-ph(24))
+	gap := ph(10)
+	hostW := int32(float64(max(0, fieldW-gap)) * 0.68)
+	portW := max(0, fieldW-gap-hostW)
+	switch key {
+	case "host":
+		return box(fieldX, top, hostW, ph(sshHostFieldH))
+	case "port":
+		return box(fieldX+hostW+gap, top, portW, ph(sshHostFieldH))
+	case "group":
+		// 分组行右侧保留独立选择按钮位。
+		return box(fieldX, top, max(0, fieldW-ph(34)), ph(sshHostFieldH))
+	default:
+		// 密码/口令眼睛内嵌在输入框内部，外壳不再额外扣宽。
+		return box(fieldX, top, fieldW, ph(sshHostFieldH))
 	}
-	return box(ph(24)+labelW, top+ph(4), w, ph(30))
 }
 
 // sshHostGroupPickRect 返回分组输入框右侧「选择已有分组」按钮矩形。
@@ -185,7 +281,7 @@ func (d *nativeWindow) sshHostGroupPickRect() wapi.RECT {
 func (d *nativeWindow) sshHostFieldTrailing(key string) int32 {
 	switch key {
 	case "password", "keyPass":
-		return d.px(34)
+		return d.px(sshHostEyeTrailing)
 	case "keyPath":
 		return d.px(72)
 	}
@@ -305,6 +401,9 @@ func (d *nativeWindow) sshHostCreateEdit(key, initial string, password bool) uin
 		return 0
 	}
 	wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(initial))))
+	if password {
+		setEditPasswordVisible(edit, d.modal.sshPwVisible)
+	}
 	editSubclass.Call(edit, syscall.NewCallback(sshHostEditSubclass), 78, d.modal.hwnd)
 	return edit
 }
@@ -363,15 +462,20 @@ func (d *nativeWindow) sshHostRelayoutEdits() {
 			continue
 		}
 		key := m.sshFieldKeys[i]
-		inner := d.flatSingleLineRect(d.sshHostFieldShell(key), flatEditUI, d.sshHostFieldTrailing(key))
-		visible := inner.Right > inner.Left && inner.Bottom > inner.Top &&
-			intersectRect(inner, view) != (wapi.RECT{})
+		shell := d.sshHostFieldShell(key)
+		if key == "port" {
+			inset := d.px(sshHostInlineLabelW)
+			shell = box(shell.Left+inset, shell.Top, max(0, shell.Right-shell.Left-inset), shell.Bottom-shell.Top)
+		}
+		inner := d.flatSingleLineRect(shell, flatEditUI, d.sshHostFieldTrailing(key))
+		inter := intersectRect(inner, view)
+		visible := inner.Right > inner.Left && inner.Bottom > inner.Top && inter.Right > inter.Left && inter.Bottom > inter.Top
 		places = append(places, editPlacement{hwnd: e, rect: inner, visible: visible})
 	}
 	if m.sshGroupEdit != 0 {
 		inner := d.flatSingleLineRect(d.sshHostFieldShell("group"), flatEditUI, 0)
-		visible := inner.Right > inner.Left && inner.Bottom > inner.Top &&
-			intersectRect(inner, view) != (wapi.RECT{})
+		inter := intersectRect(inner, view)
+		visible := inner.Right > inner.Left && inner.Bottom > inner.Top && inter.Right > inter.Left && inter.Bottom > inter.Top
 		places = append(places, editPlacement{hwnd: m.sshGroupEdit, rect: inner, visible: visible})
 	}
 	d.deferRelayoutEdits(view, places, m.hwnd)
@@ -589,6 +693,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	d.sshHostBuildEdits()
 	d.sshHostBuildGroupEdit()
 	d.sshHostRelayoutEdits()
+	d.sshHostApplyPasswordMask()
 	modalOwners.Store(hwnd, d)
 	procEnableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
@@ -606,41 +711,76 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 	m := &d.modal
 	f := &d.app.ssh.hostForm
 	l := d.sshHostModalLayout()
+	c := p.col()
 
-	// 标题栏 + 底部分隔线（× 由 paintModal 统一绘制）
-	p.textLeft(dc, box(px(24), px(18), r.Right-px(72), px(30)), p.panelTitle, pal.Text, m.title)
-	drawCrispHLine(p, dc, px(20), m.sshHeaderH, r.Right-px(20), pal.Border)
+	mark, ink := assetBrand(asset{kind: moduleSSH}, c)
+	badge := box(px(24), (m.sshHeaderH-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
+	d.paintModalBrandBadge(dc, badge, mark, ink, c, px)
+	p.textLeft(dc, box(badge.Right+px(10), px(14), max(0, r.Right-badge.Right-px(10)-px(72)), px(36)), p.panelTitle, pal.Text, m.title)
+	drawCrispHLine(p, dc, px(24), m.sshHeaderH, r.Right-px(24), c.SoftBorder)
 
 	// 表单体
 	save := clipToRect(dc, m.sshBodyRect)
+	for _, dy := range l.dividers {
+		drawCrispHLine(p, dc, px(24), dy, r.Right-px(24), c.SoftBorder)
+	}
+	for _, sec := range l.sections {
+		p.textLeft(dc, box(px(24), sec.top, max(1, r.Right-px(48)), px(sshHostSectionH)), p.font(FontGroup), pal.Text2, sec.title)
+	}
 	labelW := sshHostModalLabelW(px)
-	editIdx := 0
-	for _, key := range sshHostModalRows(f) {
+	labelBoxW := max(0, labelW-px(12))
+	for _, key := range l.order {
 		top, ok := l.rowTops[key]
+		if !ok {
+			top, ok = l.metaTops[key]
+		}
 		if !ok {
 			continue
 		}
-		if label := sshHostRowLabel(key); label != "" {
-			p.textLeft(dc, box(px(24), top, labelW-px(14), px(28)), p.table, pal.Text2, label)
+		shell := d.sshHostFieldShell(key)
+		label := sshHostRowLabel(key)
+		switch key {
+		case "group":
+			label = "分组"
+		case "env":
+			label = "运行环境"
 		}
-		if sshHostModalFieldIsEdit(key) {
-			if editIdx < len(m.sshEditRects) {
-				d.paintModalFieldShell(dc, d.sshHostFieldShell(key), m.sshFocusedKey == key, px)
+		if label != "" && key != "port" {
+			p.textLeft(dc, box(px(24), top, labelBoxW, px(sshHostFieldH)), p.table, pal.Text2, label)
+		}
+		switch key {
+		case "name", "host", "user", "password", "keyPath", "keyPass":
+			d.paintModalFieldShell(dc, shell, m.sshFocusedKey == key, px)
+		case "port":
+			d.paintModalFieldShell(dc, shell, m.sshFocusedKey == key, px)
+			p.textLeft(dc, box(shell.Left+px(10), shell.Top, px(sshHostInlineLabelW-px(10)), shell.Bottom-shell.Top), p.table, pal.Text2, "端口")
+		case "group":
+			d.paintModalFieldShell(dc, shell, m.sshFocusedKey == "group", px)
+			pick := d.sshHostGroupPickRect()
+			m.sshGroupPickRect = pick
+			if pick.Right > pick.Left {
+				border := pal.BorderStrong
+				if m.sshGroupPickerOpen {
+					border = pal.Accent
+				}
+				aaFillRoundRect(dc, p, pick, px(RadiusControl), c.Search)
+				aaStrokeRoundRect(dc, p, pick, px(RadiusControl), border, 1)
+				drawChevron(dc, p, (pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2, px(4), true, pal.Text2)
 			}
-			editIdx++
-		}
-		if key == "auth" {
+		case "env":
+			d.paintConnSegmented(dc, "sshEnv", l.segRects["sshEnv"], []string{"生产", "测试", "开发", "自定义"},
+				envSegmentIndex(sshFormEnv(f)), pal)
+		case "auth":
 			sel := 0
 			if f.authMode == sshAuthKey {
 				sel = 1
 			} else if f.authMode == sshAuthAgent {
 				sel = 2
 			}
-			d.paintConnSegmented(dc, "sshAuth", l.segRects[key], []string{"密码", "私钥", "SSH Agent"}, sel, pal)
-		}
-		if key == "jump" {
-			shell := d.sshHostFieldShell(key)
-			d.drawAPIGhostButton(dc, shell, d.sshJumpLabel(), apiGhostButtonStyle{hover: d.hoverIn(shell)})
+			d.paintConnSegmented(dc, "sshAuth", l.segRects["auth"], []string{"密码", "私钥", "SSH Agent"}, sel, pal)
+		case "jump":
+			m.sshJumpRect = shell
+			d.paintModalDropdown(dc, shell, d.sshJumpLabel(), m.sshJumpHover, pal)
 		}
 		if key == "keyPath" {
 			// 私钥路径右侧「浏览…」：调 comdlg32 原生文件选择框。
@@ -650,63 +790,36 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 			}
 		}
 	}
-	// 分组 + 运行环境（独立于 sshHostModalRows 的元数据行）。
-	if top, ok := l.metaTops["group"]; ok {
-		p.textLeft(dc, box(px(24), top, labelW-px(14), px(28)), p.table, pal.Text2, "分组")
-		shell := d.sshHostFieldShell("group")
-		d.paintModalFieldShell(dc, shell, m.sshFocusedKey == "group", px)
-		pick := d.sshHostGroupPickRect()
-		m.sshGroupPickRect = pick
-		if pick.Right > pick.Left {
-			fill := pal.Surface2
-			if m.sshGroupPickerOpen {
-				fill = pal.AccentSoft
-			}
-			aaFillRoundRect(dc, p, pick, px(RadiusControl), fill)
-			aaStrokeRoundRect(dc, p, pick, px(RadiusControl), pal.BorderStrong, 1)
-			drawChevron(dc, p, (pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2, px(4), true, pal.Text2)
-		}
-	}
-	if top, ok := l.metaTops["env"]; ok {
-		p.textLeft(dc, box(px(24), top, labelW-px(14), px(28)), p.table, pal.Text2, "运行环境")
-		d.paintConnSegmented(dc, "sshEnv", l.segRects["sshEnv"], []string{"生产", "测试", "开发", "自定义"},
-			envSegmentIndex(sshFormEnv(f)), pal)
-	}
 	d.paintSSHHostGroupPicker(dc, pal, px)
+	// 密码/口令显隐眼睛内嵌在输入框右侧，并与表单体共用视口裁剪。
+	d.paintSSHHostEye(dc, pal, px)
 	restoreClip(dc, save)
 
-	// 密码/口令显隐眼睛
-	d.paintSSHHostEye(dc, pal, px)
-
-	// Footer：测试连接（左） | 取消 + 保存连接（右）
+	// Footer：反馈条 + 测试连接（左） | 取消 + 保存连接（右）
 	footerTop := m.height - m.sshFooterH
 	drawCrispHLine(p, dc, 0, footerTop, r.Right, pal.Border)
-	btnY := footerTop + (m.sshFooterH-px(32))/2
+	btnY := footerTop + px(50)
 	saveR := box(r.Right-px(24)-px(104), btnY, px(104), px(32))
 	cancelR := box(saveR.Left-px(8)-px(80), btnY, px(80), px(32))
 	testR := box(px(24), btnY, px(96), px(32))
 	m.sshFeedbackRect = d.connectionFeedbackRect(testR, cancelR)
-	text, ink := f.tested, pal.Green
-	if f.err != "" {
-		text, ink = f.err, pal.RedHard
-	} else if strings.HasPrefix(text, "正在测试") {
-		ink = pal.Text2
-	} else if containsFold(text, "失败") || containsFold(text, "错误") || containsFold(text, "不可达") {
-		ink = pal.RedHard
-	}
-	if text != "" {
-		p.textLeft(dc, m.sshFeedbackRect, p.status, ink, text)
-	}
 	m.sshFooterBtns["test"] = testR
 	m.sshFooterBtns["cancel"] = cancelR
 	m.sshFooterBtns["save"] = saveR
+	text, forceDanger := f.tested, false
+	if f.err != "" {
+		text, forceDanger = f.err, true
+	} else if containsFold(text, "失败") || containsFold(text, "错误") || containsFold(text, "不可达") {
+		forceDanger = true
+	}
+	d.paintFormFeedback(dc, m.sshFeedbackRect, text, forceDanger)
 	d.paintConnOutlineBtn(dc, testR, "测试连接", pal)
 	d.paintConnOutlineBtn(dc, cancelR, "取消", pal)
 	aaFillRoundRect(dc, p, saveR, px(7), pal.Accent)
 	p.textCenter(dc, saveR, p.bodyStrong, themeWhite, "保存连接")
 }
 
-// paintSSHHostEye 在密码/口令行右侧绘制眼睛图标并登记命中矩形。
+// paintSSHHostEye 在密码/口令输入框内部右侧绘制眼睛（随 body 视口裁剪）。
 func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32) int32) {
 	m := &d.modal
 	f := &d.app.ssh.hostForm
@@ -719,10 +832,19 @@ func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32)
 		m.sshEyeRect = wapi.RECT{}
 		return
 	}
-	// 眼睛图标位于输入框右边框之外（与「新建数据库连接」同款布局）。
-	eye := box(shell.Right+px(2), shell.Top, px(30), shell.Bottom-shell.Top)
-	m.sshEyeRect = eye
+	eye := box(shell.Right-px(sshHostEyeTrailing), shell.Top, px(sshHostEyeTrailing), shell.Bottom-shell.Top)
+	hit := intersectRect(eye, m.sshBodyRect)
+	if hit.Right <= hit.Left || hit.Bottom <= hit.Top {
+		m.sshEyeRect = wapi.RECT{}
+		return
+	}
+	m.sshEyeRect = hit
 	p := d.painter
+	c := p.col()
+	if m.hover == 5 {
+		padX, padY := px(2), px(3)
+		aaFillRoundRect(dc, p, box(eye.Left+padX, eye.Top+padY, eye.Right-eye.Left-2*padX, eye.Bottom-eye.Top-2*padY), px(RadiusControl), c.Hover)
+	}
 	ink := pal.Text3
 	if m.hover == 5 {
 		ink = pal.Text
@@ -812,7 +934,8 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 	m := &d.modal
 	if shell := d.sshHostFieldShell("jump"); shell.Right > shell.Left && inside(shell, x, y) {
 		d.sshHostCommitEdits()
-		d.openSSHJumpMenu()
+		anchor := d.modalRectToScreen(shell)
+		d.openSSHJumpMenu(&anchor)
 		return true
 	}
 	if r, ok := m.sshFooterBtns["test"]; ok && inside(r, x, y) {
@@ -913,6 +1036,7 @@ func (d *nativeWindow) sshHostSwitchAuth(mode string) {
 	m.sshGroupPickerOpen = false
 	common := d.sshHostBuildEdits()
 	d.sshHostRelayoutEdits()
+	d.sshHostApplyPasswordMask()
 	if common < len(m.sshEdits) && m.sshEdits[common] != 0 {
 		wapi.SetFocus(m.sshEdits[common])
 	}
@@ -1007,7 +1131,69 @@ func (d *nativeWindow) invalidateSSHHostModal() {
 	}
 }
 
-// sshHostModalSave 保存主机：校验 → 写入凭据 → 落盘 → 建会话（失败保持弹窗）。
+// sshHostNameTaken 报告除 editingID 外是否已有同名主机。
+func sshHostNameTaken(hosts []sshHost, name, editingID string) bool {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return false
+	}
+	for i := range hosts {
+		h := &hosts[i]
+		if editingID != "" && h.id == editingID {
+			continue
+		}
+		if h.id == name || strings.TrimSpace(h.name) == name {
+			return true
+		}
+	}
+	return false
+}
+
+type sshCredSnapshot struct {
+	exists bool
+	kind   credentials.Kind
+	fields map[string]string
+}
+
+func snapshotSSHCred(prov authProvider, ref core.CredentialRef) sshCredSnapshot {
+	if prov == nil || strings.TrimSpace(string(ref)) == "" {
+		return sshCredSnapshot{}
+	}
+	for _, e := range prov.List() {
+		if e.Ref != ref {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		sec, err := prov.Resolve(ctx, ref)
+		if err != nil {
+			return sshCredSnapshot{exists: true, kind: e.Kind}
+		}
+		fields := map[string]string{}
+		for k, v := range sec {
+			fields[k] = v
+		}
+		return sshCredSnapshot{exists: true, kind: e.Kind, fields: fields}
+	}
+	return sshCredSnapshot{}
+}
+
+func restoreSSHCred(prov authProvider, ref core.CredentialRef, snap sshCredSnapshot) {
+	if prov == nil || strings.TrimSpace(string(ref)) == "" {
+		return
+	}
+	if snap.exists {
+		_ = prov.Put(ref, snap.kind, snap.fields)
+		return
+	}
+	if deleter, ok := prov.(interface {
+		Delete(core.CredentialRef) error
+	}); ok {
+		_ = deleter.Delete(ref)
+	}
+}
+
+// sshHostModalSave 保存主机：先完成全部表单校验，再写入凭据并落盘。
 func (d *nativeWindow) sshHostModalSave() {
 	d.sshHostCommitEdits()
 	f := &d.app.ssh.hostForm
@@ -1017,40 +1203,80 @@ func (d *nativeWindow) sshHostModalSave() {
 	if strings.TrimSpace(f.group) == "未分组" {
 		f.group = ""
 	}
-	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）。
-	// 编辑态下密码/口令留空表示「沿用已存凭据」，绝不用空值覆盖。
-	if err := sshJumpChainValid(d.app.ssh.hosts, firstNonEmptyString(f.editingHostID, f.name), strings.TrimSpace(f.jumpHostID)); err != nil {
-		f.err = sshErrText(err)
+	// 前置校验：任一失败都在写凭据之前返回，避免留下孤儿凭据。
+	name := strings.TrimSpace(f.name)
+	host := strings.TrimSpace(f.host)
+	user := strings.TrimSpace(f.user)
+	portText := strings.TrimSpace(f.port)
+	editingID := strings.TrimSpace(f.editingHostID)
+	fail := func(msg string) {
+		f.err = msg
 		d.invalidateSSHHostModal()
+	}
+	if name == "" {
+		fail("请填写主机名称")
 		return
 	}
-	effective, reused := d.sshHostEffectiveSecrets()
+	if host == "" {
+		fail("请填写主机地址")
+		return
+	}
+	if p, err := strconv.Atoi(portText); err != nil || p < 1 || p > 65535 {
+		fail("端口必须是 1-65535 的整数")
+		return
+	}
+	if user == "" {
+		fail("请填写用户名")
+		return
+	}
+	if sshHostNameTaken(d.app.ssh.hosts, name, editingID) {
+		fail("主机名称已存在")
+		return
+	}
+	jumpID := strings.TrimSpace(f.jumpHostID)
+	if err := sshJumpChainValid(d.app.ssh.hosts, firstNonEmptyString(editingID, name), jumpID); err != nil {
+		fail(sshErrText(err))
+		return
+	}
+	effective, _ := d.sshHostEffectiveSecrets()
+	keyPath := strings.TrimSpace(f.keyPath)
 	if f.authMode == sshAuthKey {
-		keyPath := strings.TrimSpace(f.keyPath)
 		if keyPath == "" {
-			f.err = "请选择私钥文件，或填写已有凭据引用（cred://ssh/…）"
-			d.invalidateSSHHostModal()
+			fail("请选择私钥文件，或填写已有凭据引用（cred://ssh/…）")
 			return
 		}
+	} else if f.authMode != sshAuthAgent {
+		if strings.TrimSpace(effective["password"]) == "" {
+			fail("请填写密码")
+			return
+		}
+	}
+	f.name, f.host, f.port, f.user = name, host, portText, user
+
+	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）。
+	// 编辑态下密码/口令留空表示「沿用已存凭据」，绝不用空值覆盖。
+	oldCredRef := f.credRef
+	var credSnap sshCredSnapshot
+	wroteCred := false
+	if f.authMode == sshAuthKey {
 		if strings.HasPrefix(keyPath, "cred://") {
 			// 旧引用保持向后兼容：直接复用既有凭据。
 			f.credRef = keyPath
 		} else {
 			// 真实私钥：路径进主机配置（非秘密），口令进加密凭据存储。
-			fields := map[string]string{
-				"username": strings.TrimSpace(f.user),
-				"keyPath":  keyPath,
-			}
+			fields := map[string]string{"username": user, "keyPath": keyPath}
 			if pass := effective["passphrase"]; pass != "" {
 				fields["passphrase"] = pass // 留空沿用：此处已是旧口令
 			}
-			ref := core.CredentialRef(sshCredRefForHost(f.name))
+			ref := core.CredentialRef(sshCredRefForHost(name))
 			if d.authProv != nil {
+				credSnap = snapshotSSHCred(d.authProv, ref)
 				if err := d.authProv.Put(ref, credentials.KindSSHKey, fields); err != nil {
 					f.err = "保存私钥凭据失败：" + scrubAuthErr(err)
 					d.invalidateSSHHostModal()
 					return
 				}
+				wroteCred = true
 			}
 			f.credRef = string(ref)
 		}
@@ -1058,38 +1284,41 @@ func (d *nativeWindow) sshHostModalSave() {
 		// Agent 模式不保存密码/私钥口令；连接时从本机 OpenSSH Agent 取密钥。
 		f.credRef = ""
 	} else {
-		pass := effective["password"]
-		if strings.TrimSpace(pass) == "" {
-			f.err = "请填写密码"
-			d.invalidateSSHHostModal()
-			return
-		}
-		ref := core.CredentialRef(sshCredRefForHost(f.name))
+		ref := core.CredentialRef(sshCredRefForHost(name))
 		if d.authProv != nil {
+			credSnap = snapshotSSHCred(d.authProv, ref)
 			if err := d.authProv.Put(ref, credentials.KindUserPass, map[string]string{
-				"username": strings.TrimSpace(f.user),
-				"password": pass, // 留空沿用：此处已是旧密码
+				"username": user,
+				"password": effective["password"], // 留空沿用：此处已是旧密码
 			}); err != nil {
 				f.err = "保存凭据失败：" + scrubAuthErr(err)
 				d.invalidateSSHHostModal()
 				return
 			}
+			wroteCred = true
 		}
 		f.credRef = string(ref)
 	}
-	_ = reused
+	rollbackCred := func() {
+		if wroteCred && d.authProv != nil {
+			restoreSSHCred(d.authProv, core.CredentialRef(f.credRef), credSnap)
+		}
+		f.credRef = oldCredRef
+	}
 
 	// 编辑已有主机：原地更新并落盘（不新增主机、不新建会话）；新建走既有连接流程。
-	if f.editingHostID != "" {
+	if editingID != "" {
 		if d.sshHostUpdateExisting() {
 			d.closeModal()
 		} else {
+			rollbackCred()
 			d.invalidateSSHHostModal()
 		}
 		return
 	}
 	d.sshFormConnect()
 	if f.err != "" {
+		rollbackCred()
 		d.invalidateSSHHostModal()
 		return
 	}
@@ -1212,5 +1441,5 @@ func (d *nativeWindow) sshHostEyeRect() wapi.RECT {
 		return wapi.RECT{}
 	}
 	px := d.px
-	return box(shell.Right+px(2), shell.Top, px(30), shell.Bottom-shell.Top)
+	return box(shell.Right-px(sshHostEyeTrailing), shell.Top, px(sshHostEyeTrailing), shell.Bottom-shell.Top)
 }

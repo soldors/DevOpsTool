@@ -87,6 +87,7 @@ type modalDialog struct {
 	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
 	validateOK               func(value string) string
 	inlineErr                string
+	brand                    string // 标题栏品牌徽标（如 API），空串表示通用弹窗
 	previewFor               func(value string) string
 	previewFont              uintptr
 	previewFontKey           string
@@ -196,6 +197,8 @@ type modalDialog struct {
 	sshGroupPickerRect  wapi.RECT
 	sshGroupChoices     []wapi.RECT
 	sshGroupChoiceNames []string
+	sshJumpRect         wapi.RECT
+	sshJumpHover        bool
 
 	// modalSSHConfigImport：导入 SSH Config 预览弹窗。
 	configEdits      []uintptr
@@ -414,6 +417,10 @@ func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 }
 
 func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLabel string, checked bool, preview, require, okLabel string, onOK func(string, bool)) {
+	d.showModalBranded("", kind, title, subtitle, value, checkLabel, checked, preview, require, okLabel, onOK)
+}
+
+func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, subtitle, value, checkLabel string, checked bool, preview, require, okLabel string, onOK func(string, bool)) {
 	if d == nil || d.hwnd == 0 || !ensureModalClass(d.instance) {
 		return
 	}
@@ -442,6 +449,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	if kind == modalExport {
 		width, height = d.px(480), d.px(560)
+	}
+	if brand != "" {
+		width, height = d.px(460), d.px(244)
 	}
 	var client wapi.RECT
 	wapi.GetClientRect(d.hwnd, &client)
@@ -509,7 +519,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		snippetEdit: snippetEdit, snippetRect: snippetRect,
 		width: width, height: height, open: true, kind: kind, title: title, subtitle: subtitle,
 		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK,
-		pressed: -1, hover: -1}
+		brand: brand, pressed: -1, hover: -1}
 	if kind == modalSearch {
 		d.modal.okLabel = "打开"
 		d.modal.searchFilters = [3]bool{true, true, true}
@@ -550,6 +560,9 @@ func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080
 func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 
 func (d *nativeWindow) closeModal() {
+	if d != nil {
+		d.closeMenuPopup()
+	}
 	if d.modal.challengeStop != nil {
 		d.modal.challengeStop()
 		d.modal.challengeStop = nil
@@ -784,17 +797,34 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	}
 
-	p.textLeft(dc, box(px(24), px(16), r.Right-px(64), px(24)), p.panelTitle, pal.Text, m.title)
-	// 环境胶囊：subtitle 可为 “1 · IcsHis6 / dbo · SQL Server”。
-	pillW := min(r.Right-px(72), textWidth(dc, p.status, m.subtitle)+px(20))
-	pill := box(px(24), px(46), pillW, px(24))
-	aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
-	aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
-	p.textLeft(dc, box(pill.Left+px(10), pill.Top, pill.Right-pill.Left-px(20), pill.Bottom-pill.Top), p.status, pal.Text2, m.subtitle)
+	if m.brand != "" {
+		c := p.col()
+		mark, ink := m.brand, c.Accent
+		if m.brand == "API" {
+			mark, ink = assetBrand(asset{kind: moduleAPI}, c)
+		}
+		badge := box(px(24), px(16), px(BadgeSize), px(BadgeSize))
+		d.paintModalBrandBadge(dc, badge, mark, ink, c, px)
+		p.textLeft(dc, box(badge.Right+px(10), px(14), max(0, r.Right-badge.Right-px(10)-px(64)), px(30)), p.panelTitle, pal.Text, m.title)
+		drawCrispHLine(p, dc, px(24), px(52), r.Right-px(24), c.SoftBorder)
+		if m.subtitle != "" {
+			p.textLeft(dc, box(px(24), px(62), max(1, r.Right-px(48)), px(18)), p.status, pal.Text2, m.subtitle)
+		}
+	} else {
+		p.textLeft(dc, box(px(24), px(16), r.Right-px(64), px(24)), p.panelTitle, pal.Text, m.title)
+		// 环境胶囊：subtitle 可为 “1 · IcsHis6 / dbo · SQL Server”。
+		pillW := min(r.Right-px(72), textWidth(dc, p.status, m.subtitle)+px(20))
+		pill := box(px(24), px(46), pillW, px(24))
+		aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
+		aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
+		p.textLeft(dc, box(pill.Left+px(10), pill.Top, pill.Right-pill.Left-px(20), pill.Bottom-pill.Top), p.status, pal.Text2, m.subtitle)
+	}
 
 	d.paintFlatEdit(dc, m.editRect, pal)
 	fieldLabel := "对象名称"
-	if m.kind == modalTraceHost || m.kind == modalTraceIP {
+	if m.brand != "" {
+		fieldLabel = "集合名称"
+	} else if m.kind == modalTraceHost || m.kind == modalTraceIP {
 		fieldLabel = m.title
 		d.paintTraceLocalButton(dc)
 	} else if m.kind == modalTraceFilter {
@@ -897,6 +927,16 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		}
 		p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(20)), p.status, ink, hint)
 	}
+}
+
+// paintModalBrandBadge 绘制统一 24×24 圆角品牌徽标（PG/MS/MY/OR/SSH/API）。
+func (d *nativeWindow) paintModalBrandBadge(dc uintptr, r wapi.RECT, mark string, ink uint32, c colorToken, px func(int32) int32) {
+	if r.Right <= r.Left || r.Bottom <= r.Top || mark == "" {
+		return
+	}
+	p := d.painter
+	aaFillRoundRect(dc, p, r, px(RadiusControl), ink)
+	p.textCenter(dc, r, p.badge, c.Panel, mark)
 }
 
 func (d *nativeWindow) paintFlatEdit(dc uintptr, r wapi.RECT, pal wsPalette) {
@@ -1014,7 +1054,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case wmMouseLeave:
-		if d != nil && d.modal.hover == connFeedbackHover {
+		if d != nil && (d.modal.hover == connFeedbackHover || d.modal.hover == 5) {
 			d.modal.hover = -1
 			invalidatePopup(hwnd, nil)
 		}
@@ -1040,6 +1080,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			} else if d.modal.altLabel != "" && inside(d.modal.altRect, x, y) {
 				hover = 2
 			}
+			if d.modal.kind == modalConn && inside(d.modal.connEyeRect, x, y) {
+				hover = 5
+			}
 			if hover != d.modal.hover {
 				d.modal.hover = hover
 				invalidatePopup(hwnd, nil)
@@ -1059,6 +1102,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					} else if d.modal.hover == 5 {
 						d.modal.hover = -1
 					}
+					invalidatePopup(hwnd, nil)
+				}
+				jumpHover := inside(d.modal.sshJumpRect, x, y)
+				if jumpHover != d.modal.sshJumpHover {
+					d.modal.sshJumpHover = jumpHover
 					invalidatePopup(hwnd, nil)
 				}
 				group, index := "", -1
@@ -1096,6 +1144,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x0201: // WM_LBUTTONDOWN：按钮按下捕获，防止 EDIT 失焦吞掉抬起来
+		if d != nil && d.explorerMenu.open {
+			// 模态内点击先关闭悬浮菜单，避免悬空残留或点击穿透。
+			d.closeMenuPopup()
+			return 0
+		}
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if b := d.modalButtonAt(x, y); b >= 0 {
@@ -1333,6 +1386,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL：向导预览/搜索结果滚动
+		if d != nil && d.explorerMenu.open {
+			d.closeMenuPopup()
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalProcDebug {
 			d.procModalWheel(int32(int16(wParam >> 16)))
 			return 0
@@ -1922,7 +1978,7 @@ func (d *nativeWindow) showModalFirstFrame(hwnd uintptr, x, y, w, h int32, paint
 
 // connSegmentAt 返回连接弹窗中鼠标所在的分段项（group, index）。
 func (d *nativeWindow) connSegmentAt(x, y int32) (string, int) {
-	for _, group := range []string{"driver", "oracleMode", "oracleRole", "readonly", "tls"} {
+	for _, group := range []string{"driver", "oracleMode", "oracleRole", "readonly", "tls", "sshRoute"} {
 		if rects, ok := d.modal.connSegRects[group]; ok {
 			for i, r := range rects {
 				if inside(r, x, y) {
@@ -1953,6 +2009,9 @@ func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
 		if group, _ := d.connSegmentAt(x, y); group != "" {
 			return hand
 		}
+		if inside(m.connEyeRect, x, y) {
+			return hand
+		}
 		for _, r := range m.connEditRects {
 			if inside(r, x, y) {
 				return hand
@@ -1966,6 +2025,9 @@ func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
 	}
 	if m.kind == modalSSHHost {
 		if inside(m.sshEyeRect, x, y) {
+			return hand
+		}
+		if m.sshJumpRect.Right > m.sshJumpRect.Left && inside(m.sshJumpRect, x, y) {
 			return hand
 		}
 		for _, r := range m.sshFooterBtns {
@@ -1994,7 +2056,12 @@ var ()
 // 返回非空错误时保持弹窗打开并内联显示该错误（红色），不关闭、不触发 onOK。
 func (d *nativeWindow) showModalValidated(kind modalKind, title, subtitle, value, checkLabel string, checked bool,
 	preview, require, okLabel string, validate func(string) string, onOK func(string, bool)) {
-	d.showModal(kind, title, subtitle, value, checkLabel, checked, preview, require, okLabel, onOK)
+	d.showModalValidatedBranded("", kind, title, subtitle, value, checkLabel, checked, preview, require, okLabel, validate, onOK)
+}
+
+func (d *nativeWindow) showModalValidatedBranded(brand string, kind modalKind, title, subtitle, value, checkLabel string, checked bool,
+	preview, require, okLabel string, validate func(string) string, onOK func(string, bool)) {
+	d.showModalBranded(brand, kind, title, subtitle, value, checkLabel, checked, preview, require, okLabel, onOK)
 	if d.modal.open {
 		d.modal.validateOK = validate
 		d.modal.inlineErr = ""

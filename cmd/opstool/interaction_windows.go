@@ -2372,7 +2372,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-env-menu":
 		d.openAPIEnvPopup()
 	case "api-ssh-route":
-		d.chooseSSHRoute(func(id string) {
+		d.chooseSSHRoute(nil, func(id string) {
 			if !d.app.api.pending {
 				d.app.api.sshRoute = id
 				d.invalidate()

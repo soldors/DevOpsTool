@@ -52,9 +52,9 @@ func TestSSHBugEmptyPrimaryButtonOpensForm(t *testing.T) {
 	}
 }
 
-// ---------- 2) 密码框掩码与外置眼睛 ----------
+// ---------- 2) 密码框掩码与内嵌眼睛 ----------
 
-func TestSSHBugPasswordMaskedByDefaultAndEyeOutside(t *testing.T) {
+func TestSSHBugPasswordMaskedByDefaultAndEyeEmbedded(t *testing.T) {
 	d := sshHostModalTestWindow(t)
 	d.openSSHHostForm()
 	d.modal = modalDialog{kind: modalSSHHost, open: true,
@@ -66,14 +66,14 @@ func TestSSHBugPasswordMaskedByDefaultAndEyeOutside(t *testing.T) {
 	if editPasswordMaskChar < 0x21 || editPasswordMaskChar == 0x0080 {
 		t.Fatalf("掩码字符非法: %#x", editPasswordMaskChar)
 	}
-	// 眼睛位于密码框右边框之外。
+	// 眼睛内嵌在密码输入框外壳右侧内部。
 	shell := d.sshHostFieldShell("password")
 	eye := d.sshHostEyeRect()
 	if shell.Right <= shell.Left || eye.Right <= eye.Left {
 		t.Fatalf("密码框/眼睛矩形无效 shell=%+v eye=%+v", shell, eye)
 	}
-	if eye.Left < shell.Right {
-		t.Fatalf("眼睛未外置：eye.Left=%d shell.Right=%d", eye.Left, shell.Right)
+	if eye.Left < shell.Left || eye.Right > shell.Right || eye.Top < shell.Top || eye.Bottom > shell.Bottom {
+		t.Fatalf("眼睛未内嵌：eye=%+v shell=%+v", eye, shell)
 	}
 	// 眼睛不得越出卡片右缘。
 	if eye.Right > d.modal.width {
@@ -219,8 +219,8 @@ func TestSSHBugFeedbackBandNoOverlap(t *testing.T) {
 		t.Fatalf("反馈带矩形无效: %+v", band)
 	}
 	testBtn, cancelBtn := d.modal.sshFooterBtns["test"], d.modal.sshFooterBtns["cancel"]
-	if band.Left <= testBtn.Right || band.Right >= cancelBtn.Left || band.Top != testBtn.Top || band.Bottom != testBtn.Bottom || d.modal.sshBodyRect.Bottom != d.modal.height-d.modal.sshFooterH {
-		t.Fatalf("feedback must share the footer: test=%+v feedback=%+v cancel=%+v", testBtn, band, cancelBtn)
+	if band.Left != testBtn.Left || band.Right < cancelBtn.Right || band.Top < d.modal.sshBodyRect.Bottom || band.Bottom > testBtn.Top || d.modal.sshBodyRect.Bottom != d.modal.height-d.modal.sshFooterH {
+		t.Fatalf("feedback must sit above footer buttons: test=%+v feedback=%+v cancel=%+v body=%+v", testBtn, band, cancelBtn, d.modal.sshBodyRect)
 	}
 	// 与任意输入框外壳交集面积为 0。
 	for _, key := range sshHostModalRows(&d.app.ssh.hostForm) {

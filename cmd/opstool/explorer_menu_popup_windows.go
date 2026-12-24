@@ -126,7 +126,17 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	d.showExplorerMenuPopupAt(s, nodeID, assetID, items, header, screenX, screenY, nil)
 }
 
+// menuPlacement 控制锚定菜单的方向与水平对齐方式。
+type menuPlacement struct {
+	upward    bool
+	alignLeft bool
+}
+
 func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID string, items []explorerMenuEntry, header string, screenX, screenY int32, anchor *wapi.RECT) {
+	d.showExplorerMenuPopupAtPlaced(s, nodeID, assetID, items, header, screenX, screenY, anchor, menuPlacement{})
+}
+
+func (d *nativeWindow) showExplorerMenuPopupAtPlaced(s *session, nodeID, assetID string, items []explorerMenuEntry, header string, screenX, screenY int32, anchor *wapi.RECT, place menuPlacement) {
 	if !ensureMenuClass(d.instance) || len(items) == 0 {
 		return
 	}
@@ -161,7 +171,20 @@ func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID strin
 	}
 	rect := d.menuScreenRect(screenX, screenY, w, h)
 	if anchor != nil {
-		rect = fitDropdownMenu(*anchor, w, h, d.workAreaAtPoint(anchor.Right-1, anchor.Bottom-1), d.px(8), d.px(2))
+		// 下拉菜单宽度不小于触发控件，保证与控件左/右缘对齐。
+		if aw := anchor.Right - anchor.Left; aw > w {
+			w = aw
+		}
+		work := d.workAreaAtPoint(anchor.Right-1, anchor.Bottom-1)
+		if body, ok := d.modalFitWorkRect(); ok && rectIntersectionArea(*anchor, body) > 0 {
+			// 模态内下拉限定在表单体内展开，空间不足时自动向上翻转，不盖 Header/Footer。
+			work = body
+		}
+		if place.upward || place.alignLeft {
+			rect = fitDropdownMenuPlaced(*anchor, w, h, work, d.px(8), d.px(2), place)
+		} else {
+			rect = fitDropdownMenu(*anchor, w, h, work, d.px(8), d.px(2))
+		}
 		maxScroll += int(h - (rect.Bottom - rect.Top))
 		w, h = rect.Right-rect.Left, rect.Bottom-rect.Top
 	}
@@ -171,11 +194,16 @@ func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID strin
 	if hwnd == 0 {
 		return
 	}
-	d.explorerMenu = explorerMenuState{
+	state := explorerMenuState{
 		open: true, x: rect.Left, y: rect.Top, items: items, hover: -1, focus: -1,
 		nodeID: nodeID, assetID: assetID, session: s.id, sessionRef: s, subParent: -1, header: header, maxScroll: maxScroll,
 		rect: box(0, 0, rect.Right-rect.Left, rect.Bottom-rect.Top),
 	}
+	if anchor != nil {
+		state.anchor, state.anchorSet = *anchor, true
+		state.anchorUp, state.anchorAlignLeft = place.upward, place.alignLeft
+	}
+	d.explorerMenu = state
 	d.explorerMenuHwnd = hwnd
 	menuOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
@@ -184,6 +212,44 @@ func (d *nativeWindow) showExplorerMenuPopupAt(s *session, nodeID, assetID strin
 	popupShowFirstFrame(hwnd, rect.Left, rect.Top, w, h, preRendered, true)
 	d.showMenuShadow(hwnd)
 	wapi.SetFocus(hwnd)
+}
+
+func (d *nativeWindow) menuApproxSize(items []explorerMenuEntry, header string) (w, h int32) {
+	w, h = d.px(192), d.px(2*menuPadding)
+	if header != "" {
+		h += d.px(menuHeaderHeight)
+	}
+	for _, it := range items {
+		switch {
+		case it.sep:
+			h += d.px(menuSeparator)
+		case it.section:
+			h += d.px(menuSectionHeight)
+		default:
+			h += d.px(menuRowHeight)
+		}
+	}
+	return
+}
+
+// modalFitWorkRect 返回当前表单模态体在屏幕坐标中的可用区域。
+func (d *nativeWindow) modalFitWorkRect() (wapi.RECT, bool) {
+	if d == nil || !d.modal.open || d.modal.hwnd == 0 {
+		return wapi.RECT{}, false
+	}
+	var local wapi.RECT
+	switch d.modal.kind {
+	case modalConn:
+		local = d.modal.connBodyRect
+	case modalSSHHost:
+		local = d.modal.sshBodyRect
+	default:
+		return wapi.RECT{}, false
+	}
+	if local.Right <= local.Left || local.Bottom <= local.Top {
+		return wapi.RECT{}, false
+	}
+	return d.modalRectToScreen(local), true
 }
 
 // closeMenuPopup 销毁菜单窗口。
@@ -574,13 +640,30 @@ func (d *nativeWindow) openTitledContextMenu(title string, items []explorerMenuE
 	d.openTitledContextMenuAt(title, items, x, y, onChoose, nil)
 }
 
-func (d *nativeWindow) openTitledContextMenuAt(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string), anchor *wapi.RECT) {
+func (d *nativeWindow) openTitledContextMenuAt(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string), anchor *wapi.RECT, opts ...menuPlacement) {
 	if d == nil || len(items) == 0 {
 		return
 	}
+	place := menuPlacement{}
+	if len(opts) > 0 {
+		place = opts[0]
+	}
 	if d.hwnd == 0 {
 		// 离屏渲染保留与原生菜单相同的内容、选择回调和初始焦点。
-		d.explorerMenu = explorerMenuState{open: true, header: title, items: items, hover: -1, focus: -1, subParent: -1, onChoose: onChoose}
+		state := explorerMenuState{open: true, header: title, items: items, hover: -1, focus: -1, subParent: -1, onChoose: onChoose}
+		if anchor != nil {
+			state.anchor, state.anchorSet = *anchor, true
+			state.anchorUp, state.anchorAlignLeft = place.upward, place.alignLeft
+			w, h := d.menuApproxSize(items, title)
+			if aw := anchor.Right - anchor.Left; aw > w {
+				w = aw
+			}
+			work := d.workAreaAtPoint(anchor.Right-1, anchor.Bottom-1)
+			rect := fitDropdownMenuPlaced(*anchor, w, h, work, d.px(8), d.px(2), place)
+			state.x, state.y = rect.Left, rect.Top
+			state.rect = box(0, 0, rect.Right-rect.Left, rect.Bottom-rect.Top)
+		}
+		d.explorerMenu = state
 		return
 	}
 	d.dismissSQLCompletion()
@@ -592,7 +675,7 @@ func (d *nativeWindow) openTitledContextMenuAt(title string, items []explorerMen
 	if s == nil {
 		s = &session{id: -1, view: defaultView()}
 	}
-	d.showExplorerMenuPopupAt(s, "", "", items, title, x, y, anchor)
+	d.showExplorerMenuPopupAtPlaced(s, "", "", items, title, x, y, anchor, place)
 	d.explorerMenu.onChoose = onChoose
 }
 
@@ -755,4 +838,27 @@ func fitDropdownMenu(anchor wapi.RECT, w, h int32, work wapi.RECT, margin, gap i
 		return box(x, anchor.Top-gap-h, w, h)
 	}
 	return box(x, anchor.Bottom+gap, w, min(h, max(0, below)))
+}
+
+// fitDropdownMenuPlaced 在 fitDropdownMenu 基础上支持强制向上展开或左对齐。
+func fitDropdownMenuPlaced(anchor wapi.RECT, w, h int32, work wapi.RECT, margin, gap int32, place menuPlacement) wapi.RECT {
+	if !place.upward && !place.alignLeft {
+		return fitDropdownMenu(anchor, w, h, work, margin, gap)
+	}
+	if blockedRect(work) {
+		return box(anchor.Right-w, anchor.Bottom+gap, w, h)
+	}
+	left, right := work.Left+margin, work.Right-margin
+	w = min(w, max(0, right-left))
+	x := max(left, min(right-w, anchor.Right-w))
+	if place.alignLeft {
+		x = max(left, min(right-w, anchor.Left))
+	}
+	if place.upward {
+		above := max(0, anchor.Top-gap-work.Top-margin)
+		h = min(h, above)
+		return box(x, anchor.Top-gap-h, w, h)
+	}
+	below := max(0, work.Bottom-margin-anchor.Bottom-gap)
+	return box(x, anchor.Bottom+gap, w, min(h, below))
 }

@@ -50,13 +50,12 @@ func connFixFixture(t *testing.T, driver string) (*nativeWindow, *connDialogStat
 	return d, cd
 }
 
-// ① 滚动后：EDIT 矩形、字段行与分段控件同向偏移（-connScrollY）。
+// ① 滚动后：EDIT 矩形、字段行与分段控件同向偏移（-connScrollY），布局源完全一致。
 func TestConnModalScrollKeepsRowsInSync(t *testing.T) {
 	d, _ := connFixFixture(t, "Oracle")
-	// 用矮窗口强制出现滚动。
-	// 直接用矮卡片高度触发滚动（与真实打开时的 85% 高限制一致）。
+	// 用矮窗口强制出现滚动（与真实打开时的 85% 高限制一致）。
 	d.modal.height = d.px(420)
-	d.modal.width = d.px(560)
+	d.modal.width = d.px(connModalDefaultWidth)
 	d.connComputeLayout()
 	maxScroll := d.modal.connScroll.MaxPos
 	if maxScroll <= 0 {
@@ -70,6 +69,7 @@ func TestConnModalScrollKeepsRowsInSync(t *testing.T) {
 
 	d.modal.connScrollY = d.px(40)
 	d.connComputeLayout()
+	l := d.connLayout()
 	scrolledRect := d.modal.connEditRects[0]
 	scrolledSeg := d.connSegmentRect("driver")
 
@@ -79,39 +79,35 @@ func TestConnModalScrollKeepsRowsInSync(t *testing.T) {
 	if delta := baseSeg.Top - scrolledSeg.Top; delta != d.px(40) {
 		t.Fatalf("segmented control must shift with the same -connScrollY: delta=%d", delta)
 	}
-	// 三者必须由同一 contentTop 公式推导：row i 的顶部 = body.Top + 8 - scrollY + i*rowH。
-	contentTop := d.modal.connBodyRect.Top + d.px(8) - d.px(40)
-	rows := connModalRows(d.modal.conn)
-	driverRow := 0
-	for i, key := range rows {
-		if key == "driver" {
-			driverRow = i
-			break
+	// 布局真源：滚动偏移精确等于 -connScrollY，绘制/定位矩形完全一致。
+	if l.scrollY != d.modal.connScrollY {
+		t.Fatalf("layout scrollY=%d want state %d", l.scrollY, d.modal.connScrollY)
+	}
+	if len(d.modal.connEditRects) != len(l.fields) {
+		t.Fatalf("edit rect count=%d fields=%d", len(d.modal.connEditRects), len(l.fields))
+	}
+	for i, field := range l.fields {
+		if d.modal.connEditRects[i] != field.shell {
+			t.Fatalf("%s: connEditRects[%d]=%+v != layout shell %+v", field.key, i, d.modal.connEditRects[i], field.shell)
+		}
+		if field.shell.Top != l.rowTops[field.key] {
+			t.Fatalf("%s: shell.Top=%d != rowTops=%d", field.key, field.shell.Top, l.rowTops[field.key])
+		}
+		if field.shell.Left < l.bodyViewport.Left || field.shell.Right > l.bodyViewport.Right {
+			t.Fatalf("%s: shell %+v outside body horizontally %+v", field.key, field.shell, l.bodyViewport)
 		}
 	}
-	if want := contentTop + int32(driverRow)*d.px(38); scrolledSeg.Top != want {
-		t.Fatalf("segment top=%d want %d (contentTop formula)", scrolledSeg.Top, want)
-	}
-	nameRow := -1
-	editIdx := 0
-	for i, key := range rows {
-		if !connFieldIsEdit(key) {
-			continue
+	for i, a := range l.fields {
+		for j := i + 1; j < len(l.fields); j++ {
+			if rectIntersectionArea(a.shell, l.fields[j].shell) != 0 {
+				t.Fatalf("fields overlap: %s=%+v %s=%+v", a.key, a.shell, l.fields[j].key, l.fields[j].shell)
+			}
 		}
-		if editIdx == 0 {
-			nameRow = i
-			break
+		for group, segs := range l.segRows {
+			if rectIntersectionArea(a.shell, segs) != 0 {
+				t.Fatalf("field %s=%+v overlaps segment %s=%+v", a.key, a.shell, group, segs)
+			}
 		}
-	}
-	if nameRow >= 0 {
-		if want := contentTop + int32(nameRow)*d.px(38); d.modal.connEditRects[0].Top != want {
-			t.Fatalf("first edit top=%d want %d (contentTop formula): edit row drift",
-				d.modal.connEditRects[0].Top, want)
-		}
-	}
-	// 标签绘制与分段控件同源：两者顶部必须完全相等（同一行）。
-	if scrolledSeg.Top < contentTop+d.px(38)-1 || scrolledSeg.Top > contentTop+d.px(38)+1 {
-		_ = scrolledSeg
 	}
 }
 

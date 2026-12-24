@@ -100,42 +100,50 @@ func assertConnGeometry(t *testing.T, d *nativeWindow, label string) {
 	defer surface.release()
 	d.paintModal(surface.dc)
 
-	// 公式真源校验：所有矩形必须由"钳位后的 scrollY"推出。
+	// 布局真源校验：所有矩形必须由"钳位后的 scrollY"推出。
 	// 旧缺陷（矩形用未钳位 scrollY、绘制用钳位后 scrollY）会在这里直接失败。
 	clamped := l.scrollY
 	if d.modal.connScrollY != clamped {
 		t.Fatalf("%s: state scrollY=%d != clamped layout scrollY=%d", label, d.modal.connScrollY, clamped)
 	}
-	rows := connModalRows(d.modal.conn)
-	rowIndex := func(key string) int {
-		for i, k := range rows {
-			if k == key {
-				return i
-			}
-		}
-		return -1
+	if len(d.modal.connEditRects) != len(l.fields) {
+		t.Fatalf("%s: edit rects=%d layout fields=%d", label, len(d.modal.connEditRects), len(l.fields))
 	}
-	contentTop := l.bodyViewport.Top + d.px(8) - clamped
 	for i, field := range l.fields {
-		wantTop := contentTop + int32(rowIndex(field.key))*d.px(38)
-		if field.shell.Top != wantTop {
-			t.Fatalf("%s/%s: shell.Top=%d want %d (scrollY=%d)", label, field.key, field.shell.Top, wantTop, clamped)
-		}
-		// 绘制源（connEditRects）与定位源（layout.fields）必须同一份。
-		if i < len(d.modal.connEditRects) && d.modal.connEditRects[i] != field.shell {
+		// 绘制源（connEditRects）与定位源（layout.fields）必须同一份，且严格等于行顶。
+		if d.modal.connEditRects[i] != field.shell {
 			t.Fatalf("%s/%s: paint shell %+v != layout shell %+v",
 				label, field.key, d.modal.connEditRects[i], field.shell)
 		}
+		if field.shell.Top != l.rowTops[field.key] {
+			t.Fatalf("%s/%s: shell.Top=%d want rowTops=%d (scrollY=%d)",
+				label, field.key, field.shell.Top, l.rowTops[field.key], clamped)
+		}
+		if field.shell.Left < view.Left || field.shell.Right > view.Right {
+			t.Fatalf("%s/%s: shell %+v outside viewport horizontally %+v", label, field.key, field.shell, view)
+		}
+		for j := i + 1; j < len(l.fields); j++ {
+			if rectIntersectionArea(field.shell, l.fields[j].shell) != 0 {
+				t.Fatalf("%s: fields overlap %s=%+v / %s=%+v", label, field.key, field.shell, l.fields[j].key, l.fields[j].shell)
+			}
+		}
+		for group, seg := range l.segRows {
+			if rectIntersectionArea(field.shell, seg) != 0 {
+				t.Fatalf("%s: field %s=%+v overlaps segment %s=%+v", label, field.key, field.shell, group, seg)
+			}
+		}
 	}
 	for group, segs := range d.modal.connSegRects {
-		idx := rowIndex(group)
-		if idx < 0 || len(segs) == 0 {
+		if len(segs) == 0 {
 			continue
 		}
-		wantTop := contentTop + int32(idx)*d.px(38)
-		if segs[0].Top != wantTop {
-			t.Fatalf("%s/%s: painted segment top=%d want %d (paint/placement divergence)",
-				label, group, segs[0].Top, wantTop)
+		rowTop, ok := l.rowTops[group]
+		if !ok {
+			t.Fatalf("%s/%s: painted segment has no layout row", label, group)
+		}
+		if segs[0].Top != rowTop {
+			t.Fatalf("%s/%s: painted segment top=%d want row top=%d (paint/placement divergence)",
+				label, group, segs[0].Top, rowTop)
 		}
 	}
 
