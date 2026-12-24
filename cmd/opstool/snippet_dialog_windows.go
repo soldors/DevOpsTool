@@ -507,6 +507,11 @@ func (d *nativeWindow) closeSnippetDialog() {
 		procDestroyWindow.Call(m.backdrop)
 		releasePopupBuffer(m.backdrop)
 	}
+	dropped := uint64(max(0, m.layout.width)) * uint64(max(0, m.layout.height)) * 4
+	if m.backdrop != 0 {
+		dropped *= 2
+	}
+	d.memoryDropped(dropped, true)
 	if restore {
 		restoreSnippetFocus(m.owner, m.prevFocus)
 	}

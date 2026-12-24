@@ -31,6 +31,7 @@ type snippetManagerState struct {
 	scrollBar     SlimScrollBarCore
 	scrollPressed bool
 	pressed       snippetManagerAction
+	shadowHwnd    uintptr
 }
 
 type snippetManagerAction struct {
@@ -134,7 +135,7 @@ func (d *nativeWindow) openSnippetManager() {
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	procEnableWindow.Call(d.hwnd, 0)
 	d.showModalFirstFrame(hwnd, rect.Left, rect.Top, w, h, d.paintSnippetManager)
-	d.showFloatingShadow(hwnd, d.px(RadiusModal))
+	d.snippetMgr.shadowHwnd = d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
 	d.invalidate()
 }
@@ -236,6 +237,8 @@ func (d *nativeWindow) closeSnippetManager() {
 		return
 	}
 	hwnd := d.snippetMgr.hwnd
+	shadow := d.snippetMgr.shadowHwnd
+	dropped := uint64(max(0, d.snippetMgr.width)) * uint64(max(0, d.snippetMgr.height)) * 4
 	fg := wapi.GetForegroundWindow()
 	restore := fg == hwnd || fg != 0 && (fg == d.snippetConfirm.hwnd || d.snippetDlg.owner == hwnd && fg == d.snippetDlg.hwnd)
 	d.closeSnippetConfirm()
@@ -252,6 +255,10 @@ func (d *nativeWindow) closeSnippetManager() {
 		procDestroyWindow.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
+	if shadow != 0 {
+		procDestroyWindow.Call(shadow)
+	}
+	d.memoryDropped(dropped, true)
 	if d.hwnd != 0 {
 		if restore && wapi.IsWindowVisible(d.hwnd) {
 			wapi.SetForegroundWindow(d.hwnd)

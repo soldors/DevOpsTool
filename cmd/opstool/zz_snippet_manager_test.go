@@ -104,6 +104,48 @@ func TestSnippetManagerGDIStable(t *testing.T) {
 	}
 }
 
+func TestSnippetManagerClosesShadowAndSignalsReclaim(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
+	s := &session{id: 1, name: "sql1", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	d.reclaim.enabled = true
+	t.Cleanup(d.reclaim.stop)
+
+	d.openSnippetManager()
+	shadow := d.snippetMgr.shadowHwnd
+	if shadow == 0 || !wapi.IsWindow(shadow) {
+		t.Fatalf("snippet manager floating shadow was not created: %#x", shadow)
+	}
+	d.closeSnippetManager()
+	if wapi.IsWindow(shadow) {
+		t.Fatalf("snippet manager shadow window %#x was not destroyed on close", shadow)
+	}
+	if !d.reclaim.checkLast || d.reclaim.timer == nil {
+		t.Fatalf("snippet manager close did not signal reclaim: checkLast=%v timer=%v", d.reclaim.checkLast, d.reclaim.timer != nil)
+	}
+
+	d.openSnippetManager()
+	d.openSnippetConfirm("片段", "id-1")
+	confirmShadow := d.snippetConfirm.shadowHwnd
+	if confirmShadow == 0 || !wapi.IsWindow(confirmShadow) {
+		t.Fatalf("snippet confirm floating shadow was not created: %#x", confirmShadow)
+	}
+	d.closeSnippetConfirm()
+	if wapi.IsWindow(confirmShadow) {
+		t.Fatalf("snippet confirm shadow window %#x was not destroyed on close", confirmShadow)
+	}
+	d.closeSnippetManager()
+}
+
 // ③ 源码防坑断言：无 xc.RGB、无 MonitorFromPoint。
 func TestSnippetManagerSourceGuards(t *testing.T) {
 	raw, err := os.ReadFile("snippet_manager_windows.go")

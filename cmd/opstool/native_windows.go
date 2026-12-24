@@ -607,7 +607,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 		if d.editorLib == nil {
 			return fmt.Errorf("编辑器未加载")
 		}
-		pane, err := d.editorLib.NewPane(d.hwnd, "", d.dpi, false, d.shortcut)
+		pane, err := d.editorLib.NewPane(d.hwnd, "", d.dpi, d.app.settings.EditorDirectWrite, d.shortcut)
 		if err != nil {
 			return err
 		}
@@ -641,6 +641,15 @@ func (d *nativeWindow) ensurePane(s *session) error {
 		d.ensureSlimScrollbars(pane)
 		d.sqlPane = pane
 		d.sqlScratchDoc = pane.CreateDocument()
+		// 首开物理编辑器会改变常驻内存；一次性的延时重绘绕过状态栏 1 秒
+		// 采样节流，不引入常驻 ticker。
+		time.AfterFunc(1200*time.Millisecond, func() {
+			d.postToUI(func() {
+				if !d.closed {
+					d.invalidate()
+				}
+			})
+		})
 	}
 	pane := d.sqlPane
 	if s.docPtr == 0 {

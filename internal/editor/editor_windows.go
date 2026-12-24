@@ -187,6 +187,7 @@ var (
 	dwriteFactoryProc = windows.NewLazySystemDLL("dwrite.dll").NewProc("DWriteCreateFactory")
 	editorGetDC       = windows.NewLazySystemDLL("user32.dll").NewProc("GetDC")
 	editorReleaseDC   = windows.NewLazySystemDLL("user32.dll").NewProc("ReleaseDC")
+	editorInvalidate  = windows.NewLazySystemDLL("user32.dll").NewProc("InvalidateRect")
 	editorDeviceCaps  = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
 	subclassCallback  uintptr
 	panes             = make(map[uintptr]*Pane) // Owned by the UI thread.
@@ -283,7 +284,7 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 
 func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.dpi = dpi
-	if d2d || directWriteAvailable() {
+	if d2d && directWriteAvailable() {
 		p.send(sciSetTechnology, technologyDirectWrite, 0) // SC_TECHNOLOGY_DIRECTWRITE
 		if p.send(sciGetTechnology, 0, 0) != technologyDirectWrite {
 			// Keep the default GDI technology on stripped-down systems where
@@ -312,10 +313,29 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 // technology that ended up active. WM_PRINTCLIENT capture paths can request
 // GDI (0) because the DirectWrite backend does not paint into caller DCs.
 func (p *Pane) SetTechnology(technology int) int {
+	if technology == technologyDirectWrite && !directWriteAvailable() {
+		technology = technologyDefault
+	}
 	p.send(sciSetTechnology, uintptr(technology), 0)
 	p.technology = int(p.send(sciGetTechnology, 0, 0))
+	buffered := uintptr(1)
+	if p.technology == technologyDirectWrite {
+		buffered = 0
+	}
+	p.send(sciSetBufferedDraw, buffered, 0)
+	if p.hwnd != 0 {
+		editorInvalidate.Call(p.hwnd, 0, 0)
+	}
 	return p.technology
 }
+
+// Technology 返回当前实际生效的 Scintilla 渲染技术（0=GDI，1=DirectWrite）。
+func (p *Pane) Technology() int { return p.technology }
+
+const (
+	TechnologyDefault     = technologyDefault
+	TechnologyDirectWrite = technologyDirectWrite
+)
 
 // SetPreferences 更新字体、缩进和换行，不替换文档或选区。
 func (p *Pane) SetPreferences(face string, size int32, autoIndent, wrap bool, dpi int32) {

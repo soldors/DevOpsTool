@@ -204,7 +204,7 @@ func (d *nativeWindow) openSFTPEditorWindow(sessionID int, hostID, hostName, rem
 	}
 	d.sftpEditor = ed
 	sftpEditorOwners.Store(hwnd, d)
-	pane, err := d.editorLib.NewPane(hwnd, string(data), d.dpi, false, func(editor.Shortcut) bool { return false })
+	pane, err := d.editorLib.NewPane(hwnd, string(data), d.dpi, d.app.settings.EditorDirectWrite, func(editor.Shortcut) bool { return false })
 	if err != nil {
 		sftpEditorOwners.Delete(hwnd)
 		d.sftpEditor = nil
