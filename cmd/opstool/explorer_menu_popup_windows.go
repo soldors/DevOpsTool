@@ -142,10 +142,15 @@ func (d *nativeWindow) showExplorerMenuPopupAtPlaced(s *session, nodeID, assetID
 	}
 	d.closeMenuPopup()
 	mainDC, _, _ := procGetDC.Call(d.hwnd)
+	hasIcon, hasCheck := menuItemsFeatures(items)
 	w := d.px(192)
+	if !hasIcon {
+		w = d.px(148)
+	}
 	h := d.px(2 * menuPadding)
 	if header != "" {
 		h += d.px(menuHeaderHeight)
+		w = max(w, textWidth(mainDC, d.painter.menuHeader, header)+d.px(28))
 	}
 	for _, it := range items {
 		if it.sep {
@@ -156,7 +161,7 @@ func (d *nativeWindow) showExplorerMenuPopupAtPlaced(s *session, nodeID, assetID
 			h += d.px(menuSectionHeight)
 			continue
 		}
-		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
+		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidthFor(mainDC, it, hasIcon, hasCheck)))
 		h += d.px(menuRowHeight)
 	}
 	procReleaseDC.Call(d.hwnd, mainDC)
@@ -418,7 +423,11 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	d.closeExplorerSubmenu()
 	items := m.items[parent].children
 	mainDC, _, _ := procGetDC.Call(d.hwnd)
+	hasIcon, hasCheck := menuItemsFeatures(items)
 	w, h := d.px(184), d.px(2*menuPadding)
+	if !hasIcon {
+		w = d.px(148)
+	}
 	for _, it := range items {
 		if it.sep {
 			h += d.px(menuSeparator)
@@ -428,7 +437,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 			h += d.px(menuSectionHeight)
 			continue
 		}
-		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
+		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidthFor(mainDC, it, hasIcon, hasCheck)))
 		h += d.px(menuRowHeight)
 	}
 	procReleaseDC.Call(d.hwnd, mainDC)

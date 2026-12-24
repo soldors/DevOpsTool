@@ -162,24 +162,51 @@ func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32)
 	d.invalidate()
 }
 
-// menuEntryWidth 统一宽度测量：图标、左右内边距、快捷键和二级箭头都留足
-// 至少 20px 间距，避免收紧字号后文字被截断或与 ▸ / F2 碰撞。
-// menuEntryWidth 按真实字宽测量菜单项所需宽度（含图标/快捷键/子菜单箭头/安全余量）。
-// 安全余量避免"刚好贴边"时 DrawText 的 DT_END_ELLIPSIS 触发尾部截断
-// （如「导出架构的可见表结构 (.sql)…」）。
-func (d *nativeWindow) menuEntryWidth(dc uintptr, it explorerMenuEntry) int32 {
+// menuItemsFeatures 扫描菜单是否确实使用了图标列或右侧选择对勾列。
+// 纯文字下拉菜单没有图标时不应保留 32px 的空白图标槽。
+func menuItemsFeatures(items []explorerMenuEntry) (hasIcon, hasCheck bool) {
+	for _, it := range items {
+		if it.sep || it.section {
+			continue
+		}
+		if it.icon != menuIconNone {
+			hasIcon = true
+		}
+		if it.checked && it.icon != menuIconStar && len(it.children) == 0 {
+			hasCheck = true
+		}
+	}
+	return
+}
+
+// menuEntryWidthFor 按真实字宽测量菜单项所需宽度。hasIcon==false 时不预留
+// 图标列；hasCheck 且为叶子项时在右侧额外预留 22px 对勾位。
+func (d *nativeWindow) menuEntryWidthFor(dc uintptr, it explorerMenuEntry, hasIcon, hasCheck bool) int32 {
 	if it.sep || it.section {
 		return 0
 	}
-	w := d.px(10) + d.px(menuIconSize) + d.px(8) +
-		textWidth(dc, d.painter.menu, it.label) + d.px(10) + d.px(10)
+	left := d.px(8)
+	if hasIcon {
+		left = d.px(10) + d.px(menuIconSize) + d.px(8)
+	}
+	w := left + textWidth(dc, d.painter.menu, it.label) + d.px(10) + d.px(10)
 	if it.shortcut != "" {
 		w += d.px(20) + textWidth(dc, d.painter.menuSection, it.shortcut)
 	}
 	if len(it.children) > 0 {
 		w += d.px(20) + d.px(8)
 	}
+	if hasCheck && len(it.children) == 0 {
+		w += d.px(22)
+	}
 	return w
+}
+
+// menuEntryWidth 保留历史带图标测宽契约（等价于 hasIcon=true, hasCheck=false）。
+// 安全余量避免"刚好贴边"时 DrawText 的 DT_END_ELLIPSIS 触发尾部截断
+// （如「导出架构的可见表结构 (.sql)…」）。旧单测直接调用该函数做带图标校验。
+func (d *nativeWindow) menuEntryWidth(dc uintptr, it explorerMenuEntry) int32 {
+	return d.menuEntryWidthFor(dc, it, true, false)
 }
 
 // menuInk 防御性校验文字/图标颜色与菜单底色相同或为 0 的情况，保证任何
@@ -379,6 +406,14 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	p, pal := d.painter, d.ws()
 	px := d.px
 	m.rect = rect
+	hasIcon, hasCheck := menuItemsFeatures(m.items)
+	headingLeft := m.rect.Left + px(10)
+	headingPad := px(20)
+	if !hasIcon {
+		// 无图标下拉菜单：标题、分组与选项文字统一从 rect.Left+px(12) 起。
+		headingLeft = m.rect.Left + px(12)
+		headingPad = px(24)
+	}
 	// 先铺满底色，避免圆角 AA 边缘出现黑线（窗口已裁成圆角）。
 	p.fillRect(dc, m.rect, pal.Surface)
 	// 卡片（不绘制偏移阴影，避免右侧/底部多出一圈灰边）
@@ -389,7 +424,7 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	y := m.rect.Top + px(menuPadding)
 	contentTop := y
 	if m.header != "" {
-		d.v4TextLeft(dc, box(m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), px(menuHeaderHeight)),
+		d.v4TextLeft(dc, box(headingLeft, y, m.rect.Right-m.rect.Left-headingPad, px(menuHeaderHeight)),
 			p.menuHeader, menuInk(pal.Text2, pal.Text, pal.Surface), truncateStr(m.header, 40))
 		y += px(menuHeaderHeight)
 		p.hLine(dc, m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), pal.Border)
@@ -405,7 +440,7 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	for i, it := range m.items {
 		if it.section {
 			if y+px(menuSectionHeight) >= contentTop {
-				d.v4TextLeft(dc, box(m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), px(menuSectionHeight)),
+				d.v4TextLeft(dc, box(headingLeft, y, m.rect.Right-m.rect.Left-headingPad, px(menuSectionHeight)),
 					p.menuSection, menuInk(pal.Text3, pal.Text2, pal.Surface), it.label)
 			}
 			y += px(menuSectionHeight)
@@ -420,30 +455,41 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 		}
 		r := box(m.rect.Left+px(4), y, m.rect.Right-m.rect.Left-px(8), px(menuRowHeight))
 		active := i == m.hover || i == m.focus
+		checkedMark := it.checked && it.icon != menuIconStar
 		fg, iconColor := pal.Text, pal.Text2
-		if it.disabled {
+		switch {
+		case it.disabled:
 			fg, iconColor = pal.Text3, pal.Text3
-		} else if it.danger {
+		case it.danger:
 			fg, iconColor = pal.RedHard, pal.RedHard
 			if active {
 				aaFillRoundRect(dc, p, r, px(5), blendColor(pal.Surface, pal.RedHard, 0.10))
 			}
-		} else if active {
+		case active:
 			aaFillRoundRect(dc, p, r, px(5), pal.AccentSoft)
+			fg, iconColor = pal.Accent, pal.Accent
+		case checkedMark:
+			aaFillRoundRect(dc, p, r, px(5), blendColor(pal.Surface, pal.Accent, 0.08))
 			fg, iconColor = pal.Accent, pal.Accent
 		}
 		fg = menuInk(fg, pal.Text, pal.Surface)
 		iconColor = menuInk(iconColor, pal.Text2, pal.Surface)
 		shortcutColor := menuInk(pal.Text3, pal.Text2, pal.Surface)
-		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(menuIconSize))/2, px(menuIconSize), px(menuIconSize))
-		d.drawMenuIcon(dc, iconR, it, iconColor)
-		tx := iconR.Right + px(8)
+		tx := r.Left + px(8)
+		if hasIcon {
+			iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(menuIconSize))/2, px(menuIconSize), px(menuIconSize))
+			d.drawMenuIcon(dc, iconR, it, iconColor)
+			tx = iconR.Right + px(8)
+		}
 		textRight := r.Right - px(10)
 		if it.shortcut != "" {
 			textRight -= d.px(20) + textWidth(dc, p.menuSection, it.shortcut)
 		}
 		if len(it.children) > 0 {
 			textRight -= px(20)
+		}
+		if hasCheck && len(it.children) == 0 {
+			textRight -= px(22)
 		}
 		if textRight > tx {
 			d.v4TextLeft(dc, box(tx, r.Top, textRight-tx, r.Bottom-r.Top), p.menu, fg, it.label)
@@ -454,6 +500,11 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 			aaLine(dc, cx+px(2), cy, cx-px(2), cy+px(4), fg, 1.2)
 		} else if it.shortcut != "" {
 			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.menuSection, shortcutColor, it.shortcut)
+		}
+		if it.checked && it.icon != menuIconStar && len(it.children) == 0 {
+			cx, cy := r.Right-px(16), (r.Top+r.Bottom)/2
+			aaLine(dc, cx-px(5), cy, cx-px(1), cy+px(4), fg, 1.4)
+			aaLine(dc, cx-px(1), cy+px(4), cx+px(5), cy-px(4), fg, 1.4)
 		}
 		m.itemRects = append(m.itemRects, r)
 		if !it.disabled && d.explorerMenuHwnd == 0 {
