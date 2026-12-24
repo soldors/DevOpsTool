@@ -26,6 +26,11 @@ func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, work, resp w
 }
 
 func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
+	// 直接调用 paintAPI（不经外壳）时，用上一帧完整命中区先固定绘制期焦点动作。
+	if d.paintFocusAction.kind == "" {
+		d.paintFocusAction = d.apiEditTarget().field
+		defer func() { d.paintFocusAction = action{} }()
+	}
 	p, pal := d.painter, d.ws()
 	api := &d.app.api
 	d.apiPruneTabs()
@@ -49,11 +54,7 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 		d.paintIDEDivider(dc, split.Left, split.Top, split.Bottom, true, api.apiSplitDrag || d.hoverIn(hit))
 	}
 
-	if api.inputEdit.selected && api.inputEdit.target == d.apiEditTarget() {
-		if h, ok := d.hits.focusRect(d.focusIndex); ok {
-			p.hLine(dc, h.rect.Left, h.rect.Bottom-d.px(2), h.rect.Right-h.rect.Left, pal.Accent)
-		}
-	}
+	// 全选高亮已下沉到各输入框文字下方绘制，不再叠加无效底线。
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
@@ -821,8 +822,12 @@ func (d *nativeWindow) paintAPIKVCell(dc uintptr, r wapi.RECT, field string, i i
 				}
 				value = string(runes[lo:])
 			}
+			sel := !paused && d.apiFieldAllSelected(act("api-"+field, "", i)) && value != ""
+			if sel {
+				aaFillRoundRect(dc, p, apiFieldSelectionRect(inner, textWidth(dc, p.code, value), px(3), px), px(3), apiFieldSelectionBg(c))
+			}
 			p.textLeft(dc, inner, p.code, condU32(paused, c.Muted, c.Text), value)
-			if focused {
+			if focused && !sel {
 				x := inner.Left + textWidth(dc, p.code, value)
 				p.vLine(dc, x, r.Top+px(5), r.Bottom-r.Top-px(10), c.Accent)
 			}
@@ -1042,7 +1047,11 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 	if text == "" {
 		p.textLeft(dc, textR, p.status, pal.Text3, "在响应正文中查找…")
 	} else {
-		p.textLeft(dc, textR, p.status, pal.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
+		visible := objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left)
+		if d.apiFieldAllSelected(act("api-resp-find", "", 0)) {
+			aaFillRoundRect(dc, p, apiFieldSelectionRect(textR, textWidth(dc, p.status, visible), px(3), px), px(3), apiFieldSelectionBg(d.painter.col()))
+		}
+		p.textLeft(dc, textR, p.status, pal.Text, visible)
 	}
 	d.hits.addFocus(field, act("api-resp-find", "", 0), "在响应正文中查找")
 	api.respFindAnchor = field

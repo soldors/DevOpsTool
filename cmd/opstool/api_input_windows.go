@@ -1,11 +1,52 @@
 package main
 
+import "github.com/twgh/xcgui/wapi"
+
 // 只保留当前字段的一次撤销。参数编辑保存原 URL，避免撤销改变原始编码。
 type apiInputEdit struct {
 	target         composeTarget
 	selected, undo bool
 	before, after  string
 	caret          int32
+}
+
+// apiFieldAllSelected 报告指定自绘输入框是否处于有效全选态。
+// 目标必须仍与当前焦点字段一致，因此切标签/换草稿后旧选区自动失效。
+func (d *nativeWindow) apiFieldAllSelected(field action) bool {
+	e := d.app.api.inputEdit
+	if !e.selected || e.target.field != field {
+		return false
+	}
+	// 绘制期间 hits 正逐控件重建，改用外壳提前算好的焦点动作快照。
+	if d.paintFocusAction.kind != "" {
+		return e.target == d.apiPaintEditTarget()
+	}
+	return e.target == d.apiEditTarget()
+}
+
+// apiPaintEditTarget 由绘制前焦点动作还原对应的编辑目标。
+func (d *nativeWindow) apiPaintEditTarget() composeTarget {
+	t := composeTarget{module: d.app.module, field: d.paintFocusAction}
+	if d.app.module == moduleAPI {
+		t.apiView = d.app.api.viewID
+		if d.paintFocusAction.kind == "api-sidebar-search" {
+			t.apiView = 0
+		}
+	}
+	return t
+}
+
+// apiFieldSelectionBg 返回自绘输入框全选高亮的语义混合底色。
+// 与 SQL Scintilla 编辑器 mixEditorColor(selBack, caret, 23) 同一视觉家族：
+// 浅色下为清晰淡靛蓝，深色下为柔和靛蓝，文字保持 c.Text 高对比。
+func apiFieldSelectionBg(c colorToken) uint32 {
+	return blendColor(c.AccentSoft, c.Accent, 0.24)
+}
+
+// apiFieldSelectionRect 按实测文本宽度给出选区底块矩形（含最小可见宽度）。
+func apiFieldSelectionRect(textRect wapi.RECT, textW, padV int32, scale func(int32) int32) wapi.RECT {
+	w := min(max(textW+scale(2), scale(6)), max(0, textRect.Right-textRect.Left))
+	return box(textRect.Left, textRect.Top+padV, w, max(scale(2), textRect.Bottom-textRect.Top-padV*2))
 }
 
 // 集合搜索本身可以切换请求，搜索框始终属于侧栏。
@@ -64,8 +105,13 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 	}
 	switch key {
 	case 1:
-		e.selected = true
-		d.setToast("已全选")
+		// 空文本无内容可选：不置全选态，也不弹无意义的提示。
+		if *v != "" {
+			e.selected = true
+			d.setToast("已全选")
+		} else {
+			e.selected = false
+		}
 	case 3, 24:
 		if !e.selected {
 			return false
