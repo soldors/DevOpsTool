@@ -237,6 +237,86 @@ func TestHomePlotRejectsNonPositiveBounds(t *testing.T) {
 	}
 }
 
+func TestAuditAndAssetPillsAvoidTruncation(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int32{96, 144, 192} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			func() {
+				defer d.painter.release()
+				surface, _, ok := newIconBitmap(0, d.px(640))
+				if !ok {
+					t.Fatal("allocate pill test DIB")
+				}
+				defer surface.release()
+				p, c, px := d.painter, d.painter.col(), d.px
+				dc := surface.dc
+				check := func(kind, label string, r, textRect wapi.RECT) {
+					t.Helper()
+					if textRect.Right <= textRect.Left {
+						t.Fatalf("dpi=%d dark=%v %s %q: empty text rect %+v", dpi, dark, kind, label, textRect)
+					}
+					tw := textWidth(dc, p.status, label)
+					if got := textRect.Right - textRect.Left; got < tw {
+						t.Fatalf("dpi=%d dark=%v %s %q: text width=%d < measured=%d (container=%+v)", dpi, dark, kind, label, got, tw, r)
+					}
+					if textRect.Left < r.Left || textRect.Right > r.Right || textRect.Top < r.Top || textRect.Bottom > r.Bottom {
+						t.Fatalf("dpi=%d dark=%v %s %q: text rect %+v escapes container %+v", dpi, dark, kind, label, textRect, r)
+					}
+				}
+				// Asset card status capsule inside the real card layout status slot.
+				cards := []asset{
+					{id: "pg", name: "orders", env: envProd, driver: "PostgreSQL", host: "10.0.0.8", port: "5432", db: "orders", kind: moduleSQL},
+					{id: "ssh", name: "ops", env: envTest, driver: "密码认证", host: "10.0.0.9", port: "22", kind: moduleSSH},
+				}
+				for _, a := range cards {
+					l := assetCardLayoutFor(box(0, 0, px(340), px(170)), a, false, px)
+					for _, label := range []string{"已连接", "未连接"} {
+						tr := drawStatusPill(dc, p, l.status, label, c.SuccessBg, c.Success, true, px)
+						check("asset-status", label, l.status, tr)
+					}
+				}
+				// Audit result capsules fit both wide (px 68) and narrow (px 60) columns.
+				for _, colW := range []int32{px(68), px(60)} {
+					col := box(0, 0, colW, px(34))
+					for _, label := range []string{"成功", "失败", "超时", "取消"} {
+						tr := drawStatusPill(dc, p, col, label, c.DangerBg, c.Danger, false, px)
+						check("audit-result", label, col, tr)
+					}
+				}
+				// Top summary failed capsule reserves its full dotted-pill width.
+				for _, label := range []string{"失败 21", "失败 204"} {
+					n := statusPillWidth(dc, p, label, px) + px(2)
+					r := box(0, 0, n, px(28))
+					tr := drawStatusPill(dc, p, r, label, c.DangerBg, c.Danger, false, px)
+					check("audit-summary", label, r, tr)
+				}
+				// Module capsules are dot-free and fit both wide (68) and narrow (54) columns.
+				for _, colW := range []int32{px(68), px(54)} {
+					r := box(0, 0, colW, d.preferenceRowHeight(tableRowHeight))
+					for _, label := range []string{"SQL", "SSH", "API", "SFTP"} {
+						tr := drawPlainPill(dc, p, r, label, c.AccentSoft, c.AccentText, px)
+						check("audit-module", label, r, tr)
+					}
+				}
+				// Sidebar count capsules fit the 58px slot even for 4-digit counts.
+				countSlot := box(0, d.px(6), px(58), d.preferenceRowHeight(tableRowHeight))
+				for _, label := range []string{"225", "130", "204", "9999", "1280"} {
+					tr := drawPlainPill(dc, p, countSlot, label, c.Raised, c.Muted, px)
+					check("audit-count", label, countSlot, tr)
+				}
+				// Detail environment tag capsule fits its 64px slot.
+				envSlot := box(0, 0, px(64), px(34))
+				for _, label := range []string{"生产", "测试", "开发", "自定义"} {
+					tr := drawPlainPill(dc, p, envSlot, label, c.WarningBg, c.Warning, px)
+					check("audit-env", label, envSlot, tr)
+				}
+			}()
+		}
+	}
+}
+
 func clarityRelativeLuminance(c uint32) float64 {
 	channel := func(v uint32) float64 {
 		s := float64(v) / 255

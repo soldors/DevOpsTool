@@ -88,7 +88,7 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 			if e, ok := auditDetailEnv(h); i == 2 && ok {
 				env := b
 				env.Right = env.Left + px(64)
-				d.auditBadge(dc, env, e.shortLabel(), envRiskBg(c, e), envRiskColor(c, e))
+				d.auditPlainBadge(dc, env, e.shortLabel(), envRiskBg(c, e), envRiskColor(c, e))
 				b.Left = env.Right
 			}
 			p.textLeft(dc, b, p.table, c.Text, right[i])

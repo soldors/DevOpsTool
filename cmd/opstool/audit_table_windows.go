@@ -11,15 +11,15 @@ func (d *nativeWindow) auditResult(dc uintptr, r wapi.RECT, h historyEntry) {
 	c := d.painter.col()
 	switch h.status {
 	case statusDone:
-		d.auditBadge(dc, r, "成功", c.SuccessBg, c.Success)
+		d.auditStatusBadge(dc, r, "成功", c.SuccessBg, c.Success)
 	case statusFailed:
-		d.auditBadge(dc, r, "失败", c.DangerBg, c.Danger)
+		d.auditStatusBadge(dc, r, "失败", c.DangerBg, c.Danger)
 	case statusTimeout:
-		d.auditBadge(dc, r, "超时", c.WarningBg, c.Warning)
+		d.auditStatusBadge(dc, r, "超时", c.WarningBg, c.Warning)
 	case statusCanceled:
-		d.auditBadge(dc, r, "取消", c.Raised, c.Muted)
+		d.auditStatusBadge(dc, r, "取消", c.Raised, c.Muted)
 	default:
-		d.auditBadge(dc, r, h.status.label(), c.Raised, c.Muted)
+		d.auditStatusBadge(dc, r, h.status.label(), c.Raised, c.Muted)
 	}
 }
 
@@ -44,7 +44,9 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 	}
 	widths := [6]int32{118, 68, 96, 0, 68, 82}
 	if w < px(710) {
-		widths = [6]int32{108, 54, 78, 0, 50, 70}
+		// Narrow layout keeps enough room for module pills (SFTP) and dotted
+		// result pills (成功/失败/超时/取消) without ellipsis truncation.
+		widths = [6]int32{108, 54, 78, 0, 60, 70}
 	}
 	if w < px(560) {
 		widths[2] = 0
@@ -133,7 +135,7 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 				case "SFTP":
 					bg, fg = c.WarningBg, c.Warning
 				}
-				d.auditBadge(dc, b, h.module, bg, fg)
+				d.auditPlainBadge(dc, b, h.module, bg, fg)
 			case 2:
 				b.Left += px(4)
 				p.textLeft(dc, b, p.body, c.Text, auditActionLabel(h.title))

@@ -111,17 +111,83 @@ func (d *nativeWindow) auditButton(dc uintptr, r wapi.RECT, label, kind, value s
 	d.hits.addFocus(r, act(kind, value, 0), label)
 }
 
-func (d *nativeWindow) auditBadge(dc uintptr, r wapi.RECT, label string, bg, fg uint32) {
-	p, px := d.painter, d.px
+// statusPillPrefixWidth returns the non-text horizontal chrome of a status
+// pill: left pad + dot + dot gap + right pad + anti-alias/text spacing.
+func statusPillPrefixWidth(px func(int32) int32) (leftPad, dotD, dotGap, rightPad, chromeW int32) {
+	leftPad, dotD, dotGap, rightPad = px(8), max(4, px(5)), px(5), px(8)
+	chromeW = leftPad + dotD + dotGap + rightPad + px(2)
+	return
+}
+
+// statusPillWidth returns the preferred width of a dotted status pill so
+// callers can reserve enough outer container width for the label.
+func statusPillWidth(dc uintptr, p nativePainter, label string, px func(int32) int32) int32 {
+	if px == nil {
+		px = func(v int32) int32 { return v }
+	}
+	_, _, _, _, chromeW := statusPillPrefixWidth(px)
+	return max(px(40), chromeW+textWidth(dc, p.status, label))
+}
+
+// drawStatusPill draws a 20px full-round status capsule with a left semantic
+// dot and returns the label text rect. The text rect is guaranteed to be at
+// least as wide as the measured label whenever the container can fit it.
+func drawStatusPill(dc uintptr, p nativePainter, r wapi.RECT, label string, bg, fg uint32, alignRight bool, px func(int32) int32) wapi.RECT {
+	if px == nil {
+		px = func(v int32) int32 { return v }
+	}
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return wapi.RECT{}
+	}
 	h := min(r.Bottom-r.Top, px(20))
-	tw := textWidth(dc, p.status, label)
-	w := min(r.Right-r.Left, max(px(40), px(18)+tw))
-	badge := box((r.Left+r.Right-w)/2, (r.Top+r.Bottom-h)/2, w, h)
+	w := min(r.Right-r.Left, statusPillWidth(dc, p, label, px))
+	if h <= 0 || w <= 0 {
+		return wapi.RECT{}
+	}
+	left := (r.Left + r.Right - w) / 2
+	if alignRight {
+		left = r.Right - w
+	}
+	badge := box(left, r.Top+(r.Bottom-r.Top-h)/2, w, h)
 	aaFillRoundRect(dc, p, badge, h/2, bg)
-	dotD := max(4, px(5))
-	dotX := badge.Left + px(8) + dotD/2
+	leftPad, dotD, dotGap, rightPad, _ := statusPillPrefixWidth(px)
+	dotX := badge.Left + leftPad + dotD/2
 	aaCircleFill(dc, dotX, (badge.Top+badge.Bottom)/2, max(2, dotD/2)-1, fg)
-	p.textLeft(dc, box(dotX+dotD/2+px(5), badge.Top, max(0, badge.Right-(dotX+dotD/2+px(5))-px(6)), badge.Bottom-badge.Top), p.status, fg, label)
+	textLeft := badge.Left + leftPad + dotD + dotGap
+	textW := max(0, badge.Right-rightPad-textLeft)
+	textRect := box(textLeft, badge.Top, textW, h)
+	if textW > 0 {
+		p.textLeft(dc, textRect, p.status, fg, label)
+	}
+	return textRect
+}
+
+// drawPlainPill draws a centered, dot-free capsule for counts, module names
+// and environment tags. It returns the inner text area for width checks.
+func drawPlainPill(dc uintptr, p nativePainter, r wapi.RECT, label string, bg, fg uint32, px func(int32) int32) wapi.RECT {
+	if px == nil {
+		px = func(v int32) int32 { return v }
+	}
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return wapi.RECT{}
+	}
+	h := min(r.Bottom-r.Top, px(20))
+	w := min(r.Right-r.Left, max(px(30), textWidth(dc, p.status, label)+px(16)))
+	if h <= 0 || w <= 0 {
+		return wapi.RECT{}
+	}
+	badge := box((r.Left+r.Right-w)/2, r.Top+(r.Bottom-r.Top-h)/2, w, h)
+	aaFillRoundRect(dc, p, badge, h/2, bg)
+	p.textCenter(dc, badge, p.status, fg, label)
+	return box(badge.Left+px(8), badge.Top, max(0, w-px(16)), h)
+}
+
+func (d *nativeWindow) auditStatusBadge(dc uintptr, r wapi.RECT, label string, bg, fg uint32) {
+	drawStatusPill(dc, d.painter, r, label, bg, fg, false, d.px)
+}
+
+func (d *nativeWindow) auditPlainBadge(dc uintptr, r wapi.RECT, label string, bg, fg uint32) {
+	drawPlainPill(dc, d.painter, r, label, bg, fg, d.px)
 }
 
 func auditTotals(rows []historyEntry) map[string]int {
@@ -231,7 +297,7 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 		if (v == "failed" || v == "errors") && totals[v] > 0 {
 			bg, fg = c.DangerBg, c.Danger
 		}
-		d.auditBadge(dc, box(b.Right-px(58), b.Top, px(58), rh), fmt.Sprint(totals[v]), bg, fg)
+		d.auditPlainBadge(dc, box(b.Right-px(58), b.Top, px(58), rh), fmt.Sprint(totals[v]), bg, fg)
 		d.hits.addFocus(b, act("audit-"+item.k, v, 0), item.label)
 	}
 }
@@ -270,12 +336,16 @@ func (d *nativeWindow) paintAuditBar(dc uintptr, r wapi.RECT, rows []historyEntr
 	x := r.Left + px(8)
 	for i, s := range []string{fmt.Sprintf("共 %d 条 · 成功 %d", len(rows), m["success"]), fmt.Sprintf("失败 %d", m["failed"]), fmt.Sprintf("取消/超时 %d", m["cancel"])} {
 		n := textWidth(dc, p.status, s) + px(16)
+		if i == 1 {
+			// Dotted status capsules need dot/padding chrome beyond the text width.
+			n = statusPillWidth(dc, p, s, px) + px(2)
+		}
 		if x+n > r.Right-px(146) {
 			break
 		}
 		b := box(x, y, n, px(28))
 		if i == 1 {
-			d.auditBadge(dc, b, s, c.DangerBg, c.Danger)
+			d.auditStatusBadge(dc, b, s, c.DangerBg, c.Danger)
 			d.hits.addFocus(b, act("audit-status", "failed", 0), "仅看失败")
 		} else {
 			p.textCenter(dc, b, p.status, c.Muted, s)

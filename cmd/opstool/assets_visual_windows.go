@@ -449,16 +449,8 @@ func (d *nativeWindow) paintAssetTile(dc uintptr, r wapi.RECT, a asset) {
 		if tone == assetStatusSuccess {
 			bg, fg = c.SuccessBg, c.Success
 		}
-		// 统一 20px 全圆状态胶囊 + 左侧 5px 语义小圆点。
-		h := min(l.status.Bottom-l.status.Top, px(20))
-		tw := textWidth(dc, p.status, label)
-		w := min(l.status.Right-l.status.Left, max(px(40), px(18)+tw))
-		b := box(l.status.Right-w, l.status.Top+(l.status.Bottom-l.status.Top-h)/2, w, h)
-		aaFillRoundRect(dc, p, b, h/2, bg)
-		dotD := max(4, px(5))
-		dotX := b.Left + px(8) + dotD/2
-		aaCircleFill(dc, dotX, (b.Top+b.Bottom)/2, max(2, dotD/2)-1, fg)
-		p.textLeft(dc, box(dotX+dotD/2+px(5), b.Top, max(0, b.Right-(dotX+dotD/2+px(5))-px(6)), b.Bottom-b.Top), p.status, fg, label)
+		// 统一 20px 全圆状态胶囊 + 左侧 5px 语义小圆点（与审计页共用宽度公式）。
+		drawStatusPill(dc, p, l.status, label, bg, fg, true, px)
 	}
 	if addr := assetAddressText(a); addr != "" {
 		b := l.address
