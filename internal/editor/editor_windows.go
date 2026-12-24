@@ -18,6 +18,11 @@ const (
 	sciSetText                = 2181
 	sciGetText                = 2182
 	sciGetTextLength          = 2183
+	sciGetDocPointer          = 2357
+	sciSetDocPointer          = 2358
+	sciCreateDocument         = 2375
+	sciAddRefDocument         = 2376
+	sciReleaseDocument        = 2377
 	sciSetCodePage            = 2037
 	sciSetILexer              = 4033
 	sciSetKeywords            = 4005
@@ -215,6 +220,8 @@ func Load() (*Library, error) {
 type Pane struct {
 	// SurfaceColors supplies workspace and gutter RGB on every theme or font refresh.
 	SurfaceColors    func() (workspace, gutter uint32)
+	lib              *Library
+	technology       int
 	hwnd             uintptr
 	shortcut         func(Shortcut) bool
 	bounds           wapi.RECT
@@ -258,7 +265,7 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 	if hwnd == 0 {
 		return nil, fmt.Errorf("创建 Scintilla 窗口失败")
 	}
-	pane := &Pane{hwnd: hwnd, shortcut: shortcut, fontFace: "Consolas", fontSize: 13}
+	pane := &Pane{hwnd: hwnd, shortcut: shortcut, fontFace: "Consolas", fontSize: 13, lib: lib}
 	pane.send(2371, 0, 0) // SCI_USEPOPUP(SC_POPUP_NEVER)：禁用原生右键菜单
 	if ok, _, err := setWindowSubclass.Call(hwnd, subclassCallback, 1, 0); ok == 0 {
 		wapi.DestroyWindow(hwnd)
@@ -266,14 +273,10 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 	}
 	panes[hwnd] = pane
 	nameEditor(hwnd)
-	name, _ := windows.BytePtrFromString("sql")
-	lexer, _, _ := syscall.SyscallN(lib.createLexer, uintptr(unsafe.Pointer(name)))
-	runtime.KeepAlive(name)
-	if lexer == 0 {
+	if err := pane.AttachSQLLexer(); err != nil {
 		wapi.DestroyWindow(hwnd)
-		return nil, fmt.Errorf("创建 SQL 词法器失败")
+		return nil, err
 	}
-	pane.send(sciSetILexer, 0, lexer)
 	pane.configure(text, dpi, d2d)
 	return pane, nil
 }
@@ -288,6 +291,7 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 			p.send(sciSetTechnology, technologyDefault, 0)
 		}
 	}
+	p.technology = int(p.send(sciGetTechnology, 0, 0))
 	p.send(sciSetCodePage, 65001, 0)
 	// 原生滚动条隐藏，由外层 6px 自绘滚动条接管；水平宽度按最长行动态跟踪。
 	p.send(sciSetVScrollbar, 0, 0)
@@ -309,7 +313,8 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 // GDI (0) because the DirectWrite backend does not paint into caller DCs.
 func (p *Pane) SetTechnology(technology int) int {
 	p.send(sciSetTechnology, uintptr(technology), 0)
-	return p.send(sciGetTechnology, 0, 0)
+	p.technology = int(p.send(sciGetTechnology, 0, 0))
+	return p.technology
 }
 
 // SetPreferences 更新字体、缩进和换行，不替换文档或选区。
@@ -463,7 +468,11 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	// 整个换肤过程禁止 Scintilla 自绘，最后一次性恢复并重着色。
 	p.send(sciSetRedraw, 0, 0)
 	defer p.send(sciSetRedraw, 1, 0)
-	p.send(sciSetBufferedDraw, 1, 0)
+	buffered := uintptr(1)
+	if p.technology == technologyDirectWrite {
+		buffered = 0
+	}
+	p.send(sciSetBufferedDraw, buffered, 0)
 	p.send(sciSetPhasesDraw, 1, 0) // SC_PHASES_TWO
 	// 正文与注释等前景/背景。
 	var (
@@ -585,9 +594,61 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	for _, style := range []uintptr{1, 2, 3} {
 		p.send(sciStyleSetItalic, style, 1)
 	}
-	p.sendString(sciSetKeywords, 0, "add all alter and any as asc begin between by case check column commit constraint create cross current_date database declare default delete desc distinct drop else end exec execute exists fetch for foreign from full grant group having in index inner insert intersect into is join key left like limit not null offset on or order outer over partition primary procedure references return revoke right rollback select set table then to top transaction trigger truncate union unique update values view when where with")
-	p.sendString(sciSetKeywords, 1, "abs avg cast ceil coalesce concat convert count dateadd datediff decode floor instr length lower lpad ltrim max min mod now nvl nvl2 rank replace round row_number rpad rtrim substr sum sysdate systimestamp to_char to_date to_number trim trunc upper")
+	p.sendString(sciSetKeywords, 0, sqlKeywordList0)
+	p.sendString(sciSetKeywords, 1, sqlKeywordList1)
 	p.send(sciColourise, 0, ^uintptr(0))
+}
+
+const (
+	sqlKeywordList0 = "add all alter and any as asc begin between by case check column commit constraint create cross current_date database declare default delete desc distinct drop else end exec execute exists fetch for foreign from full grant group having in index inner insert intersect into is join key left like limit not null offset on or order outer over partition primary procedure references return revoke right rollback select set table then to top transaction trigger truncate union unique update values view when where with"
+	sqlKeywordList1 = "abs avg cast ceil coalesce concat convert count dateadd datediff decode floor instr length lower lpad ltrim max min mod now nvl nvl2 rank replace round row_number rpad rtrim substr sum sysdate systimestamp to_char to_date to_number trim trunc upper"
+)
+
+// DocPointer 返回当前挂载的 Scintilla 文档指针。
+func (p *Pane) DocPointer() uintptr { return uintptr(p.send(sciGetDocPointer, 0, 0)) }
+
+// CreateDocument 创建一个引用计数为 1 的独立空文档。
+func (p *Pane) CreateDocument() uintptr { return uintptr(p.send(sciCreateDocument, 0, 0)) }
+
+// AddRefDocument / ReleaseDocument 调整文档引用计数（doc==0 时为空操作）。
+func (p *Pane) AddRefDocument(doc uintptr) {
+	if doc != 0 {
+		p.send(sciAddRefDocument, 0, doc)
+	}
+}
+func (p *Pane) ReleaseDocument(doc uintptr) {
+	if doc != 0 {
+		p.send(sciReleaseDocument, 0, doc)
+	}
+}
+
+// AttachSQLLexer 为当前文档创建并绑定 SQL 词法器。Scintilla 5 的 ILexer
+// 归属于 Document 而非 View，每个新文档首次挂载后都必须单独调用。
+func (p *Pane) AttachSQLLexer() error {
+	if p.lib == nil || p.lib.createLexer == 0 {
+		return fmt.Errorf("创建 SQL 词法器失败")
+	}
+	name, _ := windows.BytePtrFromString("sql")
+	lexer, _, _ := syscall.SyscallN(p.lib.createLexer, uintptr(unsafe.Pointer(name)))
+	runtime.KeepAlive(name)
+	if lexer == 0 {
+		return fmt.Errorf("创建 SQL 词法器失败")
+	}
+	p.send(sciSetILexer, 0, lexer)
+	p.sendString(sciSetKeywords, 0, sqlKeywordList0)
+	p.sendString(sciSetKeywords, 1, sqlKeywordList1)
+	p.send(sciColourise, 0, ^uintptr(0))
+	return nil
+}
+
+// SetDocPointer 将当前视图切换到已存在的文档，重置随文档变化的缓存并
+// 同步行号栏与外部细滚动条。
+func (p *Pane) SetDocPointer(doc uintptr) {
+	p.send(sciSetDocPointer, 0, doc)
+	p.braceCaret = -1
+	p.gutterDigits = 0
+	p.UpdateGutterWidth()
+	p.notifyScrollChanged()
 }
 
 func (p *Pane) deviceDPI(fallback int32) int32 {
@@ -646,6 +707,9 @@ func (p *Pane) SetText(text string) {
 	p.send(sciColourise, 0, ^uintptr(0))
 	p.UpdateGutterWidth()
 }
+
+// EmptyUndoBuffer 清空当前文档的撤销栈（载入新文档初始文本后使用）。
+func (p *Pane) EmptyUndoBuffer() { p.send(sciEmptyUndoBuffer, 0, 0) }
 
 // Selection 返回选区起止（字节偏移）。
 func (p *Pane) Selection() (int, int) {

@@ -253,6 +253,9 @@ type session struct {
 	id            int
 	name          string
 	text          string
+	docPtr        uintptr
+	docSynced     bool
+	docTextHash   [32]byte
 	cursor        int
 	anchor        int
 	viewSaved     bool

@@ -47,37 +47,70 @@ func TestD22ScintillaPaneLifecycle(t *testing.T) {
 	d.activateSession(0)
 	d.activateSession(1)
 	d.newSession()
-	var handles [3]uintptr
 	want := [3]string{"SELECT 'first';", "SELECT 'middle';", "SELECT 'last';"}
+	var shared uintptr
+	var docs [3]uintptr
 	for index, s := range d.app.sessions {
+		d.activateSession(index)
+		s = d.app.sessions[index]
 		pane := d.panes[s.id]
 		if pane == nil || !v22WindowExists(pane.Hwnd()) {
 			t.Fatalf("session %d has no live pane", index)
 		}
 		pane.SetText(want[index])
-		handles[index] = pane.Hwnd()
+		if shared == 0 {
+			shared = pane.Hwnd()
+		} else if shared != pane.Hwnd() {
+			t.Fatalf("session %d has a different physical HWND: %#x want %#x", index, pane.Hwnd(), shared)
+		}
+		if s.docPtr == 0 {
+			t.Fatalf("session %d has no document pointer", index)
+		}
+		for j := 0; j < index; j++ {
+			if docs[j] == s.docPtr {
+				t.Fatalf("session %d shares docPtr with session %d", index, j)
+			}
+		}
+		docs[index] = s.docPtr
 	}
-	if handles[0] == handles[1] || handles[0] == handles[2] || handles[1] == handles[2] {
-		t.Fatalf("duplicate pane handles: %v", handles)
+	if d.sqlPane == nil || d.sqlPane.Hwnd() != shared || len(d.panes) != 1 {
+		t.Fatalf("single physical pane invariant broken: sqlPane=%v panes=%d", d.sqlPane, len(d.panes))
 	}
 
 	d.setNativeTheme(true)
 	d.activateSession(1)
-	middleID := d.app.currentSession().id
+	middle := d.app.currentSession()
+	middleID, middleDoc := middle.id, middle.docPtr
 	d.closeSession(1)
-	if v22WindowExists(handles[1]) || d.panes[middleID] != nil {
-		t.Fatal("closed session retained its child window")
+	if d.panes[middleID] != nil || middle.docPtr != 0 || d.sqlPane == nil {
+		t.Fatal("closed session retained its document or destroyed shared pane too early")
 	}
+	if !v22WindowExists(shared) {
+		t.Fatal("shared pane destroyed while neighbour tabs still exist")
+	}
+	_ = middleDoc
 	for _, index := range []int{0, 1} {
+		d.activateSession(index)
 		s := d.app.sessions[index]
 		pane := d.panes[s.id]
-		if pane == nil || pane.Hwnd() != handles[2*index] ||
-			!v22WindowExists(pane.Hwnd()) || pane.GetText() != want[2*index] {
-			t.Fatalf("closing the middle session affected neighbour %d", index)
+		wantIndex := index
+		if index == 1 {
+			wantIndex = 2
+		}
+		if pane == nil || pane.Hwnd() != shared || !v22WindowExists(pane.Hwnd()) || pane.GetText() != want[wantIndex] {
+			t.Fatalf("closing the middle session affected neighbour %d: pane=%v text=%q", index, pane, func() string {
+				if pane == nil {
+					return ""
+				}
+				return pane.GetText()
+			}())
+		}
+		if s.docPtr != docs[wantIndex] {
+			t.Fatalf("neighbour %d lost its document pointer", wantIndex)
 		}
 	}
 	d.releaseAllPanes()
-	if v22WindowExists(handles[0]) || v22WindowExists(handles[2]) || len(d.panes) != 0 {
-		t.Fatal("workspace retained Scintilla windows after cleanup")
+	if v22WindowExists(shared) || d.sqlPane != nil || len(d.panes) != 0 {
+		t.Fatal("workspace retained Scintilla window after cleanup")
 	}
 }
