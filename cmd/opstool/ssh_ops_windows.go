@@ -384,7 +384,7 @@ func (d *nativeWindow) closeSSHSession(index int) {
 	} else {
 		d.sshPruneSplit()
 	}
-	d.memoryDropped(dropped, len(s.sessions) == 0)
+	d.memoryDropped(dropped, true)
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()
@@ -577,6 +577,7 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 		return
 	}
 	keep := d.app.ssh.sessions[index]
+	closedOthers := len(d.app.ssh.sessions) > 1
 	var totalDropped uint64
 	for i, sess := range d.app.ssh.sessions {
 		if i == index || sess == nil {
@@ -600,7 +601,9 @@ func (d *nativeWindow) closeSSHOtherSessions(index int) {
 	d.app.ssh.sessions = []*sshSession{keep}
 	d.app.ssh.active = 0
 	d.app.ssh.clearSplit()
-	d.memoryDropped(totalDropped, false)
+	if closedOthers {
+		d.memoryDropped(totalDropped, true)
+	}
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()

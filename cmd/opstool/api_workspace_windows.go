@@ -222,6 +222,8 @@ func (d *nativeWindow) apiCloseTabAt(index int) {
 		a.activeTabIndex = min(index, len(a.openTabs)-1)
 	}
 	d.activateAPITab(a.activeTabIndex)
+	// Even a background tab without a response can release a draft.
+	d.memoryDropped(0, true)
 }
 
 func (d *nativeWindow) apiActiveTab() (apiRequestTab, bool) {
@@ -358,7 +360,7 @@ func apiCursorID(kind string) uintptr {
 		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap",
 		"api-curl-copy", "api-ssh-route", "api-timeout", "api-history-pick",
 		"api-resp-find-open", "api-resp-find-close", "api-resp-find-next", "api-resp-find-prev",
-		"api-resp-find-case":
+		"api-resp-find-case", "status-reclaim-memory":
 		return 32649 // IDC_HAND
 	}
 	return 32512 // IDC_ARROW

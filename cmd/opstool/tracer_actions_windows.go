@@ -881,7 +881,7 @@ func (d *nativeWindow) tracerDeleteRecordConfirmed(path string) {
 	d.tracerSyncActiveFilter()
 	s.selected = 0
 	if closed > 0 {
-		d.memoryDropped(totalDropped, len(s.sessions) == 0)
+		d.memoryDropped(totalDropped, true)
 	}
 	d.tracerReloadRecords()
 	d.setToast("已删除快照")

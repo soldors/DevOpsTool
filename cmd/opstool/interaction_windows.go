@@ -208,7 +208,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		}
 	}
 	if r, ok := d.hits.at(x, y); ok {
-		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" {
+		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" || r.action.kind == "status-reclaim-memory" {
 			if cur, _, _ := procLoadCursorW.Call(0, 32649); cur != 0 { // IDC_HAND
 				procSetCursor.Call(cur)
 			}
@@ -1685,6 +1685,9 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 func (d *nativeWindow) dispatch(a action) {
 	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
 	switch a.kind {
+	case "status-reclaim-memory":
+		d.reclaimMemoryNow()
+		return
 	case auditTargetEdit, traceTargetEdit, traceQuickEdit:
 		d.focusSidebarFilter(a.kind)
 		return
@@ -3050,8 +3053,10 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	d.cancelLiveBrowse(removing)
 	d.cancelExplorer(removing)
 	d.releasePane(removing.id)
-	d.memoryDropped(sqlDropSize(removing.result), len(d.app.sessions) == 1)
+	dropped := sqlDropSize(removing.result)
+	removing.result, removing.diagnostic, removing.planText = nil, nil, ""
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
+	d.memoryDropped(dropped, true)
 	if len(d.app.sessions) == 0 && d.sqlPane != nil {
 		// 最后一个 SQL 标签：销毁唯一物理 Scintilla 视图及 3 条细滚动条。
 		d.destroySQLPane()

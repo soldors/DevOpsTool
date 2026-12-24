@@ -798,7 +798,6 @@ func (d *nativeWindow) tracerCloseTab(index int) {
 		return
 	}
 	sess := s.sessions[index]
-	wasLive := sess.impl != nil || sess.status == tracerRecording || sess.status == tracerPaused
 	dropped := traceDropSize(sess)
 	d.tracerStop(sess)
 	tracerReleaseSession(sess)
@@ -814,7 +813,7 @@ func (d *nativeWindow) tracerCloseTab(index int) {
 	}
 	d.tracerSyncActiveFilter()
 	s.selected = 0
-	d.memoryDropped(dropped, len(s.sessions) == 0 || wasLive)
+	d.memoryDropped(dropped, true)
 	d.invalidate()
 }
 

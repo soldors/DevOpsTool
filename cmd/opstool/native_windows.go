@@ -1272,6 +1272,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.syncHome()
 	case wapi.WM_SIZE:
 		d.home.minimized = wParam == wapi.SIZE_MINIMIZED
+		if d.home.minimized {
+			d.scheduleMinimizeReclaim()
+		} else {
+			d.cancelMinimizeReclaim()
+		}
 		d.syncHome()
 		d.finishGridCellInput(true)
 		if wParam != wapi.SIZE_MINIMIZED {
@@ -1652,6 +1657,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.eventMu.Lock()
 		d.closed = true
 		d.reclaim.stop()
+		d.cancelMinimizeReclaim()
 		d.pending = nil
 		d.wakeupPosted = false
 		d.eventMu.Unlock()

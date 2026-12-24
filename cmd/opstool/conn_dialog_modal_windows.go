@@ -151,9 +151,6 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	// 首帧前必须先算出布局并把原生 EDIT 摆到正确位置，否则 6 个输入框会
 	// 全部堆在卡片左上角 (0,0) 的 10×26 像素里，看起来像"隐形输入框"。
 	d.connRelayoutModalEdits()
-	// 子 EDIT 在隐藏父窗内先完成布局并置 SW_SHOW，随父窗同帧显现，
-	// 避免卡片亮出后再逐个定位输入框造成首帧空白。
-	d.connShowModalEdits()
 	d.connApplyPasswordMask()
 	modalOwners.Store(hwnd, d)
 	procEnableWindow.Call(d.hwnd, 0)
@@ -242,14 +239,6 @@ func (d *nativeWindow) setConnEditCue(edit uintptr, key string) {
 	}
 }
 
-// connShowModalEdits 首帧后显示所有 EDIT。
-// connShowModalEdits 首帧后同步 EDIT 可见性。
-// 注意：绝不能再无条件 SW_SHOW 全部 EDIT——那会把 relayout 判定为
-// "滚出视口"而隐藏的输入框重新显示在创建坐标 (0,0)，表现为"隐形输入框"。
-func (d *nativeWindow) connShowModalEdits() {
-	d.connRelayoutModalEdits()
-}
-
 // connDestroyModalEdits 销毁全部原生 EDIT（关闭时）。
 func (d *nativeWindow) connDestroyModalEdits() {
 	for _, e := range d.modal.connEdits {
@@ -292,7 +281,12 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 		places = append(places, editPlacement{hwnd: e, rect: inner, visible: visible})
 	}
 	// 原子提交 + 按视口精裁 + 同步重绘（杜绝拖动过程中的白块穿行/闪烁）。
-	d.deferRelayoutEdits(view, places, d.modal.hwnd)
+	// 隐藏阶段只提交一次布局。待首帧统一重绘，避免在注册窗口所有者前绘制子控件。
+	parent := d.modal.hwnd
+	if !wapi.IsWindowVisible(parent) {
+		parent = 0
+	}
+	d.deferRelayoutEdits(view, places, parent)
 }
 
 const pxHalf = 1

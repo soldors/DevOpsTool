@@ -445,7 +445,14 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.tableMono, c.Muted, appVersionLabel)
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
-	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.tableMono, c.Muted, mem)
+	memR := box(vx-px(14)-mw-px(6), bar.Top+px(3), mw+px(12), bar.Bottom-bar.Top-px(6))
+	ink := c.Muted
+	if d.hoverIn(memR) {
+		aaFillRoundRect(dc, p, memR, px(4), c.Hover)
+		ink = c.Text
+	}
+	d.hits.addFocus(memR, act("status-reclaim-memory", "", 0), "点击整理空闲内存")
+	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.tableMono, ink, mem)
 }
 
 func (d *nativeWindow) traceStatusBarSummary() (string, bool) {

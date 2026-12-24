@@ -158,3 +158,24 @@ func TestMemoryBoundedWorkingSet(t *testing.T) {
 		t.Log("working set bytes", n)
 	}
 }
+
+func TestCurrentPrivateMemoryAndSampleInvalidate(t *testing.T) {
+	n, ok := currentPrivateMemory()
+	if !ok || n == 0 {
+		t.Fatal("no private memory counters")
+	}
+	t.Logf("private commit: %d bytes", n)
+	var c workingSetSample
+	now := time.Now()
+	reads := 0
+	read := func() (uint64, bool) { reads++; return uint64(reads) << 20, true }
+	for i := 0; i < 2; i++ {
+		if mb, ok := c.sample(now, read); !ok || mb != 1 {
+			t.Fatal("sample cache missed")
+		}
+	}
+	c.invalidate()
+	if mb, ok := c.sample(now, read); !ok || mb != 2 || reads != 2 {
+		t.Fatal("sample not refreshed immediately")
+	}
+}

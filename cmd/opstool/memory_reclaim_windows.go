@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"runtime"
 	"runtime/debug"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -11,10 +13,10 @@ import (
 )
 
 const (
-	reclaimTrigger  = 8 << 20
-	reclaimIdle     = 8 << 20
+	reclaimTrigger  = 4 << 20
+	reclaimIdle     = 4 << 20
 	reclaimDelay    = 2 * time.Second
-	reclaimCooldown = 10 * time.Second
+	reclaimCooldown = 5 * time.Second
 )
 
 // All scheduling state belongs to the UI thread. The timer and worker only post callbacks.
@@ -25,6 +27,8 @@ type memoryReclaimer struct {
 	dropped                    uint64
 	lastDrop, next, lastOutput time.Time
 	checkLast, running         bool
+	minimizeTimer              *time.Timer
+	minimizeGeneration         uint64
 }
 
 func (r *memoryReclaimer) stop() {
@@ -55,10 +59,14 @@ func (d *nativeWindow) memoryDropped(size uint64, last bool) {
 }
 
 func (d *nativeWindow) scheduleReclaim() {
+	d.scheduleReclaimAfter(reclaimDelay)
+}
+
+func (d *nativeWindow) scheduleReclaimAfter(delay time.Duration) {
 	r := &d.reclaim
 	r.stop()
 	gen := r.generation
-	r.timer = time.AfterFunc(max(reclaimDelay, time.Until(r.next)), func() {
+	r.timer = time.AfterFunc(delay, func() {
 		d.postToUI(func() { d.tryReclaim(gen) })
 	})
 }
@@ -91,10 +99,21 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 		return
 	}
 	r.timer = nil
-	if d.reclaimBusy() || time.Now().Before(r.next) {
-		d.scheduleReclaim()
+	busy := d.reclaimBusy()
+	if wait := time.Until(r.next); busy || wait > 0 {
+		// Refresh at the debounce boundary even when GC has to wait.
+		resetProcessMemorySample()
+		d.invalidate()
+		if busy {
+			wait = max(reclaimDelay, wait)
+		}
+		d.scheduleReclaimAfter(wait)
 		return
 	}
+	d.startMemoryReclaim(reclaimAutomatic)
+}
+
+func (d *nativeWindow) clearReclaimCaches() {
 	releaseShadowCache()
 	d.app.tracer.viewCache = nil
 	d.app.audit.rowsCache = nil
@@ -104,14 +123,117 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 			s.result.colWidthCache = resultWidthCache{}
 		}
 	}
+}
+
+type reclaimMode uint8
+
+const (
+	reclaimAutomatic reclaimMode = iota
+	reclaimMinimized
+	reclaimManual
+)
+
+// Only an explicit click opts into paging out the Windows working set.
+// Background checks, including minimize, only release unused Go heap pages.
+var setProcessWorkingSetSize = syscall.NewLazyDLL("kernel32.dll").NewProc("SetProcessWorkingSetSize")
+var trimWorkingSet = func() {
+	if setProcessWorkingSetSize.Find() == nil {
+		setProcessWorkingSetSize.Call(^uintptr(0), ^uintptr(0), ^uintptr(0))
+	}
+}
+
+func (d *nativeWindow) reclaimMemoryNow() {
+	if d.closed {
+		return
+	}
+	if d.reclaim.running {
+		d.setToast("正在整理内存…")
+		return
+	}
+	if d.reclaimBusy() {
+		d.memoryDropped(reclaimTrigger, true)
+		d.setToast("当前有在途任务，完成后自动整理内存")
+		return
+	}
+	d.startMemoryReclaim(reclaimManual)
+}
+
+// Minimize and tab-close timers are independent: restoring must not cancel
+// the pending tab check, even if the minimize callback is already queued.
+func (d *nativeWindow) cancelMinimizeReclaim() {
+	r := &d.reclaim
+	r.minimizeGeneration++
+	if r.minimizeTimer != nil {
+		r.minimizeTimer.Stop()
+		r.minimizeTimer = nil
+	}
+}
+
+func (d *nativeWindow) scheduleMinimizeReclaim() {
+	r := &d.reclaim
+	if d.closed || !r.enabled || r.minimizeTimer != nil {
+		return
+	}
+	gen := r.minimizeGeneration
+	r.minimizeTimer = time.AfterFunc(reclaimDelay, func() {
+		d.postToUI(func() { d.tryMinimizeReclaim(gen) })
+	})
+}
+
+func (d *nativeWindow) tryMinimizeReclaim(gen uint64) {
+	r := &d.reclaim
+	if gen != r.minimizeGeneration {
+		return
+	}
+	d.cancelMinimizeReclaim()
+	if d.closed || !d.home.minimized || r.running || d.reclaimBusy() {
+		return
+	}
+	d.startMemoryReclaim(reclaimMinimized)
+}
+
+func (d *nativeWindow) startMemoryReclaim(mode reclaimMode) {
+	r := &d.reclaim
+	var before uint64
+	var beforeOK bool
+	if mode == reclaimManual {
+		before, beforeOK = currentPrivateMemoryMB()
+	}
+	r.stop()
+	if mode == reclaimManual {
+		d.cancelMinimizeReclaim()
+	}
 	large := r.dropped >= reclaimTrigger || r.checkLast
 	r.dropped, r.checkLast, r.running = 0, false, true
+	d.clearReclaimCaches()
 	go func() {
-		didGC := reclaimHeap(large, runtime.ReadMemStats, runtime.GC, debug.FreeOSMemory)
+		didGC := true
+		if mode == reclaimAutomatic {
+			didGC = reclaimHeap(large, runtime.ReadMemStats, runtime.GC, debug.FreeOSMemory)
+		} else {
+			runtime.GC()
+			debug.FreeOSMemory()
+			if mode == reclaimManual {
+				trimWorkingSet()
+			}
+		}
 		d.postToUI(func() {
 			r.running = false
 			if didGC {
 				r.next = time.Now().Add(reclaimCooldown)
+			}
+			resetProcessMemorySample()
+			if mode == reclaimManual {
+				after, ok := currentPrivateMemoryMB()
+				switch {
+				case !ok:
+					d.setToast("内存已整理")
+				case beforeOK && after < before:
+					d.setToast(fmt.Sprintf("已整理内存：%d MB → %d MB", before, after))
+				default:
+					d.setToast(fmt.Sprintf("内存已整理，当前 %d MB", after))
+				}
+			} else {
 				d.invalidate()
 			}
 			if !d.closed && (r.checkLast || r.dropped >= reclaimTrigger) {
@@ -121,10 +243,8 @@ func (d *nativeWindow) tryReclaim(gen uint64) {
 	}()
 }
 
-// FreeOSMemory runs its own GC. For large drops / last-tab checks, run a
-// preliminary GC first so freshly released objects become HeapIdle, then
-// release idle physical pages via debug.FreeOSMemory when enough accumulated.
-// Never trim the Windows working set directly.
+// For tab checks collect first, then return sufficiently large idle spans.
+// Never trim the Windows working set on this path.
 func reclaimHeap(large bool, read func(*runtime.MemStats), gc, release func()) bool {
 	var m runtime.MemStats
 	read(&m)
@@ -156,7 +276,7 @@ func sqlDropSize(res *resultSnapshot) uint64 {
 }
 
 // dropAPIResponse releases response buffers and reports dropped bytes. Passing
-// last=true lets closing the final tab trigger an idle heap check even when the
+// last=true requests an idle check on tab closure even when the
 // response body itself is small.
 func (d *nativeWindow) dropAPIResponse(a *apiState, resetSession bool, last ...bool) {
 	n := uint64(len(a.respRawBody)) + uint64(cap(a.respFindMatches))*uint64(unsafe.Sizeof([]int{})) + uint64(len(a.respFindMatches))*2*uint64(unsafe.Sizeof(int(0)))
