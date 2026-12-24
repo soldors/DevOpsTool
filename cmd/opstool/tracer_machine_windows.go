@@ -95,7 +95,7 @@ func (d *nativeWindow) openOracleMachine() {
 	var s *tracerSession
 	for i, c := range st.sessions {
 		if c.assetID == from.assetID && c.machine != nil && c.client.pid == 0 {
-			st.active = i
+			d.tracerActivateSession(i)
 			s = c
 			break
 		}

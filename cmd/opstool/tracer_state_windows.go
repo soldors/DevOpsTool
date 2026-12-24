@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"log"
+	"os"
 	"slices"
 	"strconv"
 
@@ -101,7 +102,8 @@ type tracerSession struct {
 	lastTick            time.Time
 	lastLen             int64
 	replay              []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
-	replayPath          string              // 回放标签对应的快照文件路径（去重）
+	replayFile          os.FileInfo
+	replayPath          string // 回放标签对应的快照文件路径（去重）
 
 	paused        atomic.Bool
 	cancel        context.CancelFunc
@@ -159,9 +161,9 @@ type tracerState struct {
 	dbClosed, localClosed, netClosed     bool
 	hostSel                              int
 
-	templates []tracerTemplate
-	records   []tracer.SnapshotFile
-	recordsLoading,recordsPending bool
+	templates                      []tracerTemplate
+	records                        []tracer.SnapshotFile
+	recordsLoading, recordsPending bool
 
 	view       tracerViewport
 	splitRatio float64 // 手动拖动后的结果区占比，0 表示自动布局
@@ -395,10 +397,10 @@ func (d *nativeWindow) tracerActivateSession(index int) {
 	if index < 0 || index >= len(s.sessions) {
 		return
 	}
-	if s.active!=index {
-		s.viewCache=nil
-		s.view.selectedID=""
-		s.selected,s.scroll=0,0
+	if s.active != index {
+		s.viewCache = nil
+		s.view.selectedID = ""
+		s.selected, s.scroll = 0, 0
 	}
 	s.active = index
 	if sess := s.sessions[index]; sess != nil {
@@ -781,6 +783,7 @@ func tracerReleaseSession(sess *tracerSession) {
 	}
 	sess.replay = nil
 	sess.replayPath = ""
+	sess.replayFile = nil
 	sess.pendingSQL = nil
 	sess.oracleHistory = nil
 	sess.sqlCoverage = nil
@@ -1113,23 +1116,38 @@ func (d *nativeWindow) enterTracer() {
 
 // tracerReloadRecords 重新扫描快照目录。
 func (d *nativeWindow) tracerReloadRecords() {
-	s:=&d.app.tracer
-	dir:=d.tracerSnapshotDirOrDefault()
-	if d.hwnd==0 { s.records=tracer.ListSnapshots(dir);return }
-	if s.recordsLoading {s.recordsPending=true;return}
-	s.recordsLoading=true
-	go func(){
-		rows:=tracer.ListSnapshots(dir)
-		d.postToUI(func(){
-			s.recordsLoading=false
-			if s!=&d.app.tracer{return}
-			if s.recordsPending || dir!=d.tracerSnapshotDirOrDefault(){
-				s.recordsPending=false
-				d.tracerReloadRecords()
+	s := &d.app.tracer
+	dir := d.tracerSnapshotDirOrDefault()
+	if d.hwnd == 0 {
+		s.records = tracer.ListSnapshots(dir)
+		return
+	}
+	d.queueSnapshotScan(dir)
+}
+
+func (d *nativeWindow) queueSnapshotScan(dir string) {
+	s := &d.app.tracer
+	if s.recordsLoading {
+		s.recordsPending = true
+		return
+	}
+	s.recordsLoading = true
+	go func() {
+		rows := tracer.ListSnapshots(dir)
+		d.postToUI(func() {
+			s.recordsLoading = false
+			if d.app == nil || s != &d.app.tracer {
 				return
 			}
-			if rows==nil {rows=[]tracer.SnapshotFile{}}
-			s.records=rows
+			if s.recordsPending || dir != d.tracerSnapshotDirOrDefault() {
+				s.recordsPending = false
+				d.queueSnapshotScan(d.tracerSnapshotDirOrDefault())
+				return
+			}
+			if rows == nil {
+				rows = []tracer.SnapshotFile{}
+			}
+			s.records = rows
 			d.invalidate()
 		})
 	}()

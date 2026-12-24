@@ -90,6 +90,7 @@ const (
 	sciGetXOffset                    = 2398
 	sciSetXOffset                    = 2397
 	sciGetMarginWidthN               = 2243
+	sciDocLineFromVisible            = 2221
 	sciVisibleFromDocLine            = 2220
 	sciWrapCount                     = 2235
 	sciSetWrapMode                   = 2268
@@ -1062,6 +1063,12 @@ func (p *Pane) UndoGroup(fn func()) {
 	fn()
 }
 
+func colouriseLines(caret, first, visible, count int, docLine func(int) int) (int, int) {
+	start := max(0, min(caret, docLine(first))-2)
+	end := min(count-1, max(caret, docLine(first+visible))+4)
+	return start, max(start, end)
+}
+
 // colouriseAroundCaret refreshes lexer styles for the caret line and the
 // current visible window (with small buffer margins) right after typing or
 // editing. Small documents still take the simple full-document path.
@@ -1087,11 +1094,15 @@ func (p *Pane) colouriseAroundCaret() {
 	if onScreen <= 0 {
 		onScreen = 24
 	}
-	startLine := max(0, min(curLine, firstVisible)-2)
-	endLine := min(lineCount-1, max(curLine, firstVisible+onScreen)+4)
-	if endLine < startLine {
-		endLine = startLine
+	// Scintilla reports display lines here. Wrapping and folds change their mapping.
+	docLine := func(display int) int {
+		line := int(p.send(sciDocLineFromVisible, uintptr(max(0, display)), 0))
+		if line < 0 || line >= lineCount {
+			return lineCount - 1
+		}
+		return line
 	}
+	startLine, endLine := colouriseLines(curLine, firstVisible, onScreen, lineCount, docLine)
 	startPos := int(p.send(sciPositionFromLine, uintptr(startLine), 0))
 	endPos := int(p.send(sciGetLineEndPosition, uintptr(endLine), 0))
 	if endPos < startPos {

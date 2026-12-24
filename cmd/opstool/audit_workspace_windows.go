@@ -43,8 +43,19 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	if fk != a.filterKey {
 		a.page, a.filterKey = 0, fk
 	}
-	rows := d.auditRows()
+	bounds := main
+	bounds.Top += px(80)
+	bounds.Bottom -= px(6) + px(34)
 	if a.detailOpen {
+		bounds.Bottom = main.Bottom - d.auditHeight(main, a.detailH) - px(6) - px(34)
+	}
+	d.requestAuditWindow(historyVisibleCap(bounds, px(30), d.preferenceRowHeight(tableRowHeight)))
+	rows := d.auditRows()
+	offset := 0
+	if a.disk != nil && a.disk.hits != nil {
+		offset = a.disk.offset
+	}
+	if a.detailOpen && (a.disk == nil || a.disk.hits != nil) {
 		i := slices.IndexFunc(rows, func(h historyEntry) bool { return sameAudit(h, a.detail) })
 		if i < 0 {
 			a.detailOpen, a.restoreFocus = false, true
@@ -70,17 +81,38 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	if a.restoreFocus {
 		for i, h := range rows {
 			if sameAudit(h, a.detail) {
-				a.page = i / cap
+				a.page = (offset + i) / cap
 				break
 			}
 		}
 	}
 	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page, rh)
+	total := a.matchedCount(rows)
+	if a.disk != nil {
+		if a.disk.hits == nil {
+			page = a.page
+		} else {
+			table = inner
+			capacity = historyVisibleCap(table, px(30), rh)
+			if total > capacity {
+				table.Bottom -= px(34)
+				capacity = historyVisibleCap(table, px(30), rh)
+			}
+			pages = max(1, (total+capacity-1)/capacity)
+			page = min(max(0, a.page), pages-1)
+			start := page*capacity - offset
+			if start < 0 || start > len(rows) {
+				visible = nil
+			} else {
+				visible = rows[start:min(len(rows), start+capacity)]
+			}
+		}
+	}
 	a.page, a.lastCap, a.paintedRows = page, capacity, slices.Clone(visible)
 	d.paintAuditRows(dc, table, visible)
 	if pages > 1 {
 		y := inner.Bottom - px(30)
-		p.textLeft(dc, box(inner.Left, y, inner.Right-inner.Left-px(150), px(26)), p.status, c.Muted, fmt.Sprintf("共 %d 条 · 第 %d / %d 页", len(rows), page+1, pages))
+		p.textLeft(dc, box(inner.Left, y, inner.Right-inner.Left-px(150), px(26)), p.status, c.Muted, fmt.Sprintf("共 %d 条 · 第 %d / %d 页", total, page+1, pages))
 		for i, name := range []string{"上一页", "下一页"} {
 			b := box(inner.Right-px(138-72*int32(i)), y, px(66), px(26))
 			ok := i == 0 && page > 0 || i == 1 && page+1 < pages
@@ -191,13 +223,9 @@ func (d *nativeWindow) auditPlainBadge(dc uintptr, r wapi.RECT, label string, bg
 }
 
 func auditTotals(rows []historyEntry) map[string]int {
-	m := map[string]int{"all": len(rows)}
+	m := map[string]int{}
 	for _, h := range rows {
-		m[h.module]++
-		m[auditStatusKey(h)]++
-		if auditError(h) {
-			m["errors"]++
-		}
+		countAudit(m, h)
 	}
 	return m
 }
@@ -251,6 +279,9 @@ func (d *nativeWindow) paintAuditSide(dc uintptr, r wapi.RECT) {
 	p.textLeft(dc, box(left+px(22), export.Top, max(0, export.Right-left-px(24)), px(30)), p.body, c.Text, caption)
 	d.hits.addFocus(a.anchors[3], act("audit-export", "", 3), "导出脱敏证据…")
 	totals := auditTotals(d.app.history)
+	if w := d.app.audit.disk; w != nil && w.all != nil {
+		totals = w.all
+	}
 	top := r.Top + px(86)
 	rh, pad, gap := px(buttonHeight), px(SidebarRowPad), px(space4)
 	headerH := px(24)
@@ -332,9 +363,12 @@ func (d *nativeWindow) paintAuditBar(dc uintptr, r wapi.RECT, rows []historyEntr
 	d.paintTracerSearch(dc, box(r.Left, y, max(1, right-r.Left), px(30)), auditSearchEdit)
 	y = r.Top + px(44)
 	m := auditTotals(rows)
+	if w := d.app.audit.disk; w != nil && w.hits != nil {
+		m = w.hits
+	}
 	aaFillRoundRect(dc, p, box(r.Left, y, w, px(28)), px(5), c.Raised)
 	x := r.Left + px(8)
-	for i, s := range []string{fmt.Sprintf("共 %d 条 · 成功 %d", len(rows), m["success"]), fmt.Sprintf("失败 %d", m["failed"]), fmt.Sprintf("取消/超时 %d", m["cancel"])} {
+	for i, s := range []string{fmt.Sprintf("共 %d 条 · 成功 %d", m["all"], m["success"]), fmt.Sprintf("失败 %d", m["failed"]), fmt.Sprintf("取消/超时 %d", m["cancel"])} {
 		n := textWidth(dc, p.status, s) + px(16)
 		if i == 1 {
 			// Dotted status capsules need dot/padding chrome beyond the text width.

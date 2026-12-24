@@ -162,11 +162,9 @@ func (d *nativeWindow) tracePageShift(dir int) {
 func (d *nativeWindow) auditPageShift(dir int) {
 	a := &d.app.audit
 	rows := d.auditRows()
-	cap := a.lastCap
-	if cap <= 0 {
-		cap = 1
-	}
-	pages := (len(rows) + cap - 1) / cap
+	total := a.matchedCount(rows)
+	cap := max(1, a.lastCap)
+	pages := (total + cap - 1) / cap
 	if pages < 1 {
 		pages = 1
 	}

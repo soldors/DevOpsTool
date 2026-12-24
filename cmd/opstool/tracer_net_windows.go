@@ -568,7 +568,7 @@ func (d *nativeWindow) launchTracerNet(kind string, cfg tnsnet.Config) {
 	sess.connName = tracerTabTitle(s.sessions, name)
 	s.nextID++
 	s.sessions = append(s.sessions, sess)
-	s.active = len(s.sessions) - 1
+	d.tracerActivateSession(len(s.sessions) - 1)
 	d.tracerStart(sess)
 	d.invalidate()
 }
@@ -665,6 +665,8 @@ func (d *nativeWindow) copyTracerNetTNSNames() {
 	}
 	if setClipboardText(d.hwnd, snippet) {
 		d.setToast("已复制 tnsnames 片段")
+	} else {
+		d.setToast("复制 tnsnames 片段失败，请检查剪贴板后重试")
 	}
 }
 

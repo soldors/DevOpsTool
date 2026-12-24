@@ -64,6 +64,7 @@ func (d *nativeWindow) prependAuditHistory(entry historyEntry) {
 	if d == nil || d.app == nil {
 		return
 	}
+	d.app.audit.dropDiskWindow()
 	old := d.app.history
 	n := min(len(old)+1, auditMemoryLimit)
 	next := make([]historyEntry, n)
@@ -234,6 +235,9 @@ type auditRowsCache struct {
 
 // The history store publishes new slices on append/refresh. Borrow read-only.
 func (d *nativeWindow) auditRows() []historyEntry {
+	if w := d.app.audit.disk; w != nil && w.hits != nil {
+		return w.rows[:len(w.rows):len(w.rows)]
+	}
 	return d.auditRowsAt(time.Now())
 }
 

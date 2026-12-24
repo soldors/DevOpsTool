@@ -704,7 +704,7 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		d.setToast("没有可追踪的连接，请先在 SQL 模块新建 SQL Server / Oracle 连接")
 		return
 	}
-	target := targets[max(0,min(s.hostSel, len(targets)-1))]
+	target := targets[max(0, min(s.hostSel, len(targets)-1))]
 	reuseIdx, activeIdx, activeCount := -1, -1, 0
 	for i, sess := range s.sessions {
 		if sess == nil || sess.assetID != target.assetID || sess.status == tracerReplay {
@@ -713,9 +713,9 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		switch sess.status {
 		case tracerIdle, tracerStopped, tracerFailed:
 			// Keep scoped tabs and previously captured events available for inspection.
-			if reuseIdx < 0 && sess.machine==nil && sess.client.pid==0 && sess.netCfg==nil &&
-				sess.apiWindow==(apiTimeWindow{}) && sess.engine==target.engine && sess.eventCount()==0 &&
-				(sess.alternateOracleRing==nil || sess.alternateOracleRing.Len()==0) {
+			if reuseIdx < 0 && sess.machine == nil && sess.client.pid == 0 && sess.netCfg == nil &&
+				sess.apiWindow == (apiTimeWindow{}) && sess.engine == target.engine && sess.eventCount() == 0 &&
+				(sess.alternateOracleRing == nil || sess.alternateOracleRing.Len() == 0) {
 				reuseIdx = i
 			}
 		case tracerRecording, tracerStarting, tracerPaused:
@@ -739,10 +739,10 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 		d.tracerActivateSession(reuseIdx)
 		tab = s.sessions[reuseIdx]
 		tracerReleaseSession(tab)
-		tab.alternateOracleRing=nil
-		tab.rate,tab.lastLen,tab.lastTick=0,0,time.Time{}
-		tab.lastErr, tab.notice,tab.tracePath = "", "",""
-		s.viewCache=nil
+		tab.alternateOracleRing = nil
+		tab.rate, tab.lastLen, tab.lastTick = 0, 0, time.Time{}
+		tab.lastErr, tab.notice, tab.tracePath = "", "", ""
+		s.viewCache = nil
 		tab.mode = tracer.Modes(tab.engine)[0]
 	} else {
 		tab = d.tracerOpenTab(target.assetID, tpl.Filter, false)
@@ -750,9 +750,12 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 	if tab == nil {
 		return
 	}
-	s.view.selectedID=""
-	s.selected,s.scroll=-1,0
-	s.follow=true
+	s.view.selectedID = ""
+	s.selected, s.scroll = -1, 0
+	s.follow = true
+	if target.engine == tracer.EngineOracle && (tpl.Filter.ClientIP != "" || tpl.Filter.ClientHost != "") {
+		s.machine = currentOracleMachine()
+	}
 	tab.filter = tpl.Filter
 	s.filter = tpl.Filter
 	s.advancedDraft = tpl.Filter
@@ -767,8 +770,19 @@ func (d *nativeWindow) tracerApplyTemplate(index int) {
 func (d *nativeWindow) tracerOpenReplay(path string) {
 	s := &d.app.tracer
 	cleanPath := filepath.Clean(path)
+	info, err := os.Stat(path)
+	if err != nil {
+		d.setToast("无法打开快照：" + err.Error())
+		return
+	}
+	replace := -1
 	for i, sess := range s.sessions {
 		if sess != nil && sess.status == tracerReplay && sess.replayPath != "" && filepath.Clean(sess.replayPath) == cleanPath {
+			old := sess.replayFile
+			if old == nil || !os.SameFile(info, old) || info.Size() != old.Size() || !info.ModTime().Equal(old.ModTime()) {
+				replace = i
+				break
+			}
 			s.enabled = true
 			d.tracerActivateSession(i)
 			s.viewCache = nil
@@ -788,15 +802,21 @@ func (d *nativeWindow) tracerOpenReplay(path string) {
 		id: s.nextID, assetID: "", connName: snap.Meta.Name, engine: snap.Meta.Engine,
 		mode: snap.Meta.Mode, status: tracerReplay, host: snap.Meta.Host,
 		database: snap.Meta.Database, filter: snap.Meta.Filter,
-		ring: nil, replay: snap.Events, replayPath: cleanPath,
+		ring: nil, replay: snap.Events, replayPath: cleanPath, replayFile: info,
 	}
 	if sess.connName == "" {
 		sess.connName = "回放"
 	}
 	sess.connName = "回放 · " + sess.connName
 	s.nextID++
-	s.sessions = append(s.sessions, sess)
-	d.tracerActivateSession(len(s.sessions) - 1)
+	if replace >= 0 {
+		tracerReleaseSession(s.sessions[replace])
+		s.sessions[replace] = sess
+	} else {
+		replace = len(s.sessions)
+		s.sessions = append(s.sessions, sess)
+	}
+	d.tracerActivateSession(replace)
 	s.viewCache = nil
 	s.selected, s.follow = 0, true
 	d.setToast("已载入快照，共 " + itoa(len(snap.Events)) + " 条事件")

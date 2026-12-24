@@ -59,7 +59,7 @@ func (d *nativeWindow) requestLocalOCIClient(c ociClient) {
 		return
 	}
 	if _, i := d.runningLocalOCI(c); i >= 0 {
-		d.app.tracer.active = i
+		d.tracerActivateSession(i)
 		d.app.tracer.oci.selected = c
 		d.app.tracer.enabled = true
 		d.setToast("已定位到正在运行的本机 OCI 追踪标签")
@@ -91,7 +91,7 @@ func (d *nativeWindow) openLocalOCIClient(c ociClient) {
 	}
 	st := &d.app.tracer
 	if _, i := d.runningLocalOCI(c); i >= 0 {
-		st.active = i
+		d.tracerActivateSession(i)
 		st.oci.selected = c
 		st.enabled = true
 		d.invalidate()
@@ -107,7 +107,7 @@ func (d *nativeWindow) openLocalOCIClient(c ociClient) {
 	st.enabled = true
 	sess.connName = tracerTabTitle(st.sessions, sess.connName)
 	st.sessions = append(st.sessions, sess)
-	st.active = len(st.sessions) - 1
+	d.tracerActivateSession(len(st.sessions) - 1)
 	st.machine = m
 	st.oci.selected = c
 	st.oci.self = false

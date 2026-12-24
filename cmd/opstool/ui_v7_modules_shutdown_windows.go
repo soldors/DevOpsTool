@@ -6,6 +6,7 @@ func (d *nativeWindow) cancelWindowWork() {
 	d.dismissSQLCompletion()
 	d.cancelExport()
 	if d.app != nil {
+		d.app.audit.dropDiskWindow()
 		if c := d.app.audit.exportCancel; c != nil {
 			c()
 		}

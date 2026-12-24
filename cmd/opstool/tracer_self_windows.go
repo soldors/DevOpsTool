@@ -20,7 +20,7 @@ func (d *nativeWindow) requestLocalOracle() {
 	st := &d.app.tracer
 	for i, s := range st.sessions {
 		if s.mode == tracer.ModeLocalOracle && s.status != tracerReplay {
-			st.active = i
+			d.tracerActivateSession(i)
 			st.oci.selected = ociClient{}
 			d.invalidate()
 			return
@@ -39,7 +39,7 @@ func (d *nativeWindow) openLocalOracle() {
 	s := &tracerSession{id: st.nextID, engine: tracer.EngineOracle, mode: tracer.ModeLocalOracle, connName: "OpsTool · Oracle", ring: tracer.NewRing(1024)}
 	st.nextID++
 	st.sessions = append(st.sessions, s)
-	st.active = len(st.sessions) - 1
+	d.tracerActivateSession(len(st.sessions) - 1)
 	st.machine = currentOracleMachine()
 	st.filter = tracer.FilterSpec{}
 	st.selected, st.detailTab, st.scroll = 0, 0, 0

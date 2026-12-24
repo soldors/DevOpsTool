@@ -1173,6 +1173,7 @@ func newMockSSHSession(id int, hostID string) *sshSession {
 }
 
 type auditState struct {
+	disk                                                         *auditDiskWindow
 	rowsCache                                                    *auditRowsCache
 	refreshCancel, exportCancel                                  context.CancelFunc
 	view, statusFilter, period, targetFilter, corrFilter, sortBy string

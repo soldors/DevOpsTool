@@ -468,10 +468,13 @@ func (d *nativeWindow) traceStatusBarSummary() (string, bool) {
 
 func (d *nativeWindow) auditStatusBarSummary() (string, bool) {
 	total := len(d.app.history)
+	if w := d.app.audit.disk; w != nil && w.all != nil {
+		total = w.all["all"]
+	}
 	if total == 0 {
 		return "审计 · 暂无记录", false
 	}
-	shown := len(d.auditRows())
+	shown := d.app.audit.matchedCount(d.auditRows())
 	if shown == total {
 		return fmt.Sprintf("审计 · 显示 %d 条", total), true
 	}

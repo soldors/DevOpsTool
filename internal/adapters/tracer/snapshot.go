@@ -62,14 +62,26 @@ func SaveSnapshot(dir string, meta SnapshotMeta, events []TraceEvent) (string, e
 	meta.Events = len(events)
 	snap := Snapshot{Version: SnapshotVersion, Meta: meta, Events: events}
 	// 文件名：<连接名>-<时间戳>.json，保证同一连接多次保存不覆盖。
-	stamp := meta.SavedAt.Format("20060102-150405")
-	name := snapshotFileBase(meta.Name) + "-" + stamp + ".json"
-	path := filepath.Join(dir, name)
-	data, err := json.Marshal(snap)
+	stamp := meta.SavedAt.Format("20060102-150405.000000000")
+	// Reserve a distinct staging name in the destination directory. Publish only
+	// closed, complete JSON and never truncate an existing snapshot.
+	f, err := os.CreateTemp(dir, snapshotFileBase(meta.Name)+"-"+stamp+"-*.tmp")
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err = json.NewEncoder(f).Encode(snap); err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", err
+	}
+	path := strings.TrimSuffix(tmp, ".tmp") + ".json"
+	if err = publishSnapshot(tmp, path); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -111,6 +123,25 @@ type snapshotHeader struct {
 	Meta    SnapshotMeta `json:"meta"`
 }
 
+func skipSnapshotValue(dec *json.Decoder) error {
+	depth := 0
+	for {
+		t, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		switch t {
+		case json.Delim('['), json.Delim('{'):
+			depth++
+		case json.Delim(']'), json.Delim('}'):
+			depth--
+		}
+		if depth == 0 {
+			return nil
+		}
+	}
+}
+
 func loadSnapshotHeader(path string) (snapshotHeader, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -118,8 +149,34 @@ func loadSnapshotHeader(path string) (snapshotHeader, error) {
 	}
 	defer f.Close()
 	var h snapshotHeader
-	if err := json.NewDecoder(f).Decode(&h); err != nil {
-		return snapshotHeader{}, fmt.Errorf("tracer: 快照格式无效: %w", err)
+	dec := json.NewDecoder(f)
+	start, err := dec.Token()
+	if err != nil || start != json.Delim('{') {
+		return h, fmt.Errorf("tracer: 快照格式无效")
+	}
+	var version, meta bool
+	for dec.More() && !(version && meta) {
+		key, err := dec.Token()
+		if err != nil {
+			return h, err
+		}
+		switch key {
+		case "version":
+			err = dec.Decode(&h.Version)
+			version = true
+		case "meta":
+			err = dec.Decode(&h.Meta)
+			meta = true
+		default:
+			// Legacy or externally reordered files. Skip one token at a time.
+			err = skipSnapshotValue(dec)
+		}
+		if err != nil {
+			return h, err
+		}
+	}
+	if !version || !meta {
+		return h, fmt.Errorf("tracer: 快照格式无效")
 	}
 	if h.Version > SnapshotVersion {
 		return snapshotHeader{}, fmt.Errorf("tracer: 快照版本 %d 高于当前支持 %d", h.Version, SnapshotVersion)
