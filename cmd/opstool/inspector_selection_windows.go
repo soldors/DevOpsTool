@@ -66,17 +66,8 @@ func (d *nativeWindow) toggleInspector() {
 		d.closeInspector()
 		return
 	}
-	d.app.inspector = true
-	if _, n := d.inspectedTreeNode(); d.app.module == moduleSQL && n == nil && !d.inspectorSelection.result {
-		s := d.visibleExplorerSession()
-		if d.gridFocused && selectedResultRow(d.app.currentSession()).snapshot != nil {
-			d.followInspectorResult()
-		} else if s != nil {
-			d.followInspectorNode(s, s.explorer.nodes[s.explorer.selected])
-		}
-	}
-	d.relayout()
-	d.invalidate()
+	// SQL 右侧属性抽屉已移除：旧入口不再激活任何右侧面板。
+	d.toggleLeftSidebar()
 }
 
 func inspectorNodeKind(n *explorerNode) string {

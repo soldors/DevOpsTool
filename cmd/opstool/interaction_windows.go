@@ -208,7 +208,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		}
 	}
 	if r, ok := d.hits.at(x, y); ok {
-		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" || r.action.kind == "status-reclaim-memory" {
+		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" || r.action.kind == "toggle-sidebar" || r.action.kind == "toggle-left" || r.action.kind == "status-reclaim-memory" {
 			if cur, _, _ := procLoadCursorW.Call(0, 32649); cur != 0 { // IDC_HAND
 				procSetCursor.Call(cur)
 			}
@@ -1032,14 +1032,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			}
 		}
 	}
-	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
-		if shiftDown() {
-			d.toggleInspector()
-		} else {
-			d.explorerCollapsed = !d.explorerCollapsed
-			d.relayout()
+	if ctrlDown() && wParam == 0x42 { // Ctrl+B 全局左侧栏收放
+		if shiftDown() { // Ctrl+Shift+B 的旧 SQL 右侧抽屉入口已废止
+			return true
 		}
-		d.saveUIConfig()
+		d.toggleLeftSidebar()
 		return true
 	}
 	if d.app.module == moduleSQL && ctrlDown() && (wParam == 0x43 || wParam == 0x41) {
@@ -1786,7 +1783,6 @@ func (d *nativeWindow) dispatch(a action) {
 			s.object = a.b
 			s.objectAsset = a.a
 			s.objectKind = browse.ObjectTable
-			d.app.inspector = true
 			d.relayout()
 		}
 	case "result-pane-toggle":
@@ -2009,14 +2005,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "empty-snippet":
 		d.openEmptySnippet(a.a)
 		return
-	case "toggle-drawer", "toggle-right":
-		d.toggleInspector()
-		d.saveUIConfig()
-		return
-	case "toggle-sidebar", "toggle-left":
-		d.explorerCollapsed = !d.explorerCollapsed
-		d.relayout()
-		d.saveUIConfig()
+	case "toggle-drawer", "toggle-right", "toggle-sidebar", "toggle-left":
+		d.toggleLeftSidebar()
 		return
 	case "dep-open-fk":
 		d.openForeignKeyRelation(a.a, a.n)
@@ -2111,6 +2101,8 @@ func (d *nativeWindow) dispatch(a action) {
 		if a.resultRow.snapshot == nil || a.resultRow == selectedResultRow(d.app.currentSession()) {
 			d.copyResultRowAction()
 		}
+	case "rs-row-detail":
+		d.openRowDetailFromAction(a)
 	case "histrow":
 		if d.app.module == moduleAudit {
 			d.auditRowOpenByIndex(a.n)
@@ -3221,7 +3213,6 @@ func (d *nativeWindow) openDependencyTarget(name string, keyword ...string) {
 			continue
 		}
 		if node.entry.Kind == browse.ExplorerTable || node.entry.Kind == browse.ExplorerView {
-			d.app.inspector = true
 			d.explorerSelectedNode = tabContext{ConnID: node.asset, Database: node.entry.Database, Schema: node.entry.Schema}
 			d.relayout()
 			d.explorerCommand(s, node, "details")

@@ -39,6 +39,9 @@ const (
 	modalTraceFilter
 	modalSSHConfigImport
 	modalAPIAuth
+	modalDeps
+	modalRowDetail
+	modalHistoryDetail
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -222,6 +225,12 @@ type modalDialog struct {
 	// modalAPIAuth：API 认证设置弹窗（原生 EDIT + 分段控制器）。
 	apiAuth *apiAuthModalState
 
+	// modalDeps / modalRowDetail / modalHistoryDetail：SQL 原右侧抽屉迁移的
+	// 三个统一详情弹窗。
+	depsModal     *depsModalState
+	rowDetail     *rowDetailModalState
+	historyDetail *historyDetailModalState
+
 	// modalSafeUpdate：安全编辑数据 (UPDATE) 弹窗。
 	safeUpdate     *safeUpdateState
 	safeLayout     *safeUpdateLayout
@@ -316,6 +325,12 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.sshSnippetVarsClick(x, y)
 	case modalAPIAuth:
 		return d.apiAuthModalClick(x, y)
+	case modalDeps:
+		return d.depsModalClick(x, y)
+	case modalRowDetail:
+		return d.rowDetailModalClick(x, y)
+	case modalHistoryDetail:
+		return d.historyDetailModalClick(x, y)
 	}
 	return false
 }
@@ -477,7 +492,8 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
-		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth
+		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth ||
+			kind == modalDeps || kind == modalRowDetail || kind == modalHistoryDetail
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -621,6 +637,17 @@ func (d *nativeWindow) closeModal() {
 				d.apiAuthResetDraft()
 			}
 		}
+		if d.modal.kind == modalDeps {
+			d.deps.Active = false
+			d.modal.depsModal = nil
+		}
+		if d.modal.kind == modalRowDetail {
+			d.rowDetailDestroyEdit()
+			d.modal.rowDetail = nil
+		}
+		if d.modal.kind == modalHistoryDetail {
+			d.modal.historyDetail = nil
+		}
 		if d.modal.previewFont != 0 {
 			procDeleteObject.Call(d.modal.previewFont)
 		}
@@ -756,7 +783,8 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	r := box(0, 0, m.width, m.height)
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
-	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth {
+	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth ||
+		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -815,6 +843,15 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalAPIAuth:
 		d.paintAPIAuthModal(dc, r)
+		return
+	case modalDeps:
+		d.paintDepsModal(dc, r)
+		return
+	case modalRowDetail:
+		d.paintRowDetailModal(dc, r)
+		return
+	case modalHistoryDetail:
+		d.paintHistoryDetailModal(dc, r)
 		return
 	}
 
@@ -1003,7 +1040,8 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
-		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth {
+		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth ||
+		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -1053,7 +1091,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth ||
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalRowDetail ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				return d.modalFieldBrush()
 			}
@@ -1190,6 +1228,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			}
 			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth ||
+				d.modal.kind == modalDeps || d.modal.kind == modalRowDetail || d.modal.kind == modalHistoryDetail ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
@@ -1426,6 +1465,20 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.procModalWheel(int32(int16(wParam >> 16)))
 			return 0
 		}
+		if d != nil && d.modal.open {
+			delta := int32(int16(uint16(wParam >> 16)))
+			switch d.modal.kind {
+			case modalDeps:
+				d.depsModalWheel(delta)
+				return 0
+			case modalRowDetail:
+				d.rowDetailWheel(delta)
+				return 0
+			case modalHistoryDetail:
+				d.historyDetailWheel(delta)
+				return 0
+			}
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalSSHConfigImport {
 			d.sshConfigModalWheel(int32(int16(uint16(wParam >> 16))))
 			return 0
@@ -1535,6 +1588,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil && d.modal.kind == modalAPIAuth && uint32(wParam>>16) == 0x0300 && lParam != 0 {
 			d.apiAuthSyncDraftFromEdits()
 			d.invalidateAPIAuthModal()
+			return 0
+		}
+		if d != nil && d.modal.kind == modalRowDetail && uint32(wParam>>16) == 0x0300 {
+			invalidatePopup(d.modal.hwnd, nil)
 			return 0
 		}
 		if d != nil && d.modal.kind == modalSSHSnippetVars && uint32(wParam>>16) == 0x0300 {

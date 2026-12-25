@@ -169,6 +169,7 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		{label: "复制选中列为 SQL IN (...)", kind: "rs-sql-in", icon: menuIconCode},
 		{sep: true},
 		{label: "查看单元格完整内容", kind: "rs-view", icon: menuIconPreview, shortcut: "双击"},
+		{label: "查看本行详情", kind: "rs-row-detail", icon: menuIconPreview},
 		{label: "导出当前结果为 CSV…", kind: "rs-export", icon: menuIconExport},
 		{label: "导出当前结果为 Excel (.xlsx)…", kind: "rs-export-xlsx", icon: menuIconExport},
 		{label: "导出当前结果为 INSERT SQL…", kind: "rs-export-insert", icon: menuIconCode},
@@ -205,6 +206,8 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 			d.copyAsSQLIn(s)
 		case "rs-view":
 			d.openCellValue(d.selectedCellText())
+		case "rs-row-detail":
+			d.openRowDetailFromAction(hit.action)
 		case "rs-export":
 			d.exportCSV()
 		case "rs-export-xlsx":

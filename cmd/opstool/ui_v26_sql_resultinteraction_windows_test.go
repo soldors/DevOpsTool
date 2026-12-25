@@ -36,6 +36,7 @@ func day26FirstRow(t *testing.T, d *nativeWindow) hitRegion {
 }
 
 func TestDay26ResultShortcutRespectsFocus(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉的 result-copy-row 焦点回归已随抽屉移除")
 	d, s, frame := day26ResultWindow(t)
 	d.dispatch(day26FirstRow(t, d).action)
 	// 结果行「复制本行原值」按钮位于详情栏；结果面板本身由 Ctrl+C 复制选中行。

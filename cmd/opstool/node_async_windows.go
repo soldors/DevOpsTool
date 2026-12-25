@@ -202,12 +202,13 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 	live, session := d.live, d.app.currentSession()
 	d.dependencyEpoch++
 	epoch := d.dependencyEpoch
+	d.closeModal()
 	d.clearInspectorSelection()
 	d.deps = dependencyState{Active: true, Loading: true, Object: n.label, epoch: epoch,
 		NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
-	d.app.inspector = true
-	d.relayout()
-	d.invalidate()
+	if !d.openDepsModal() {
+		d.invalidate()
+	}
 	dialect := sqlident.Normalize(string(target.Driver))
 	queries := []string{
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, true),
@@ -269,11 +270,11 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 			switch {
 			case !ok || targetIdentity(current) != targetIdentity(target):
 				d.deps.Message = "连接已变化，请重新读取依赖"
-				d.invalidate()
+				d.invalidateDepsModal()
 				return
 			case loadErr != nil:
 				d.deps.Message = "依赖查询失败：" + loadErr.Error()
-				d.invalidate()
+				d.invalidateDepsModal()
 				return
 			}
 			d.deps.ReferencedBy = referenced
@@ -285,7 +286,7 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 			} else {
 				d.deps.Message = evidenceNote
 			}
-			d.invalidate()
+			d.invalidateDepsModal()
 		})
 	}()
 }

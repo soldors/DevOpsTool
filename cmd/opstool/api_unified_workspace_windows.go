@@ -65,6 +65,9 @@ func (d *nativeWindow) apiWorkRows(work wapi.RECT) (row1, row2, panes wapi.RECT)
 // apiFrameRects 返回侧栏卡与统一工作区卡（避免 apiLayout ↔ apiPaneRects 互相递归）。
 func (d *nativeWindow) apiFrameRects(r wapi.RECT) (side, work wapi.RECT) {
 	body := d.apiBodyRect(r)
+	if d.explorerCollapsed {
+		return box(body.Left, body.Top, 0, body.Bottom-body.Top), body
+	}
 	sideW := d.apiSidebarWidth(r, d.app.api.sidebarWidth)
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	work = box(side.Right, body.Top, max(0, body.Right-side.Right), body.Bottom-body.Top)

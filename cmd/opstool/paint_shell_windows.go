@@ -58,8 +58,11 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	toggleSize := px(28)
 	toggleY := bar.Top + (bar.Bottom-bar.Top-toggleSize)/2
 	toggleR := box(settingsButton.Right+px(6), toggleY, toggleSize, toggleSize)
-	drawerAvailable := d.app.module == moduleSQL
-	active := drawerAvailable && d.app.inspector
+	drawerAvailable := d.leftSidebarAvailable()
+	active := drawerAvailable && !d.explorerCollapsed
+	if d.app.module == moduleSQL && len(d.app.sessions) == 0 {
+		active = true
+	}
 	hover := drawerAvailable && d.hoverIn(toggleR)
 	if active {
 		p.roundRect(dc, toggleR, px(6), c.Selected)
@@ -76,18 +79,20 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		ink = c.Text
 	}
 	p.roundFrame(dc, frame, px(2), ink, 1)
-	// 图标表示右侧详情栏：展开时右侧边条实心，收起时空心细线。
-	barX := frame.Right - px(5)
+	// 图标表示左侧栏：展开时左侧边条实心，收起时空心细线。
+	barX := frame.Left + px(2)
 	if active {
 		p.roundRect(dc, box(barX, frame.Top+px(2), px(3), frame.Bottom-frame.Top-px(4)), px(1), ink)
 	} else {
 		p.vLine(dc, barX+px(1), frame.Top+px(2), frame.Bottom-frame.Top-px(4), ink)
 	}
-	toggleLabel := condStr(active, "收起详情侧栏 (Ctrl+Shift+B)", "展开详情侧栏 (Ctrl+Shift+B)")
-	if !drawerAvailable {
-		toggleLabel = "详情侧栏仅 SQL 模块可用"
+	toggleLabel := condStr(active, "收起左侧栏 (Ctrl+B)", "展开左侧栏 (Ctrl+B)")
+	if d.app.module == moduleHome {
+		toggleLabel = "当前页面无左侧栏"
+	} else if d.app.module == moduleSQL && len(d.app.sessions) == 0 {
+		toggleLabel = "打开查询标签后可收起对象浏览器"
 	}
-	d.hits.addFocus(toggleR, act("toggle-drawer", "", 0), toggleLabel)
+	d.hits.addFocus(toggleR, act("toggle-sidebar", "", 0), toggleLabel)
 	tabs := d.topBarModules(bar, themeButton.Left)
 	// 品牌区与模块导航之间的淡色竖分割线（14px 高，不参与命中/几何）。
 	brandRight := iconR.Right + px(9) + px(64)

@@ -7,6 +7,7 @@ import (
 )
 
 func TestD28ClipboardFailRetry(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉的复制控件已随抽屉移除")
 	d, s, frame := day26ResultWindow(t)
 	// 行复制按钮在详情栏，先打开详情栏以获得可点击的复制控件。
 	d.app.inspector = true

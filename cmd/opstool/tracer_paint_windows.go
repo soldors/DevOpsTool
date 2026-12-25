@@ -25,6 +25,17 @@ const (
 )
 
 // paintTracer 是追踪模块入口：激活后走新工作台，否则保留旧「本地执行记录」视图。
+func (d *nativeWindow) tracerFrame(r wapi.RECT) (side, main wapi.RECT) {
+	sideW := d.ideBrowserWidth(r, d.app.tracer.sideW)
+	if d.explorerCollapsed {
+		sideW = 0
+		d.sidebarFilter.target.field = wapi.RECT{}
+	}
+	side = box(r.Left, r.Top, sideW, r.Bottom-r.Top)
+	main = box(side.Right, r.Top, r.Right-side.Right, r.Bottom-r.Top)
+	return
+}
+
 func (d *nativeWindow) paintTracer(dc uintptr, r wapi.RECT) {
 	if !d.app.tracer.enabled {
 		d.paintTrace(dc, r)
@@ -32,16 +43,18 @@ func (d *nativeWindow) paintTracer(dc uintptr, r wapi.RECT) {
 	}
 	p, pal := d.painter, d.ws()
 	p.fillRect(dc, r, pal.Bg)
-	sideW := d.ideBrowserWidth(r, d.app.tracer.sideW)
-	side := box(r.Left, r.Top, sideW, r.Bottom-r.Top)
-	main := box(side.Right, r.Top, r.Right-side.Right, r.Bottom-r.Top)
+	side, main := d.tracerFrame(r)
 	d.sidebarFilter.quick.field = wapi.RECT{}
-	d.paintTracerSidebar(dc, side)
+	if !blockedRect(side) {
+		d.paintTracerSidebar(dc, side)
+	}
 	d.paintTracerWorkspace(dc, main)
 	d.syncSidebarFilterEdits()
-	hit := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
-	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(hit))
-	d.hits.add(hit, act("trace-side-resize", "", 0), "拖动调整追踪侧栏宽度")
+	if !blockedRect(side) {
+		hit := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+		d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(hit))
+		d.hits.add(hit, act("trace-side-resize", "", 0), "拖动调整追踪侧栏宽度")
+	}
 }
 
 // paintTracerSidebar 绘制左侧「追踪目标」浏览器。

@@ -1,6 +1,6 @@
 package main
 
-// v18 无标签也能在详情栏看到浏览上下文。
+// v18 无标签也不再切出 SQL 右侧详情栏（旧抽屉已迁移为统一弹窗）。
 
 import (
 	"testing"
@@ -17,8 +17,8 @@ func TestV18InspectorShowsBrowseContextWithoutTabs(t *testing.T) {
 	d.app.inspector = true
 	d.explorerSelectedNode = tabContext{ConnID: "pg1", Database: "IcsHis6", Schema: "dbo"}
 	l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1400), Bottom: d.px(900)})
-	if !l.inspectorOn {
-		t.Fatal("详情栏未展开")
+	if l.inspectorOn {
+		t.Fatal("SQL 无标签空态也不得再切右侧详情抽屉")
 	}
 	surface, _, ok := newIconBitmap(0, d.px(1400))
 	if !ok {
@@ -27,7 +27,7 @@ func TestV18InspectorShowsBrowseContextWithoutTabs(t *testing.T) {
 	defer surface.release()
 	d.hits.reset()
 	d.paintSQL(surface.dc, l)
-	if l.inspector.Right <= l.inspector.Left {
-		t.Fatal("详情栏矩形为空")
+	if l.inspector.Right > l.inspector.Left {
+		t.Fatal("SQL inspector rect should stay empty")
 	}
 }

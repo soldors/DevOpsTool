@@ -36,7 +36,11 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	d.apiPruneTabs()
 	_, side, work, _ := d.apiLayout(r)
 	d.idePaneFill(dc, work, pal, false)
-	d.paintAPISidebar(dc, side)
+	if !blockedRect(side) {
+		d.paintAPISidebar(dc, side)
+	} else {
+		api.sidebarSearchRect = wapi.RECT{}
+	}
 
 	if api.showAPIWelcome() {
 		d.paintAPIEmpty(dc, work)
@@ -58,10 +62,12 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
-	// 侧栏与主工作区之间的 1px 发丝线 + 隐形拖拽热区。
-	sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
-	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(sash))
-	d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
+	// 侧栏与主工作区之间的 1px 发丝线 + 隐形拖拽热区（收起后不登记）。
+	if !blockedRect(side) {
+		sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+		d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(sash))
+		d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
+	}
 	// 同步侧栏筛选框的原生 EDIT（位置/显隐/占位词）。
 	d.syncSidebarFilterEdits()
 }

@@ -31,6 +31,7 @@ func v34detailWin(t *testing.T, object, assetID string) (*nativeWindow, uintptr)
 
 // D3851: 表对象详情的命中指向当前对象与资产。
 func TestV34DetailHitTable(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	d.paintFrame(dc, d.layout.client, false)
 	meta := v34ObjectMetaFor(d)

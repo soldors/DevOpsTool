@@ -13,29 +13,26 @@ func TestV11SidebarDefaultsAndManualToggle(t *testing.T) {
 	d.painter = newNativePainter(96, newTheme(false))
 	d.app.theme = newTheme(false)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
-	if d.app.inspector {
-		t.Fatal("右侧详情栏默认应为收起")
+	if d.explorerCollapsed {
+		t.Fatal("左侧栏默认应为展开")
 	}
-	// 点击结果行/单元格不应自动弹出详情栏。
+	// 点击结果行/单元格只选中，不应切换左栏，也不再打开 SQL 右抽屉。
 	d.dispatch(act("grid-row", "", 0))
-	if d.app.inspector {
-		t.Fatal("点击结果行不应自动打开详情栏")
+	if d.explorerCollapsed || d.app.inspector {
+		t.Fatal("点击结果行不应改动左栏或打开右抽屉")
 	}
-	// 顶部开关显式打开。
+	// 旧 toggle-right 动作也统一走全局左侧栏开关。
 	d.dispatch(act("toggle-right", "", 0))
-	if !d.app.inspector {
-		t.Fatal("toggle-right 未打开详情栏")
-	}
-	if l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)}); !l.inspectorOn {
-		t.Fatal("打开后布局未切出详情栏")
-	}
-	// 再次点击收起，空间归还。
-	d.dispatch(act("toggle-right", "", 0))
-	if d.app.inspector {
-		t.Fatal("toggle-right 未收起详情栏")
+	if !d.explorerCollapsed || d.app.inspector {
+		t.Fatal("toggle-right 未收合全局左侧栏")
 	}
 	if l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)}); l.inspectorOn {
-		t.Fatal("收起后布局仍占用详情栏宽度")
+		t.Fatal("SQL 右详情抽屉必须保持不存在")
+	}
+	// 再次点击恢复。
+	d.dispatch(act("toggle-right", "", 0))
+	if d.explorerCollapsed || d.app.inspector {
+		t.Fatal("toggle-right 未恢复全局左侧栏")
 	}
 	_ = s
 }
@@ -59,13 +56,9 @@ func TestV11DrawerWidthClamp(t *testing.T) {
 	d, _ := v4TestSession()
 	d.app.drawerWidth = 900
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1400), Bottom: d.px(800)})
-	// 布局内部按 240~480 逻辑像素约束。
-	if d.app.drawerWidth > 480 {
-		d.app.drawerWidth = 480
-	}
 	d.app.inspector = true
 	l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1400), Bottom: d.px(800)})
-	if w := l.inspector.Right - l.inspector.Left; w > d.px(480)+2 {
-		t.Fatalf("详情栏宽度未钳位: %d", w)
+	if l.inspectorOn || l.inspector.Right > l.inspector.Left {
+		t.Fatal("SQL right drawer must be fully removed regardless drawerWidth/app.inspector")
 	}
 }

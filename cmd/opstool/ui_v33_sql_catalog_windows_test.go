@@ -38,8 +38,8 @@ func TestV33CatalogSameNameTableAndView(t *testing.T) {
 	if s.object != "orders" || s.objectAsset != "orders-prod" {
 		t.Fatalf("table not opened: object=%q asset=%q", s.object, s.objectAsset)
 	}
-	if d.app.inspector != true {
-		t.Fatalf("detail not opened for relation")
+	if d.app.inspector {
+		t.Fatalf("SQL 右侧详情抽屉已移除，不应再置 app.inspector")
 	}
 	// 模拟层推进到 columns（真实路径由 loadLiveCatalog 异步写入）：旧的同层动作必须被拒绝
 	s.catalog.req = browse.BrowseRequest{Kind: browse.KindColumns, Database: "db", Schema: "public", Relation: "orders"}

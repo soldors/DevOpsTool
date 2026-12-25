@@ -294,6 +294,8 @@ func TestV40ClearHistoryAllSessions(t *testing.T) {
 
 func TestV40HistoryMenuActionsDeleteAndDetail(t *testing.T) {
 	d, s := v4TestSession()
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
 	d.historyStore = sqlstore.OpenHistory(filepath.Join(t.TempDir(), "sql_history.jsonl"))
 	if err := d.historyStore.Append(sqlstore.SQLHistoryEntry{
 		ID: "h1", SQL: "SELECT 1", Status: sqlstore.HistorySuccess, Database: "orders",
@@ -304,12 +306,13 @@ func TestV40HistoryMenuActionsDeleteAndDetail(t *testing.T) {
 		id: "h1", label: "q", sql: "SELECT 1", at: time.Now(), status: sqlstore.HistorySuccess, database: "orders",
 	}}
 	d.showExplorerHistoryDetail(s, 0)
-	if !d.app.inspector || !strings.Contains(strings.Join(d.inspectorExtra, "\n"), "SELECT 1") {
-		t.Fatalf("detail missing SQL: %+v", d.inspectorExtra)
+	if !d.modal.open || d.modal.kind != modalHistoryDetail || d.modal.historyDetail == nil {
+		t.Fatalf("history detail modal did not open: %+v", d.modal.kind)
 	}
-	if d.inspectorTitle() != "执行历史详情" {
-		t.Fatalf("detail title=%q", d.inspectorTitle())
+	if !strings.Contains(d.modal.historyDetail.h.sql, "SELECT 1") || d.modal.title != "执行历史详情" {
+		t.Fatalf("detail missing SQL/title: %+v title=%q", d.modal.historyDetail.h, d.modal.title)
 	}
+	d.closeModal()
 	d.deleteExplorerHistory(s, 0)
 	if len(s.explorer.hist) != 0 || d.historyStore.Count() != 0 {
 		t.Fatalf("delete failed hist=%d store=%d", len(s.explorer.hist), d.historyStore.Count())

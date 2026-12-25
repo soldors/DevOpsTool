@@ -1291,12 +1291,10 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 			d.explorerCommand(s, n, "source")
 		}
 	case "table-details":
-		d.app.inspector = true
 		d.explorerSelectedNode = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
-		d.relayout()
-		d.explorerCommand(s, n, "details")
+		d.explorerCommand(s, n, "source")
 	case "ddl", "column-detail":
-		d.explorerCommand(s, n, "details")
+		d.explorerCommand(s, n, "source")
 	case "insert-name":
 		d.insertIntoEditor(n.label)
 	case "copy-name":

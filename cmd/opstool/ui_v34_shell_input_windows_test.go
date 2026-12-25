@@ -41,6 +41,7 @@ func TestV34CloseButtonHit(t *testing.T) {
 
 // D4026: 对象预览入口的键盘焦点落在首个预览控件。
 func TestV34KeyboardPreviewTarget(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	d.keyboardFocus = true
 	d.paintFrame(dc, d.layout.client, false)

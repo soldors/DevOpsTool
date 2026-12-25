@@ -269,6 +269,7 @@ func TestMenuActionDispatchedAsync(t *testing.T) {
 // ---------- 追补：详情抽屉不因开 DDL 新标签而回退成连接信息 ----------
 
 func TestInspectorKeepsObjectAfterOpeningDDL(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除；见 sidebar_and_detail_modals_windows_test.go 的全局左栏与详情弹窗回归")
 	d, s, _ := completionTestWindow(t)
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")

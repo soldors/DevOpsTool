@@ -28,6 +28,7 @@ func TestDay28ResultArrowsFollowGridFocus(t *testing.T) {
 }
 
 func TestDay28ResultCopyMouseIdentity(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉的 result-copy-row 命中已随抽屉移除")
 	for _, name := range []string{"same row", "snapshot replaced before repaint", "snapshot replaced after repaint", "selected row changed", "release only"} {
 		t.Run(name, func(t *testing.T) {
 			d, s, frame := day26ResultWindow(t)

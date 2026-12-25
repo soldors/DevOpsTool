@@ -24,7 +24,6 @@ func (d *nativeWindow) openExplorerNodeDetails(s *session, n *explorerNode) {
 	if d == nil || s == nil || n == nil {
 		return
 	}
-	d.app.inspector = true
 	d.noteExplorerNodeSelected(s, n)
 	d.relayout()
 	d.invalidate()

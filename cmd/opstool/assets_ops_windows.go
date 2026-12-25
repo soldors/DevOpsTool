@@ -487,6 +487,9 @@ const assetsSidebarMax = 420
 // 默认宽度与 SQL / API / SSH 共用同一真源（ideSidebarDefaultWidth），
 // 因此四模块切换时主分割线 0px 跳动；拖拽后按 [208, 420] 钳制。
 func (d *nativeWindow) assetsSidebarWidth(body wapi.RECT) int32 {
+	if d.explorerCollapsed {
+		return 0
+	}
 	full := body
 	if d.layout.inspectorOn && body == d.layout.workArea {
 		full.Right = d.layout.inspector.Right

@@ -28,6 +28,7 @@ func v34previewHits(d *nativeWindow) int {
 
 // D3876: 请求中（列目录忙碌）保持状态与所属对象。
 func TestV34ColumnsLoadingState(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.object = "live.busy_table"
@@ -108,6 +109,7 @@ func TestV34ColumnsReloaded(t *testing.T) {
 
 // D3881: 紧凑区（960 宽）详情与预览控件可达且不越界。
 func TestV34DetailCompact(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	v34paintAt(t, d, dc, 960, 640)
 	if v34previewHits(d) == 0 {
@@ -124,6 +126,7 @@ func TestV34DetailCompact(t *testing.T) {
 
 // D3882: 常规区（1280）四个控件均在同一行内可见。
 func TestV34DetailRegular(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	v34paintAt(t, d, dc, 1280, 800)
 	rows := map[int32]bool{}
@@ -139,6 +142,7 @@ func TestV34DetailRegular(t *testing.T) {
 
 // D3883: 长限定名不挤掉预览控件。
 func TestV34DetailLongQualified(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, strings.Repeat("very_long_object_name", 6), "orders-prod")
 	d.app.currentSession().catalog.req.Database = "production_analytics_warehouse"
 	v34paintAt(t, d, dc, 1280, 800)
@@ -149,6 +153,7 @@ func TestV34DetailLongQualified(t *testing.T) {
 
 // D3884: 深色主题下控件仍注册且文案可读。
 func TestV34DetailDark(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	d.setNativeTheme(true)
 	v34paintAt(t, d, dc, 1280, 800)
@@ -159,6 +164,7 @@ func TestV34DetailDark(t *testing.T) {
 
 // D3885: 模拟 144 DPI 下命中矩形随缩放变化但不越界。
 func TestV34DetailHighDPI(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 144, painter: newNativePainter(144, app.theme)}
 	t.Cleanup(d.painter.release)

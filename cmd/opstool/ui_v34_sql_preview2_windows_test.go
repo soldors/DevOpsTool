@@ -12,6 +12,7 @@ import (
 
 // D3861: 查看预览的控件动作与语句装配。
 func TestV34PreviewViewAction(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = nil

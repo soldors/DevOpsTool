@@ -75,12 +75,6 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		d.paintResultPaneToggle(dc, button, d.app.currentSession(), false)
 	}
 
-	if l.inspectorOn {
-		// 右侧详情栏左侧 1px 发丝线 + 隐形拖拽热区（与左侧对象浏览器一致）。
-		strip := d.ideDividerHitRect(l.inspector.Left, l.inspector.Top, l.inspector.Bottom, true)
-		d.paintIDEDivider(dc, l.inspector.Left, l.inspector.Top, l.inspector.Bottom, true, d.drawerDragging || d.hoverIn(strip))
-		d.hits.addFocus(strip, act("inspector-resize", "", 0), "拖动调整详情栏宽度")
-	}
 	d.paintSQLExplorerSplitter(dc, l)
 	// 执行主按钮已移至工具栏，标签栏右侧仅保留连接芯片与「新建查询」。
 

@@ -84,31 +84,9 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	main := wapi.RECT{Left: l.sidebar.Right, Top: body.Top, Right: body.Right, Bottom: body.Bottom}
 	// 0 个标签页：右侧整块作为空态欢迎页，隐藏标签栏/工具栏/分隔条/结果区。
 	if len(d.app.sessions) == 0 {
-		if d.app.inspector {
-			inspW := p(detailsWidth)
-			if d.app.drawerWidth >= 240 {
-				inspW = p(min(480, max(240, d.app.drawerWidth)))
-			}
-			l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
-			l.inspectorOn = true
-			main.Right = l.inspector.Left
-		}
 		l.emptyCard = main
 		l.sqlEmpty = true
 		return
-	}
-	// 右侧详情抽屉：打开时从主区右侧切出 320 逻辑宽（窄屏压缩为浮层，这里用切分实现）。
-	if d.app.inspector {
-		inspW := p(detailsWidth)
-		if d.app.drawerWidth >= 240 {
-			inspW = p(min(480, max(240, d.app.drawerWidth)))
-		}
-		if main.Right-main.Left-inspW < p(360) {
-			inspW = (main.Right - main.Left) / 3
-		}
-		l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
-		l.inspectorOn = true
-		main.Right = l.inspector.Left
 	}
 
 	sessionH := p(sessionBarHeight)

@@ -73,18 +73,19 @@ func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
 	live := d.live
 	d.dependencyEpoch++
 	epoch := d.dependencyEpoch
+	d.closeModal()
 	d.clearInspectorSelection()
 	d.deps = dependencyState{Active: true, Loading: true, ForeignKeys: true, epoch: epoch,
 		Object: n.label, NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
-	d.app.inspector = true
-	d.relayout()
-	d.invalidate()
+	if !d.openDepsModal() {
+		d.invalidate()
+	}
 	node, dialect := *n, sqlident.Normalize(string(target.Driver))
 	query := scopedForeignKeyRelationsSQL(dialect, node.entry)
 	if query == "" {
 		d.deps.Loading = false
 		d.deps.Message = "缺少当前表的目录身份，请刷新对象目录"
-		d.invalidate()
+		d.invalidateDepsModal()
 		return
 	}
 	ctx, cancel := context.WithTimeout(d.live.ctx, 25*time.Second)
@@ -116,23 +117,23 @@ func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
 			current, ok := d.nodeReadTarget(&node)
 			if !ok || targetIdentity(current) != targetIdentity(target) {
 				d.deps.Message = "连接已变化，请重新读取外键关系"
-				d.invalidate()
+				d.invalidateDepsModal()
 				return
 			}
 			if err != nil {
 				d.deps.Message = "读取外键关系失败：" + err.Error()
-				d.invalidate()
+				d.invalidateDepsModal()
 				return
 			}
 			d.deps.ReferencedBy, d.deps.DependsOn = inbound, outbound
 			d.deps.Message = "范围：当前账号可见的目录对象"
-			d.invalidate()
+			d.invalidateDepsModal()
 		})
 	}()
 }
 
 func (d *nativeWindow) openForeignKeyRelation(side string, index int) {
-	if !d.deps.Active || !d.deps.ForeignKeys {
+	if !d.deps.ForeignKeys {
 		return
 	}
 	rows := d.deps.DependsOn

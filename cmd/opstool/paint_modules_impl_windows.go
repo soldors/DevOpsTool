@@ -179,15 +179,21 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	// 页头与重复「类型/环境」标签删除，假在线数/占位分类/导出均不加。
 	d.sharedHealth()
 	side, cards := d.assetsFrame(r)
-	d.paintAssetsSidebar(dc, side)
+	if !blockedRect(side) {
+		d.paintAssetsSidebar(dc, side)
+	} else {
+		d.sidebarFilter.assetField = wapi.RECT{}
+	}
 	d.painter.fillRect(dc, cards, d.painter.col().PageCanvas)
 	d.paintAssetCards(dc, cards)
 	d.syncSidebarFilterEdits()
 	// 1px 发丝线 + 8px 隐形热区 + 悬停/拖拽 3px 强调线（与 SQL/API/SSH 同款）。
-	sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
-	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true,
-		d.explorerDragging && d.explorerResizeKind == "inv-sidebar" || d.hoverIn(sash))
-	d.hits.add(sash, act("inv-sidebar-resize", "", 0), "拖动调整资产侧栏宽度")
+	if !blockedRect(side) {
+		sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+		d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true,
+			d.explorerDragging && d.explorerResizeKind == "inv-sidebar" || d.hoverIn(sash))
+		d.hits.add(sash, act("inv-sidebar-resize", "", 0), "拖动调整资产侧栏宽度")
+	}
 }
 
 func (d *nativeWindow) assetRowsFiltered() []asset {

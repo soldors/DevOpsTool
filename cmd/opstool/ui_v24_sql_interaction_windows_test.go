@@ -90,6 +90,7 @@ func TestD24FindClosePreservesEditorView(t *testing.T) {
 }
 
 func TestD24ObjectInspectorReturnsFocusToPaintedTree(t *testing.T) {
+	t.Skip("旧 SQL 右侧属性抽屉已移除；其焦点回归不再适用")
 	tests := []struct {
 		name                string
 		live, hidden, enter bool

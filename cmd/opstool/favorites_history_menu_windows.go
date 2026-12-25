@@ -227,31 +227,9 @@ func (d *nativeWindow) showExplorerHistoryDetail(s *session, idx int) {
 	if s == nil || idx < 0 || idx >= len(s.explorer.hist) {
 		return
 	}
-	h := s.explorer.hist[idx]
-	lines := []string{
-		"时间：" + h.at.Format("2006-01-02 15:04:05"),
-		"状态：" + historyStatusLabel(h.status),
-		fmt.Sprintf("耗时：%d ms · 返回 %d 行", h.durationMs, h.rows),
-		"连接：" + firstNonEmpty(h.connName, h.connID, "—"),
-		"数据库：" + firstNonEmpty(h.database, "—"),
+	if !d.openHistoryDetailModal(s, idx) {
+		d.setToast("无法打开执行历史详情")
 	}
-	if h.errorMsg != "" {
-		lines = append(lines, "错误："+h.errorMsg)
-	}
-	lines = append(lines, "SQL：")
-	sqlLines := strings.Split(strings.ReplaceAll(h.sql, "\r\n", "\n"), "\n")
-	for i, line := range sqlLines {
-		if i >= 60 {
-			lines = append(lines, "  …")
-			break
-		}
-		lines = append(lines, "  "+line)
-	}
-	d.clearInspectorSelection()
-	d.inspectorExtra = lines
-	d.app.inspector = true
-	d.relayout()
-	d.setToast("已打开执行历史详情")
 }
 
 func (d *nativeWindow) deleteExplorerHistory(s *session, idx int) {

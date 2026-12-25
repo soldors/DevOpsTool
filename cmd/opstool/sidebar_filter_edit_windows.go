@@ -283,13 +283,13 @@ func (d *nativeWindow) syncSidebarFilterEdits() {
 	d.syncSidebarFilterEdit(auditTargetEdit, auditVisible && !d.explorerCollapsed)
 	d.syncSidebarFilterEdit(auditSearchEdit, auditVisible)
 	trace := !blocked && d.app.module == moduleTrace && d.app.tracer.enabled
-	d.syncSidebarFilterEdit(traceTargetEdit, trace)
+	d.syncSidebarFilterEdit(traceTargetEdit, trace && !d.explorerCollapsed)
 	d.syncSidebarFilterEdit(traceQuickEdit, trace && d.app.tracer.activeSession() != nil)
-	apiShow := !blocked && d.app.module == moduleAPI
+	apiShow := !blocked && d.app.module == moduleAPI && !d.explorerCollapsed
 	sshShow := !blocked && !d.explorerCollapsed && d.app.module == moduleSSH
 	d.syncSidebarFilterEdit(sidebarFilterAPI, apiShow)
 	d.syncSidebarFilterEdit(sidebarFilterSSH, sshShow)
-	d.syncSidebarFilterEdit(sidebarFilterAssets, !blocked && d.app.module == moduleAssets)
+	d.syncSidebarFilterEdit(sidebarFilterAssets, !blocked && !d.explorerCollapsed && d.app.module == moduleAssets)
 	// SSH 终端查找条与 SFTP 路径编辑框：按模块/弹窗/会话状态同步显隐。
 	sshOverlayOK := !blocked && d.app.module == moduleSSH && !d.settingsDlg.open &&
 		!d.app.ssh.downloadsOpen && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open
