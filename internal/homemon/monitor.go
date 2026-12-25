@@ -22,6 +22,7 @@ type Snapshot struct {
 	Values                      [5]float64 // CPU, RAM, disk, send, receive. Negative means unavailable.
 	MemoryUsedGB, MemoryTotalGB float64
 	DiskFreeGB, DiskTotalGB     float64
+	DiskDrive                   string
 	Programs                    []Program
 	Sessions, Active, Blocked   int
 	Warning                     string

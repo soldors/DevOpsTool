@@ -34,26 +34,32 @@ func (d *nativeWindow) homeRecent(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(b, act("home", "filter", i), name)
 	}
 	y, rh := tabs.Bottom+px(7), px(31)
+	listTop := y
 	count := max(0, int((r.Bottom-y)/rh))
 	h.sideLimit = max(0, len(h.items)-count)
 	h.sideOffset = min(h.sideOffset, h.sideLimit)
+	rowRight := r.Right
+	if h.sideLimit > 0 {
+		rowRight -= px(8)
+	}
+	rowW := rowRight - r.Left
 	if len(h.items) == 0 {
 		p.textCenter(dc, box(r.Left, y, w, r.Bottom-y), p.font(FontSub), c.Muted, "暂无最近使用记录")
 	}
 	for i := h.sideOffset; i < min(len(h.items), h.sideOffset+count); i++ {
 		v := h.items[i]
-		b := box(r.Left, y, w, rh)
+		b := box(r.Left, y, rowW, rh)
 		if d.hoverIn(b) {
 			p.fillRect(dc, b, c.Hover)
 		}
-		p.hLine(dc, r.Left, y, w, c.SoftBorder)
+		p.hLine(dc, r.Left, y, rowW, c.SoftBorder)
 		drawModuleGlyph(dc, p, box(r.Left+px(3), y+(rh-px(16))/2, px(16), px(16)), v.kind, c.Accent)
 		stamp, sw := v.at.Format("01-02 15:04"), px(84)
-		if w < px(245) {
+		if rowW < px(245) {
 			stamp, sw = v.at.Format("01-02"), px(42)
 		}
-		end := r.Right - sw
-		if w >= px(320) {
+		end := rowRight - sw
+		if rowW >= px(320) {
 			end -= px(50)
 			p.textCenter(dc, box(end, y, px(50), rh), p.font(FontSub), c.Muted, topBarLabels[v.kind])
 		}
@@ -68,9 +74,20 @@ func (d *nativeWindow) homeRecent(dc uintptr, r wapi.RECT) {
 				hitLabel = v.name + " · " + v.detail
 			}
 		}
-		p.textRight(dc, box(r.Right-sw, y, sw, rh), p.font(FontGroup), c.Muted, stamp)
+		p.textRight(dc, box(rowRight-sw, y, sw, rh), p.font(FontGroup), c.Muted, stamp)
 		d.hits.addFocus(b, act("home", "item", i), hitLabel)
 		y += rh
+	}
+	if h.sideLimit > 0 {
+		track := box(r.Right-px(8), listTop, px(8), max(0, r.Bottom-listTop))
+		h.sideBar.Vertical = true
+		h.sideBar.DPI = d.dpi
+		h.sideBar.SetTrack(track)
+		h.sideBar.SetMetrics(int64(max(0, count)), int64(len(h.items)), int64(h.sideOffset))
+		h.sideBar.Draw(p, dc, c.CardSurface, d.app.theme.dark)
+		d.hits.addFocus(track, act("home", "sb-side", 0), "最近使用滚动条")
+	} else {
+		h.sideBar = SlimScrollBarCore{Vertical: true, DPI: d.dpi}
 	}
 }
 
@@ -103,13 +120,19 @@ func (d *nativeWindow) homeFavorites(dc uintptr, r wapi.RECT) {
 	rh := min(px(32), available/int32(count))
 	h.pinLimit = max(0, len(rows)-count)
 	h.pinOffset = min(h.pinOffset, h.pinLimit)
+	listTop := y
+	listRight := r.Right
+	if h.pinLimit > 0 {
+		listRight -= px(8)
+	}
+	rowW := listRight - r.Left
 	if len(rows) == 0 {
-		p.textCenter(dc, box(r.Left, y, r.Right-r.Left, available), p.font(FontSub), c.Muted, "点击管理添加常用资产")
+		p.textCenter(dc, box(r.Left, y, rowW, available), p.font(FontSub), c.Muted, "点击管理添加常用资产")
 	}
 	for _, v := range rows[h.pinOffset:min(len(rows), h.pinOffset+count)] {
 		a := d.app.assetFor(v.id)
-		b := box(r.Left, y, r.Right-r.Left-px(26), rh)
-		star := box(b.Right, y, px(26), rh)
+		b := box(r.Left, y, max(0, rowW-px(26)), rh)
+		star := box(b.Right, y, min(px(26), max(0, listRight-b.Right)), rh)
 		if d.hoverIn(b) {
 			p.fillRect(dc, b, c.Hover)
 		}
@@ -134,6 +157,17 @@ func (d *nativeWindow) homeFavorites(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(b, act2("home", "pin", v.id), v.name)
 		d.hits.addFocus(star, act2("home", "unpin", v.id), "取消常用 · "+v.name)
 		y += rh
+	}
+	if h.pinLimit > 0 {
+		track := box(r.Right-px(8), listTop, px(8), max(0, r.Bottom-listTop))
+		h.pinBar.Vertical = true
+		h.pinBar.DPI = d.dpi
+		h.pinBar.SetTrack(track)
+		h.pinBar.SetMetrics(int64(max(0, count)), int64(len(rows)), int64(h.pinOffset))
+		h.pinBar.Draw(p, dc, c.CardSurface, d.app.theme.dark)
+		d.hits.addFocus(track, act("home", "sb-pin", 0), "常用资产滚动条")
+	} else {
+		h.pinBar = SlimScrollBarCore{Vertical: true, DPI: d.dpi}
 	}
 }
 

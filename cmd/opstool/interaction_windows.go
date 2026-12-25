@@ -167,6 +167,12 @@ func (d *nativeWindow) moveExplorerScrollDrag(x, y int32) bool {
 
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
+	if d.home.scrollDrag != 0 {
+		d.windowHover.move(d.hwnd, x, y)
+		if d.homeScrollbarMouseMove(x, y) {
+			return
+		}
+	}
 	if d.moveTracerDrag(x, y) {
 		return
 	}
@@ -175,6 +181,24 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	d.windowHover.move(d.hwnd, x, y)
 	d.updateExplorerTooltip(x, y)
+	if d.app.module == moduleHome {
+		if d.homeScrollbarMouseMove(x, y) {
+			return
+		}
+		cur := -1
+		for i, r := range d.home.plotRects {
+			if r.Bottom > r.Top && inside(r, x, y) {
+				cur = i
+				break
+			}
+		}
+		if (cur >= 0) != d.home.plotHoverActive {
+			d.home.plotHoverActive = cur >= 0
+			d.invalidate()
+		} else if cur >= 0 {
+			d.invalidate()
+		}
+	}
 	if d.app.api.apiSplitDrag {
 		d.apiSplitterDragTo(x, d.layout.client)
 		return
@@ -374,6 +398,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	}
 	d.finishGridCellInput(true)
 	d.endExplorerScrollDrag(true)
+	d.endHomeScrollbarDrag(true)
 	d.explorerScrollPressed = false
 	d.app.api.apiScrollPressed = false
 	d.explorerDoubleClick = false
@@ -381,6 +406,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.gridReleaseSuppress = false
 	d.clearExplorerTooltip()
 	x, y := msgX(lParam), msgY(lParam)
+	if d.app.module == moduleHome && !d.modal.open && d.popup == 0 && d.homeScrollbarMouseDown(x, y) {
+		return
+	}
 	// 新点击默认清除稳定文本目标；若落到搜索框会在抬起派发 focus 时重新设置。
 	if k := ""; k != "" {
 	}
@@ -623,6 +651,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.homeScrollbarMouseUp(msgX(lParam), msgY(lParam)) {
+		return
+	}
 	if d.endTracerDrag(true) {
 		return
 	}
@@ -725,6 +756,9 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		} else if r.action.kind == "api-body" {
 			d.bodyClick(x, y)
 		} else if r.action.kind != "explorer-hist" {
+			if d.app.module == moduleHome && r.action.kind == "home" {
+				d.home.clickX, d.home.hasClickX = x, true
+			}
 			d.dispatch(r.action)
 		}
 	}
@@ -2722,6 +2756,7 @@ func condStr(b bool, x, y string) string {
 
 func (d *nativeWindow) switchModule(m module) {
 	d.endExplorerScrollDrag(true)
+	d.endHomeScrollbarDrag(true)
 	d.closeModal()
 	if d.settingsDlg.open {
 		d.closeSettings()

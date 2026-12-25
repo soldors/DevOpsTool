@@ -1,6 +1,7 @@
 package homemon
 
 import (
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -10,9 +11,10 @@ var (
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 	iphlpapi = windows.NewLazySystemDLL("iphlpapi.dll")
 
-	procGetSystemTimes       = kernel32.NewProc("GetSystemTimes")
-	procGlobalMemoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
-	procGetIfTable2          = iphlpapi.NewProc("GetIfTable2")
+	procGetSystemTimes          = kernel32.NewProc("GetSystemTimes")
+	procGlobalMemoryStatusEx    = kernel32.NewProc("GlobalMemoryStatusEx")
+	procGetIfTable2             = iphlpapi.NewProc("GetIfTable2")
+	procK32GetProcessMemoryInfo = kernel32.NewProc("K32GetProcessMemoryInfo")
 )
 
 type fileTime struct {
@@ -68,25 +70,28 @@ func memoryUsage() (percent, usedGB, totalGB float64, ok bool) {
 		float64(used) / gib, float64(status.totalPhys) / gib, true
 }
 
-func diskUsage() (percent, freeGB, totalGB float64, ok bool) {
+func diskUsage() (percent, freeGB, totalGB float64, drive string, ok bool) {
 	dir, err := windows.GetSystemWindowsDirectory()
 	if err != nil {
-		return 0, 0, 0, false
+		return 0, 0, 0, "", false
+	}
+	if len(dir) >= 2 && dir[1] == ':' {
+		drive = strings.ToUpper(dir[:2])
 	}
 	path, err := windows.UTF16PtrFromString(dir)
 	if err != nil {
-		return 0, 0, 0, false
+		return 0, 0, 0, drive, false
 	}
 	var freeAvailableToCaller, total, free uint64
 	if err := windows.GetDiskFreeSpaceEx(path, &freeAvailableToCaller, &total, &free); err != nil {
-		return 0, 0, 0, false
+		return 0, 0, 0, drive, false
 	}
 	if total == 0 || free > total {
-		return 0, 0, 0, false
+		return 0, 0, 0, drive, false
 	}
 	const gib = 1024 * 1024 * 1024
 	return float64(total-free) / float64(total) * 100,
-		float64(freeAvailableToCaller) / gib, float64(total) / gib, true
+		float64(freeAvailableToCaller) / gib, float64(total) / gib, drive, true
 }
 
 // mibIfRow2 mirrors the native MIB_IF_ROW2 layout. Windows lays out this

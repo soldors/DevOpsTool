@@ -19,7 +19,7 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 			}
 		}
 	}
-	title := "本机进程 · 工作集"
+	title := "本机进程 · 专用内存"
 	labels := []string{"进程名", "PID", "线程", "内存 MB"}
 	widths := []int32{41, 20, 16, 23}
 	if remote {
@@ -80,8 +80,11 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 			}
 			if i == 0 || remote && len(fields) == 6 && i == 1 {
 				p.textLeft(dc, cell, p.font(FontSub), ink, text)
-			} else {
+			} else if heading {
 				p.textRight(dc, cell, p.font(FontSub), ink, text)
+			} else {
+				// 数值列统一等宽字体，消除定时刷新时的横向抖动。
+				p.textRight(dc, cell, p.tableMono, ink, text)
 			}
 			x += cw
 		}
@@ -107,12 +110,13 @@ func (d *nativeWindow) homePrograms(dc uintptr, r wapi.RECT) {
 	}
 	if h.limit > 0 {
 		trackTop := r.Top + px(40) + rh
-		track := box(r.Right-px(4), trackTop, px(4), max(0, r.Bottom-trackTop))
+		track := box(r.Right-px(8), trackTop, px(8), max(0, r.Bottom-trackTop))
 		h.progBar.Vertical = true
 		h.progBar.DPI = d.dpi
 		h.progBar.SetTrack(track)
-		h.progBar.SetMetrics(int64(max(1, track.Bottom-track.Top)), int64(len(rows)*int(rh)), int64(h.offset*int(rh)))
-		h.progBar.Draw(p, dc, c.Panel, d.app.theme.dark)
+		h.progBar.SetMetrics(int64(max(0, count)), int64(len(rows)), int64(h.offset))
+		h.progBar.Draw(p, dc, c.CardSurface, d.app.theme.dark)
+		d.hits.addFocus(track, act("home", "sb-prog", 0), "本机进程滚动条")
 	} else {
 		h.progBar = SlimScrollBarCore{Vertical: true, DPI: d.dpi}
 	}

@@ -344,8 +344,9 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	// 对象树浏览、详情栏查看其他连接都不会改写这里。
 	connText := ""
 	if d.app.module == moduleHome {
-		p.dot(dc, x+px(3), mid, px(3), c.Success)
-		connText = "首页 · " + condStr(d.home.mon.Paused, "已暂停", "就绪")
+		text, dot := d.homeStatusBarSummary()
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
 	}
 	if d.app.module == moduleSQL {
 		st := d.statusBarConnState()

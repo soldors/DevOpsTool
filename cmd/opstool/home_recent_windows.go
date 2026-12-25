@@ -27,7 +27,13 @@ func (d *nativeWindow) homeTraces() []homeItem {
 	var rows []homeItem
 	for _, s := range d.app.tracer.sessions {
 		if !s.started.IsZero() && s.status != tracerReplay {
-			rows = append(rows, homeItem{name: s.connName, kind: moduleTrace, traceID: s.id, at: s.started})
+			rows = append(rows, homeItem{
+				name:    firstNonEmpty(s.connName, "追踪会话"),
+				detail:  s.engine.Label() + " · 会话",
+				kind:    moduleTrace,
+				traceID: s.id,
+				at:      s.started,
+			})
 		}
 	}
 	dir := d.tracerSnapshotDirOrDefault()
@@ -44,7 +50,13 @@ func (d *nativeWindow) homeTraces() []homeItem {
 		}
 		at, err := time.ParseInLocation(stamp, base[i+1:], time.Local)
 		if err == nil {
-			rows = append(rows, homeItem{name: "快照 · " + base[:i], id: filepath.Join(dir, e.Name()), kind: moduleTrace, at: at})
+			rows = append(rows, homeItem{
+				name:   "快照 · " + base[:i],
+				detail: "追踪快照",
+				id:     filepath.Join(dir, e.Name()),
+				kind:   moduleTrace,
+				at:     at,
+			})
 		}
 	}
 	return rows

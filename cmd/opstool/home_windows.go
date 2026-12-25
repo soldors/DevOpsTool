@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"time"
+
 	"github.com/twgh/xcgui/wapi"
+
 	"opstool/internal/core"
 	"opstool/internal/homemon"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type homePage struct {
@@ -24,7 +27,14 @@ type homePage struct {
 	anchors                              map[string]wapi.RECT
 	list, side                           wapi.RECT
 	offset, sideOffset, limit, sideLimit int
-	progBar                              SlimScrollBarCore
+	progBar, sideBar, pinBar             SlimScrollBarCore
+	plotHoverActive                      bool
+	clickX                               int32
+	hasClickX                            bool
+	scrollDrag                           int // 0 none, 1 progBar, 2 sideBar, 3 pinBar
+	scrollDragY                          int32
+	scrollDragStart                      int
+	plotRects                            [4]wapi.RECT
 	host                                 string
 }
 type homeItem struct {
@@ -100,7 +110,13 @@ func (d *nativeWindow) enterHome() {
 		for i := len(hist) - 1; i >= max(0, len(hist)-30); i-- {
 			e := hist[i]
 			if e.id != "" {
-				h.items = append(h.items, homeItem{name: firstNonEmpty(e.database, e.connName, "历史查询"), id: e.id, kind: moduleSQL, at: e.at, history: true})
+				name := firstNonEmpty(e.database, e.connName, "历史查询")
+				summary := summarizeSQL(e.sql)
+				detail := firstNonEmpty(strings.TrimSpace(e.label), summary)
+				if detail == name && summary != "" {
+					detail = summary
+				}
+				h.items = append(h.items, homeItem{name: name, detail: detail, id: e.id, kind: moduleSQL, at: e.at, history: true})
 			}
 		}
 	}
@@ -109,12 +125,13 @@ func (d *nativeWindow) enterHome() {
 	}
 	for _, s := range d.app.ssh.sidebar.History {
 		item := homeItem{name: s.Name, id: s.HostID, kind: moduleSSH, at: s.ConnectedAt}
-		if len([]rune(strings.TrimSpace(s.Name))) <= 2 {
-			if host := d.sshHostByID(s.HostID); host != nil {
-				item.detail = sshDisplayAddress(*host)
-			} else if strings.TrimSpace(s.Address) != "" {
-				item.detail = strings.TrimSpace(s.Address)
-			}
+		var addr string
+		if host := d.sshHostByID(s.HostID); host != nil {
+			addr = sshDisplayAddress(*host)
+		}
+		addr = firstNonEmpty(strings.TrimSpace(addr), strings.TrimSpace(s.Address))
+		if addr != "" && addr != item.name {
+			item.detail = addr
 		}
 		h.items = append(h.items, item)
 	}
@@ -176,18 +193,52 @@ func (d *nativeWindow) syncHome() {
 	h.mon.Start(src, d.postToUI, d.invalidate)
 }
 func (d *nativeWindow) homeMenu(key, title string, items []explorerMenuEntry, choose func(string)) {
-	r := d.home.anchors[key]
+	h := &d.home
+	r := h.anchors[key]
 	pt := wapi.POINT{X: r.Left, Y: r.Top}
 	if d.hwnd != 0 {
 		wapi.ClientToScreen(d.hwnd, &pt)
 	}
 	anchor := box(pt.X, pt.Y, r.Right-r.Left, r.Bottom-r.Top)
-	d.openTitledContextMenuAt(title, items, anchor.Right-1, anchor.Bottom-1, func(v string) {
+	menuAnchor := anchor
+	menuX, menuY := anchor.Right-1, anchor.Bottom-1
+	// 宽快捷卡下拉：菜单水平位置贴近用户实际点击的 X 坐标（钳制在卡片与可视工作区内），
+	// 而不是固定贴死在卡片左边缘。
+	if key == "ssh" || key == "trace" {
+		clickClientX := d.windowHover.x
+		if h.hasClickX {
+			clickClientX = h.clickX
+		}
+		h.hasClickX = false
+		if clickClientX <= r.Left || clickClientX >= r.Right {
+			clickClientX = (r.Left + r.Right) / 2
+		}
+		cpt := wapi.POINT{X: clickClientX, Y: r.Bottom}
+		if d.hwnd != 0 {
+			wapi.ClientToScreen(d.hwnd, &cpt)
+		}
+		clickScreenX := cpt.X
+		if d.hwnd == 0 {
+			clickScreenX = anchor.Left + (clickClientX - r.Left)
+		}
+		cardW := anchor.Right - anchor.Left
+		// 菜单弹出位置仍钳制在卡片左右边界内；宽度仍不小于卡片宽（alignLeft 按 anchor.Left 对齐）。
+		maxLeft := max(anchor.Left, anchor.Right-d.px(40))
+		leftTarget := max(anchor.Left, min(maxLeft, clickScreenX-d.px(24)))
+		menuAnchor = box(leftTarget, anchor.Top, cardW, anchor.Bottom-anchor.Top)
+		menuX = leftTarget
+		menuY = anchor.Bottom + d.px(2)
+	}
+	var opts []menuPlacement
+	if key == "ssh" || key == "trace" {
+		opts = append(opts, menuPlacement{alignLeft: true})
+	}
+	d.openTitledContextMenuAt(title, items, menuX, menuY, func(v string) {
 		if d.app.module == moduleHome {
 			choose(v)
 			d.invalidate()
 		}
-	}, &anchor)
+	}, &menuAnchor, opts...)
 }
 func (d *nativeWindow) homeSettings(next AppSettings) {
 	if err := saveSettingsChanges(d.app.settings, next); err != nil {
@@ -223,7 +274,11 @@ func (d *nativeWindow) homeAction(a action) {
 		case moduleSSH:
 			var opts []explorerMenuEntry
 			for _, host := range d.app.ssh.hosts {
-				opts = append(opts, explorerMenuEntry{kind: host.id, label: host.name})
+				label := host.name
+				if addr := strings.TrimSpace(sshDisplayAddress(host)); addr != "" && addr != host.name {
+					label = host.name + " · " + addr
+				}
+				opts = append(opts, explorerMenuEntry{kind: host.id, label: label})
 			}
 			if len(opts) == 0 {
 				d.switchModule(moduleSSH)
@@ -270,46 +325,95 @@ func (d *nativeWindow) homeAction(a action) {
 		h.items = h.recent[a.n]
 		h.sideOffset = 0
 	case "item":
-		if a.n >= 0 && a.n < len(h.items) {
-			item := h.items[a.n]
-			d.switchModule(item.kind)
-			switch item.kind {
-			case moduleTrace:
-				if item.id != "" {
-					d.tracerOpenReplay(item.id)
+		if a.n < 0 || a.n >= len(h.items) {
+			return
+		}
+		item := h.items[a.n]
+		// 先校验目标仍存在，再切换模块；失效条目留在首页并提示原因，避免误跳或静默空跳。
+		switch item.kind {
+		case moduleTrace:
+			if item.id != "" {
+				if st, err := os.Stat(item.id); err != nil || st.IsDir() {
+					d.setToast("追踪快照文件不存在")
 					return
 				}
-				for i, s := range d.app.tracer.sessions {
-					if s.id == item.traceID {
-						d.tracerDispatch(action{kind: "tracer-tab", n: i})
-						return
-					}
-				}
+				d.switchModule(item.kind)
+				d.tracerOpenReplay(item.id)
+				return
+			}
+			if !findTracerSessionIdx(d.app.tracer.sessions, item.traceID) {
 				d.setToast("追踪会话已关闭")
-			case moduleSQL:
-				if !item.history {
-					d.openEmptySnippet(item.id)
+				return
+			}
+			d.switchModule(moduleTrace)
+			for i, s := range d.app.tracer.sessions {
+				if s.id == item.traceID {
+					d.tracerDispatch(action{kind: "tracer-tab", n: i})
 					return
 				}
-				if d.emptyExplorer != nil {
-					for i, e := range d.emptyExplorer.explorer.hist {
-						if e.id == item.id {
-							d.v4OpenHistory(d.emptyExplorer, i)
-							return
-						}
+			}
+			return
+		case moduleSQL:
+			if !item.history {
+				if st, err := os.Stat(item.id); err != nil || st.IsDir() {
+					d.setToast("SQL 脚本文件不存在")
+					return
+				}
+				d.switchModule(moduleSQL)
+				d.openEmptySnippet(item.id)
+				return
+			}
+			idx := -1
+			if d.emptyExplorer != nil {
+				for i, e := range d.emptyExplorer.explorer.hist {
+					if e.id == item.id {
+						idx = i
+						break
 					}
 				}
+			}
+			if idx < 0 {
 				d.setToast("该历史记录已删除")
-			case moduleSSH:
-				d.sshOpenRecent(item.id)
-			case moduleAPI:
-				for i, e := range d.app.api.historyEntries() {
-					if e.id == item.apiID {
-						d.openAPIHistoryDraft(i)
+				return
+			}
+			d.switchModule(moduleSQL)
+			if d.emptyExplorer != nil {
+				for i, e := range d.emptyExplorer.explorer.hist {
+					if e.id == item.id {
+						d.v4OpenHistory(d.emptyExplorer, i)
 						return
 					}
 				}
 			}
+			return
+		case moduleSSH:
+			if d.sshHostByID(item.id) == nil {
+				d.setToast("该 SSH 主机已删除")
+				return
+			}
+			d.switchModule(moduleSSH)
+			d.sshOpenRecent(item.id)
+			return
+		case moduleAPI:
+			exists := false
+			for _, e := range d.app.api.historyEntries() {
+				if e.id == item.apiID {
+					exists = true
+					break
+				}
+			}
+			if !exists {
+				d.setToast("该 API 历史记录已删除")
+				return
+			}
+			d.switchModule(moduleAPI)
+			for i, e := range d.app.api.historyEntries() {
+				if e.id == item.apiID {
+					d.openAPIHistoryDraft(i)
+					return
+				}
+			}
+			return
 		}
 	case "charts":
 		if m.Paused {
@@ -422,6 +526,23 @@ func (d *nativeWindow) homeAction(a action) {
 	}
 	d.invalidate()
 }
+
+// homeStatusBarSummary returns the status bar text and dot color for the home module,
+// keeping paused/error semantics consistent with the monitor card.
+func (d *nativeWindow) homeStatusBarSummary() (string, uint32) {
+	c := d.painter.col()
+	dot := c.Success
+	text := "首页 · 就绪"
+	if d.home.mon.Paused {
+		dot = c.Warning
+		text = "首页 · 已暂停"
+	} else if d.home.latest().Warning != "" {
+		dot = c.Danger
+		text = "首页 · 采集失败"
+	}
+	return text, dot
+}
+
 func (h *homePage) latest() homemon.Snapshot {
 	if n := len(h.mon.History); n > 0 {
 		return h.mon.History[n-1]
@@ -444,4 +565,154 @@ func (d *nativeWindow) scrollHome(pt wapi.POINT, delta int) {
 		h.sideOffset = max(0, min(h.sideLimit, h.sideOffset+by))
 	}
 	d.invalidate()
+}
+
+func findTracerSessionIdx(sessions []*tracerSession, id int) bool {
+	for _, s := range sessions {
+		if s != nil && s.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+// homeScrollBar returns the SlimScrollBarCore for a home scrollbar drag mode.
+func (d *nativeWindow) homeScrollBar(drag int) *SlimScrollBarCore {
+	switch drag {
+	case 1:
+		return &d.home.progBar
+	case 2:
+		return &d.home.sideBar
+	case 3:
+		return &d.home.pinBar
+	}
+	return nil
+}
+
+func (d *nativeWindow) homeCurrentScrollOffset(drag int) int {
+	switch drag {
+	case 1:
+		return d.home.offset
+	case 2:
+		return d.home.sideOffset
+	case 3:
+		return d.home.pinOffset
+	}
+	return 0
+}
+
+func (d *nativeWindow) homeApplyScrollPos(drag int, pos int64) bool {
+	h := &d.home
+	switch drag {
+	case 1:
+		next := int(max(int64(0), min(int64(h.limit), pos)))
+		if next != h.offset {
+			h.offset = next
+			return true
+		}
+	case 2:
+		next := int(max(int64(0), min(int64(h.sideLimit), pos)))
+		if next != h.sideOffset {
+			h.sideOffset = next
+			return true
+		}
+	case 3:
+		next := int(max(int64(0), min(int64(h.pinLimit), pos)))
+		if next != h.pinOffset {
+			h.pinOffset = next
+			return true
+		}
+	}
+	return false
+}
+
+func (d *nativeWindow) endHomeScrollbarDrag(release bool) {
+	h := &d.home
+	for _, b := range []*SlimScrollBarCore{&h.progBar, &h.sideBar, &h.pinBar} {
+		if b.Dragging {
+			b.OnMouseUp()
+		}
+	}
+	h.scrollDrag = 0
+	if release && d.hwnd != 0 {
+		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+			procReleaseCapture.Call()
+		}
+	}
+}
+
+func (d *nativeWindow) homeScrollbarMouseDown(x, y int32) bool {
+	if d.app.module != moduleHome {
+		return false
+	}
+	h := &d.home
+	for _, entry := range []struct {
+		id  int
+		bar *SlimScrollBarCore
+	}{{1, &h.progBar}, {2, &h.sideBar}, {3, &h.pinBar}} {
+		bar := entry.bar
+		if !bar.Visible || !bar.OnMouseDown(int(x), int(y)) {
+			continue
+		}
+		h.scrollDrag = entry.id
+		h.scrollDragY = y
+		h.scrollDragStart = d.homeCurrentScrollOffset(entry.id)
+		d.homeApplyScrollPos(entry.id, bar.Pos)
+		if bar.Dragging && d.hwnd != 0 {
+			procSetCapture.Call(d.hwnd)
+		}
+		d.invalidate()
+		return true
+	}
+	return false
+}
+
+func (d *nativeWindow) homeScrollbarMouseMove(x, y int32) bool {
+	h := &d.home
+	if h.scrollDrag != 0 {
+		if d.app.module != moduleHome {
+			d.endHomeScrollbarDrag(true)
+			return true
+		}
+		if bar := d.homeScrollBar(h.scrollDrag); bar != nil {
+			// 纵向滚动拖拽只关心纵向位移，横向偏出沟槽时仍继续跟手拖动。
+			bx := int(x)
+			if bar.Dragging {
+				bx = int((bar.Track.Left + bar.Track.Right) / 2)
+			}
+			_, pos := bar.OnMouseMove(bx, int(y))
+			if d.homeApplyScrollPos(h.scrollDrag, pos) {
+				d.invalidate()
+			}
+		}
+		return true
+	}
+	changed := false
+	for _, bar := range []*SlimScrollBarCore{&h.progBar, &h.sideBar, &h.pinBar} {
+		if ch, _ := bar.OnMouseMove(int(x), int(y)); ch {
+			changed = true
+		}
+	}
+	if changed {
+		d.invalidate()
+	}
+	return false
+}
+
+func (d *nativeWindow) homeScrollbarMouseUp(x, y int32) bool {
+	h := &d.home
+	if h.scrollDrag == 0 {
+		return false
+	}
+	if bar := d.homeScrollBar(h.scrollDrag); bar != nil && bar.Dragging {
+		bx := int(x)
+		if bx < int(bar.Track.Left) || bx >= int(bar.Track.Right) {
+			bx = int((bar.Track.Left + bar.Track.Right) / 2)
+		}
+		_, pos := bar.OnMouseMove(bx, int(y))
+		d.homeApplyScrollPos(h.scrollDrag, pos)
+	}
+	d.endHomeScrollbarDrag(true)
+	d.invalidate()
+	return true
 }

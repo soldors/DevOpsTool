@@ -26,6 +26,7 @@ func (d *nativeWindow) homeButton(dc uintptr, r wapi.RECT, key, label string, n 
 func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 	h, p, c, px := &d.home, d.painter, d.painter.col(), d.px
 	h.anchors = make(map[string]wapi.RECT)
+	h.plotRects = [4]wapi.RECT{}
 	p.fillRect(dc, area, c.PageCanvas)
 	gap := px(12)
 	r := inset(area, gap, gap)
@@ -134,14 +135,19 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 		p.textRight(dc, box(right, y, px(86), px(44)), p.font(FontSub), c.Muted, "虚线为停采段")
 	}
 	if right-x > px(180) {
-		p.textRight(dc, box(right-px(70), y, px(64), px(44)), p.font(FontSub), c.Muted, "近 5 分钟")
+		winMin := max(1, int(math.Round(h.homeChartWindow().Minutes())))
+		p.textRight(dc, box(right-px(70), y, px(64), px(44)), p.font(FontSub), c.Muted, fmt.Sprintf("近 %d 分钟", winMin))
 		right -= px(74)
 	}
 	if right > x {
 		p.textLeft(dc, box(x, y, right-x, px(44)), p.font(FontSub), ink, state)
 	}
 	p.hLine(dc, header.Left, header.Bottom, w-2*gap, c.Border)
-	names := []string{"CPU 使用率", "内存使用率", "系统盘使用率", "网络 ↑↓ MB/s"}
+	diskName := "系统盘使用率"
+	if last.DiskDrive != "" {
+		diskName = fmt.Sprintf("系统盘 (%s) 使用率", last.DiskDrive)
+	}
+	names := []string{"CPU 使用率", "内存使用率", diskName, "网络 ↑↓ MB/s"}
 	remote := h.target != "" && !h.showLocal
 	if remote {
 		names = []string{"当前连接", "活跃会话", "阻塞会话", "批请求 / 秒"}
@@ -196,7 +202,28 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 			}
 		}
 		valueFont := p.brand
-		p.textLeft(dc, box(b.Left, b.Top+px(20), b.Right-b.Left, px(24)), valueFont, color, value)
+		valueTop, valueH := b.Top+px(20), px(24)
+		if !remote && i == 3 && v >= 0 {
+			// 上传/下载分段分色绘制，箭头后加空格避免 ↑0 读作 10。
+			upText := "↑ " + fmt.Sprintf("%.2f", v)
+			downText := "↓ —"
+			if last.Values[4] >= 0 {
+				downText = "↓ " + fmt.Sprintf("%.2f", last.Values[4])
+			}
+			font := p.bodyStrong
+			p.textLeft(dc, box(b.Left, valueTop, b.Right-b.Left, valueH), font, c.AccentText, upText)
+			upW := textWidth(dc, font, upText)
+			gapX := px(12)
+			if b.Left+upW+gapX+px(40) > b.Right {
+				gapX = px(6)
+			}
+			downX := b.Left + upW + gapX
+			if downX < b.Right {
+				p.textLeft(dc, box(downX, valueTop, b.Right-downX, valueH), font, c.Success, downText)
+			}
+		} else {
+			p.textLeft(dc, box(b.Left, valueTop, b.Right-b.Left, valueH), valueFont, color, value)
+		}
 		capacity := ""
 		if !remote && v >= 0 && last.Warning == "" {
 			switch i {
@@ -251,8 +278,48 @@ func (d *nativeWindow) homeMSSQL() bool {
 	}
 	return false
 }
+
+// homeChartWindow adapts the chart time window to the amount of history collected
+// so the first minute of samples stretches across the card instead of hugging the right edge.
+func (h *homePage) homeChartWindow() time.Duration {
+	win := homemon.Window
+	hist := h.mon.History
+	end := h.latest().At
+	if end.IsZero() || len(hist) < 2 {
+		return win
+	}
+	var firstValidAt time.Time
+	sampleCount := 0
+	for _, s := range hist {
+		hasValue := false
+		for _, v := range s.Values {
+			if v >= 0 {
+				hasValue = true
+				break
+			}
+		}
+		if !hasValue || s.At.IsZero() {
+			continue
+		}
+		sampleCount++
+		if firstValidAt.IsZero() {
+			firstValidAt = s.At
+		}
+	}
+	if sampleCount < 2 {
+		return win
+	}
+	if span := end.Sub(firstValidAt); span > 0 && span < win {
+		return max(time.Minute, span)
+	}
+	return win
+}
+
 func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) {
 	h, p, c := &d.home, d.painter, d.painter.col()
+	if index >= 0 && index < len(h.plotRects) {
+		h.plotRects[index] = wapi.RECT{}
+	}
 	w, height := b.Right-b.Left, b.Bottom-b.Top
 	if w <= 0 || height <= 0 {
 		return
@@ -260,31 +327,58 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 	for j := int32(0); j <= 3; j++ {
 		p.hLine(dc, b.Left, b.Top+j*height/3, w, c.SoftBorder)
 	}
+	remote := h.target != "" && !h.showLocal
 	series := []int{index}
-	if index == 3 && (h.target == "" || h.showLocal) {
+	if index == 3 && !remote {
 		series = append(series, 4)
 	}
 	peak := 1.0
-	if index < 3 && (h.target == "" || h.showLocal) {
+	percentAxis := index < 3 && !remote
+	if percentAxis {
 		peak = 100
+	} else if index == 3 && !remote {
+		peak = 0
+		for _, s := range h.mon.History {
+			for _, k := range series {
+				if s.Values[k] >= 0 {
+					peak = max(peak, s.Values[k]*1.1)
+				}
+			}
+		}
+		peak = max(0.1, peak)
 	} else {
 		for _, s := range h.mon.History {
 			for _, k := range series {
-				peak = max(peak, s.Values[k]*1.1)
+				if s.Values[k] >= 0 {
+					peak = max(peak, s.Values[k]*1.1)
+				}
 			}
 		}
 	}
+	topAxis, botAxis := fmt.Sprintf("%.0f", peak), "0"
+	if percentAxis {
+		topAxis, botAxis = "100%", "0%"
+	} else if index == 3 && !remote {
+		topAxis, botAxis = fmt.Sprintf("%.1f", peak), "0"
+	}
 	if height >= d.px(55) && w >= d.px(135) {
 		axis := d.px(36)
-		p.textLeft(dc, box(b.Left, b.Top-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, fmt.Sprintf("%.0f", peak))
-		p.textLeft(dc, box(b.Left, b.Bottom-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, "0")
+		p.textLeft(dc, box(b.Left, b.Top-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, topAxis)
+		p.textLeft(dc, box(b.Left, b.Bottom-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, botAxis)
 		b.Left += axis
 		w -= axis
 		if w <= 0 {
 			return
 		}
 	}
+	if index >= 0 && index < len(h.plotRects) {
+		h.plotRects[index] = b
+	}
 	end := h.latest().At
+	win := h.homeChartWindow()
+	plotX := func(at time.Time) int32 {
+		return b.Right - int32(float64(w)*float64(end.Sub(at))/float64(win))
+	}
 	lineWidth := float32(1.8 * float64(d.dpi) / 96)
 	for si, k := range series {
 		seriesInk := ink
@@ -301,7 +395,7 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			if v < 0 {
 				continue
 			}
-			nx := b.Right - int32(float64(w)*float64(end.Sub(s.At))/float64(homemon.Window))
+			nx := plotX(s.At)
 			ny := b.Bottom - int32(float64(height)*v/peak)
 			points = append(points, plotPoint{nx, ny, s.Break})
 		}
@@ -354,6 +448,68 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		last := points[len(points)-1]
 		FillAACircle(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
 		FillAACircle(dc, last.x, last.y, d.px(3), seriesInk)
+	}
+	// 悬停准星与时刻读数：仅在指针位于绘图区内且有有效样本时绘制。
+	if d.hoverIn(b) {
+		hx := d.paintHover.x
+		bestIdx := -1
+		bestDist := int64(1) << 62
+		bestX := int32(0)
+		for i, s := range h.mon.History {
+			if s.Values[index] < 0 {
+				continue
+			}
+			nx := plotX(s.At)
+			dist := int64(nx - hx)
+			if dist < 0 {
+				dist = -dist
+			}
+			if dist < bestDist {
+				bestDist, bestIdx, bestX = dist, i, nx
+			}
+		}
+		if bestIdx >= 0 {
+			sample := h.mon.History[bestIdx]
+			primary := sample.Values[index]
+			py := b.Bottom - int32(float64(height)*primary/peak)
+			p.vLine(dc, bestX, b.Top, height, blendColor(ink, c.CardSurface, 0.35))
+			FillAACircle(dc, bestX, py, d.px(5), c.CardSurface)
+			FillAACircle(dc, bestX, py, d.px(3), ink)
+			if index == 3 && !remote && sample.Values[4] >= 0 {
+				ny2 := b.Bottom - int32(float64(height)*sample.Values[4]/peak)
+				FillAACircle(dc, bestX, ny2, d.px(4), c.CardSurface)
+				FillAACircle(dc, bestX, ny2, d.px(2), c.Success)
+			}
+			reading := ""
+			switch {
+			case percentAxis:
+				reading = fmt.Sprintf("%.1f%%", primary)
+			case index == 3 && !remote:
+				reading = fmt.Sprintf("↑ %.2f", primary)
+				if sample.Values[4] >= 0 {
+					reading += fmt.Sprintf(" ↓ %.2f", sample.Values[4])
+				}
+				reading += " MB/s"
+			default:
+				reading = fmt.Sprintf("%.1f", primary)
+			}
+			label := sample.At.Format("15:04:05") + " · " + reading
+			font := p.font(FontSub)
+			bw := min(b.Right-b.Left, textWidth(dc, font, label)+d.px(16))
+			bh := min(px(22), height)
+			bx := bestX + px(10)
+			if bx+bw > b.Right {
+				bx = bestX - px(10) - bw
+			}
+			bx = max(b.Left, min(max(b.Left, b.Right-bw), bx))
+			by := b.Top + px(2)
+			if by+bh <= b.Bottom && bw >= d.px(30) {
+				bubble := box(bx, by, bw, bh)
+				p.roundRect(dc, bubble, d.px(4), c.Raised)
+				p.roundFrame(dc, bubble, d.px(4), c.Border, 1)
+				p.textLeft(dc, inset(bubble, d.px(8), 0), font, c.Text, label)
+			}
+		}
 	}
 }
 
