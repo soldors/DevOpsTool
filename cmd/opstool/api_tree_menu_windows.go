@@ -323,6 +323,7 @@ func (d *nativeWindow) apiDuplicateRequestNode(collID, reqID string) {
 		auth:     src.auth,
 		credRef:  src.credRef,
 		flow:     src.flow, sshRoute: src.sshRoute, timeoutSec: src.timeoutSec,
+		insecureTLS: src.insecureTLS, proxyURL: src.proxyURL,
 		headers: append([]apiHeader(nil), src.headers...),
 		asserts: append([]apiAssert(nil), src.asserts...),
 	}

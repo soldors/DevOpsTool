@@ -8,17 +8,22 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
+
+	"opstool/internal/core/apicfg"
 )
 
 // apiCurlDraft 是导入解析结果。
 type apiCurlDraft struct {
-	Method   string
-	URL      string
-	Headers  []apiHeader
-	Body     string
-	BodyType apiBodyKind
-	Warnings []string
+	Method      string
+	URL         string
+	Headers     []apiHeader
+	Body        string
+	BodyType    apiBodyKind
+	InsecureTLS bool
+	ProxyURL    string
+	Warnings    []string
 }
 
 // parseCurlCommand 解析 cURL 命令文本。返回错误时附带明确的「不支持/有歧义」项。
@@ -53,7 +58,12 @@ func parseCurlCommand(text string) (apiCurlDraft, error) {
 				return out, fmt.Errorf("参数 %s 缺少请求头", t)
 			}
 			if k, v, ok := strings.Cut(tokens[i+1], ":"); ok {
-				out.Headers = append(out.Headers, apiHeader{key: strings.TrimSpace(k), value: strings.TrimSpace(v)})
+				key := strings.TrimSpace(k)
+				if strings.EqualFold(key, "Proxy-Authorization") {
+					out.Warnings = append(out.Warnings, "已忽略 Proxy-Authorization（代理不得内嵌账密）")
+				} else {
+					out.Headers = append(out.Headers, apiHeader{key: key, value: strings.TrimSpace(v)})
+				}
 			} else {
 				out.Warnings = append(out.Warnings, "忽略无冒号的请求头："+tokens[i+1])
 			}
@@ -79,13 +89,35 @@ func parseCurlCommand(text string) (apiCurlDraft, error) {
 			hasBody = true
 			out.BodyType = apiBodyMultipart
 			i += 2
+		case "-x", "--proxy":
+			if i+1 >= len(tokens) {
+				return out, fmt.Errorf("参数 %s 缺少代理地址", t)
+			}
+			proxy := strings.TrimSpace(tokens[i+1])
+			if strings.Contains(proxy, "{{") {
+				if strings.Contains(proxy, "@") {
+					return out, fmt.Errorf("代理地址不得内嵌用户名或密码")
+				}
+			} else if msg := apicfg.ValidateProxyAddress(proxy); msg != "" {
+				return out, fmt.Errorf("%s", msg)
+			}
+			if pu, err := url.Parse(proxy); err == nil && pu.User != nil {
+				return out, fmt.Errorf("代理地址不得内嵌用户名或密码")
+			}
+			out.ProxyURL = proxy
+			i += 2
+		case "-U", "--proxy-user":
+			return out, fmt.Errorf("不支持 -U/--proxy-user（代理不得内嵌账密）")
 		case "-u", "--user":
 			return out, fmt.Errorf("不支持 -u/--user（Basic 认证请改用认证配置与凭据引用）")
 		case "--cert", "--key", "-E":
 			return out, fmt.Errorf("不支持客户端证书参数 %s", t)
 		case "-o", "--output", "-O", "--remote-name":
 			return out, fmt.Errorf("不支持输出到文件参数 %s", t)
-		case "--insecure", "-k", "-L", "--location", "-i", "--include", "-v", "--verbose", "-s", "--silent", "--compressed":
+		case "--insecure", "-k":
+			out.InsecureTLS = true
+			i++
+		case "-L", "--location", "-i", "--include", "-v", "--verbose", "-s", "--silent", "--compressed":
 			// 对导入无副作用，忽略。
 			i++
 		default:
@@ -119,6 +151,8 @@ func parseCurlCommand(text string) (apiCurlDraft, error) {
 				}
 			}
 			switch {
+			case isXMLPayload(ct, out.Body):
+				out.BodyType = apiBodyXML
 			case strings.Contains(ct, "application/json"):
 				out.BodyType = apiBodyJSON
 			case strings.Contains(ct, "multipart/form-data"):
@@ -207,6 +241,11 @@ func (d *nativeWindow) importAPICurl(text string) bool {
 	a.headers = append([]apiHeader(nil), draft.Headers...)
 	a.body = draft.Body
 	a.bodyType = draft.BodyType
+	a.insecureTLS = draft.InsecureTLS
+	a.proxyURL = draft.ProxyURL
+	if draft.ProxyURL != "" {
+		a.sshRoute = "" // 代理与 SSH 隧道互斥
+	}
 	a.authStyle, a.credRef = "none", ""
 	a.viewID++
 	d.dropAPIResponse(a, true)

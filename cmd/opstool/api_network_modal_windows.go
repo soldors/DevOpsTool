@@ -1,0 +1,462 @@
+package main
+
+// api_network_modal_windows.go · API 请求级网络设置弹窗（ModalDialogFrame）。
+//
+// 直连 / HTTP·SOCKS5 代理 / SSH 隧道三选一；TLS 校验默认严格，
+// 跳过校验仅作为按次请求选项，以琥珀警示明确风险，绝不污染共享 Transport。
+
+import (
+	"strings"
+	"syscall"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
+
+	"opstool/internal/core/apicfg"
+)
+
+const (
+	apiNetModalWidth  = 560
+	apiNetModalHeight = 440
+	apiNetHeaderH     = 60
+	apiNetFooterH     = 68
+	apiNetPadX        = 24
+	apiNetFieldH      = 36
+)
+
+var apiNetModeOrder = []string{"direct", "proxy", "ssh"}
+var apiNetModeLabels = []string{"直连", "HTTP / SOCKS5 代理", "SSH 隧道"}
+
+// apiNetworkForm 是弹窗内的可回滚草稿。
+type apiNetworkForm struct {
+	mode        string
+	proxyURL    string
+	insecureTLS bool
+	sshRoute    string
+	err         string
+}
+
+// apiNetworkModalState 仅保存原生 EDIT 句柄与自绘命中区。
+type apiNetworkModalState struct {
+	proxyEdit    uintptr
+	seg          wapi.RECT
+	proxyLabel   wapi.RECT
+	proxyShell   wapi.RECT
+	proxyInner   wapi.RECT
+	directCard   wapi.RECT
+	sshCard      wapi.RECT
+	insecureRect wapi.RECT
+	errRect      wapi.RECT
+	cancelRect   wapi.RECT
+	saveRect     wapi.RECT
+}
+
+func apiNetModeIndex(mode string) int {
+	for i, m := range apiNetModeOrder {
+		if m == mode {
+			return i
+		}
+	}
+	return 0
+}
+
+// apiNetworkExportLabel 生成请求详情里的出口摘要。
+func apiNetworkExportLabel(a *apiState) string {
+	if a == nil {
+		return "直连"
+	}
+	if strings.TrimSpace(a.proxyURL) != "" {
+		return "代理 · " + truncateStr(strings.TrimSpace(a.proxyURL), 42)
+	}
+	if strings.TrimSpace(a.sshRoute) != "" {
+		return "SSH 隧道 · " + strings.TrimSpace(a.sshRoute)
+	}
+	return "直连"
+}
+
+func (d *nativeWindow) apiNetworkDraftFromState() apiNetworkForm {
+	a := &d.app.api
+	f := apiNetworkForm{
+		mode:        "direct",
+		proxyURL:    a.proxyURL,
+		insecureTLS: a.insecureTLS,
+		sshRoute:    a.sshRoute,
+	}
+	switch {
+	case strings.TrimSpace(a.proxyURL) != "":
+		f.mode = "proxy"
+	case strings.TrimSpace(a.sshRoute) != "":
+		f.mode = "ssh"
+	}
+	return f
+}
+
+// openAPINetworkModal 创建 ModalDialogFrame 并挂载代理地址 FlatRoundedEdit。
+func (d *nativeWindow) openAPINetworkModal() {
+	if d == nil || d.hwnd == 0 || !ensureModalClass(d.instance) {
+		return
+	}
+	d.ensureMainWindowVisibleForModal()
+	d.closeModal()
+	if d.settingsDlg.open {
+		d.closeSettings()
+	}
+	d.clearToast()
+
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	cw, ch := client.Right, client.Bottom
+	if cw <= 0 || ch <= 0 {
+		return
+	}
+	width, desired := d.px(apiNetModalWidth), d.px(apiNetModalHeight)
+	maxH := int32(float64(ch) * 0.85)
+	height := desired
+	if height > maxH && maxH > 0 {
+		height = maxH
+	}
+	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
+	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, height)
+	cardLocal = box(x-origin.X, y-origin.Y, width, height)
+
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
+		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
+	if backdrop != 0 {
+		disableWindowTransitions(backdrop)
+		modalOwners.Store(backdrop, d)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, true)
+	}
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
+		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
+	if hwnd == 0 {
+		if backdrop != 0 {
+			releasePopupBuffer(backdrop)
+			modalOwners.Delete(backdrop)
+			procDestroyWindow.Call(backdrop)
+		}
+		return
+	}
+	disableWindowTransitions(hwnd)
+	draft := d.apiNetworkDraftFromState()
+	ui := &apiNetworkModalState{}
+	d.modal = modalDialog{
+		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
+		kind: modalAPINetwork, title: "网络与 TLS", pressed: -1, hover: -1,
+		network: &draft, networkUI: ui,
+		connSegRects: map[string][]wapi.RECT{},
+	}
+	l := d.apiNetworkModalLayout()
+	ui.seg, ui.proxyLabel, ui.proxyShell = l.seg, l.proxyLabel, l.proxyShell
+	ui.directCard, ui.sshCard, ui.insecureRect = l.directCard, l.sshCard, l.insecureRect
+	ui.errRect, ui.cancelRect, ui.saveRect = l.errRect, l.cancelRect, l.saveRect
+	ui.proxyInner = d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
+	ui.proxyEdit = d.createFlatEdit(hwnd, editAutoHScroll, flatEditUI)
+	if ui.proxyEdit != 0 {
+		d.layoutFlatSingleLineEdit(ui.proxyEdit, l.proxyShell, flatEditUI, 0)
+		wapi.SendMessageW(ui.proxyEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(draft.proxyURL))))
+		setEditCue(ui.proxyEdit, "http://127.0.0.1:7890 或 socks5://127.0.0.1:1080（支持 {{变量}}）")
+		editSubclass.Call(ui.proxyEdit, apiNetworkEditCallback, 92, hwnd)
+	}
+	modalOwners.Store(hwnd, d)
+	procEnableWindow.Call(d.hwnd, 0)
+	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
+	if draft.mode == "proxy" && ui.proxyEdit != 0 {
+		wapi.SetFocus(ui.proxyEdit)
+	}
+}
+
+type apiNetworkModalLayout struct {
+	seg, hint                     wapi.RECT
+	proxyLabel, proxyShell        wapi.RECT
+	directCard, sshCard           wapi.RECT
+	insecureRect                  wapi.RECT
+	warningRect                   wapi.RECT
+	footerTop                     int32
+	errRect, cancelRect, saveRect wapi.RECT
+}
+
+func (d *nativeWindow) apiNetworkModalLayout() apiNetworkModalLayout {
+	w, h := d.modal.width, d.modal.height
+	if w == 0 || h == 0 {
+		w, h = d.px(apiNetModalWidth), d.px(apiNetModalHeight)
+	}
+	px := d.px
+	l := apiNetworkModalLayout{}
+	l.seg = box(px(apiNetPadX), px(70), w-px(2*apiNetPadX), px(32))
+	l.hint = box(px(apiNetPadX), px(110), w-px(2*apiNetPadX), px(28))
+	l.proxyLabel = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(20))
+	l.proxyShell = box(px(apiNetPadX), px(174), w-px(2*apiNetPadX), px(apiNetFieldH))
+	l.directCard = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76))
+	l.sshCard = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76))
+	l.insecureRect = box(px(apiNetPadX), px(228), w-px(2*apiNetPadX), px(54))
+	l.warningRect = box(px(apiNetPadX), px(288), w-px(2*apiNetPadX), px(42))
+	l.footerTop = h - px(apiNetFooterH)
+	l.errRect = box(px(apiNetPadX), l.footerTop+px(4), w-px(2*apiNetPadX), px(26))
+	l.saveRect = box(w-px(apiNetPadX)-px(104), l.footerTop+px(34), px(104), px(30))
+	l.cancelRect = box(l.saveRect.Left-px(8)-px(76), l.footerTop+px(34), px(76), px(30))
+	return l
+}
+
+var apiNetworkEditCallback = syscall.NewCallback(apiNetworkEditSubclass)
+
+func apiNetworkEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := modalOwners.Load(ref); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	if d != nil && d.modal.kind == modalAPINetwork && d.modal.network != nil {
+		switch msg {
+		case 0x0007: // WM_SETFOCUS
+			d.invalidateAPINetworkModal()
+		case 0x0008: // WM_KILLFOCUS
+			d.apiNetworkSyncDraftFromEdits()
+			d.invalidateAPINetworkModal()
+		case 0x0100: // WM_KEYDOWN
+			switch wParam {
+			case vkReturn:
+				d.apiNetworkSyncDraftFromEdits()
+				d.apiNetworkModalSave()
+				return 0
+			case vkEscape:
+				d.closeModal()
+				return 0
+			}
+		}
+	}
+	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+	if d != nil && d.modal.kind == modalAPINetwork && d.modal.network != nil {
+		switch msg {
+		case 0x0102, 0x0300, 0x0302, 0x0303, 0x0304:
+			d.apiNetworkSyncDraftFromEdits()
+			d.invalidateAPINetworkModal()
+		}
+	}
+	return ret
+}
+
+func (d *nativeWindow) apiNetworkSyncDraftFromEdits() {
+	if d.modal.network == nil || d.modal.networkUI == nil {
+		return
+	}
+	if edit := d.modal.networkUI.proxyEdit; edit != 0 {
+		d.modal.network.proxyURL = nativeEditText(edit)
+	}
+}
+
+func (d *nativeWindow) invalidateAPINetworkModal() {
+	if d.modal.hwnd != 0 {
+		invalidatePopup(d.modal.hwnd, nil)
+	}
+}
+
+func (d *nativeWindow) apiNetworkDestroyEdits() {
+	if d.modal.networkUI == nil {
+		return
+	}
+	if d.modal.networkUI.proxyEdit != 0 {
+		procDestroyWindow.Call(d.modal.networkUI.proxyEdit)
+	}
+	d.modal.networkUI.proxyEdit = 0
+}
+
+func (d *nativeWindow) apiNetworkSetMode(mode string) {
+	f := d.modal.network
+	if f == nil || apiNetModeIndex(mode) < 0 {
+		return
+	}
+	d.apiNetworkSyncDraftFromEdits()
+	f.mode = mode
+	f.err = ""
+	if d.modal.networkUI != nil {
+		ui := d.modal.networkUI
+		l := d.apiNetworkModalLayout()
+		ui.proxyInner = d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
+		if ui.proxyEdit != 0 {
+			d.layoutFlatSingleLineEdit(ui.proxyEdit, l.proxyShell, flatEditUI, 0)
+			if mode == "proxy" {
+				wapi.ShowWindow(ui.proxyEdit, xcc.SW_SHOW)
+			} else {
+				wapi.ShowWindow(ui.proxyEdit, xcc.SW_HIDE)
+			}
+		}
+	}
+	d.invalidateAPINetworkModal()
+}
+
+// apiNetworkModalSave 校验草稿并写回当前请求（含活动请求规格以便保存落盘）。
+func (d *nativeWindow) apiNetworkModalSave() {
+	f := d.modal.network
+	if f == nil {
+		return
+	}
+	d.apiNetworkSyncDraftFromEdits()
+	proxy := strings.TrimSpace(f.proxyURL)
+	switch f.mode {
+	case "proxy":
+		if proxy == "" {
+			f.err = "请填写代理地址，例如 http://127.0.0.1:7890"
+			d.invalidateAPINetworkModal()
+			return
+		}
+		if !strings.Contains(proxy, "{{") {
+			if msg := apicfg.ValidateProxyAddress(proxy); msg != "" {
+				f.err = msg
+				d.invalidateAPINetworkModal()
+				return
+			}
+		}
+	case "ssh":
+		if strings.TrimSpace(f.sshRoute) == "" {
+			f.err = "当前未选择 SSH 隧道，请先在请求行选择隧道或改用代理"
+			d.invalidateAPINetworkModal()
+			return
+		}
+	}
+	a := &d.app.api
+	switch f.mode {
+	case "proxy":
+		a.proxyURL, a.sshRoute = proxy, ""
+	case "ssh":
+		a.proxyURL, a.sshRoute = "", f.sshRoute
+	default:
+		a.proxyURL, a.sshRoute = "", ""
+	}
+	a.insecureTLS = f.insecureTLS
+	if spec := a.activeRequestSpec(); spec != nil {
+		spec.proxyURL, spec.sshRoute, spec.insecureTLS = a.proxyURL, a.sshRoute, a.insecureTLS
+	}
+	d.closeModal()
+	d.setToast("已更新请求网络设置" + condStr(a.insecureTLS, " · TLS 证书校验已跳过", " · TLS 严格校验"))
+	d.invalidate()
+}
+
+func (d *nativeWindow) apiNetworkModalClick(x, y int32) bool {
+	ui := d.modal.networkUI
+	f := d.modal.network
+	if ui == nil || f == nil {
+		return false
+	}
+	if len(d.modal.connSegRects["apiNetworkMode"]) > 0 {
+		for i, rr := range d.modal.connSegRects["apiNetworkMode"] {
+			if inside(rr, x, y) && i < len(apiNetModeOrder) {
+				d.apiNetworkSetMode(apiNetModeOrder[i])
+				return true
+			}
+		}
+	}
+	if inside(ui.insecureRect, x, y) {
+		f.insecureTLS = !f.insecureTLS
+		f.err = ""
+		d.invalidateAPINetworkModal()
+		return true
+	}
+	if inside(ui.saveRect, x, y) {
+		d.apiNetworkModalSave()
+		return true
+	}
+	if inside(ui.cancelRect, x, y) {
+		d.closeModal()
+		return true
+	}
+	return false
+}
+
+// ---------- paint ----------
+
+func (d *nativeWindow) paintAPINetworkModal(dc uintptr, r wapi.RECT) {
+	m := &d.modal
+	if m.network == nil {
+		m.network = &apiNetworkForm{mode: "direct"}
+	}
+	if m.networkUI == nil {
+		m.networkUI = &apiNetworkModalState{}
+	}
+	f, ui := m.network, m.networkUI
+	p, pal, px := d.painter, d.ws(), d.px
+	c := p.col()
+	l := d.apiNetworkModalLayout()
+
+	// Header 60：品牌徽标 + 标题（统一关闭按钮由 paintModal 绘制）。
+	badge := box(px(apiNetPadX), px(18), px(24), px(24))
+	aaFillRoundRect(dc, p, badge, px(6), pal.AccentSoft)
+	p.textCenter(dc, badge, p.status, pal.Accent, "API")
+	p.textLeft(dc, box(badge.Right+px(10), px(15), r.Right-badge.Right-px(10)-px(140), px(30)), p.panelTitle, pal.Text, "网络与 TLS 设置")
+	p.hLine(dc, px(apiNetPadX), px(apiNetHeaderH-1), r.Right-px(2*apiNetPadX), c.SoftBorder)
+
+	p.textLeft(dc, box(l.hint.Left, l.hint.Top, l.hint.Right-l.hint.Left, l.hint.Bottom-l.hint.Top), p.status, pal.Text2,
+		"出口通道三选一；代理地址支持 {{变量}}，严禁内嵌账密。")
+	d.paintConnSegmented(dc, "apiNetworkMode", l.seg, apiNetModeLabels, apiNetModeIndex(f.mode), pal)
+	ui.seg = l.seg
+
+	switch f.mode {
+	case "proxy":
+		p.textLeft(dc, l.proxyLabel, p.body, pal.Text2, "代理地址（http / https / socks5 / socks5h）")
+		d.paintModalFieldShell(dc, l.proxyShell, false, px)
+		ui.proxyShell, ui.proxyInner = l.proxyShell, d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
+		ui.directCard, ui.sshCard = wapi.RECT{}, wapi.RECT{}
+	case "ssh":
+		aaFillRoundRect(dc, p, l.sshCard, px(8), pal.Surface2)
+		aaStrokeRoundRect(dc, p, l.sshCard, px(8), pal.Border, 1)
+		p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(10), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
+			p.bodyStrong, pal.Text, "使用请求行选定的 SSH 隧道")
+		p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(38), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
+			p.status, pal.Text3, "当前隧道："+truncateStr(d.routeLabel(f.sshRoute), 40))
+		ui.proxyShell, ui.proxyInner = wapi.RECT{}, wapi.RECT{}
+		ui.directCard = wapi.RECT{}
+	default:
+		aaFillRoundRect(dc, p, l.directCard, px(8), pal.Surface2)
+		aaStrokeRoundRect(dc, p, l.directCard, px(8), pal.Border, 1)
+		p.textLeft(dc, box(l.directCard.Left+px(12), l.directCard.Top+px(10), l.directCard.Right-l.directCard.Left-px(24), px(22)),
+			p.bodyStrong, pal.Text, "直连目标地址")
+		p.textLeft(dc, box(l.directCard.Left+px(12), l.directCard.Top+px(38), l.directCard.Right-l.directCard.Left-px(24), px(22)),
+			p.status, pal.Text3, "不使用代理或 SSH 隧道，遵循系统默认网络路径。")
+		ui.proxyShell, ui.proxyInner = wapi.RECT{}, wapi.RECT{}
+		ui.sshCard = wapi.RECT{}
+	}
+
+	// TLS 跳过校验开关：琥珀警示，强调只作用于本次请求。
+	tlsBorder := pal.Border
+	tlsFill := pal.Surface2
+	if f.insecureTLS {
+		tlsBorder = blendColor(c.Warning, pal.Border, 0.35)
+		tlsFill = c.WarningBg
+	}
+	aaFillRoundRect(dc, p, l.insecureRect, px(8), tlsFill)
+	aaStrokeRoundRect(dc, p, l.insecureRect, px(8), tlsBorder, 1)
+	boxR := box(l.insecureRect.Left+px(12), l.insecureRect.Top+px(14), px(26), px(26))
+	aaFillRoundRect(dc, p, boxR, px(5), condU32(f.insecureTLS, c.Warning, pal.Surface3))
+	if f.insecureTLS {
+		p.textCenter(dc, boxR, p.status, c.PrimaryText, "✓")
+	}
+	p.textLeft(dc, box(boxR.Right+px(10), l.insecureRect.Top+px(8), l.insecureRect.Right-boxR.Right-px(22), px(22)),
+		p.bodyStrong, condU32(f.insecureTLS, c.Warning, pal.Text), "跳过 TLS 证书校验（仅本次请求）")
+	p.textLeft(dc, box(boxR.Right+px(10), l.insecureRect.Top+px(30), l.insecureRect.Right-boxR.Right-px(22), px(18)),
+		p.status, pal.Text3, "默认严格校验；仅用于自签名证书或本地测试环境。")
+	ui.insecureRect = l.insecureRect
+
+	if f.insecureTLS {
+		aaFillRoundRect(dc, p, l.warningRect, px(6), c.WarningBg)
+		p.textLeft(dc, box(l.warningRect.Left+px(10), l.warningRect.Top+px(4), l.warningRect.Right-l.warningRect.Left-px(20), l.warningRect.Bottom-l.warningRect.Top-px(8)),
+			p.status, c.Warning, "安全提示：跳过校验将失去证书身份与链验证，仅建议在内网自签名场景临时开启。")
+	} else {
+		l.warningRect = wapi.RECT{}
+	}
+
+	// Footer。
+	p.hLine(dc, px(apiNetPadX), l.footerTop, r.Right-px(2*apiNetPadX), c.SoftBorder)
+	if f.err != "" {
+		aaFillRoundRect(dc, p, l.errRect, px(6), c.DangerBg)
+		p.textLeft(dc, box(l.errRect.Left+px(10), l.errRect.Top, l.errRect.Right-l.errRect.Left-px(20), l.errRect.Bottom-l.errRect.Top),
+			p.status, c.Danger, f.err)
+	}
+	aaFillRoundRect(dc, p, l.cancelRect, px(6), pal.Surface2)
+	aaStrokeRoundRect(dc, p, l.cancelRect, px(6), pal.Border, 1)
+	p.textCenter(dc, l.cancelRect, p.bodyStrong, pal.Text, "取消")
+	aaFillRoundRect(dc, p, l.saveRect, px(6), c.Primary)
+	p.textCenter(dc, l.saveRect, p.bodyStrong, c.PrimaryText, "应用")
+	ui.errRect, ui.cancelRect, ui.saveRect = l.errRect, l.cancelRect, l.saveRect
+}

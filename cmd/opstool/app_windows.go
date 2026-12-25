@@ -674,6 +674,7 @@ type apiState struct {
 	authAnchor          wapi.RECT
 	newAnchor           wapi.RECT
 	timeoutAnchor       wapi.RECT
+	networkAnchor       wapi.RECT
 	apiScrollDrag       int
 	apiScrollStart      int32
 	apiScrollBase       int32
@@ -714,6 +715,9 @@ type apiState struct {
 	historySel         int // 选中历史下标（-1 未选）
 	bodyType           apiBodyKind
 	bodyTypeAnchor     wapi.RECT
+	soapTemplateAnchor wapi.RECT
+	insecureTLS        bool        // 请求级跳过 TLS 证书校验（仅单次克隆，绝不污染共享 Transport）
+	proxyURL           string      // 请求级 HTTP/HTTPS/SOCKS5 代理，可含 {{变量}}
 	sendAsserts        []apiAssert // 发送时冻结的断言快照
 	inputEdit          apiInputEdit
 	batch              apiBatchState // 集合顺序执行（可选）
@@ -734,19 +738,21 @@ type apiCollection struct {
 }
 
 type apiRequestSpec struct {
-	flow       apiFlow
-	id         string
-	name       string
-	method     string
-	url        string
-	headers    []apiHeader
-	body       string
-	auth       string
-	credRef    string
-	sshRoute   string
-	timeoutSec int
-	bodyType   apiBodyKind
-	asserts    []apiAssert
+	flow        apiFlow
+	id          string
+	name        string
+	method      string
+	url         string
+	headers     []apiHeader
+	body        string
+	auth        string
+	credRef     string
+	sshRoute    string
+	timeoutSec  int
+	bodyType    apiBodyKind
+	insecureTLS bool
+	proxyURL    string
+	asserts     []apiAssert
 }
 
 type apiHeader struct {
@@ -789,6 +795,7 @@ type apiResponse struct {
 	headers     []apiHeader
 	total       int64
 	tls         string
+	tlsInsecure bool
 	// 断言评估结果（发送后回填）。
 	assertResults []apiAssertResult
 }

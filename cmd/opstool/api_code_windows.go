@@ -22,6 +22,12 @@ const (
 	apiJSONString
 	apiJSONNumber
 	apiJSONLiteral
+	apiTokXMLAttrName
+	apiTokXMLComment
+	apiTokXMLCData
+	apiTokXMLDecl
+	apiTokXMLPunct
+	apiTokXMLEntity
 )
 
 type apiJSONSpan struct {
@@ -109,60 +115,179 @@ func apiJSONSpans(line string) []apiJSONSpan {
 	return out
 }
 
-// apiXMLSpans 对单行 XML 做轻量着色：标签名/属性值/注释。
+// apiXMLSpans 对单行 XML 片段做轻量着色：
+// 标签名 / 属性名 / 属性值 / 注释 / CDATA / 声明 / 实体 / 尖括号均分色。
+// 输出片段按顺序拼接必须严格等于输入行，保证搜索命中区间切分不偏移。
 func apiXMLSpans(line string) []apiJSONSpan {
 	var out []apiJSONSpan
+	add := func(s string, k apiJSONTokenKind) {
+		if s != "" {
+			out = append(out, apiJSONSpan{text: s, kind: k})
+		}
+	}
 	i := 0
 	for i < len(line) {
 		if line[i] != '<' {
 			j := i + 1
 			for j < len(line) && line[j] != '<' {
+				if line[j] == '&' {
+					if semi := strings.IndexByte(line[j:], ';'); semi > 1 && semi <= 12 {
+						j += semi + 1
+						continue
+					}
+				}
 				j++
 			}
-			out = append(out, apiJSONSpan{text: line[i:j], kind: apiJSONPlain})
+			// 文本段内的实体引用单独着色。
+			seg := line[i:j]
+			for {
+				amp := strings.IndexByte(seg, '&')
+				if amp < 0 {
+					add(seg, apiJSONPlain)
+					break
+				}
+				semi := strings.IndexByte(seg[amp:], ';')
+				if semi < 2 || semi > 12 {
+					add(seg, apiJSONPlain)
+					break
+				}
+				add(seg[:amp], apiJSONPlain)
+				add(seg[amp:amp+semi+1], apiTokXMLEntity)
+				seg = seg[amp+semi+1:]
+			}
 			i = j
 			continue
 		}
+		switch {
+		case strings.HasPrefix(line[i:], "<!--"):
+			end := strings.Index(line[i+4:], "-->")
+			if end >= 0 {
+				end += i + 4 + 3
+			} else {
+				end = len(line)
+			}
+			add(line[i:end], apiTokXMLComment)
+			i = end
+			continue
+		case strings.HasPrefix(line[i:], "<![CDATA["):
+			end := strings.Index(line[i+9:], "]]>")
+			if end >= 0 {
+				end += i + 9 + 3
+			} else {
+				end = len(line)
+			}
+			add(line[i:end], apiTokXMLCData)
+			i = end
+			continue
+		case strings.HasPrefix(line[i:], "<?"), strings.HasPrefix(line[i:], "<!"):
+			end := strings.IndexByte(line[i:], '>')
+			if end >= 0 {
+				end += i + 1
+			} else {
+				end = len(line)
+			}
+			add(line[i:end], apiTokXMLDecl)
+			i = end
+			continue
+		}
+		// 起始/结束标签：尖括号与斜杠着弱色，标签名着键色。
 		j := i + 1
-		for j < len(line) && line[j] != '>' {
+		if j < len(line) && line[j] == '/' {
 			j++
 		}
-		if j < len(line) {
+		add(line[i:j], apiTokXMLPunct)
+		nameStart := j
+		for j < len(line) && !strings.ContainsRune(" \t\r\n/>?", rune(line[j])) {
 			j++
 		}
-		raw := line[i:j]
-		if strings.HasPrefix(raw, "<!--") {
-			out = append(out, apiJSONSpan{text: raw, kind: apiJSONPlain})
-			i = j
-			continue
-		}
-		// 标签名着键色，引号内属性值着字符串色。
-		k := 1
-		for k < len(raw) && !strings.ContainsRune(" \t/>", rune(raw[k])) {
-			k++
-		}
-		out = append(out, apiJSONSpan{text: raw[:k], kind: apiJSONKey})
-		rest := raw[k:]
-		for len(rest) > 0 {
-			q := strings.IndexByte(rest, '"')
-			if q < 0 {
-				out = append(out, apiJSONSpan{text: rest, kind: apiJSONPlain})
+		add(line[nameStart:j], apiJSONKey)
+		for j < len(line) {
+			ws := j
+			for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
+				j++
+			}
+			if j > ws {
+				add(line[ws:j], apiJSONPlain)
+			}
+			if j >= len(line) {
 				break
 			}
-			if q > 0 {
-				out = append(out, apiJSONSpan{text: rest[:q], kind: apiJSONPlain})
+			if line[j] == '/' || line[j] == '>' || line[j] == '?' {
+				end := j + 1
+				add(line[j:end], apiTokXMLPunct)
+				j = end
+				break
 			}
-			e := q + 1
-			for e < len(rest) && rest[e] != '"' {
-				e++
+			attrStart := j
+			for j < len(line) && !strings.ContainsRune(" \t\r\n=/>", rune(line[j])) {
+				j++
 			}
-			if e < len(rest) {
-				e++
+			add(line[attrStart:j], apiTokXMLAttrName)
+			if j < len(line) && line[j] == '=' {
+				add("=", apiTokXMLPunct)
+				j++
+				for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
+					j++
+				}
+				q := byte(0)
+				if j < len(line) && (line[j] == '"' || line[j] == '\'') {
+					q = line[j]
+				}
+				if q != 0 {
+					valStart := j
+					j++
+					for j < len(line) && line[j] != q {
+						j++
+					}
+					if j < len(line) {
+						j++
+					}
+					add(line[valStart:j], apiJSONString)
+				}
 			}
-			out = append(out, apiJSONSpan{text: rest[q:e], kind: apiJSONString})
-			rest = rest[e:]
 		}
 		i = j
+	}
+	return out
+}
+
+// apiXMLSpanRows 跨显示行维护注释/CDATA 状态，用于多行 XML 的连续着色。
+func apiXMLSpanRows(rows []apiCodeRow) [][]apiJSONSpan {
+	out := make([][]apiJSONSpan, len(rows))
+	inComment, inCData := false, false
+	for idx, row := range rows {
+		line := row.text
+		if !inComment && !inCData {
+			out[idx] = apiXMLSpans(line)
+			if end := strings.LastIndex(line, "-->"); strings.LastIndex(line, "<!--") > end {
+				inComment = true
+			}
+			if end := strings.LastIndex(line, "]]>"); strings.LastIndex(line, "<![CDATA[") > end {
+				inCData = true
+			}
+			continue
+		}
+		marker, kind := "]]>", apiTokXMLCData
+		if inComment {
+			marker, kind = "-->", apiTokXMLComment
+		}
+		end := strings.Index(line, marker)
+		if end < 0 {
+			out[idx] = []apiJSONSpan{{text: line, kind: kind}}
+			continue
+		}
+		end += len(marker)
+		var spans []apiJSONSpan
+		if end > 0 {
+			spans = append(spans, apiJSONSpan{text: line[:end], kind: kind})
+		}
+		spans = append(spans, apiXMLSpans(line[end:])...)
+		out[idx] = spans
+		if inComment {
+			inComment = false
+		} else {
+			inCData = false
+		}
 	}
 	return out
 }
@@ -180,10 +305,14 @@ func apiJSONColor(c colorToken, kind apiJSONTokenKind) uint32 {
 		return c.Accent
 	case apiJSONString:
 		return c.Success
-	case apiJSONNumber:
+	case apiJSONNumber, apiTokXMLAttrName, apiTokXMLEntity:
 		return c.Warning
-	case apiJSONLiteral:
+	case apiJSONLiteral, apiTokXMLDecl:
 		return c.Danger
+	case apiTokXMLCData:
+		return c.Success
+	case apiTokXMLComment, apiTokXMLPunct:
+		return c.Muted
 	}
 	return c.Text
 }
@@ -344,6 +473,10 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 		scroll = max(0, len(rows)-1)
 	}
 	pal := d.ws()
+	var rowSpans [][]apiJSONSpan
+	if strings.HasPrefix(strings.TrimSpace(text), "<") {
+		rowSpans = apiXMLSpanRows(rows)
+	}
 	y := r.Top
 	numW := int32(0)
 	if lineNo {
@@ -360,7 +493,11 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 		}
 		x := r.Left + numW
 		off := 0
-		for _, span := range apiCodeSpans(text, row.text) {
+		spans := apiCodeSpans(text, row.text)
+		if rowSpans != nil {
+			spans = rowSpans[i]
+		}
+		for _, span := range spans {
 			clipped := false
 			for _, seg := range apiCodeSplitSpan(span, off, ranges) {
 				w := textWidth(dc, p.code, seg.text)
@@ -384,10 +521,21 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 	}
 }
 
-// formatAPIRequestBody 美化当前请求体；非法 JSON 保留原文并提示。
+// formatAPIRequestBody 按体类型美化 JSON/XML；非法正文保留原文并提示。
 func (d *nativeWindow) formatAPIRequestBody() bool {
 	a := &d.app.api
-	out, ok := apiJSONPretty(a.body)
+	kind := normalizeAPIBodyKind(a.bodyType)
+	if kind != apiBodyJSON && kind != apiBodyXML {
+		d.setToast("仅 JSON/XML 请求体支持格式化")
+		return false
+	}
+	var out string
+	var ok bool
+	if kind == apiBodyXML {
+		out, ok = apiXMLPretty(a.body)
+	} else {
+		out, ok = apiJSONPretty(a.body)
+	}
 	if !ok {
 		d.validateBody()
 		return false
@@ -395,22 +543,46 @@ func (d *nativeWindow) formatAPIRequestBody() bool {
 	if out != a.body {
 		a.replaceBody(0, len(a.body), out)
 	}
-	d.setToast("已格式化请求体 JSON")
+	d.setToast("已格式化请求体 " + apiBodyKindLabel(kind))
 	d.invalidate()
 	return true
 }
 
 func (d *nativeWindow) minifyAPIRequestBody() bool {
 	a := &d.app.api
-	out, ok := apiJSONMinify(a.body)
+	kind := normalizeAPIBodyKind(a.bodyType)
+	if kind != apiBodyJSON && kind != apiBodyXML {
+		d.setToast("仅 JSON/XML 请求体支持压缩")
+		return false
+	}
+	var out string
+	var ok bool
+	if kind == apiBodyXML {
+		out, ok = apiXMLMinify(a.body)
+	} else {
+		out, ok = apiJSONMinify(a.body)
+	}
 	if !ok {
 		d.validateBody()
 		return false
 	}
 	a.replaceBody(0, len(a.body), out)
-	d.setToast("已压缩请求体 JSON")
+	d.setToast("已压缩请求体 " + apiBodyKindLabel(kind))
 	d.invalidate()
 	return true
+}
+
+// apiResponseContentType 返回响应头中的 Content-Type（大小写不敏感）。
+func apiResponseContentType(resp *apiResponse) string {
+	if resp == nil {
+		return ""
+	}
+	for _, h := range resp.headers {
+		if strings.EqualFold(strings.TrimSpace(h.key), "Content-Type") {
+			return h.value
+		}
+	}
+	return ""
 }
 
 func (d *nativeWindow) formatAPIResponseJSON() bool { return d.setResponseMode("格式化") }
@@ -429,14 +601,25 @@ func (d *nativeWindow) setResponseMode(mode string) bool {
 	if a.respMode != "" {
 		raw = a.respRawBody
 	}
+	xml := isXMLPayload(apiResponseContentType(a.response), raw)
+	label := "JSON"
+	if xml {
+		label = "XML"
+	}
 	out, ok := raw, true
 	switch mode {
 	case "树形":
 		if a.response.truncate {
-			d.setToast("响应已截断，无法构建完整 JSON 树")
+			d.setToast("响应已截断，无法构建完整 " + label + " 树")
 			return false
 		}
-		nodes, err := parseAPIJSONTree(raw)
+		var nodes []apiJSONNode
+		var err error
+		if xml {
+			nodes, err = parseAPIXMLTree(raw)
+		} else {
+			nodes, err = parseAPIJSONTree(raw)
+		}
 		if err != nil {
 			d.setToast(err.Error())
 			return false
@@ -445,15 +628,23 @@ func (d *nativeWindow) setResponseMode(mode string) bool {
 		a.respFindOpen = false
 		a.respTab = 0
 	case "格式化":
-		out, ok = apiJSONPretty(raw)
+		if xml {
+			out, ok = apiXMLPretty(raw)
+		} else {
+			out, ok = apiJSONPretty(raw)
+		}
 	case "压缩":
-		out, ok = apiJSONMinify(raw)
+		if xml {
+			out, ok = apiXMLMinify(raw)
+		} else {
+			out, ok = apiJSONMinify(raw)
+		}
 	case "":
 	default:
 		return false
 	}
 	if !ok {
-		d.setToast("响应不是合法 JSON，已保留当前视图")
+		d.setToast("响应不是合法 " + label + "，已保留当前视图")
 		return false
 	}
 	if mode == "" {

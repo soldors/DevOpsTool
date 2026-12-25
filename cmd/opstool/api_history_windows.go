@@ -132,6 +132,12 @@ func apiCurlCommand(a *apiState) string {
 	}
 	var b strings.Builder
 	b.WriteString("curl -X " + method)
+	if a.insecureTLS {
+		b.WriteString(" -k")
+	}
+	if proxy := strings.TrimSpace(a.proxyURL); proxy != "" {
+		b.WriteString(" \\\n  -x " + shellQuote(proxy))
+	}
 	url := strings.TrimSpace(a.url)
 	if url != "" {
 		b.WriteString(" " + shellQuote(url))

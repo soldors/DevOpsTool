@@ -42,6 +42,7 @@ func (a *apiState) stashWorkingDraft() {
 			a.orphanDraft.headers = append([]apiHeader(nil), a.headers...)
 			a.orphanDraft.flow = a.flow
 			a.orphanDraft.sshRoute = a.sshRoute
+			a.orphanDraft.insecureTLS, a.orphanDraft.proxyURL = a.insecureTLS, a.proxyURL
 			a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
 		}
 		return
@@ -55,6 +56,7 @@ func (a *apiState) stashWorkingDraft() {
 		spec: apiRequestSpec{
 			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
 			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef,
+			insecureTLS: a.insecureTLS, proxyURL: a.proxyURL,
 		},
 		editField:       a.editField,
 		editHeader:      a.editHeader,
@@ -76,6 +78,7 @@ func (a *apiState) loadWorkingDraft(id string) {
 		a.authStyle, a.credRef = dr.spec.auth, dr.spec.credRef
 		a.flow = dr.spec.flow
 		a.sshRoute = dr.spec.sshRoute
+		a.insecureTLS, a.proxyURL = dr.spec.insecureTLS, dr.spec.proxyURL
 		a.editField, a.editHeader = dr.editField, dr.editHeader
 		a.requestRowFirst = dr.requestRowFirst
 		a.urlCaret, a.urlView = dr.urlCaret, dr.urlView
@@ -84,6 +87,7 @@ func (a *apiState) loadWorkingDraft(id string) {
 	// V802/G569：无工作稿时回落已保存请求——光标落在末尾（打字即追加）。
 	if spec := a.activeRequestSpec(); spec != nil {
 		a.bodyType = spec.bodyType
+		a.insecureTLS, a.proxyURL = spec.insecureTLS, spec.proxyURL
 	}
 	a.urlCaret = int32(len([]rune(a.url)))
 	a.urlView = 0
@@ -97,6 +101,7 @@ func (a *apiState) resetWorkingFields() {
 	delete(a.fileScopes, "")
 	a.flow = apiFlow{}
 	a.sshRoute = ""
+	a.insecureTLS, a.proxyURL = false, ""
 	a.pausedParams = nil
 	a.bodyEditor = apiBodyEditor{}
 	a.bodyType = ""

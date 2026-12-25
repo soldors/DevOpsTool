@@ -2,6 +2,7 @@ package apicfg
 
 import (
 	"net/url"
+	"strings"
 
 	"opstool/internal/core"
 )
@@ -39,6 +40,55 @@ func ValidateFrozen(f FrozenRequest) *core.Error {
 			return core.NewError(core.ErrInvalid, "apicfg.validate",
 				"请求头值包含非法字符（"+h.Key+"）", err)
 		}
+	}
+	if err := validateProxy(f); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ValidateProxyAddress 校验单个代理地址（不含变量替换）。返回空串表示合法，
+// 否则返回可直接展示给用户的中文原因；供 UI 与出站校验共用同一规则。
+func ValidateProxyAddress(proxy string) string {
+	proxy = strings.TrimSpace(proxy)
+	if proxy == "" {
+		return ""
+	}
+	for i := 0; i < len(proxy); i++ {
+		if proxy[i] < 0x20 || proxy[i] == 0x7f {
+			return "代理地址不得包含控制字符"
+		}
+	}
+	pu, err := url.Parse(proxy)
+	if err != nil {
+		return "代理地址无法解析"
+	}
+	switch pu.Scheme {
+	case "http", "https", "socks5", "socks5h":
+	default:
+		return "代理仅支持 http/https/socks5/socks5h"
+	}
+	if pu.Host == "" {
+		return "代理地址缺少主机"
+	}
+	if pu.User != nil {
+		return "代理地址不得内嵌用户名或密码"
+	}
+	return ""
+}
+
+// validateProxy 校验出站代理地址：仅允许四种无凭据 scheme，且不可与 SSH 隧道同时启用。
+func validateProxy(f FrozenRequest) *core.Error {
+	proxy := strings.TrimSpace(f.ProxyURL)
+	if proxy == "" {
+		return nil
+	}
+	if f.SSHHostID != "" {
+		return core.NewError(core.ErrInvalid, "apicfg.validate",
+			"SSH 隧道与 HTTP/SOCKS5 代理不可同时启用，请二选一", nil)
+	}
+	if msg := ValidateProxyAddress(proxy); msg != "" {
+		return core.NewError(core.ErrInvalid, "apicfg.validate", msg, nil)
 	}
 	return nil
 }

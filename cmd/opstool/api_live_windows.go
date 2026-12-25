@@ -95,7 +95,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		d.invalidate()
 		return
 	}
-	if err := validateAPIJSONBody(snap.bodyType, snap.body); err != nil && !varRefPattern.MatchString(snap.body) {
+	if err := validateAPIBody(snap.bodyType, snap.body); err != nil && !varRefPattern.MatchString(snap.body) {
 		d.rejectAPISend(sendID, err.Error())
 		return
 	}
@@ -192,8 +192,12 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		}
 		if ferr == nil {
 			ctx, ferr = run.wrap(ctx, frozen.URL)
-			if ferr == nil && validateAPIJSONBody(snap.bodyType, frozen.Body) != nil {
-				ferr = errors.New("变量替换后 JSON 格式无效")
+			if ferr == nil && validateAPIBody(snap.bodyType, frozen.Body) != nil {
+				label := "JSON"
+				if normalizeAPIBodyKind(snap.bodyType) == apiBodyXML {
+					label = "XML"
+				}
+				ferr = fmt.Errorf("变量替换后 %s 格式无效", label)
 			}
 		}
 		if ferr != nil {
@@ -393,6 +397,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		out.truncate = resp.Truncated
 		out.elapsed = resp.Elapsed
 		out.tls = resp.RemoteTLS
+		out.tlsInsecure = resp.TLSInsecure
 		out.measure(resp)
 		for _, h := range resp.Headers {
 			out.headers = append(out.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})

@@ -139,7 +139,9 @@ func (p *ImportPlan) postman(items []postmanItem, prefix string, depth int) erro
 		case "raw":
 			r.Body = q.Body.Raw
 			r.BodyType = "raw"
-			if json.Valid([]byte(r.Body)) {
+			if isXMLBody(importContentType(r.Headers), r.Body) {
+				r.BodyType = "xml"
+			} else if json.Valid([]byte(r.Body)) {
 				r.BodyType = "json"
 			}
 		case "formdata", "urlencoded":
@@ -263,6 +265,7 @@ func (p *ImportPlan) openAPI(d openDoc) error {
 				r.URL += "?" + strings.Join(query, "&")
 			}
 			if op.RequestBody != nil {
+				found := false
 				if body, ok := op.RequestBody.Content["application/json"]; ok {
 					v := body.Example
 					if v == nil {
@@ -275,8 +278,24 @@ func (p *ImportPlan) openAPI(d openDoc) error {
 					} else {
 						p.warn("无 JSON 示例的请求需补充正文")
 					}
-				} else {
-					p.warn("非 JSON 或引用类型的请求体需手动配置")
+					found = true
+				}
+				if !found {
+					for _, ct := range []string{"application/xml", "text/xml", "application/soap+xml"} {
+						if body, ok := op.RequestBody.Content[ct]; ok {
+							r.BodyType = "xml"
+							if s, ok := body.Example.(string); ok {
+								r.Body = s
+							} else if s, ok := body.Schema["example"].(string); ok {
+								r.Body = s
+							}
+							found = true
+							break
+						}
+					}
+				}
+				if !found {
+					p.warn("非 JSON 或 XML 的请求体需手动配置")
 				}
 			}
 			p.add(r)
@@ -371,4 +390,23 @@ func (s *Store) ImportCollection(plan ImportPlan) (Collection, []Request, error)
 		}
 	})
 	return c, reqs, err
+}
+
+func importContentType(headers []Header) string {
+	for _, h := range headers {
+		if strings.EqualFold(strings.TrimSpace(h.Key), "Content-Type") {
+			return strings.ToLower(h.Value)
+		}
+	}
+	return ""
+}
+
+// isXMLBody 识别 XML/SOAP 内容类型或以 < 开头的正文（兼容 UTF-8 BOM）。
+func isXMLBody(contentType, body string) bool {
+	ct := strings.ToLower(contentType)
+	if strings.Contains(ct, "xml") || strings.Contains(ct, "soap") {
+		return true
+	}
+	trimmed := strings.TrimSpace(strings.TrimPrefix(body, "\ufeff"))
+	return strings.HasPrefix(trimmed, "<")
 }

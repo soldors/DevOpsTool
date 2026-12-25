@@ -42,6 +42,7 @@ const (
 	modalDeps
 	modalRowDetail
 	modalHistoryDetail
+	modalAPINetwork
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -225,6 +226,10 @@ type modalDialog struct {
 	// modalAPIAuth：API 认证设置弹窗（原生 EDIT + 分段控制器）。
 	apiAuth *apiAuthModalState
 
+	// modalAPINetwork：API 请求级网络（代理 / TLS 校验）设置弹窗。
+	network   *apiNetworkForm
+	networkUI *apiNetworkModalState
+
 	// modalDeps / modalRowDetail / modalHistoryDetail：SQL 原右侧抽屉迁移的
 	// 三个统一详情弹窗。
 	depsModal     *depsModalState
@@ -325,6 +330,8 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.sshSnippetVarsClick(x, y)
 	case modalAPIAuth:
 		return d.apiAuthModalClick(x, y)
+	case modalAPINetwork:
+		return d.apiNetworkModalClick(x, y)
 	case modalDeps:
 		return d.depsModalClick(x, y)
 	case modalRowDetail:
@@ -493,7 +500,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
 		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth ||
-			kind == modalDeps || kind == modalRowDetail || kind == modalHistoryDetail
+			kind == modalDeps || kind == modalRowDetail || kind == modalHistoryDetail || kind == modalAPINetwork
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -629,6 +636,9 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.kind == modalSSHConfigImport {
 			d.sshConfigDestroyEdits()
 			d.app.ssh.configImport = sshConfigImportState{}
+		}
+		if d.modal.kind == modalAPINetwork {
+			d.apiNetworkDestroyEdits()
 		}
 		if d.modal.kind == modalAPIAuth {
 			d.apiAuthDestroyEdits()
@@ -784,7 +794,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth ||
-		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail {
+		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail || m.kind == modalAPINetwork {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -843,6 +853,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalAPIAuth:
 		d.paintAPIAuthModal(dc, r)
+		return
+	case modalAPINetwork:
+		d.paintAPINetworkModal(dc, r)
 		return
 	case modalDeps:
 		d.paintDepsModal(dc, r)
@@ -1040,7 +1053,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
-		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth ||
+		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
 		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail {
 		return -1
 	}
@@ -1091,7 +1104,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalRowDetail ||
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork || d.modal.kind == modalRowDetail ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				return d.modalFieldBrush()
 			}
@@ -1227,7 +1240,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				procSetCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth ||
+			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork ||
 				d.modal.kind == modalDeps || d.modal.kind == modalRowDetail || d.modal.kind == modalHistoryDetail ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
@@ -1561,6 +1574,15 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					d.closeModal()
 				case vkReturn:
 					d.sshConfigConfirmImport()
+				}
+				return 0
+			}
+			if d.modal.kind == modalAPINetwork {
+				switch wParam {
+				case vkEscape:
+					d.closeModal()
+				case vkReturn:
+					d.apiNetworkModalSave()
 				}
 				return 0
 			}

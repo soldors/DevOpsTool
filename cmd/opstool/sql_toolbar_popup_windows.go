@@ -121,10 +121,15 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return items
 	case "api-body-type":
 		cur := normalizeAPIBodyKind(d.app.api.bodyType)
-		for _, k := range []apiBodyKind{apiBodyNone, apiBodyJSON, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart} {
+		for _, k := range []apiBodyKind{apiBodyNone, apiBodyJSON, apiBodyXML, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart} {
 			items = append(items, toolPopupItem{title: apiBodyKindLabel(k), value: string(k), checked: k == cur})
 		}
 		return items
+	case "api-soap-template":
+		return []toolPopupItem{
+			{title: "SOAP 1.1 信封", sub: "text/xml · SOAP 1.1 命名空间", value: "1.1"},
+			{title: "SOAP 1.2 信封", sub: "application/soap+xml · SOAP 1.2 命名空间", value: "1.2"},
+		}
 	case "ssh-sess-ctx":
 		return d.sshSessionTabItems()
 	case "ssh-broadcast-targets":
@@ -459,7 +464,7 @@ func toolMenuIcon(kind string, it toolPopupItem) int {
 		return menuIconCopy
 	case "db", "api-env-menu":
 		return menuIconFolder
-	case "tabs", "api-tabs-all", "api-body-type":
+	case "tabs", "api-tabs-all", "api-body-type", "api-soap-template":
 		return menuIconCode
 	}
 	return menuIconNone
@@ -514,6 +519,14 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	if kind == "api-body-type" {
 		d.app.api.bodyType = apiBodyKind(item.value)
 		d.setToast("请求体类型：" + apiBodyKindLabel(apiBodyKind(item.value)))
+		d.invalidate()
+		return
+	}
+	if kind == "api-soap-template" {
+		d.app.api.bodyType = apiBodyXML
+		a := &d.app.api
+		a.replaceBody(0, len(a.body), apiSOAPTemplate(item.value))
+		d.setToast("已插入 SOAP " + item.value + " 信封模板（XML）")
 		d.invalidate()
 		return
 	}
