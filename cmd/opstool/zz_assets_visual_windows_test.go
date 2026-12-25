@@ -6,6 +6,7 @@ package main
 // 卡片动作和详情字段不重叠、不越界，且鼠标命中落到同一真实动作。
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -428,4 +429,88 @@ func assertAssetScrollReachable(t *testing.T, d *nativeWindow, paint func()) {
 	}
 	inv.scroll = 0
 	paint()
+}
+
+func TestAssetsHeaderStripAndCardHoverBottomBorderPixels(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int32{96, 144} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			d.app.module = moduleAssets
+			d.app.assets = []asset{
+				{id: "a1", name: "orders-pg", kind: moduleSQL, driver: "PostgreSQL", host: "10.0.0.1", port: "5432", db: "orders"},
+				{id: "a2", name: "billing-pg", kind: moduleSQL, driver: "PostgreSQL", host: "10.0.0.2", port: "5432", db: "billing"},
+				{id: "a3", name: "audit-pg", kind: moduleSQL, driver: "PostgreSQL", host: "10.0.0.3", port: "5432", db: "audit"},
+			}
+			c := d.painter.col()
+			area := box(0, 0, d.px(1400), d.px(1000))
+			edge := area.Right
+			surface, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Fatal("DIB")
+			}
+			pixelAt := func(x, y int32) uint32 { return pixels[int(y)*int(edge)+int(x)] & 0xffffff }
+			repaint := func() {
+				d.hits.reset()
+				d.paintAssets(surface.dc, area)
+				flushIconGDI.Call()
+			}
+			findCard := func(id string) wapi.RECT {
+				h, ok := assetsVisualHit(d, "asset-select", id)
+				if !ok {
+					t.Fatalf("card %s hit missing", id)
+				}
+				return h.rect
+			}
+
+			// 1. Header strip background consistency and canvas side gutters.
+			repaint()
+			side, cards := d.assetsFrame(area)
+			headerTop := cards.Top - d.px(16)
+			headerBgLeft := side.Right
+			sampleX := headerBgLeft + d.px(520)
+			topPixel := pixelAt(sampleX, headerTop+d.px(6))
+			botPixel := pixelAt(sampleX, headerTop+d.px(32))
+			if topPixel != c.Panel || botPixel != c.Panel || topPixel != botPixel {
+				t.Fatalf("dpi=%d dark=%v header strip seam: top=%06x bottom=%06x want Panel=%06x", dpi, dark, topPixel, botPixel, c.Panel)
+			}
+			if line := pixelAt(sampleX, headerTop+d.px(40)-1); line != c.SoftBorder {
+				t.Fatalf("dpi=%d dark=%v header bottom line=%06x want SoftBorder=%06x", dpi, dark, line, c.SoftBorder)
+			}
+			gutterY := headerTop + d.px(60)
+			if got := pixelAt(side.Right+d.px(8), gutterY); got != c.PageCanvas {
+				t.Fatalf("dpi=%d dark=%v left gutter=%06x want PageCanvas=%06x", dpi, dark, got, c.PageCanvas)
+			}
+			if got := pixelAt(area.Right-d.px(8), gutterY); got != c.PageCanvas {
+				t.Fatalf("dpi=%d dark=%v right gutter=%06x want PageCanvas=%06x", dpi, dark, got, c.PageCanvas)
+			}
+
+			// 2. Normal state keeps its micro bottom edge; hover/selected keep full border loop.
+			card := findCard("a1")
+			midX := (card.Left + card.Right) / 2
+			midY := (card.Top + card.Bottom) / 2
+			if got := pixelAt(midX, card.Bottom-1); got != c.CardBottomEdge {
+				t.Fatalf("dpi=%d dark=%v normal bottom=%06x want CardBottomEdge=%06x", dpi, dark, got, c.CardBottomEdge)
+			}
+
+			d.windowHover.update(midX, midY, true)
+			repaint()
+			card = findCard("a1")
+			if got := pixelAt(midX, card.Bottom-1); got != c.CardHoverBorder || got == c.CardBottomEdge {
+				t.Fatalf("dpi=%d dark=%v hover bottom=%06x want CardHoverBorder=%06x (not CardBottomEdge=%06x)", dpi, dark, got, c.CardHoverBorder, c.CardBottomEdge)
+			}
+
+			d.windowHover.update(0, 0, false)
+			d.app.assetSelection = "a1"
+			repaint()
+			card = findCard("a1")
+			if got := pixelAt(midX, card.Bottom-1); got != c.Accent || got == c.CardBottomEdge {
+				t.Fatalf("dpi=%d dark=%v selected bottom=%06x want Accent=%06x (not CardBottomEdge=%06x)", dpi, dark, got, c.Accent, c.CardBottomEdge)
+			}
+
+			surface.release()
+			d.painter.release()
+		}
+	}
 }

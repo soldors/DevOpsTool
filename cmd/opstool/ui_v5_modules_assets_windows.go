@@ -128,7 +128,10 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		}
 	}
 	bar := box(r.Left, r.Top-px(16), assetRectWidth(r), px(40))
-	p.hLine(dc, bar.Left-px(16), bar.Bottom-1, assetRectWidth(bar)+2*px(16), c.SoftBorder)
+	// 40px 独立顶栏底色条：与左侧「资产管理」页头等高对齐，避免文字跨白/灰拼缝。
+	headerBg := box(bar.Left-px(16), bar.Top, assetRectWidth(bar)+2*px(16), px(40))
+	p.fillRect(dc, headerBg, c.Panel)
+	p.hLine(dc, headerBg.Left, headerBg.Bottom-1, assetRectWidth(headerBg), c.SoftBorder)
 	if inv.search != "" || inv.status != "" {
 		b := box(bar.Right-px(78), bar.Top+px(6), px(78), px(28))
 		d.toolbarAction(dc, b, "重置筛选", true, d.hoverIn(b))

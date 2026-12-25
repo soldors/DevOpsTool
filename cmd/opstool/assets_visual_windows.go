@@ -390,18 +390,22 @@ func (d *nativeWindow) paintAssetTile(dc uintptr, r wapi.RECT, a asset) {
 	p, px := d.painter, d.px
 	c := p.col()
 	l := assetCardLayoutFor(r, a, a.readOnly, px)
+	selected := d.app.assetSelection == a.id
+	hovered := !selected && d.hoverIn(r)
 	border, stroke := c.CardBorder, int32(1)
-	if d.app.assetSelection == a.id {
+	if selected {
 		border, stroke = c.Accent, (px(3)+1)/2
-	} else if d.hoverIn(r) {
+	} else if hovered {
 		border = c.CardHoverBorder
 	}
 	aaFillRoundRect(dc, p, r, px(8), c.CardSurface)
 	aaStrokeRoundRect(dc, p, r, px(8), border, stroke)
-	if d.app.theme.dark {
-		p.hLine(dc, r.Left+px(8), r.Top+1, max(0, r.Right-r.Left-2*px(8)), c.CardTopHighlight)
+	if !selected && !hovered {
+		if d.app.theme.dark {
+			p.hLine(dc, r.Left+px(8), r.Top+1, max(0, r.Right-r.Left-2*px(8)), c.CardTopHighlight)
+		}
+		p.hLine(dc, r.Left+px(8), r.Bottom-1, max(0, r.Right-r.Left-2*px(8)), c.CardBottomEdge)
 	}
-	p.hLine(dc, r.Left+px(8), r.Bottom-1, max(0, r.Right-r.Left-2*px(8)), c.CardBottomEdge)
 	if assetRectValid(l.production) {
 		aaFillRoundRect(dc, p, box(r.Left+stroke, r.Top+px(7), px(3), assetRectH(r)-px(14)), px(2), c.Danger)
 		drawMiniBadge(dc, p, c, l.production, "生产", c.Danger)

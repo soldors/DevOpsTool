@@ -184,7 +184,8 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	} else {
 		d.sidebarFilter.assetField = wapi.RECT{}
 	}
-	d.painter.fillRect(dc, cards, d.painter.col().PageCanvas)
+	main := box(side.Right, r.Top, max(0, r.Right-side.Right), max(0, r.Bottom-r.Top))
+	d.painter.fillRect(dc, main, d.painter.col().PageCanvas)
 	d.paintAssetCards(dc, cards)
 	d.syncSidebarFilterEdits()
 	// 1px 发丝线 + 8px 隐形热区 + 悬停/拖拽 3px 强调线（与 SQL/API/SSH 同款）。
