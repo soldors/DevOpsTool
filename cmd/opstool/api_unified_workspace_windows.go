@@ -98,13 +98,6 @@ func (d *nativeWindow) apiPanesFromWork(work wapi.RECT) (reqPane, split, respPan
 	return
 }
 
-// apiRow2Rect 返回给定区域对应工作区卡的整行地址栏矩形。
-func (d *nativeWindow) apiPanesRect(r wapi.RECT) wapi.RECT {
-	_, work := d.apiFrameRects(r)
-	_, _, panes := d.apiWorkRows(work)
-	return panes
-}
-
 // apiAddrMethodWidth 返回方法下拉宽度：文字 + 左右内边距(≥8) + 箭头。
 func (d *nativeWindow) apiAddrMethodWidth(dc uintptr) int32 {
 	px := d.px

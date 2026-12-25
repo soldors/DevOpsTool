@@ -189,9 +189,6 @@ func ctPresetsFor(dialect string) []ctPreset {
 // ctInsertPreset 插入预设组，返回新增字段下标。
 func (dr *ctDraft) ctInsertPreset(p ctPreset) []int { return dr.ctCopyFieldDefs(p.Fields) }
 
-// ctFieldByRef 按引用名查找字段（大小写不敏感）。
-func (dr *ctDraft) ctFieldByRef(name string) *ctField { return dr.ctFieldByName(name) }
-
 // ctCycleAction 在外键动作列表里循环取值。
 func ctCycleAction(cur string) string {
 	for i, a := range ctFKActions {

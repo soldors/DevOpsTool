@@ -655,16 +655,6 @@ func v4Qualified(e browse.ExplorerEntry) string {
 	return strings.Join(parts, ".")
 }
 
-func v4SourceLabel(e browse.ExplorerEntry) string {
-	if e.Database != "" {
-		return e.Database
-	}
-	if e.Schema != "" {
-		return e.Schema
-	}
-	return "对象"
-}
-
 func summarizeSQL(sql string) string {
 	s := strings.Join(strings.Fields(sql), " ")
 	if len([]rune(s)) > 46 {
@@ -846,191 +836,6 @@ func v4IconButton(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palette, draw 
 	draw(box(r.Left+d.px(5), r.Top+d.px(5), r.Right-r.Left-d.px(10), r.Bottom-r.Top-d.px(10)))
 }
 
-// v4PaintRow 绘制单行并注册命中。
-func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *session, pal v4Palette) {
-	p := d.painter
-	px := d.px
-	left := d.v4RowIndent(content, row.depth)
-	rowR := box(left, row.y, content.Right-left, row.h)
-	hover := d.hoverIn(rowR)
-
-	switch row.kind {
-	case v4RowSection:
-		lbl := box(content.Left+px(4), row.y, content.Right-content.Left-px(8), row.h)
-		p.textLeft(dc, lbl, p.tableHead, pal.Text3, row.label)
-		if row.hasCount {
-			v4CountPill(d, dc, rowR, row.count, pal)
-		}
-		return
-	case v4RowHint:
-		p.textLeft(dc, box(content.Left+px(8), row.y, content.Right-content.Left-px(16), row.h), p.status, pal.Text3, row.label)
-		return
-	case v4RowFav, v4RowHist:
-		fill := pal.Surface
-		if hover {
-			fill = pal.Surface3
-		}
-		aaFillRoundRect(dc, p, rowR, px(6), fill)
-		iconR := box(rowR.Left+px(8), row.y+(row.h-px(13))/2, px(13), px(13))
-		if row.kind == v4RowFav {
-			v4StarIcon(dc, iconR, pal.Orange, true)
-		} else {
-			v4ClockIcon(dc, iconR, pal.Text3)
-		}
-		textR := box(iconR.Right+px(8), row.y, rowR.Right-iconR.Right-px(90), row.h)
-		p.textLeft(dc, textR, p.status, pal.Text2, row.label)
-		if row.sub != "" {
-			pillW := textWidth(dc, p.status, row.sub) + px(10)
-			pill := box(rowR.Right-px(8)-pillW, row.y+(row.h-px(17))/2, pillW, px(17))
-			aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
-			p.textCenter(dc, pill, p.status, pal.Text3, row.sub)
-		}
-		kind := "explorer-fav"
-		if row.kind == v4RowHist {
-			kind = "explorer-hist"
-		}
-		d.hits.addFocus(rowR, act(kind, favKey(row), s.id), row.label)
-		return
-	}
-
-	if row.kind == v4RowConn {
-		fill := pal.Surface
-		if s.explorer.selected == explorerRootID(row.assetID) {
-			fill = pal.AccentSoft
-		} else if hover {
-			fill = pal.Surface3
-		}
-		connR := box(content.Left+px(0), row.y, content.Right-content.Left, row.h)
-		aaFillRoundRect(dc, p, connR, px(7), fill)
-		// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
-		chev := box(connR.Left+px(8), connR.Top+(connR.Bottom-connR.Top-px(14))/2, px(14), px(14))
-		v4Chevron(dc, chev, row.open, pal.Text3)
-		badge := box(chev.Right+px(7), (connR.Top+connR.Bottom-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
-		v4DriverBadge(d, dc, badge, row.driver)
-		nameX := badge.Right + px(7)
-		dotR := px(5)
-		p.textLeft(dc, box(nameX, connR.Top+px(6), connR.Right-nameX-px(56), px(18)), p.table, pal.Text, row.label)
-		if row.health.ok || row.health.bad {
-			cx := nameX + min(textWidth(dc, p.table, row.label), connR.Right-nameX-px(64)) + px(5)
-			dotColor := pal.Green
-			if row.health.bad {
-				dotColor = pal.Red
-			} else if row.health.ms > 500 {
-				dotColor = pal.Orange
-			}
-			halo := box(cx-dotR, connR.Top+px(12), dotR*2, dotR*2)
-			aaCircleFill(dc, halo.Left+dotR, halo.Top+dotR, dotR+px(2), blendColor(fill, dotColor, 0.25))
-			aaCircleFill(dc, cx, connR.Top+px(12)+dotR, dotR, dotColor)
-		}
-		host := row.host
-		if row.port != "" {
-			host += ":" + row.port
-		}
-		p.textLeft(dc, box(nameX, connR.Top+px(24), connR.Right-nameX-px(56), px(14)), p.status, pal.Text3, host)
-		latency := "—"
-		if row.health.ms > 0 {
-			latency = fmt.Sprintf("%dms", row.health.ms)
-		}
-		pillW := textWidth(dc, p.status, latency) + px(10)
-		pill := box(connR.Right-px(8)-pillW, connR.Top+(connR.Bottom-connR.Top-px(17))/2, pillW, px(17))
-		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
-		latColor := pal.Text3
-		if s.explorer.selected == explorerRootID(row.assetID) {
-			latColor = pal.Accent
-		}
-		p.textCenter(dc, pill, p.status, latColor, latency)
-		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
-		d.hits.addFocus(connR, act("explorer-select-conn", row.assetID, s.id), row.label)
-		// 箭头热区后加入 -> 命中优先级高于行主体；不小于 20×20 逻辑像素。
-		arrowH := max(px(20), min(connR.Bottom-connR.Top, px(24)))
-		arrowW := max(px(20), px(22))
-		d.hits.addFocus(box(connR.Left+px(2), row.y+(row.h-arrowH)/2, arrowW, arrowH),
-			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
-		d.hits.addFocus(box(connR.Right-px(22), connR.Top, px(22), connR.Bottom-connR.Top),
-			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
-		return
-	}
-
-	// 目录 / 叶子
-	fill := pal.Surface
-	selected := row.nodeID != "" && s.explorer.selected == row.nodeID
-	if selected {
-		fill = pal.AccentSoft
-	} else if hover {
-		fill = pal.Surface3
-	}
-	aaFillRoundRect(dc, p, rowR, px(6), fill)
-	// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
-	x := rowR.Left + px(4)
-	var chevR wapi.RECT
-	if row.expandable {
-		chevR = box(x, row.y+(row.h-px(12))/2, px(12), px(12))
-		v4Chevron(dc, chevR, row.open, pal.Text3)
-		x = chevR.Right + px(6)
-	} else {
-		x += px(18)
-	}
-	iconR := box(x, row.y+(row.h-px(13))/2, px(13), px(13))
-	if row.kind == v4RowDir {
-		v4FolderIcon(dc, iconR, pal.Text2)
-	} else {
-		v4ObjectIcon(dc, iconR, row.nodeID, s, pal.Text2)
-	}
-	x = iconR.Right + px(6)
-	// 正常节点统一使用正文色，禁用态才使用 Text3/Disabled，避免整棵树像灰色禁用。
-	textColor := pal.Text
-	if selected {
-		textColor = pal.Accent
-	}
-	nameR := box(x, row.y, rowR.Right-x-px(8), row.h)
-	if hover && row.starred {
-		nameR.Right -= px(24)
-	} else if hover {
-		nameR.Right -= px(24)
-	}
-	p.textLeft(dc, nameR, p.status, textColor, row.label)
-
-	// 右侧：计数胶囊或行数元数据；Hover 时换成收藏按钮
-	if hover {
-		star := box(rowR.Right-px(22), row.y+(row.h-px(18))/2, px(18), px(18))
-		v4StarIcon(dc, box(star.Left+px(2), star.Top+px(2), px(14), px(14)), pal.Orange, row.starred)
-		d.hits.addFocus(star, act("explorer-star", row.nodeID, s.id), "收藏对象")
-	} else if row.hasCount {
-		v4CountPill(d, dc, rowR, row.count, pal)
-	} else if row.meta != "" {
-		p.textRight(dc, box(rowR.Left, row.y, rowR.Right-rowR.Left-px(8), row.h), p.status, pal.Text3, row.meta)
-	}
-
-	if row.nodeID != "" {
-		// 行主体：单击仅选中 + 上下文/Inspector，不展开、不发远程请求。
-		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
-		d.hits.addFocus(rowR, bodyAction, row.label)
-		if row.expandable {
-			// 热区跟随箭头中心（含层级缩进），≥20×20。
-			d.hits.addFocus(v4ArrowHitRect(chevR, px(20)),
-				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
-		}
-		d.hits.addFocus(box(rowR.Right-px(22), row.y, px(22), row.h), d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
-	}
-}
-
-func v4ConnAction(assetID string) action {
-	return act("explorer-select-conn", assetID, 0)
-}
-
-// v4CountPill 在行右侧绘制数量胶囊（无数量时不绘制）。
-func v4CountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, pal v4Palette) {
-	if count < 0 {
-		return
-	}
-	p, px := d.painter, d.px
-	text := formatCount(count)
-	w := textWidth(dc, p.status, text) + px(10)
-	pill := box(row.Right-px(8)-w, row.Top+(row.Bottom-row.Top-px(17))/2, w, px(17))
-	aaFillRoundRect(dc, p, pill, px(8), pal.Surface4)
-	p.textCenter(dc, pill, p.status, pal.Text3, text)
-}
-
 // driverBadgeFill 返回驱动徽标底色。
 //
 // 与 SSH 主机徽标保持一致：跟随当前主题强调色（Light/Dark 各自取 Accent），
@@ -1064,31 +869,6 @@ func v4DriverLabel(driver string) string {
 		return "DB"
 	default:
 		return "PG"
-	}
-}
-
-// v4ObjectIcon 按对象类型绘制叶子图标。
-func v4ObjectIcon(dc uintptr, r wapi.RECT, nodeID string, s *session, color uint32) {
-	var kind browse.ExplorerKind
-	if n := s.explorer.nodes[nodeID]; n != nil {
-		kind = n.entry.Kind
-	}
-	switch kind {
-	case browse.ExplorerView:
-		v4ViewIcon(dc, r, color)
-	case browse.ExplorerFunction:
-		v4FunctionIcon(dc, r, color)
-	case browse.ExplorerProcedure:
-		v4ProcedureIcon(dc, r, color)
-	case browse.ExplorerTrigger:
-		v4TriggerIcon(dc, r, color)
-	case browse.ExplorerDatabase, browse.ExplorerSchema:
-		v4DatabaseIcon(dc, r, color)
-	case browse.ExplorerColumn:
-		aaLine(dc, r.Left, r.Top+r.Bottom/2, r.Right, r.Top+r.Bottom/2, color, 1.2)
-		aaLine(dc, r.Left, r.Top+r.Bottom/2, r.Left+r.Bottom/2, r.Top, color, 1.2)
-	default:
-		v4TableIcon(dc, r, color)
 	}
 }
 
@@ -1156,14 +936,6 @@ func (d *nativeWindow) pushExplorerHistory(s *session, label, sql string) {
 		return
 	}
 	d.appendSQLHistory(s, sql, sqlstore.HistorySuccess, 0, 0, 0, "")
-}
-
-// explorerHealthOf 返回连接健康状态（未测速时为零值）。
-func (d *nativeWindow) explorerHealthOf(s *session, assetID string) explorerHealth {
-	if s == nil || s.explorer.status == nil {
-		return explorerHealth{}
-	}
-	return s.explorer.status[assetID]
 }
 
 // favKey 返回收藏/历史项的定位键（收藏用节点 ID，历史用索引）。

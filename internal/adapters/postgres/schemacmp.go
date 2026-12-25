@@ -311,8 +311,6 @@ func (p schemaProvider) Capture(ctx context.Context, req schemacmp.CaptureReques
 	return nil
 }
 
-type schemaColumn = schemacmp.Column
-
 func kindSelected(relKind string, includeViews bool) bool {
 	if includeViews {
 		return true

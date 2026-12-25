@@ -441,16 +441,6 @@ func itoaSmall(n int) string {
 	return string(buf[i:])
 }
 
-func itoaOr(n, fallback int) string {
-	if n == 0 {
-		if fallback != 0 {
-			return itoaSmall(fallback)
-		}
-		return "0"
-	}
-	return itoaSmall(n)
-}
-
 func formatMaxRows(rows int) string {
 	if rows <= 0 {
 		return "不限"

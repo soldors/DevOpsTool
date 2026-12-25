@@ -186,7 +186,6 @@ func ReadFrame(r io.Reader) (Frame, error) {
 type bodyWriter struct{ b []byte }
 
 func (w *bodyWriter) u8(v uint8)   { w.b = append(w.b, v) }
-func (w *bodyWriter) u16(v uint16) { w.b = binary.LittleEndian.AppendUint16(w.b, v) }
 func (w *bodyWriter) u32(v uint32) { w.b = binary.LittleEndian.AppendUint32(w.b, v) }
 func (w *bodyWriter) u64(v uint64) { w.b = binary.LittleEndian.AppendUint64(w.b, v) }
 func (w *bodyWriter) i32(v int32)  { w.u32(uint32(v)) }

@@ -89,12 +89,6 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	// 虚拟滚动：所有已加载行在同一页内，底栏显示整体统计。
 	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order), res.truncated, d.app.settings.MaxRows)
 }
-func orDefaultColor(s string, nonEmpty, empty uint32) uint32 {
-	if s == "" {
-		return empty
-	}
-	return nonEmpty
-}
 
 // visibleRows 应用筛选与排序，返回有序行集合（导出复用同一顺序）。
 func visibleRows(res *resultSnapshot, v viewState) []cellRow {
@@ -712,15 +706,6 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 	if page < pages {
 		d.hits.addFocus(nextR, act("page", "", 1), "下一页")
 	}
-}
-
-func drawCheckGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.paintIcon(dc, r, shapeSuccessBadge, color, func(dc uintptr, r wapi.RECT, ink uint32) {
-		p.roundRect(dc, r, newIcon(p, r).size/4, ink)
-	})
-	p.paintIcon(dc, r, shapeSuccessCheck, themeWhite, func(dc uintptr, r wapi.RECT, ink uint32) {
-		newIcon(p, r).path(dc, p, ink, iconPoint{5, 12}, iconPoint{10, 17}, iconPoint{19, 8})
-	})
 }
 
 // paintHistoryTable 绘制执行 / 审计历史表。

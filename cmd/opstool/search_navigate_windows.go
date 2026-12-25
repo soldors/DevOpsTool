@@ -511,24 +511,6 @@ func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit sea
 	}
 }
 
-// openSyntheticRelation 在实时目录无法展开时直接打开对象详情。
-func (d *nativeWindow) openSyntheticRelation(s *session, asset, database, schema, table, keyword string) {
-	if asset == "" || table == "" {
-		return
-	}
-	id := "search:" + schema + "." + table
-	e := browse.ExplorerEntry{Kind: browse.ExplorerTable, RelationKind: browse.ObjectTable,
-		Database: database, Schema: schema, Name: table}
-	n := &explorerNode{id: id, asset: asset, entry: e}
-	s.explorerState().nodes[id] = n
-	if d.app.inspector {
-		d.followInspectorNode(s, n)
-	} else {
-		d.inspectExplorerRelation(s, n, false)
-	}
-	_ = keyword
-}
-
 // parseSearchQualified 解析 schema.name / schema.table.column；带点标识符仍以
 // hit.Name 为准，避免把名称本身拆坏。
 func parseSearchQualified(hit searchHit) (schema, table, column string) {

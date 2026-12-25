@@ -15,7 +15,6 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/adapters/tracer"
-	"opstool/internal/core"
 	"opstool/internal/core/sqltext"
 )
 
@@ -1121,8 +1120,6 @@ func (d *nativeWindow) tracerSessionForTest(engine tracer.Engine, impl tracerSes
 	s.active = len(s.sessions) - 1
 	return sess
 }
-
-var _ = core.Target{}
 
 // openTracerPopup 用既有右键菜单底座弹出「下拉」，复用分组菜单的绘制与命中。
 func (d *nativeWindow) openTracerPopup(kind string, items []toolPopupItem) {

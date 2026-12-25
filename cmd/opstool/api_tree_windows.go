@@ -6,8 +6,6 @@ package main
 //   - 顶层节点 = parentID 为空的集合；子文件夹 = parentID 指向某集合/文件夹；
 //   - 命中与请求归属统一用集合/文件夹 ID（请求的 CollectionID 指向其所在节点）。
 
-import "strings"
-
 // apiTreeNode 是压平后的一个树行。
 type apiTreeNode struct {
 	collID    string
@@ -100,11 +98,6 @@ func (a *apiState) apiTreeNodes() []apiTreeNode {
 	walk("", 0)
 	return out
 }
-
-// findCollectionIndexByID 兼容别名（存在即用，否则创建）。
-func (a *apiState) collectionIndexByID(id string) int { return a.findCollectionIndex(id) }
-
-var _ = strings.TrimSpace
 
 // 旧版删除集合后可能留下悬空目录。仅修复内存树，不改写用户配置。
 func (a *apiState) restoreAPIRoots() {

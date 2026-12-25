@@ -177,14 +177,6 @@ func (st *editStagedState) cellValue(row, col int, original editCellValue) editC
 	return original
 }
 
-// insertRows 按插入顺序返回新增行（供展示快照与第 3 批提交）。
-func (st *editStagedState) insertRows() []map[int]editCellValue {
-	if st == nil {
-		return nil
-	}
-	return st.inserts
-}
-
 // sortedModifiedRows 返回有修改的原始行（升序），供第 3 批确定性提交顺序。
 func (st *editStagedState) sortedModifiedRows() []int {
 	if st == nil {
@@ -294,15 +286,4 @@ func editCellFor(v editCellValue) core.Cell {
 		return core.Cell{Value: nil, Text: "NULL"}
 	}
 	return core.Cell{Value: v.Text, Text: v.Text}
-}
-
-// gridResultFor 返回网格应读取的快照：编辑页有暂存时返回展示快照。
-func (d *nativeWindow) gridResultFor(s *session) *resultSnapshot {
-	if s == nil {
-		return nil
-	}
-	if snap := editDisplaySnapshot(s); snap != nil {
-		return snap
-	}
-	return s.result
 }

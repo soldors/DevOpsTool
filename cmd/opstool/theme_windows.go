@@ -39,11 +39,6 @@ const (
 	// 圆角
 	radiusControl = RadiusControl
 	radiusPanel   = RadiusMenu
-
-	// 图标尺寸
-	iconDefault = 16
-	iconCompact = 14
-	iconModule  = 20
 )
 
 // colorToken 是一组语义颜色。字段命名与 ui-design-spec 颜色令牌一一对应。
@@ -245,12 +240,6 @@ func newThemeAccent(dark bool, accent AccentMode) themeState {
 		accent = AccentIndigo
 	}
 	return themeState{dark: dark, accent: accent, color: t}
-}
-
-// glyph 是图标绘制所需的最小信息：尺寸和当前前景色。
-type glyph struct {
-	size  int32
-	color uint32
 }
 
 // nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。

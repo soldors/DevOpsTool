@@ -51,14 +51,6 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 
 }
 
-func (d *nativeWindow) moduleContextRect(dc uintptr, r wapi.RECT, title, sub string) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	p.fillRect(dc, r, c.Rail)
-	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(40), px(uiV4TitleH)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(40), px(uiV4SubH)), p.table, c.Muted, sub)
-	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
-}
-
 // sshHostsEmptyCopy 区分「暂无主机」与「筛选无匹配」。
 func sshHostsEmptyCopy(filtered bool) (string, string) {
 	if filtered {
@@ -1015,9 +1007,6 @@ func formatBytes(n int64) string {
 	}
 	return fmt.Sprintf("%.1f %s", v, units[i])
 }
-
-var _ = strings.TrimSpace
-var _ = wapi.RECT{}
 
 // paintSSHTermDisconnected 绘制未连接/已断开的终端空态卡片（含真实可点击的重新连接）。
 func (d *nativeWindow) paintSSHTermDisconnected(dc uintptr, r wapi.RECT, sess *sshSession, c colorToken, font uintptr) {

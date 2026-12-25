@@ -41,8 +41,3 @@ func applyAccentScale(t colorToken, dark bool, accent AccentMode) colorToken {
 	t.CardHoverBorder = blendColor(s.accent, t.CardSurface, 0.45)
 	return t
 }
-
-func (d *nativeWindow) accentScale() accentScale {
-	t := d.activeTheme()
-	return accentScale{t.Accent, t.AccentHover, t.AccentPressed, t.AccentSoft, t.AccentText}
-}

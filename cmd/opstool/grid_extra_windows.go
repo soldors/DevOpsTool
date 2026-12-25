@@ -83,13 +83,6 @@ func (d *nativeWindow) openCellValue(text string) {
 	}
 }
 
-// openGridMenu 在结果表格右键位置打开复制/查看菜单。
-func (d *nativeWindow) openGridMenu(x, y int32) {
-	pt := wapi.POINT{X: x, Y: y}
-	wapi.ClientToScreen(d.hwnd, &pt)
-	d.openToolPopupAt("gridmenu", wapi.RECT{Left: pt.X, Top: pt.Y, Right: pt.X + d.px(180), Bottom: pt.Y + d.px(26)})
-}
-
 // selectedCellText 返回当前选区左上单元格完整文本。
 func (d *nativeWindow) selectedCellText() string {
 	s := d.app.currentSession()

@@ -572,9 +572,3 @@ func (m *BrowseManager) publish(load *dirLoad, id core.BrowseID, state string, e
 	}
 	m.events.Publish(ev)
 }
-
-func (m *BrowseManager) generationOf(key string) uint64 {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.generations[key]
-}

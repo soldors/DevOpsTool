@@ -495,9 +495,3 @@ func sshTermFindEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	}
 	return ret
 }
-
-// sshTermFindHitAt 报告某点是否落在查找条上（测试/拦截用）。
-func (d *nativeWindow) sshTermFindOpenAndShown() bool {
-	f := &d.app.ssh.find
-	return d.app.module == moduleSSH && f.open && !blockedRect(f.rect)
-}

@@ -357,10 +357,6 @@ func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, p
 	d.openExplorerMenuPopup(s, n, scr.X, scr.Y)
 }
 
-func explorerNodeMenu(n *explorerNode) []explorerMenuItem {
-	return explorerNodeMenuFor(n, core.DriverPostgres)
-}
-
 func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem {
 	var items []explorerMenuItem
 	add := func(label, command string) { items = append(items, explorerMenuItem{label: label, command: command}) }

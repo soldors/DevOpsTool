@@ -1181,11 +1181,6 @@ func systemDPI() int32 {
 	return int32(dpi)
 }
 
-const (
-	readyStatus   = "就绪"
-	probingStatus = "正在自检 UI 投递…"
-)
-
 func bridgeStatus(count int, elapsed time.Duration) string {
 	return fmt.Sprintf("F5 自检完成  ·  %d/%d 次 UI 投递  ·  %s", count, postCount, elapsed.Round(time.Millisecond))
 }

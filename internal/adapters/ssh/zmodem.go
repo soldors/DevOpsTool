@@ -563,9 +563,6 @@ type ZmodemSniffer struct {
 	direction       ZmodemDirection
 }
 
-// zmodemSniffer is the unexported historical name for ZmodemSniffer.
-type zmodemSniffer = ZmodemSniffer
-
 // NewZmodemSniffer returns an empty sniffer.
 func NewZmodemSniffer() *ZmodemSniffer { return &ZmodemSniffer{} }
 

@@ -9,24 +9,6 @@ import (
 	"strings"
 )
 
-// apiSidebarContextAt 根据坐标返回右键命中的集合/请求（API 侧栏）。
-func (d *nativeWindow) apiSidebarContextAt(x, y int32) (collID, reqID string) {
-	hit, ok := d.hits.at(x, y)
-	if !ok {
-		return "", ""
-	}
-	switch hit.action.kind {
-	case "api-coll":
-		if ci := hit.action.n; ci >= 0 && ci < len(d.app.api.collections) {
-			return d.app.api.collections[ci].id, ""
-		}
-		return "", ""
-	case "api-req":
-		return hit.action.a, hit.action.b
-	}
-	return "", ""
-}
-
 // openAPIContextMenu 打开集合树右键菜单（节点优先，其次空白区）。
 func (d *nativeWindow) openAPIContextMenu(x, y int32) bool {
 	return d.openAPIContextMenuEx(x, y)

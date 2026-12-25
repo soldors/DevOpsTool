@@ -924,30 +924,9 @@ func (d *nativeWindow) settingsNavIcon(dc uintptr, r wapi.RECT, page int, color 
 	}
 }
 
-func (d *nativeWindow) settingsTinyIcon(dc uintptr, r wapi.RECT, icon int, color uint32) {
-	switch icon {
-	case paletteIconCopy:
-		aaStrokeRoundRect(dc, d.painter, box(r.Left+3, r.Top+1, 8, 9), 1, color, 1)
-		aaStrokeRoundRect(dc, d.painter, box(r.Left+1, r.Top+4, 8, 9), 1, color, 1)
-	default:
-		// 文件夹。
-		aaLine(dc, r.Left+1, r.Top+4, r.Left+5, r.Top+4, color, 1.2)
-		aaLine(dc, r.Left+5, r.Top+4, r.Left+6, r.Top+2, color, 1.2)
-		aaLine(dc, r.Left+6, r.Top+2, r.Right-1, r.Top+2, color, 1.2)
-		aaLine(dc, r.Right-1, r.Top+2, r.Right-1, r.Bottom-2, color, 1.2)
-		aaLine(dc, r.Left+1, r.Top+4, r.Left+1, r.Bottom-2, color, 1.2)
-		aaLine(dc, r.Left+1, r.Bottom-2, r.Right-1, r.Bottom-2, color, 1.2)
-	}
-}
-
 func settingsCircleStroke(dc uintptr, p nativePainter, cx, cy, radius int32, color uint32, width float32) {
 	StrokeAACircle(dc, cx, cy, radius, color, width)
 }
-
-const (
-	paletteIconFolder = iota
-	paletteIconCopy
-)
 
 // itemRect 返回行矩形与内边距区的交集（用于裁剪命中/可见区域）。
 func itemRect(row, inner wapi.RECT) wapi.RECT { return row }

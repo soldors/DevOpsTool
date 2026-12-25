@@ -6,7 +6,6 @@ package main
 // 不保存响应正文、请求头值与任何凭据明文；点击历史项只回填方法与 URL。
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -170,8 +169,6 @@ func (d *nativeWindow) copyAPICurl() bool {
 	d.setToast("无法写入剪贴板，请重试")
 	return false
 }
-
-var _ = fmt.Sprintf
 
 // appendHistoryEntry 追加一条内存历史视图（与持久化对齐；已存在同身份同时间则跳过）。
 func (a *apiState) appendHistoryEntry(e apiHistoryEntry) {

@@ -102,15 +102,6 @@ func v4ThumbOffset(trackLen, thumbLen, maxScroll, scroll int32) int32 {
 	return (trackLen - thumbLen) * scroll / maxScroll
 }
 
-// v4ScrollFromThumb 把滑块位移换算为滚动值。
-func v4ScrollFromThumb(trackLen, thumbLen, maxScroll, offset int32) int32 {
-	if trackLen <= thumbLen {
-		return 0
-	}
-	v := offset * maxScroll / (trackLen - thumbLen)
-	return max(0, min(maxScroll, v))
-}
-
 // v4PaintScrollbars 绘制按需出现的纵向/横向滚动条并注册拖拽/翻页命中。
 func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *session, pal v4Palette) {
 	p, px := d.painter, d.px

@@ -244,77 +244,6 @@ func envKey(e environment) string {
 	return "test"
 }
 
-func (d *nativeWindow) paintAssetTable(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	rows := d.assetRowsFiltered()
-	if len(rows) == 0 {
-		drawEmptyState(dc, p, c, r, "没有匹配的资产", "调整筛选后再试。")
-		return
-	}
-	headerH := px(30)
-	rowH := d.preferenceRowHeight(tableRowHeight)
-	headers := []struct {
-		label string
-		w     int32
-	}{{"名称", 0}, {"类型", px(92)}, {"环境", px(86)}, {"主机", px(150)}, {"权限", px(58)}, {"操作", px(160)}}
-	fixed := int32(0)
-	for _, h := range headers[1:] {
-		fixed += h.w
-	}
-	headers[0].w = (r.Right - r.Left) - fixed - px(24)
-	if headers[0].w < px(105) {
-		headers[3].w = max(px(58), headers[3].w-px(105)+headers[0].w)
-		headers[0].w = px(105)
-	}
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
-	x := r.Left + px(12)
-	for _, h := range headers {
-		p.textLeft(dc, box(x, r.Top, h.w-px(8), headerH), p.tableHead, c.Muted, h.label)
-		x += h.w
-	}
-	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, c.Border)
-	visible := int((r.Bottom - r.Top - headerH) / rowH)
-	for i := 0; i < len(rows) && i < visible; i++ {
-		a := rows[i]
-		ry := r.Top + headerH + int32(i)*rowH
-		lineR := box(r.Left, ry, r.Right-r.Left, rowH)
-		d.hits.add(lineR, act2("asset-select", a.id, ""), a.name)
-		if d.app.assetSelection == a.id {
-			p.fillRect(dc, lineR, c.Selected)
-		} else if d.hoverIn(lineR) {
-			p.fillRect(dc, lineR, c.Hover)
-		}
-		x := r.Left + px(12)
-		p.textLeft(dc, box(x, ry, headers[0].w-px(8), rowH), p.body, c.Text, a.name)
-		x += headers[0].w
-		p.textLeft(dc, box(x, ry, headers[1].w-px(8), rowH), p.table, c.Text, a.driver)
-		x += headers[1].w
-		drawMiniBadge(dc, p, c, box(x, ry+(rowH-18)/2, px(70), 18), a.env.label(), condU32(a.env == envProd, c.Warning, c.Accent))
-		x += headers[2].w
-		p.textLeft(dc, box(x, ry, headers[3].w-px(8), rowH), p.code, c.Text, a.host+":"+a.port)
-		x += headers[3].w
-		if a.readOnly {
-			drawMiniBadge(dc, p, c, box(x, ry+(rowH-18)/2, px(52), 18), "只读", c.Success)
-		}
-		x += headers[4].w
-		detail := box(r.Right-px(152), ry+px(4), px(58), px(26))
-		detailLabel := "详情"
-		if d.live != nil {
-			detailLabel = "编辑"
-		}
-		drawSecondaryButton(dc, p, c, detail, detailLabel, true, d.hoverIn(detail))
-		d.hits.addFocus(detail, act2("asset-detail", a.id, ""), detailLabel)
-		open := box(detail.Right+px(6), ry+px(4), px(80), px(26))
-		label := "打开查询"
-		if a.kind != moduleSQL {
-			label = "打开"
-		}
-		drawSecondaryButton(dc, p, c, open, label, true, d.hoverIn(open))
-		d.hits.addFocus(open, act2("asset-open", a.id, ""), label)
-		p.hLine(dc, r.Left, ry+rowH-1, r.Right-r.Left, c.Border)
-	}
-}
-
 func condU32(b bool, x, y uint32) uint32 {
 	if b {
 		return x
@@ -357,11 +286,4 @@ func traceToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, thR, labe
 	searchR = box(tool.Left+pad, top, searchW, h)
 	thR = box(searchR.Right+px(12), top, thW, h)
 	return
-}
-
-func historyPageRows(rows []historyEntry, cap int) []historyEntry {
-	if len(rows) > cap {
-		return rows[:cap]
-	}
-	return rows
 }

@@ -215,21 +215,6 @@ func (d *nativeWindow) promptCreateDatabase(s *session, n *explorerNode) {
 	})
 }
 
-func (d *nativeWindow) promptCreateTable(s *session, n *explorerNode) {
-	dialect := d.nodeDialect(n)
-	name := "new_table"
-	schema := n.entry.Schema
-	preview := sqlident.CreateTableTemplateSQL(dialect, schema, name)
-	d.showModal(modalInput, "新建表", d.nodeContextLabel(n), name, "", false, preview, "", "生成 SQL", func(value string, _ bool) {
-		table := strings.TrimSpace(value)
-		if table == "" {
-			d.setToast("请输入表名")
-			return
-		}
-		d.runMaintenance(n, "新建表 "+table, sqlident.CreateTableTemplateSQL(dialect, schema, table), false)
-	})
-}
-
 func (d *nativeWindow) createObjectTemplate(s *session, n *explorerNode, kind string) {
 	dialect := d.nodeDialect(n)
 	name := "new_" + kind
@@ -244,5 +229,3 @@ func (d *nativeWindow) createObjectTemplate(s *session, n *explorerNode, kind st
 	}
 	d.runMaintenance(n, "新建"+kind, sql, false)
 }
-
-var _ = browse.ExplorerTable

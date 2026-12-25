@@ -834,14 +834,6 @@ func parseEnv(s string) environment {
 	return envTest
 }
 
-// intMax 返回两 int 的较大者。
-func intMax(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func (b *sshLive) updateKeepalive(seconds int) {
 	if b.sessions == nil {
 		return

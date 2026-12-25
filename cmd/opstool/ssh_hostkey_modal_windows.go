@@ -126,21 +126,3 @@ func wrapFingerprint(fp string, maxW int32, measure func(string) int32) []string
 	}
 	return wrapTextByMeasure(fp, maxW, false, measure)
 }
-
-// hostKeyModalClick 处理指纹确认卡片的按钮点击。
-func (d *nativeWindow) hostKeyModalClick(x, y int32) bool {
-	m := &d.modal
-	if r, ok := m.sshFooterBtns["accept"]; ok && inside(r, x, y) {
-		d.closeModal()
-		d.confirmHostKey()
-		return true
-	}
-	for _, key := range []string{"cancel", "ok"} {
-		if r, ok := m.sshFooterBtns[key]; ok && inside(r, x, y) {
-			d.closeModal()
-			d.rejectHostKey()
-			return true
-		}
-	}
-	return false
-}

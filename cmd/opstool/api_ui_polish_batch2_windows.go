@@ -36,19 +36,6 @@ func (a *apiState) apiWorkingEqualSpec(spec apiRequestSpec) bool {
 	return true
 }
 
-// assertsEqual 比较两组断言（顺序敏感，简单值相等）。
-func assertsEqual(a, b []apiAssert) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // apiActiveDirty 报告活动请求是否有未保存修改（可点亮保存按钮/标签脏点）。
 // 无归属集合/请求（草稿或新建未保存）时，只要有编辑内容即视为可保存（脏），
 // 但既无 URL 也无任何编辑时不算脏，避免初始默认标签误显示脏点。

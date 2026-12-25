@@ -33,18 +33,6 @@ var (
 	ErrLocalClose = core.NewError(core.ErrCanceled, "ssh.local-close", "会话由本地关闭", nil)
 )
 
-// closeCause 把输出泵错误包装为带分类的错误。
-// localClosed 表示 Close() 已先行标记关闭（本地断开）。
-func closeCause(readErr error, localClosed bool) error {
-	if localClosed {
-		return ErrLocalClose
-	}
-	if readErr == nil || errors.Is(readErr, io.EOF) {
-		return ErrRemoteExit
-	}
-	return core.NewError(core.ErrAddress, "ssh.interrupt", "连接意外中断", readErr)
-}
-
 // ClassifyClose 依据关闭错误返回分类。nil 视为远端正常退出。
 func ClassifyClose(err error) CloseKind {
 	if err == nil {

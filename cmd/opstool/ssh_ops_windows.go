@@ -23,12 +23,6 @@ type sshService interface {
 
 type sshEventKind int
 
-const (
-	sshEvtState sshEventKind = iota
-	sshEvtOutput
-	sshEvtClosed
-)
-
 type sshEvent struct {
 	sessionID int
 	gen       int
@@ -516,24 +510,6 @@ func (d *nativeWindow) sshFormAppend(text string) {
 	}
 }
 
-// sshFormBackspace 删除表单字段末字符。
-func (d *nativeWindow) sshFormBackspace() {
-	f := &d.app.ssh.hostForm
-	del := func(s string) string { return trimLastRune(s) }
-	switch f.editing {
-	case "name":
-		f.name = del(f.name)
-	case "host":
-		f.host = del(f.host)
-	case "port":
-		f.port = del(f.port)
-	case "user":
-		f.user = del(f.user)
-	case "cred":
-		f.credRef = del(f.credRef)
-	}
-}
-
 // sshFormEnv 依据表单环境单选返回目标环境。
 func sshFormEnv(f *sshHostForm) environment {
 	if f.envSet {
@@ -548,17 +524,6 @@ func sshFormEnv(f *sshHostForm) environment {
 // trimSpaceHasPrefix 报告去空白后的字符串是否以 prefix 开头（避免额外 import strings）。
 func trimSpaceHasPrefix(s, prefix string) bool {
 	return len(trimSpace(s)) >= len(prefix) && trimSpace(s)[:len(prefix)] == prefix
-}
-
-// countHostSessions 统计该主机已有的会话数（用于标签编号）。
-func (s *sshState) countHostSessions(hostID string) int {
-	n := 0
-	for _, sess := range s.sessions {
-		if sess.hostID == hostID {
-			n++
-		}
-	}
-	return n
 }
 
 // hostOnline 报告该主机是否存在至少一个已连接会话。
@@ -642,25 +607,6 @@ func (d *nativeWindow) closeSSHAllSessions() {
 	d.syncSSHRemoteMonitors()
 	d.syncSSHActivePTY()
 	d.invalidate()
-}
-
-// openSSHSessionTabMenu 打开会话标签右键菜单（关闭当前/其他/全部）。
-func (d *nativeWindow) openSSHSessionTabMenu(x, y int32) bool {
-	hit, ok := d.hits.at(x, y)
-	if !ok {
-		return false
-	}
-	idx := -1
-	switch hit.action.kind {
-	case "ssh-sess", "ssh-sess-close":
-		idx = hit.action.n
-	}
-	if idx < 0 {
-		return false
-	}
-	d.sshTabCtx = idx
-	d.openToolPopup("ssh-sess-ctx", box(x-1, y-1, 2, 2))
-	return true
 }
 
 // sshSessionTabItems 返回会话标签右键菜单项（复制/重命名/分屏/关闭）。

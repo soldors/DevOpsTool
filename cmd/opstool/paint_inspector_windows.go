@@ -297,8 +297,6 @@ func drawMiniBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label
 	p.textCenter(dc, r, p.status, fg, label)
 }
 
-var _ = strings.TrimSpace
-
 // inspectorQueryTimeoutSeconds 与工具栏「执行超时」同源（SSOT）。
 func (d *nativeWindow) inspectorQueryTimeoutSeconds() int { return d.settingsTimeoutSeconds() }
 

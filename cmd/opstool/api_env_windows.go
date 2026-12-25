@@ -11,11 +11,6 @@ package main
 //
 // 测试：go test ./cmd/opstool/ -run 'TestD59'
 
-import (
-	"opstool/internal/core"
-	"opstool/internal/core/credentials"
-)
-
 // envVarView 是一个环境变量的展示视图。
 type envVarView struct {
 	key     string
@@ -49,28 +44,4 @@ func buildEnvVarViews(env *apiEnvironment, missing []string) []envVarView {
 		out = append(out, view)
 	}
 	return out
-}
-
-// migrateEnvSecrets 把旧版明文秘密迁入受保护凭据存储并把变量改为凭据引用。
-// storeSecret 适配 credentials.Store.Put。失败返回错误且不清空 pending（可重试）。
-func (d *nativeWindow) migrateEnvSecrets() (int, error) {
-	if d.live == nil || d.live.api == nil || d.live.api.store == nil {
-		return 0, core.NewError(core.ErrInvalid, "env.migrate", "未启用 -live 配置存储", nil)
-	}
-	creds := d.live.creds
-	if creds == nil {
-		return 0, core.NewError(core.ErrInvalid, "env.migrate", "未启用凭据存储", nil)
-	}
-	store := d.live.api.store
-	n, err := store.MigrateLegacySecrets(func(ref core.CredentialRef, key, value string) error {
-		return creds.Put(ref, credentials.KindAPIKey, map[string]string{key: value})
-	})
-	d.app.api.envMigrationPending = len(store.PendingLegacySecrets())
-	if err != nil {
-		d.app.api.envMigrationErr = scrubAuthErr(err)
-	} else {
-		d.app.api.envMigrationErr = ""
-	}
-	d.invalidate()
-	return n, err
 }

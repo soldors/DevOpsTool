@@ -32,11 +32,6 @@ func (d *nativeWindow) apiSidebarTabNeededWidth(dc uintptr, label string) int32 
 		textWidth(dc, d.painter.status, label) + d.px(apiSideTabPadR)
 }
 
-// apiSidebarTabNeededWidthNoIcon 返回仅文字完整显示所需的最小像素宽度（极窄栏降级用）。
-func (d *nativeWindow) apiSidebarTabNeededWidthNoIcon(dc uintptr, label string) int32 {
-	return d.px(apiSideTabPadL) + textWidth(dc, d.painter.status, label) + d.px(apiSideTabPadR)
-}
-
 // apiSidebarTabFits 报告给定按钮宽度能否完整容纳图标 + 文字（不产生省略号）。
 func (d *nativeWindow) apiSidebarTabFits(dc uintptr, label string, btnW int32) bool {
 	return btnW >= d.apiSidebarTabNeededWidth(dc, label)
@@ -168,9 +163,6 @@ func apiSplitterLineColor(pal wsPalette, active bool) uint32 {
 }
 
 // ---- 默认标签（未命名请求） ------------------------------------------------
-
-// apiDefaultTabTitle 是默认草稿标签的标题。
-const apiDefaultTabTitle = "未命名请求"
 
 // apiNewRequestLabel 是顶栏新建请求按钮文案（对齐 SQL「+ 新建查询」）。
 const apiNewRequestLabel = "+ 新建请求"

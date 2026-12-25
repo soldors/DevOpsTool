@@ -5,10 +5,6 @@ package main
 // 在终端正文区按下即开始选区（并顺带把焦点切到终端直连），拖动扩展，
 // 抬起结束；Ctrl+C 有选区时复制文本、无选区时发 SIGINT；右键有选区复制、无选区粘贴。
 
-import (
-	"github.com/twgh/xcgui/wapi"
-)
-
 // sshTermMetrics 由绘制阶段写入：把像素坐标映射到 (行, 显示列) 所需几何。
 type sshTermMetrics struct {
 	textX, textY int32
@@ -53,11 +49,6 @@ func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int
 		return bufRow, col, true
 	}
 	return 0, 0, false
-}
-
-// sshTermVisToBufferRow 把「软换行后的可视行下标」映射回缓冲行下标。
-func (d *nativeWindow) sshTermVisToBufferRow(sess *sshSession, visIndex int) (int, bool) {
-	return sshTermVisToBufferRowCols(sess, visIndex, d.app.ssh.termMetrics.cols)
 }
 
 // sshTermVisToBufferRowCols 按给定列宽把可视行下标映射回缓冲行下标。
@@ -191,5 +182,3 @@ func sshTermSelectionSpans(sel sshTermSelection, row int) (int, int, bool) {
 	}
 	return from, to, true
 }
-
-var _ = wapi.RECT{}

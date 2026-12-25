@@ -26,27 +26,6 @@ func ctIsTableCategory(n *explorerNode) bool {
 	return n.label == "表" || n.label == "Tables"
 }
 
-// ctRefreshTableCategory 只刷新目标库/Schema 的表分类（不刷新整棵树）。
-func (d *nativeWindow) ctRefreshTableCategory(s *session, draft *ctDraft) {
-	if s == nil || draft == nil {
-		return
-	}
-	node := s.explorer.nodes[draft.Target.NodeID]
-	if node == nil {
-		return
-	}
-	if ctIsTableCategory(node) {
-		d.loadExplorer(s, node, 0, "")
-		return
-	}
-	for _, key := range node.children {
-		if child := s.explorer.nodes[key]; ctIsTableCategory(child) {
-			d.loadExplorer(s, child, 0, "")
-			return
-		}
-	}
-}
-
 // ctApplyDecision 是"应用变更"的路由决策（纯函数，便于回归测试）。
 type ctApplyDecision struct {
 	Kind   string // issues / target / sql-tab / confirm

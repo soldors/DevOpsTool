@@ -236,19 +236,6 @@ func (d *nativeWindow) destroySFTPPathEdit() {
 	}
 }
 
-// abortSFTPPathEdit 放弃路径编辑态并销毁编辑框（会话切换/关闭/收起时调用）。
-func (d *nativeWindow) abortSFTPPathEdit() {
-	if d == nil || d.app == nil {
-		return
-	}
-	for _, sess := range d.app.ssh.sessions {
-		if sess != nil {
-			sess.sftpPathEditing = false
-		}
-	}
-	d.destroySFTPPathEdit()
-}
-
 // beginSFTPPathEdit 点击路径栏进入编辑态并聚焦全选。
 func (d *nativeWindow) beginSFTPPathEdit(sess *sshSession) {
 	if sess == nil || sess.status != sshConnected || !sess.sftpOpen {

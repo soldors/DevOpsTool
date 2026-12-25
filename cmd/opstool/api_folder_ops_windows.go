@@ -36,11 +36,6 @@ func (d *nativeWindow) addAPIFolder(parentID string) {
 	d.invalidate()
 }
 
-// renameAPIFolder 重命名文件夹/集合（沿用 renameAPICollection 的内存+库双写）。
-func (d *nativeWindow) renameAPIFolder(collID, name string) bool {
-	return d.renameAPICollection(collID, name)
-}
-
 // moveAPIFolder 把文件夹移动到 targetParentID（空=顶层）；阻止循环归属。
 func (d *nativeWindow) moveAPIFolder(folderID, targetParentID string) bool {
 	a := &d.app.api

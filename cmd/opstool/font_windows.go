@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
 )
 
@@ -129,5 +128,3 @@ func dumpFontResolutions() {
 		fmt.Printf("installed[%s]=%v\n", probe, installed[probe])
 	}
 }
-
-var _ = wapi.RECT{}

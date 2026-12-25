@@ -127,20 +127,6 @@ func apiFindRowRanges(a *apiState, start, end int) []apiCodeRange {
 	return out
 }
 
-// apiFindRevealRow 返回当前命中起点所在的显示行下标；无匹配返回 -1。
-func apiFindRevealRow(a *apiState, rows []apiCodeRow) int {
-	if a == nil || len(a.respFindMatches) == 0 || a.respFindCurrent < 0 || a.respFindCurrent >= len(a.respFindMatches) {
-		return -1
-	}
-	start := a.respFindMatches[a.respFindCurrent][0]
-	for i, row := range rows {
-		if start >= row.start && start < row.start+len(row.text) {
-			return i
-		}
-	}
-	return -1
-}
-
 // apiFindScrollFor 把目标行滚入视口，返回新的滚动行号。
 func apiFindScrollFor(scroll, row, visible int) int {
 	if row < 0 {

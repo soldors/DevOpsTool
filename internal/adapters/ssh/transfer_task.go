@@ -479,13 +479,6 @@ func FingerprintTarget(path string) (string, error) {
 	return fingerprintTarget(path)
 }
 
-// updateStoredPhase 在持久化记录上登记提交阶段证据（M2/G-SFTP-FIX）。
-// 在传输 goroutine 中调用（与 markTaskTerminal 同一把 m.mu 顺序化）；
-// 持久化失败返回错误——调用方必须中止后续发布（不留无预备证据的文件）。
-func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 string, tempBytes int64) error {
-	return m.updateStoredPhaseFor(taskID, "", phase, tempPath, tempSHA256, tempBytes)
-}
-
 // updateStoredPhaseFor 绑定阶段证据到指定 TransferID（G110-FIX）。
 func (m *TransferManager) updateStoredPhaseFor(taskID, phaseTransferID, phase, tempPath, tempSHA256 string, tempBytes int64) error {
 	if m.store == nil || taskID == "" {

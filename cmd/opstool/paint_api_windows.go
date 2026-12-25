@@ -1082,39 +1082,6 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 	d.hits.addFocus(closeR, act("api-resp-find-close", "", 0), "关闭查找")
 }
 
-// paintAPIResponseFooter 绘制响应卡底部统计条（与 SQL wsFooter 同构）。
-func (d *nativeWindow) paintAPIResponseFooter(dc uintptr, r wapi.RECT, resp *apiResponse, pal wsPalette) {
-	p, px := d.painter, d.px
-	p.fillRect(dc, r, pal.Surface2)
-	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, pal.Border)
-	left := "就绪 · 暂无响应"
-	if resp != nil && resp.err == "" {
-		left = fmt.Sprintf("%s · %d 行 · %s", resp.status, 1+strings.Count(resp.body, "\n"), formatBytesI(resp.bodyBytes()))
-		if resp.truncate {
-			left += " · 已截断"
-		}
-	} else if resp != nil {
-		left = errBadgeLabel(resp)
-	}
-	p.textLeft(dc, box(r.Left+px(12), r.Top, (r.Right-r.Left)/2, r.Bottom-r.Top), p.status, pal.Text3, left)
-	if resp != nil && resp.elapsed > 0 {
-		p.textRight(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top),
-			p.status, pal.Text3, fmt.Sprintf("总耗时 %d ms", resp.elapsed.Milliseconds()))
-	}
-	// 断言汇总（通过/总数），失败在提示条给出原因。
-	if s := apiAssertSummary(resp); s != "" {
-		pass, total, _ := apiAssertTally(resp)
-		cc := d.painter.col()
-		col := pal.Text3
-		if total > 0 && pass < total {
-			col = cc.Danger
-		} else if total > 0 {
-			col = cc.Primary
-		}
-		p.textRight(dc, box(r.Left+px(12), r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top), p.status, col, s)
-	}
-}
-
 // apiAssertSummary 返回断言汇总文本（无断言返回空）。
 func apiAssertSummary(resp *apiResponse) string {
 	if resp == nil || len(resp.assertResults) == 0 {
@@ -1241,8 +1208,6 @@ func drawCodeBlockScroll(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 		y += px(20)
 	}
 }
-
-var _ = wapi.RECT{}
 
 // drawCodeBlock 绘制代码块（从顶部开始，超出裁剪）。
 func drawCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {

@@ -7,8 +7,6 @@ package main
 // 并显式排除敏感/API/终端信息。真实 COM IRawElementProviderSimple 服务端与 WM_GETOBJECT
 // 挂载属共享接线（Codex）；本模型是其数据源，可独立测试，且默认不激活（保持 GDI）。
 
-import "fmt"
-
 // a11yNode 是 provider 可枚举节点（供真实 provider 映射）。
 type a11yNode struct {
 	RuntimeID  []int // 稳定运算时 ID（根为 [42]，子为 [42, i...]）
@@ -26,9 +24,6 @@ func (d *nativeWindow) a11yProviderEnabled() bool { return d.uiaExperimental }
 
 // setUIAExperimental 切换实验 provider；关闭即回退 GDI（无残留）。
 func (d *nativeWindow) setUIAExperimental(on bool) { d.uiaExperimental = on }
-
-// uiaExperimentalEnabled 与 a11yProviderEnabled 等价的显式查询。
-func (d *nativeWindow) uiaExperimentalEnabled() bool { return d.uiaExperimental }
 
 // enumerateA11y 从语义树构建可枚举 provider 节点树（根 runtimeID 固定 [42]），
 // 并在生成时过滤敏感/内部信息（D665/D673）。仅包含用户可见合成标签。
@@ -81,32 +76,4 @@ func (n a11yNode) find(name string) (a11yNode, bool) {
 		}
 	}
 	return a11yNode{}, false
-}
-
-// dumpEnum 生成可读的 provider 枚举文本（运行 ID + 角色 + 状态 + 边界）。
-func (n a11yNode) dumpEnum() string {
-	out := ""
-	var walk func(x a11yNode, depth int)
-	walk = func(x a11yNode, depth int) {
-		ind := ""
-		for i := 0; i < depth; i++ {
-			ind += "  "
-		}
-		state := ""
-		if !x.Enabled {
-			state += " [disabled]"
-		}
-		if x.Selected {
-			state += " [selected]"
-		}
-		if x.Focused {
-			state += " [focused]"
-		}
-		out += fmt.Sprintf("%s%v %s (%s) rect=(%d,%d,%d,%d)%s\n", ind, x.RuntimeID, x.Name, x.Role, x.X, x.Y, x.W, x.H, state)
-		for _, ch := range x.Children {
-			walk(ch, depth+1)
-		}
-	}
-	walk(n, 0)
-	return out
 }

@@ -30,8 +30,6 @@ const (
 	gcsCompStr            = 0x0008
 	gcsResultStr          = 0x0800
 	gcsCursorPos          = 0x0080
-
-	imeScsSetCandPos = 0x0002
 )
 
 var (

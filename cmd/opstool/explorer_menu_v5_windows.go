@@ -96,7 +96,7 @@ const (
 	menuIconPlus
 	menuIconPlay
 	menuIconCopy
-	menuIconDanger
+	_ // reserved to preserve subsequent icon values
 	menuIconFormat
 	menuIconComment
 	menuIconUndo
@@ -387,7 +387,6 @@ func newObjectChildren() []explorerMenuEntry {
 		{label: "新建函数…", kind: "create-function", icon: menuIconFunction},
 	}
 }
-func (d *nativeWindow) explorerDialectOK(n *explorerNode) bool { return n != nil && n.asset != "" }
 
 // paintMenuPopup 绘制独立菜单窗口（局部坐标）。
 func (d *nativeWindow) paintMenuPopup(dc uintptr) {
@@ -689,7 +688,6 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		return
 	}
 }
-func pxOf(d *nativeWindow) int32 { return d.px(2) }
 
 // clearMenuHover 清除主菜单的悬停/焦点高亮；WM_MOUSELEAVE 与移出菜单时复用。
 func (d *nativeWindow) clearMenuHover() {
@@ -1480,19 +1478,6 @@ func explorerDialectSelect(a *asset, n *explorerNode, limit int) string {
 }
 func explorerDraftSelect(a *asset, n *explorerNode) string {
 	return "SELECT\n  *\nFROM " + explorerDialectQualified(a, n.entry) + ";\n"
-}
-
-// v4IsFavorite 报告节点是否已收藏。
-func (d *nativeWindow) v4IsFavorite(s *session, id string) bool {
-	if s == nil || id == "" || s.explorer.fav == nil {
-		return false
-	}
-	return s.explorer.fav[id]
-}
-
-// quoteIdent 通用双引号标识符（PG/MySQL/Oracle 兼容；MSSQL 走方括号分支）。
-func quoteIdent(v string) string {
-	return `"` + strings.ReplaceAll(v, `"`, `""`) + `"`
 }
 
 // collapseSubtree 仅折叠当前节点及其下级，绝不影响祖先/连接与健康状态。

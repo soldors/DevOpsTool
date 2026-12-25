@@ -84,10 +84,6 @@ type parser struct {
 	attrLastTry  time.Time
 }
 
-// tnsParser is kept as the descriptive alias used by the original reference
-// implementation and its tests.
-type tnsParser = parser
-
 func newParser(emit func(sql string, params []tracer.Param, durationMS float64, now time.Time)) *parser {
 	return &parser{emit: emit, lastSeen: time.Now()}
 }

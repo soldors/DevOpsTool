@@ -620,10 +620,6 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 	return header, nil
 }
 
-func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
-	return readXLSXSharedStringsBounded(zr, xlsxMaxSharedStringBytes, xlsxMaxSharedStringCount, xlsxMaxSharedStringXML)
-}
-
 func readXLSXSharedStringsBounded(zr *zip.Reader, maxBytes, maxCount, maxXMLBytes int) ([]string, error) {
 	var file *zip.File
 	for _, f := range zr.File {

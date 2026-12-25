@@ -17,7 +17,6 @@ import (
 	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core"
-	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
 
@@ -912,8 +911,6 @@ func (d *nativeWindow) ctTargetStillValid(draft *ctDraft) error {
 	}
 	return nil
 }
-
-var _ = browse.ExplorerTable
 
 // ctRowCellRect 返回 M2 页签里第 row 行、第 col 列可编辑单元格的矩形。
 // 与 ctSimpleTable 的列权重保持同一顺序；找不到时返回空矩形。

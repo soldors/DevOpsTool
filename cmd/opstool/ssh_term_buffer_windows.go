@@ -7,7 +7,6 @@ package main
 // 这里以「行 × 列」光标模型写入既有 lines 切片，保持下游绘制/滚动兼容。
 
 import (
-	"strings"
 	"unicode/utf8"
 )
 
@@ -76,22 +75,6 @@ func sshTermEnsureRow(sess *sshSession, row int) {
 	}
 }
 
-// sshTermPutRune 在当前光标处写入一个字符并右移光标。
-func sshTermPutRune(sess *sshSession, r rune) {
-	sshTermEnsureRow(sess, sess.curRow)
-	row := []rune(sess.lines[sess.curRow].value)
-	for len(row) < sess.curCol {
-		row = append(row, ' ')
-	}
-	if sess.curCol < len(row) {
-		row[sess.curCol] = r
-	} else {
-		row = append(row, r)
-	}
-	sess.lines[sess.curRow].value = string(row)
-	sess.curCol++
-}
-
 // sshTermApplyCSI 处理少量「原地生效」的 CSI（清行/移动光标）。
 // 返回 true 表示已消费（其余 CSI 已在解析阶段被吞掉）。
 func sshTermApplyCSI(sess *sshSession, params string, final byte) {
@@ -133,28 +116,6 @@ func sshTermApplyCSI(sess *sshSession, params string, final byte) {
 			sess.curCol--
 		}
 	}
-}
-
-// sshTermAppendSystemLine 追加一条系统提示行（不影响回显光标语义）。
-func sshTermAppendSystemLine(sess *sshSession, text, tone string) {
-	if sess == nil {
-		return
-	}
-	if sess.curRow < 0 || sess.curRow >= len(sess.lines) {
-		sess.lines = append(sess.lines, sshLine{text, tone})
-		sess.curRow = len(sess.lines) - 1
-		sess.curCol = utf8.RuneCountInString(text)
-		return
-	}
-	// 当前行已有内容时另起一行，避免踩踏提示符。
-	if sess.curCol > 0 {
-		sess.lines = append(sess.lines, sshLine{text, tone})
-		sess.curRow = len(sess.lines) - 1
-		sess.curCol = utf8.RuneCountInString(text)
-		return
-	}
-	sess.lines[sess.curRow] = sshLine{text, tone}
-	sess.curCol = utf8.RuneCountInString(text)
 }
 
 // ---------- 按键 → PTY 字节 ----------
@@ -275,5 +236,3 @@ func sshTermSoftWrap(text string, cols int) []string {
 	}
 	return out
 }
-
-var _ = strings.TrimSpace

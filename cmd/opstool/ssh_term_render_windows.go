@@ -734,25 +734,6 @@ func (c termCell) widthEqual(key runKey, s termCellStyle) bool {
 	return s.key() == key
 }
 
-// sshTermClipDisplay 按显示列截断文本（超出部分丢弃）。
-func sshTermClipDisplay(text string, cols int) string {
-	if cols <= 0 {
-		return ""
-	}
-	w := 0
-	for i, r := range text {
-		rw := sshTermRuneWidth(r)
-		if rw == 0 {
-			continue
-		}
-		if w+rw > cols {
-			return text[:i]
-		}
-		w += rw
-	}
-	return text
-}
-
 // sshTermHistorySubstring 按显示列区间 [startCol,endCol) 提取文本片段。
 func sshTermHistorySubstring(text string, startCol, endCol int) string {
 	if endCol <= startCol {
@@ -777,44 +758,4 @@ func sshTermHistorySubstring(text string, startCol, endCol int) string {
 		}
 	}
 	return b.String()
-}
-
-// paintTermHistoryFindBg 在历史行文本下方绘制普通命中底色（先于文字绘制）。
-func (d *nativeWindow) paintTermHistoryFindBg(dc uintptr, absRow int, textX, ly, charW, lineH int32, tok colorToken) {
-	f := &d.app.ssh.find
-	hits := f.rowHits(absRow)
-	if len(hits) == 0 {
-		return
-	}
-	p, px := d.painter, d.px
-	for _, h := range hits {
-		rect := box(textX+int32(h.start)*charW, ly, int32(h.end-h.start)*charW, lineH)
-		if h.current {
-			p.fillRect(dc, rect, tok.Accent)
-		} else {
-			p.fillRect(dc, rect, tok.AccentSoft)
-		}
-	}
-	_ = px
-}
-
-// paintTermHistoryFindCurrent 在历史行文本之上重绘当前命中片段（强调色底+反白字）。
-func (d *nativeWindow) paintTermHistoryFindCurrent(dc uintptr, text string, absRow int, textX, ly, charW, lineH int32, tok colorToken, font uintptr) {
-	f := &d.app.ssh.find
-	hits := f.rowHits(absRow)
-	if len(hits) == 0 {
-		return
-	}
-	p := d.painter
-	for _, h := range hits {
-		if !h.current {
-			continue
-		}
-		sub := sshTermHistorySubstring(text, h.start, h.end)
-		if sub == "" {
-			continue
-		}
-		rect := box(textX+int32(h.start)*charW, ly, int32(h.end-h.start)*charW, lineH)
-		p.textLeft(dc, rect, font, tok.PrimaryText, sub)
-	}
 }

@@ -5,7 +5,6 @@ package main
 // 菜单复用统一 GDI+ ContextMenu；所有动作都不自动执行 SQL，回填只插入文本。
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -254,9 +253,4 @@ func (d *nativeWindow) deleteExplorerHistory(s *session, idx int) {
 	d.clearExplorerTooltip()
 	d.setToast("已删除历史记录")
 	d.invalidate()
-}
-
-// historyMenuHeader 返回菜单标题（供测试与可访问性复用）。
-func historyMenuHeader(h explorerHistoryEntry) string {
-	return fmt.Sprintf("历史 · %s · %s", firstNonEmpty(h.database, "未指定库"), h.at.Format("01-02 15:04"))
 }

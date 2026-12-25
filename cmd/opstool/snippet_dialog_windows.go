@@ -142,19 +142,6 @@ func snippetDialectIndex(value string) int {
 	return 0
 }
 
-func validSnippetTrigger(trigger string) bool {
-	if trigger == "" {
-		return true
-	}
-	for _, r := range trigger {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
-			continue
-		}
-		return false
-	}
-	return true
-}
-
 func snippetDialectsCompatible(a, b string) bool {
 	a, b = strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
 	if a == "" || b == "" || a == "any" || b == "any" {

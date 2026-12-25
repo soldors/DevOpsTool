@@ -9,27 +9,16 @@ package main
 // 原生 EDIT 严格放入 bodyViewport 裁剪区，滚动越界及时隐藏，绝不穿透顶/底栏。
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
 )
-
-// connSegOption 描述分段控件的一个选项。
-type connSegOption struct {
-	key   string
-	label string
-}
-
-const connEditClass = "EDIT"
 
 // connModalOpen 打开连接弹窗（新底座）。等价于旧的 showConnDialog。
 func (d *nativeWindow) showConnDialog(cd *connDialogState) {
@@ -62,11 +51,6 @@ const (
 )
 
 func (d *nativeWindow) connModalWidth() int32 { return d.px(connModalDefaultWidth) }
-
-// connModalDesiredHeight 让默认弹窗刚好容纳完整表单，减少无谓滚动。
-func (d *nativeWindow) connModalDesiredHeight() int32 {
-	return d.connModalDesiredHeightFor(d.conn)
-}
 
 func (d *nativeWindow) connModalDesiredHeightFor(cd *connDialogState) int32 {
 	if cd == nil {
@@ -288,8 +272,6 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 	}
 	d.deferRelayoutEdits(view, places, parent)
 }
-
-const pxHalf = 1
 
 // connEditSubclass 处理多 EDIT 的焦点/回车/Esc 与失去焦点吞点击防护。
 func connEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
@@ -837,15 +819,6 @@ func (d *nativeWindow) connScrollIntoView(editIdx int) {
 	d.connRelayoutModalEdits()
 }
 
-func rowIndex(rows []string, key string) int {
-	for i, r := range rows {
-		if r == key {
-			return i
-		}
-	}
-	return 0
-}
-
 // paintConnModal 把连接表单绘制进 ModalDialogFrame 卡片 DC。
 func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
@@ -1276,10 +1249,7 @@ func restoreClip(dc uintptr, saved int32) {
 	gdiRestoreDC.Call(dc, uintptr(saved))
 }
 
-var _ = fmt.Sprint
-var _ = time.Second
 var _ sync.Mutex
-var _ = windows.UTF16ToString
 
 // connReadOnlySegmentIndex 是"只读策略"三段控件的唯一选中态真源。
 // 返回值恒在 [0,2]，保证任何时刻有且仅有一个分段高亮。

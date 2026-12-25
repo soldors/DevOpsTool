@@ -599,11 +599,3 @@ func ctNewDraft(t *ctTarget) *ctDraft {
 	ctMarkBaseline(dr)
 	return dr
 }
-
-// ctSummary 返回字段/索引/外键/触发器数量摘要（标签页徽标与状态栏用）。
-func (dr *ctDraft) ctSummary() (fields, indexes, fks, triggers int) {
-	if dr == nil {
-		return 0, 0, 0, 0
-	}
-	return len(dr.Fields), len(dr.Indexes), len(dr.FKs), len(dr.Triggers)
-}

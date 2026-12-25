@@ -7,9 +7,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
-	"opstool/internal/core"
 	"opstool/internal/core/browse"
-	"opstool/internal/core/sqlident"
 )
 
 // scopeFilterLayout 记录绘制命中区。
@@ -385,14 +383,4 @@ func (d *nativeWindow) focusExplorerNode(n *explorerNode) {
 	}
 	d.focusAfterPaint = act("explorer-select", n.id, 0)
 	d.invalidate()
-}
-
-// qualifiedForDialect 生成方言安全的限定名（预览草稿用）。
-func qualifiedForDialect(d *nativeWindow, assetID, schema, name string) string {
-	// 用归一化后的驱动做方言选择：显示标签（"SQL Server"）不能直接当 dialect 用。
-	dialect := string(driverFromLabel(driverFromLabelForScope(d, assetID)))
-	if dialect == "" {
-		dialect = string(core.DriverPostgres)
-	}
-	return sqlident.QuoteQualified(dialect, schema, name)
 }

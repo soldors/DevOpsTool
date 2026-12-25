@@ -188,15 +188,3 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 }
 
 var _ browse.CompletionCatalogReader = (*Adapter)(nil)
-
-// stripColumnComments 去掉扩展属性 JOIN 并保留同列数的空注释列（降级查询）。
-func stripColumnComments(query string) string {
-	joinStart := strings.Index(query, "LEFT JOIN ")
-	if joinStart >= 0 {
-		if joinEnd := strings.Index(query[joinStart:], "WHERE "); joinEnd > 0 {
-			query = query[:joinStart] + query[joinStart+joinEnd:]
-		}
-	}
-	query = strings.Replace(query, "ISNULL(CONVERT(nvarchar(4000), ep.value), N'')", "CAST(N'' AS nvarchar(4000))", 1)
-	return query
-}

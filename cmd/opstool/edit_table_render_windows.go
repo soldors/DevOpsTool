@@ -4,32 +4,12 @@ package main
 // 网格单元格右键菜单与滚动前落盘。
 
 import (
-	"runtime"
 	"syscall"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
 	"golang.org/x/sys/windows"
-
-	"opstool/internal/core"
 )
-
-// gridNullFont 惰性创建并缓存斜体 NULL 字体（按 DPI 重建）。
-func (d *nativeWindow) gridNullFont() uintptr {
-	if d.gridNullItalicFont != 0 && d.gridNullFontDPI == d.dpi {
-		return d.gridNullItalicFont
-	}
-	d.releaseGridNullFont()
-	face, _ := windows.UTF16PtrFromString("Consolas")
-	height := -((10*d.dpi + 48) / 96)
-	const clearTypeQuality = 5
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, 400, 1 /* italic */, 0, 0, 1, 0, 0, clearTypeQuality, 0,
-		uintptr(unsafe.Pointer(face)))
-	runtime.KeepAlive(face)
-	d.gridNullItalicFont, d.gridNullFontDPI = font, d.dpi
-	return font
-}
 
 // releaseGridNullFont 成对释放缓存字体。
 func (d *nativeWindow) releaseGridNullFont() {
@@ -228,7 +208,6 @@ func (d *nativeWindow) gridMenuHitCell(s *session) (string, bool) {
 	return s.result.raw.Rows[target.row][target.col].Text, true
 }
 
-var _ = core.Cell{}
 var (
 	getWindowRect   = windows.NewLazySystemDLL("user32.dll").NewProc("GetWindowRect")
 	mapWindowPoints = windows.NewLazySystemDLL("user32.dll").NewProc("MapWindowPoints")

@@ -9,7 +9,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -160,14 +159,4 @@ func shortHashHex(s string) string {
 		h *= 16777619
 	}
 	return fmt.Sprintf("%08x", h)
-}
-
-// sortedKeys 仅为稳定输出（测试与预览用）。
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

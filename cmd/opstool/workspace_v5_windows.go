@@ -8,7 +8,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -164,74 +163,6 @@ func clipRoundRect(dc uintptr, r wapi.RECT, radius int32) func() {
 	return func() { gdiRestoreDC.Call(dc, saved) }
 }
 
-// wsPill 绘制圆角计数胶囊。
-func (d *nativeWindow) wsPill(dc uintptr, r wapi.RECT, bg, fg uint32, text string) {
-	p := d.painter
-	aaFillRoundRect(dc, p, r, (r.Bottom-r.Top)/2, bg)
-	p.textCenter(dc, r, p.status, fg, text)
-}
-
-// wsGhostButton 绘制工具栏幽灵按钮（无背景，Hover 才出现底色与细边框）。
-func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enabled bool, danger bool, pal wsPalette) {
-	p := d.painter
-	fg := pal.Text2
-	if !enabled {
-		fg = pal.Text3
-	}
-	if d.hoverIn(r) && enabled {
-		bg := pal.Surface3
-		if danger {
-			bg = d.activeTheme().DangerBg
-			fg = pal.RedHard
-		}
-		aaFillRoundRect(dc, p, r, d.px(6), bg)
-		aaStrokeRoundRect(dc, p, r, d.px(6), pal.Border, 1)
-	}
-	p.textCenter(dc, r, p.table, fg, label)
-}
-
-// paintSQLSplitterHandle 仅保留给仍使用宽间隙的 SFTP 抽屉内部分隔。
-func (d *nativeWindow) paintSQLSplitterHandle(dc uintptr, gap wapi.RECT, pal wsPalette, vertical, dragging bool) {
-	color := pal.BorderStrong
-	w, h := d.px(32), d.px(3)
-	if d.hoverIn(gap) || dragging {
-		color = pal.Accent
-		w, h = d.px(40), d.px(4)
-	}
-	if vertical {
-		w, h = h, w
-	}
-	w, h = min(w, gap.Right-gap.Left), min(h, gap.Bottom-gap.Top)
-	if w <= 0 || h <= 0 {
-		return
-	}
-	cx, cy := (gap.Left+gap.Right)/2, (gap.Top+gap.Bottom)/2
-	aaFillRoundRect(dc, d.painter, box(cx-w/2, cy-h/2, w, h), d.px(2), color)
-}
-
-// wsFooter 绘制结果面板底部统计条。
-func (d *nativeWindow) wsFooter(dc uintptr, r wapi.RECT, s *session, pal wsPalette) {
-	p := d.painter
-	p.fillRect(dc, r, pal.Surface2)
-	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, pal.Border)
-	left := "就绪 · 暂无结果"
-	rows, pages, page := 0, 1, 1
-	if s != nil && s.result != nil && s.result.status == statusDone {
-		rows = s.result.eivedRows
-		per := resultPageSize
-		pages = max(1, (rows+per-1)/per)
-		page = min(pages, max(1, s.view.page+1))
-		left = fmt.Sprintf("共 %s 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行",
-			formatCount(int64(rows)), page, pages, per)
-	}
-	p.textLeft(dc, box(r.Left+d.px(16), r.Top, (r.Right-r.Left)/2, r.Bottom-r.Top), p.status, pal.Text3, left)
-	label := "只读保护："
-	lw := textWidth(dc, p.status, label)
-	x := r.Right - d.px(16) - lw - textWidth(dc, p.bodyStrong, "开启")
-	p.textLeft(dc, box(x, r.Top, lw, r.Bottom-r.Top), p.status, pal.Text3, label)
-	p.textLeft(dc, box(x+lw, r.Top, d.px(40), r.Bottom-r.Top), p.bodyStrong, pal.Text3, "开启")
-}
-
 // wsToolbarStatus 返回工具栏右侧状态文本（编码 · 换行 · 行列）。
 func (d *nativeWindow) wsToolbarStatus() string {
 	eol := "LF"
@@ -245,123 +176,9 @@ func (d *nativeWindow) wsToolbarStatus() string {
 	return strings.Join([]string{"UTF-8", eol, fmt.Sprintf("第 %d 行, 第 %d 列", ln, col)}, " · ")
 }
 
-// aaStrokeDashedRoundRect paints the dashed outline with the same round caps as icon strokes.
-func aaStrokeDashedRoundRect(dc uintptr, _ nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
-	if dc == 0 || blockedRect(r) || width <= 0 {
-		return
-	}
-	inset := float64(width) / 2
-	path := iconRoundedOutline(float64(r.Left)+inset, float64(r.Top)+inset,
-		float64(r.Right-r.Left)-2*inset, float64(r.Bottom-r.Top)-2*inset, float64(radius))
-	path = append(path, path[0])
-	dashLength := float64(width) * 3
-	remaining := dashLength
-	draw := true
-	var dash []iconPoint
-	for i := 1; i < len(path); i++ {
-		a, b := path[i-1], path[i]
-		length := math.Hypot(b.x-a.x, b.y-a.y)
-		if length == 0 {
-			continue
-		}
-		for offset := 0.0; offset < length; {
-			take := min(remaining, length-offset)
-			if draw {
-				dash = append(dash,
-					iconPoint{a.x + (b.x-a.x)*offset/length, a.y + (b.y-a.y)*offset/length},
-					iconPoint{a.x + (b.x-a.x)*(offset+take)/length, a.y + (b.y-a.y)*(offset+take)/length})
-			}
-			offset += take
-			remaining -= take
-			if remaining <= 0.0001 {
-				drawSDFPath(dc, dash, stroke, float64(width), false, false)
-				dash = dash[:0]
-				draw = !draw
-				remaining = dashLength
-			}
-		}
-	}
-	drawSDFPath(dc, dash, stroke, float64(width), false, false)
-}
-
 // aaFillRoundRectGradient 纵向渐变填充圆角矩形（执行主按钮）。
 func aaFillRoundRectGradient(dc uintptr, _ nativePainter, r wapi.RECT, radius int32, from, to uint32) {
 	fillSDFRoundedGradient(dc, r, radius, from, to)
-}
-
-// copyResultTSV 把当前结果首页复制为 TSV（表头 + 当前页行）。
-func (d *nativeWindow) copyResultTSV() {
-	s := d.app.currentSession()
-	if s == nil || s.result == nil || s.result.raw == nil {
-		d.setToast("暂无可复制的结果")
-		return
-	}
-	res := s.result.raw
-	var b strings.Builder
-	labels := make([]string, len(res.Columns))
-	for i, col := range res.Columns {
-		labels[i] = col.Name
-	}
-	b.WriteString(strings.Join(labels, "\t"))
-	b.WriteByte('\n')
-	limit := min(len(res.Rows), resultPageSize)
-	for i := 0; i < limit; i++ {
-		row := res.Rows[i]
-		fields := make([]string, len(res.Columns))
-		for j := range res.Columns {
-			if j < len(row) {
-				fields[j] = strings.ReplaceAll(row[j].Text, "\t", " ")
-			}
-		}
-		b.WriteString(strings.Join(fields, "\t"))
-		b.WriteByte('\n')
-	}
-	if clipboardWriter(d.hwnd, b.String()) {
-		d.setToast(fmt.Sprintf("已复制 %d 行", limit))
-	} else {
-		d.setToast("无法写入剪贴板，请重试")
-	}
-}
-
-// paintRunButtonFinal 在整帧末尾重绘执行主按钮，避免被后续历史路径覆盖。
-func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
-	s := d.app.currentSession()
-	if s == nil {
-		return
-	}
-	pal := d.ws()
-	p, px := d.painter, d.px
-	bar := l.sessionBar
-	runH := px(28)
-	runW := px(78)
-	runR := box(bar.Right-px(10)-runW, bar.Top+(bar.Bottom-bar.Top-runH)/2, runW, runH)
-	enabled := d.app.runningSession == -1
-	fill := pal.Accent
-	if d.mouseDown && d.hoverIn(runR) {
-		fill = pal.AccentPressed
-	} else if d.hoverIn(runR) {
-		fill = pal.AccentHover
-	}
-	if !enabled {
-		fill = pal.Surface3
-	}
-	aaFillRoundRect(dc, p, runR, px(7), fill)
-	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(fill, themeShadow, 0.22), 1)
-	ink := themeWhite
-	label := "执行"
-	if s.status == statusRunning || s.status == statusConnecting {
-		label, ink = "执行中…", themeWhite
-	}
-	if !enabled {
-		ink = pal.Text3
-	}
-	tri := box(runR.Left+px(13), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
-	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, ink)
-	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), runH), p.bodyStrong, ink, label)
-	if enabled {
-		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
-	}
-	d.uiaSQL.run = runR
 }
 
 // aaFillRectGradient 纵向渐变填充直角矩形（表头 thead-bg）。

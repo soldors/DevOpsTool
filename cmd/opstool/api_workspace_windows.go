@@ -79,23 +79,6 @@ func (d *nativeWindow) apiSplitRatio() float64 {
 	return r
 }
 
-func (d *nativeWindow) apiSetSplitRatio(r float64) {
-	if r < apiSplitMin {
-		r = apiSplitMin
-	}
-	if r > apiSplitMax {
-		r = apiSplitMax
-	}
-	d.app.api.apiSplitRatio = r
-	d.saveUIConfig()
-	d.invalidate()
-}
-
-// apiSplitterRect 返回请求/响应之间的可拖拽条；与 apiLayout 使用同一比例。
-func (d *nativeWindow) apiSplitterRect(r wapi.RECT) wapi.RECT {
-	return d.apiPaneSplitterRect(r)
-}
-
 func (d *nativeWindow) apiLayoutWithSplit(r wapi.RECT) (side, req, split, resp wapi.RECT) {
 	_, side, _, resp = d.apiLayout(r)
 	req, split, _ = d.apiPaneRects(r)
@@ -616,32 +599,6 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), newLabel)
 }
 
-// apiCountPill 绘制集合请求数徽标，样式对齐 SQL 对象树数量胶囊。
-func apiCountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, c colorToken) {
-	if count < 0 {
-		return
-	}
-	p, px := d.painter, d.px
-	text := formatCount(count)
-	w := textWidth(dc, p.status, text) + px(10)
-	pill := box(row.Right-px(8)-w, row.Top+(row.Bottom-row.Top-px(17))/2, w, px(17))
-	aaFillRoundRect(dc, p, pill, px(8), c.Raised)
-	p.textCenter(dc, pill, p.status, c.Text3, text)
-}
-
-// apiIconButton 绘制与 SQL 对象浏览器一致的 24×24 图标按钮。
-func apiIconButton(d *nativeWindow, dc uintptr, c colorToken, r wapi.RECT, draw func(wapi.RECT)) {
-	if r.Right <= r.Left {
-		return
-	}
-	p, px := d.painter, d.px
-	if d.hoverIn(r) {
-		p.roundRect(dc, r, px(6), c.Hover)
-		p.roundFrame(dc, r, px(6), c.Border, 1)
-	}
-	draw(box(r.Left+px(5), r.Top+px(5), r.Right-r.Left-px(10), r.Bottom-r.Top-px(10)))
-}
-
 // paintAPISidebarSearch 复用 SQL 搜索框的圆角、边框、高度与左右内边距。
 func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palette) {
 	d.paintExplorerSearch(dc, r, pal, sidebarFilterAPI, "api-sidebar-search-clear")
@@ -685,29 +642,6 @@ func apiJSONMinify(src string) (string, bool) {
 func apiJSONLooksJSON(src string) bool {
 	t := strings.TrimSpace(src)
 	return strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")
-}
-
-// apiRowArrowRect 以实际绘制箭头中心反推 20x20 命中区。
-func apiRowArrowRect(row wapi.RECT, arrowCenterX int32, px func(int32) int32) wapi.RECT {
-	size := px(20)
-	return box(arrowCenterX-size/2, row.Top+(row.Bottom-row.Top-size)/2, size, size)
-}
-
-// apiSidebarTreeRect 返回与 SQL 相同的标题/搜索留白后的树视口。
-func apiSidebarTreeRect(side wapi.RECT, px func(int32) int32) wapi.RECT {
-	top := side.Top + px(v4HeaderH+v4SearchPadV*2+v4SearchH+v4ContentPadTop)
-	bottom := side.Bottom - px(v4TabbarPadV*2+v4TabBtnH+v4ContentPadBottom)
-	return box(side.Left+px(v4ContentPadH), top, side.Right-side.Left-px(2*v4ContentPadH), bottom-top)
-}
-
-// apiSidebarTabRect 返回底部第 i 个胶囊页签（与 SQL v4TabRect 同源布局）。
-func apiSidebarTabRect(side wapi.RECT, index int, px func(int32) int32) wapi.RECT {
-	padX, padY := px(v4TabbarPadH), px(v4TabbarPadV)
-	gap := px(v4TabGap)
-	innerW := side.Right - side.Left - 2*padX
-	btnW := (innerW - 2*gap) / 3
-	top := side.Bottom - padY - px(v4TabBtnH)
-	return box(side.Left+padX+int32(index)*(btnW+gap), top, btnW, px(v4TabBtnH))
 }
 
 // apiSplitterDragTo 根据鼠标 x 更新比例（用于拖动与测试）。

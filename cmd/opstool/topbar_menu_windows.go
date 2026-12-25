@@ -18,10 +18,3 @@ func (d *nativeWindow) setNativeTheme(dark bool) {
 	}
 	d.ApplyThemeAtomic(ThemeMode(dark))
 }
-
-func (d *nativeWindow) showThemeSettings() {
-	if d.hwnd == 0 {
-		return
-	}
-	d.openSettings()
-}

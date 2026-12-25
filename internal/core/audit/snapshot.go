@@ -190,9 +190,6 @@ func scanSnapshotFile(path string, size int64, ctx context.Context, fn func(Reco
 	return matched, ctx.Err()
 }
 
-// trimLine / trimCR 与既有 scanRecords 的行预处理一致。
-func trimLine(line []byte) []byte { return trimCR(trimNewline(line)) }
-
 func trimNewline(line []byte) []byte {
 	if n := len(line); n > 0 && line[n-1] == '\n' {
 		return line[:n-1]

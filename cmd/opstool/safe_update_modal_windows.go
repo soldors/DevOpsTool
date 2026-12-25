@@ -13,7 +13,6 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
-	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
 
@@ -510,5 +509,3 @@ func (d *nativeWindow) safeOpenNewTab() {
 }
 
 func itoaSafe(n int) string { return fmt.Sprintf("%d", n) }
-
-var _ = browse.ExplorerTable

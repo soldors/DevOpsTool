@@ -59,18 +59,6 @@ const (
 	runTimeout
 )
 
-// exportService 是 CSV 导出服务接口。
-type exportService interface {
-	// Export 用已取回的结果快照 + 当前筛选/排序顺序导出。返回保存路径或错误。
-	Export(ctx context.Context, snap resultSnapshot, rows []cellRow, path string) (string, error)
-}
-
-// apiService 是 API 请求服务接口。
-type apiService interface {
-	Send(ctx context.Context, req apiRequest, emit func(apiEvent)) int
-	Cancel(reqID int)
-}
-
 type apiRequest struct {
 	reqID  int
 	method string

@@ -261,8 +261,3 @@ func (d *nativeWindow) layoutFlatMultiLineEdit(edit uintptr, shell wapi.RECT) wa
 	moveWindow.Call(edit, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 1)
 	return r
 }
-
-// flatEditVerticalOffset 返回 EDIT 相对外壳的上下留白，供单测断言居中。
-func flatEditVerticalOffset(edit wapi.RECT, shell wapi.RECT) (int32, int32) {
-	return edit.Top - shell.Top, shell.Bottom - edit.Bottom
-}

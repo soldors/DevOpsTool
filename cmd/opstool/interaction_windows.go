@@ -1749,8 +1749,6 @@ func (d *nativeWindow) dispatch(a action) {
 				d.activateSession(next)
 			}
 		}
-	case "tab-scroll":
-		d.scrollTabs(int(a.n))
 	case "tab-list":
 		var pt wapi.POINT
 		for _, h := range d.hits.regions {
@@ -1802,17 +1800,6 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "copy-result":
 		d.copySelection(d.app.currentSession())
-	case "copy-menu":
-		var pt wapi.POINT
-		for _, h := range d.hits.regions {
-			if h.action == a {
-				pt = wapi.POINT{X: h.rect.Left, Y: h.rect.Bottom}
-				break
-			}
-		}
-		if pt.X != 0 || pt.Y != 0 {
-			d.openToolbarPopup("copy", wapi.RECT{Left: pt.X, Top: pt.Y - d.px(28), Right: pt.X + d.px(22), Bottom: pt.Y})
-		}
 	case "cell":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
 			// 旧命中（结果已替换/重排/切会话）不得改选当前结果。
@@ -1854,17 +1841,6 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selMode = selRange
 				s.view.selAnchorRow, s.view.selAnchorCol = 0, col
 				s.view.selRow, s.view.selCol = len(order)-1, col
-				d.gridFocused = true
-				d.invalidate()
-			}
-		}
-	case "grid-all":
-		if s := d.app.currentSession(); s != nil && s.result != nil {
-			order := visibleRowOrder(s.result, s.view)
-			if len(order) > 0 && len(s.result.columns) > 0 {
-				s.view.selMode = selRange
-				s.view.selAnchorRow, s.view.selAnchorCol = 0, 0
-				s.view.selRow, s.view.selCol = len(order)-1, len(s.result.columns)-1
 				d.gridFocused = true
 				d.invalidate()
 			}
@@ -2123,10 +2099,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openConnectionDialog()
 	case "asset-new":
 		d.assetsNewForKind()
-	case "inv-refresh":
-		d.refreshAssetsFromModules()
-		d.setToast("资产已刷新")
-		d.invalidate()
 	case "asset-detail":
 		d.assetsEdit(a.a)
 	case "asset-detail-close":
@@ -2153,8 +2125,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "asset-more":
 		d.assetsMenu(a.a)
-	case "asset-delete":
-		d.assetsDeleteByID(a.a)
 	case "asset-select":
 		d.app.assetSelection = a.a
 		d.invalidate()
@@ -2176,8 +2146,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.cycleAuditModule()
 	case "inv-kind":
 		d.cycleInvKind()
-	case "inv-env":
-		d.cycleInvEnv()
 	case "inv-kind-pick":
 		d.app.inventory.kind, d.app.inventory.cardRow = a.a, 0
 		d.invalidate()
@@ -2188,8 +2156,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.moveAssetRows(a.n)
 	case "api-method":
 		d.openAPIMethodPopup()
-	case "api-method-pick":
-		d.setAPIMethod(a.a)
 	case "api-request-tab":
 		d.activateAPITab(a.n)
 	case "api-request-tab-close":
@@ -2276,9 +2242,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-splitter":
 		// 由 onMouseDown 接管捕获；此处仅保留键盘/辅助入口。
-		d.invalidate()
-	case "api-tab":
-		d.app.api.tab = a.n
 		d.invalidate()
 	case "api-reqtab":
 		d.app.api.tab = a.n
@@ -2406,8 +2369,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-auth-pick":
 		d.apiAuthPickRef(a.a)
-	case "api-auth-delete":
-		d.apiAuthDeleteRef(a.a)
 	case "api-coll-toggle":
 		d.toggleAPICollection(a.a)
 	case "api-diag-link":
@@ -2422,7 +2383,7 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		// 单击集合仅选中，不展开、不打开请求。
 		d.browseAPICollection(a.n)
-	case "api-req", "api-req-open":
+	case "api-req":
 		d.selectAPIRequest(a.a, a.b)
 	case "api-coll-more", "api-req-more":
 		d.openAPITreeMoreMenu(a.a, a.b)
@@ -2564,7 +2525,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openSSHNewMenu()
 	case "ssh-term-focus":
 		d.sshFocusTerminalPaneByHit(a.n)
-	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
+	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
 		d.refreshSSHHosts()
@@ -2591,12 +2552,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "ssh-sess-close":
 		d.closeSSHSession(a.n)
-	case "ssh-sess-new":
-		if sess := d.app.ssh.activeSession(); sess != nil {
-			d.newSSHSession(sess.hostID)
-		} else if len(d.app.ssh.hosts) > 0 {
-			d.newSSHSession(d.app.ssh.hosts[0].id)
-		}
 	case "ssh-input-submit":
 		d.sshWriteTermBytes([]byte("\r"))
 	case "ssh-form-cancel":
@@ -2671,10 +2626,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sshTermFindMove(1)
 	case "ssh-find-close":
 		d.sshTermFindClose()
-	case "ssh-find-input":
-		if f := &d.app.ssh.find; f.open && f.hwnd != 0 {
-			wapi.SetFocus(f.hwnd)
-		}
 	case "taskcenter-toggle":
 		// G-TC-M2：下载任务中心开合（只读、零拨号）。
 		s := &d.app.ssh
@@ -2765,15 +2716,6 @@ func condStr(b bool, x, y string) string {
 		return x
 	}
 	return y
-}
-
-func lastSlash(s string) int {
-	for i := len(s) - 1; i >= 0; i-- {
-		if s[i] == '/' {
-			return i
-		}
-	}
-	return -1
 }
 
 // ---------- 会话与标签 ----------

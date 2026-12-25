@@ -9,10 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/wapi/wutil"
 
-	"opstool/internal/core/browse"
 	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqlident"
 )
@@ -76,18 +74,6 @@ func (d *nativeWindow) runCatalogSQL(n *explorerNode, kind, title string) {
 		return
 	}
 	d.runMaintenance(n, title, sql, true)
-}
-
-func (d *nativeWindow) globalSearch(n *explorerNode) {
-	dialect := d.nodeDialect(n)
-	d.showModal(modalInput, "全局搜索列名 / 源码", "在 "+d.nodeContextLabel(n)+" 中搜索（表/列/源码）", "", "", false, sqlident.SearchSQL(dialect, "keyword", true, true, true, false), "", "搜索", func(value string, _ bool) {
-		kw := strings.TrimSpace(value)
-		if kw == "" {
-			d.setToast("请输入搜索关键字")
-			return
-		}
-		d.runMaintenance(n, "搜索 "+kw, sqlident.SearchSQL(dialect, kw, true, true, true, false), true)
-	})
 }
 
 func (d *nativeWindow) exportResultInsert() {
@@ -217,75 +203,6 @@ func resultCellTextStatic(res *resultSnapshot, idx int, key string) string {
 		return ""
 	}
 	return res.displayText(idx, key)
-}
-
-var _ = wapi.RECT{}
-
-// currentDialect 当前标签/浏览上下文方言。
-func (d *nativeWindow) currentDialect() string {
-	assetID := d.explorerSelectedNode.ConnID
-	if s := d.app.currentSession(); s != nil && s.assetID != "" {
-		assetID = s.assetID
-	}
-	dialect := sqlident.Postgres
-	if a := d.app.assetFor(assetID); a != nil {
-		dialect = sqlident.Normalize(a.driver)
-	}
-	return dialect
-}
-
-// exportDictionary 从已加载列节点导出数据字典（CSV/Markdown）。
-func (d *nativeWindow) exportDictionary(n *explorerNode) {
-	s := d.app.currentSession()
-	if s == nil {
-		d.setToast("请先打开查询标签")
-		return
-	}
-	var rows []sqlident.DictionaryColumn
-	for _, node := range s.explorer.nodes {
-		if node.entry.Kind != browse.ExplorerColumn {
-			continue
-		}
-		if n.asset != "" && node.asset != n.asset {
-			continue
-		}
-		parent := s.explorer.nodes[node.parent]
-		tableName := ""
-		if parent != nil {
-			tableName = parent.entry.Schema
-			if tableName != "" {
-				tableName += "."
-			}
-			tableName += parent.entry.Name
-		}
-		detail := strings.TrimSpace(node.entry.Detail)
-		typ, comment := detail, ""
-		if idx := strings.Index(detail, " · "); idx > 0 {
-			typ, comment = detail[:idx], detail[idx+3:]
-		}
-		rows = append(rows, sqlident.DictionaryColumn{
-			Table: tableName, Column: node.entry.Name, Type: typ, Nullable: "", Default: "", Comment: comment,
-		})
-	}
-	if len(rows) == 0 {
-		d.setToast("请先展开表节点以加载列信息")
-		return
-	}
-	path := d.saveFileDialog("导出数据字典", "数据字典.csv")
-	if path == "" {
-		return
-	}
-	var body string
-	if strings.HasSuffix(strings.ToLower(path), ".md") {
-		body = sqlident.FormatDictionaryMarkdown(rows)
-	} else {
-		body = sqlident.FormatDictionaryCSV(rows)
-	}
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		d.setToast("导出失败：" + err.Error())
-		return
-	}
-	d.setToast(fmt.Sprintf("已导出数据字典（%d 列）", len(rows)))
 }
 
 func writeStreamingXLSX(path string, res *resultSnapshot, view viewState) error {

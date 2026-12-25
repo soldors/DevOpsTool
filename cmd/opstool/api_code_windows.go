@@ -384,11 +384,6 @@ func drawAPIJSONCodeRows(d *nativeWindow, dc uintptr, p nativePainter, c colorTo
 	}
 }
 
-// drawAPIJSONCodeBlock 绘制带行号/换行开关的代码块（无命中高亮）。
-func drawAPIJSONCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int, lineNo, wrap bool) {
-	drawAPIJSONCodeRows(d, dc, p, c, r, text, apiCodeRows(d, dc, p, r, text, wrap), scroll, 0, lineNo, nil)
-}
-
 // formatAPIRequestBody 美化当前请求体；非法 JSON 保留原文并提示。
 func (d *nativeWindow) formatAPIRequestBody() bool {
 	a := &d.app.api
@@ -567,8 +562,6 @@ func (d *nativeWindow) exportAPIResponse() bool {
 	}
 	return true
 }
-
-func (d *nativeWindow) formatAPIResponseForTest() bool { return d.formatAPIResponseJSON() }
 
 // apiStatusBadgeKind 返回状态码语义分组，供徽章与测试共用。
 func apiStatusBadgeKind(code int) string {

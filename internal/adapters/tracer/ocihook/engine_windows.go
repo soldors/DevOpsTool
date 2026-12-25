@@ -115,15 +115,6 @@ func (e *Engine) Finished() bool {
 	return e.finished
 }
 
-func (e *Engine) closeDone() { e.doneOnce.Do(func() { close(e.done) }) }
-
-func (e *Engine) exitNotice() string {
-	if n := e.Notice(); n != "" {
-		return n
-	}
-	return "目标进程已退出，追踪已停止"
-}
-
 func (e *Engine) Start(ctx context.Context) (retErr error) {
 	if e.cfg.PID == 0 || e.cfg.PID == uint32(os.Getpid()) {
 		return errors.New("无效的本机 OCI 追踪目标进程")

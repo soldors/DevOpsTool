@@ -139,16 +139,6 @@ func (d *nativeWindow) ctPaintPicker(dc uintptr, s *session, pal wsPalette) {
 	d.hits.addFocus(closeR, act("ct-pick-cancel", "", s.id), "取消选择")
 }
 
-// ctPickerItemAt 返回点击位置对应的面板行。
-func (d *nativeWindow) ctPickerItemAt(x, y int32) int {
-	for i, r := range d.ctPickerRows() {
-		if insideRect(r, x, y) {
-			return i
-		}
-	}
-	return -1
-}
-
 // ---- 追加/删除与选择落库 ----
 
 // ctHandlePickerAction 处理面板动作（返回 true 表示已消费）。

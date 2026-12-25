@@ -418,8 +418,6 @@ func toastTTLFor(msg string) time.Duration {
 	return toastInfoTTL
 }
 
-func toastTTL(msg string) time.Duration { return toastTTLFor(msg) }
-
 func (a *appState) setToast(msg string) {
 	a.toast = msg
 	a.toastAt = time.Now()

@@ -7,7 +7,6 @@ package main
 // （执行 = "run"，历史 = "restab" 2，失败详情 = "inspector"），因此无需共享 dispatch 改动。
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -248,6 +247,3 @@ func (d *nativeWindow) v34TimelineStrip(dc uintptr, r wapi.RECT) {
 		d.hits.add(detail, act("inspector", "", 0), "失败详情")
 	}
 }
-
-var _ = fmt.Sprintf
-var _ = wapi.RECT{}

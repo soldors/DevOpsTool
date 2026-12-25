@@ -103,11 +103,6 @@ func sshSnippetParseTemplate(src string) []sshSnippetVar {
 	return vars
 }
 
-// sshSnippetHasVars 报告模板是否包含可替换变量。
-func sshSnippetHasVars(src string) bool {
-	return len(sshSnippetParseTemplate(src)) > 0
-}
-
 // sshSnippetExpandTemplate 用 values 展开模板；values 中缺少的变量回落到
 // 模板默认值。未识别语法与普通文本原样保留。
 func sshSnippetExpandTemplate(src string, values map[string]string) string {

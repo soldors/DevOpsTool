@@ -53,35 +53,6 @@ func (d tunnelDialer) DialContext(ctx context.Context, network, addr string) (ne
 	return core.SSHTunnelDialContext(d.target)(ctx, network, addr)
 }
 
-func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
-	url, err := BuildURL(t, s)
-	if err != nil {
-		return nil, err
-	}
-	var db *sql.DB
-	if t.SSHTunnelHostID != "" {
-		connector := go_ora.NewConnector(url)
-		if oc, ok := connector.(*go_ora.OracleConnector); ok {
-			oc.Dialer(tunnelDialer{target: t})
-		}
-		db = sql.OpenDB(connector)
-	} else {
-		db, err = sql.Open(driverName, url)
-		if err != nil {
-			return nil, classify(err, "oracle.open", s)
-		}
-	}
-	db.SetMaxOpenConns(8)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxIdleTime(3 * time.Minute)
-	db.SetConnMaxLifetime(15 * time.Minute)
-	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return nil, classify(err, "oracle.ping", s)
-	}
-	return db, nil
-}
-
 func (a *Adapter) Evict(connID string) {
 	if a.pool != nil {
 		a.pool.Evict(connID)

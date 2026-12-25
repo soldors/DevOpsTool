@@ -550,11 +550,6 @@ func toastMetrics(dc uintptr, font uintptr, text string, clientW int32, scale fu
 	return bw, h, multi
 }
 
-func measureToastWidth(dc uintptr, font uintptr, text string, clientW int32, scale func(int32) int32) int32 {
-	w, _, _ := toastMetrics(dc, font, text, clientW, scale)
-	return w
-}
-
 func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	if !d.app.toastVisible(time.Now()) {
 		if d.app.toast != "" {
@@ -742,9 +737,3 @@ func paintModuleIcon(dc uintptr, p nativePainter, r wapi.RECT, m module, color u
 		i.path(dc, p, color, iconPoint{3, 19}, iconPoint{3, 6}, iconPoint{10, 6}, iconPoint{12, 8}, iconPoint{21, 8}, iconPoint{21, 19}, iconPoint{3, 19})
 	}
 }
-
-func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	iconDatabase(dc, p, r, color)
-}
-
-func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }

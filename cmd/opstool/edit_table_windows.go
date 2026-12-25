@@ -6,15 +6,10 @@ package main
 // 本批不实现网格提交/INS·DEL 与键盘扩展：仅骨架、布局、只读降级判定与执行链路复用。
 
 import (
-	"context"
-	"sort"
 	"strings"
-	"time"
 
 	"github.com/twgh/xcgui/wapi"
 
-	"opstool/internal/core"
-	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
 
@@ -306,114 +301,6 @@ func editTableLocatorBadge(b editTableBinding) string {
 	return "只读"
 }
 
-// openEditDataTab 打开「编辑数据」标签（唯一入口：表节点右键）。
-func (d *nativeWindow) openEditDataTab(node *explorerNode) {
-	if node == nil || node.entry.Kind != browse.ExplorerTable {
-		d.setToast("请选择表节点后再编辑数据")
-		return
-	}
-	if d.live == nil || d.live.assets == nil {
-		d.setToast("连接服务未就绪，稍后再试")
-		return
-	}
-	assetID := firstNonEmpty(node.asset, "")
-	record, ok := d.live.assets.Get(core.AssetID(assetID))
-	if !ok {
-		d.setToast("连接不存在或已删除")
-		return
-	}
-	dialect := d.nodeDialect(node)
-	if dialect == "" {
-		dialect = editDialectOfDriver(string(record.Driver))
-	}
-	_ = dialect
-	schema := node.entry.Schema
-	table := node.entry.Name
-	if table == "" {
-		table = node.label
-	}
-	binding := editTableBinding{ConnID: assetID, ConnName: record.Name,
-		Database: firstNonEmpty(node.entry.Database, record.Database),
-		Schema:   schema, Table: table, Dialect: sqlident.Normalize(dialect)}
-	// 强制锁定只读：仍可打开，但写死只读并标注原因。
-	if d.app.settings.ReadOnlyPolicy == ReadOnlyForceLocked {
-		binding.ReadOnlyReason = "连接已强制锁定只读"
-	}
-	sqlText := editTableInitialSQL(binding.Dialect, binding.Schema, binding.Table, false)
-	tab := d.newExplorerQuerySchema(assetID, binding.Database, binding.Schema,
-		"[编辑] "+table, sqlText)
-	if tab == nil {
-		return
-	}
-	tab.name = "[编辑] " + table
-	tab.editTable = &editTableState{binding: binding, rowLimit: d.app.settings.MaxRows, started: true,
-		selectedRow: -1, staged: newEditStagedState(0)}
-	tab.savedHash = sessionTextHash(tab.text)
-	d.loadEditTableMetadata(tab)
-	d.runCurrent()
-	d.invalidate()
-}
-
-// loadEditTableMetadata 异步加载主键/唯一键列；Oracle 无主键表启用 ROWID 并重写查询。
-func (d *nativeWindow) loadEditTableMetadata(s *session) {
-	if s == nil || s.editTable == nil || d.live == nil {
-		return
-	}
-	state := s.editTable
-	binding := state.binding
-	live := d.live
-	state.loading = true
-	go func() {
-		ctx, cancel := context.WithTimeout(live.ctx, 8*time.Second)
-		defer cancel()
-		target, ok := d.liveSQLTarget(s)
-		var columns []browse.ColumnDetail
-		var err error
-		if ok {
-			secrets, serr := live.creds.Resolve(ctx, target.CredentialRef)
-			if serr == nil {
-				columns, err = live.safeUpdateColumns(ctx, target, secrets, binding.Schema, binding.Table)
-			} else {
-				err = serr
-			}
-		} else {
-			err = core.NewError(core.ErrState, "edit-table.meta", "连接目标不可用", nil)
-		}
-		d.postToUI(func() {
-			if s.editTable != state {
-				return
-			}
-			state.loading = false
-			state.loaded = true
-			if err != nil {
-				state.reason = "无法读取表主键元数据，已切换只读"
-				state.readOnly = true
-				d.invalidate()
-				return
-			}
-			pks := make([]string, 0, 2)
-			for _, col := range columns {
-				if col.PrimaryKey {
-					pks = append(pks, col.Name)
-				}
-			}
-			state.binding.PKColumns = pks
-			if len(pks) == 0 && binding.Dialect == sqlident.Oracle {
-				// Oracle 无主键：启用 ROWID 定位，并把查询改为带定位列的形态。
-				state.binding.UseOracleRowID = true
-				newSQL := editTableInitialSQL(binding.Dialect, binding.Schema, binding.Table, true)
-				if pane, ok := d.panes[s.id]; ok && pane != nil {
-					pane.SetText(newSQL)
-				}
-				s.text = newSQL
-				s.savedHash = sessionTextHash(newSQL)
-				d.runCurrent()
-			}
-			d.invalidate()
-		})
-	}()
-}
-
 // editTableAfterResult 在编辑标签每次查询完成后运行判定器，必要时降级只读。
 func (d *nativeWindow) editTableAfterResult(s *session) {
 	state := s.editTable
@@ -451,26 +338,6 @@ func (d *nativeWindow) toggleEditTableSQL(s *session) {
 	}
 	s.editTable.binding.SQLCollapsed = !s.editTable.binding.SQLCollapsed
 	d.relayout()
-	d.invalidate()
-}
-
-// cycleEditTableRowLimit 在 200 / 1000 / 5000 / 不限 之间循环。
-func (d *nativeWindow) cycleEditTableRowLimit(s *session) {
-	if s == nil || s.editTable == nil {
-		return
-	}
-	state := s.editTable
-	switch state.rowLimit {
-	case 200:
-		state.rowLimit = 1000
-	case 1000:
-		state.rowLimit = 5000
-	case 5000:
-		state.rowLimit = -1 // 不限
-	default:
-		state.rowLimit = 200
-	}
-	d.setToast("行数上限：" + editTableRowLimitLabel(state.rowLimit))
 	d.invalidate()
 }
 
@@ -631,20 +498,6 @@ func ellipsize(dc uintptr, font uintptr, text string, width int32) string {
 	return string(runes)
 }
 
-// editDialectOfDriver 把驱动展示名映射为 sqlident 方言键。
-func editDialectOfDriver(driver string) string {
-	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "sql server", "sqlserver", "mssql":
-		return sqlident.MSSQL
-	case "mysql", "mariadb":
-		return sqlident.MySQL
-	case "oracle":
-		return sqlident.Oracle
-	default:
-		return sqlident.Postgres
-	}
-}
-
 // editTableDiscardConfirm 是"未提交改动"确认（测试可注入）。
 var editTableDiscardConfirm func(owner uintptr, message string) bool
 
@@ -765,29 +618,4 @@ func (d *nativeWindow) editTableFirstEditableHit(s *session, row int) (hitRegion
 		}
 	}
 	return best, found
-}
-
-// editTableHitsOrdered 返回当前网格已注册的可编辑单元格（按行、列升序）。
-func (d *nativeWindow) editTableHitsOrdered(s *session) []hitRegion {
-	out := make([]hitRegion, 0, len(d.hits.regions))
-	for _, region := range d.hits.regions {
-		if region.action.kind != "result-cell" {
-			continue
-		}
-		if s == nil || d.app.currentSession() != s {
-			continue
-		}
-		if !d.editTableCellEditable(s, region.action.a) {
-			continue
-		}
-		out = append(out, region)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ri, rj := out[i].action.resultRow.sourceIndex, out[j].action.resultRow.sourceIndex
-		if ri != rj {
-			return ri < rj
-		}
-		return out[i].rect.Left < out[j].rect.Left
-	})
-	return out
 }

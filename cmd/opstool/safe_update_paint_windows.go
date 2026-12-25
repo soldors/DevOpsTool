@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
-
-	"opstool/internal/core/sqlident"
 )
 
 func (d *nativeWindow) paintSafeUpdate(dc uintptr, r wapi.RECT) {
@@ -241,19 +239,6 @@ func (d *nativeWindow) safeCycleSetColumn(row int) {
 		}
 	}
 	// 全部占用：停留。
-}
-
-// safeApplyColumns 供测试/预填：列就绪后设置首行。
-func safeValidatePreview(st *safeUpdateState) error {
-	spec := sqlident.SafeUpdateSpec{Dialect: st.dialect, Schema: st.schema, Table: st.table, Where: st.where}
-	for _, sr := range st.sets {
-		if strings.TrimSpace(sr.Column) == "" {
-			continue
-		}
-		spec.Sets = append(spec.Sets, sqlident.SafeUpdateSet{Column: sr.Column, Value: sr.Value, Null: sr.Null})
-	}
-	_, err := sqlident.BuildSafeUpdateSQL(spec)
-	return err
 }
 
 // paintSafePreview 绘制多行事务预览（等宽只读，按行裁剪）。

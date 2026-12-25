@@ -88,11 +88,3 @@ func (d *nativeWindow) scheduleSSHAutoReconnect(sess *sshSession) bool {
 	d.invalidate()
 	return true
 }
-
-// isAutoReconnectableClose 判断一次关闭错误是否属于「意外网络中断」。
-func isAutoReconnectableClose(err error) bool {
-	if err == nil {
-		return true // 服务端无错关闭通常也是意外断开（用户断开已置 userDisconnected）
-	}
-	return true
-}

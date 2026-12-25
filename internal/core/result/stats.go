@@ -177,13 +177,6 @@ func itoaSmall(n int) string {
 	return string(rune(0x30+n/10)) + string(rune(0x30+n%10))
 }
 
-func columnKeyN(col core.Column, index int) string {
-	if col.Name != "" {
-		return col.Name
-	}
-	return "col" + string(rune('1'+index))
-}
-
 func containsString(items []string, want string) bool {
 	for _, item := range items {
 		if item == want {
@@ -240,15 +233,4 @@ func looksLikeJSON(text string) bool {
 	}
 	return (trimmed[0] == '{' && trimmed[len(trimmed)-1] == '}') ||
 		(trimmed[0] == '[' && trimmed[len(trimmed)-1] == ']')
-}
-
-// countSameName 统计同名列个数（用于构造唯一列身份）。
-func countSameName(cols []core.Column, name string) int {
-	n := 0
-	for _, col := range cols {
-		if col.Name == name {
-			n++
-		}
-	}
-	return n
 }

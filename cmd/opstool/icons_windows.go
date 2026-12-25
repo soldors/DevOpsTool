@@ -193,29 +193,6 @@ func paintStopIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.fillRect(dc, wapi.RECT{Left: i.x(6), Top: i.y(6), Right: i.x(18), Bottom: i.y(18)}, color)
 }
 
-// iconSort：单独绘制的排序箭头（上/下），不再拼进字符串。
-func iconSort(dc uintptr, p nativePainter, r wapi.RECT, asc bool, color uint32) {
-	shape := shapeSortDown
-	if asc {
-		shape = shapeSortUp
-	}
-	p.paintIcon(dc, r, shape, color, func(dc uintptr, r wapi.RECT, ink uint32) {
-		paintSortIcon(dc, p, r, asc, ink)
-	})
-}
-
-func paintSortIcon(dc uintptr, p nativePainter, r wapi.RECT, asc bool, color uint32) {
-	i := newIcon(p, r)
-	cx := 12.0
-	if asc {
-		i.line(dc, p, cx-4, 15, cx, 9, color)
-		i.line(dc, p, cx, 9, cx+4, 15, color)
-	} else {
-		i.line(dc, p, cx-4, 9, cx, 15, color)
-		i.line(dc, p, cx, 15, cx+4, 9, color)
-	}
-}
-
 // iconExport：导出（下箭头入托盘）。
 func iconExport(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.paintIcon(dc, r, shapeExport, color, func(dc uintptr, r wapi.RECT, ink uint32) {
@@ -229,19 +206,6 @@ func paintExportIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i.line(dc, p, 7, 10, 12, 15, color)
 	i.line(dc, p, 17, 10, 12, 15, color)
 	i.line(dc, p, 5, 19, 19, 19, color)
-}
-
-// iconDetail：详情（分栏图形）。
-func iconDetail(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.paintIcon(dc, r, shapeDetail, color, func(dc uintptr, r wapi.RECT, ink uint32) {
-		paintDetailIcon(dc, p, r, ink)
-	})
-}
-
-func paintDetailIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	i := newIcon(p, r)
-	i.rect(dc, p, 4, 5, 20, 19, color)
-	i.line(dc, p, 14, 5, 14, 19, color)
 }
 
 // ---- SFTP 抽屉图标（24 网格母版，16 逻辑像素渲染）----

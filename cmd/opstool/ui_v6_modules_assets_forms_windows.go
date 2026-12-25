@@ -6,7 +6,6 @@ package main
 // asset-page dispatch 已接线），本文件不重复实现。
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -45,25 +44,4 @@ func connDialogValidate(c *connDialogState) string {
 		return "TLS 模式不受支持"
 	}
 	return ""
-}
-
-// connDialogProdHint 生产环境提示文本（表单与资产徽标共用口径）。
-func connDialogProdHint(prod bool) string {
-	if prod {
-		return "生产环境：连接将以只读会话建立并记录审计"
-	}
-	return "测试环境：连接以只读会话建立"
-}
-
-// connDialogSummary 连接目标摘要（G359：只读/生产口径一致）。
-func connDialogSummary(c *connDialogState) string {
-	env := "测试环境"
-	if c.envProd {
-		env = "生产环境"
-	}
-	ro := "可写"
-	if c.readOnly {
-		ro = "只读"
-	}
-	return fmt.Sprintf("%s · %s:%s · %s · TLS %s", env, c.host, c.port, ro, c.tlsMode)
 }

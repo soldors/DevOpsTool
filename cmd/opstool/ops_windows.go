@@ -845,18 +845,6 @@ func (d *nativeWindow) cycleInvKind() {
 	d.invalidate()
 }
 
-func (d *nativeWindow) cycleInvEnv() {
-	vals := []string{"all", "prod", "test"}
-	cur := 0
-	for i, v := range vals {
-		if v == d.app.inventory.env {
-			cur = i
-		}
-	}
-	d.app.inventory.env = vals[(cur+1)%len(vals)]
-	d.invalidate()
-}
-
 // openConnectionDialog 弹出连接弹窗（D12）。
 func (d *nativeWindow) openConnectionDialog() {
 	d.openConnDialog()

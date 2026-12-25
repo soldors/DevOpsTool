@@ -117,15 +117,6 @@ func safePrecheckResponseFresh(st *safeUpdateState, inflightHash string) bool {
 	return safeUpdateCurrentHash(st) == inflightHash
 }
 
-func (d *nativeWindow) newSafeUpdateState(connID, connName, database, schema, table, dialect string) *safeUpdateState {
-	st := &safeUpdateState{
-		connID: connID, connName: connName, database: database, schema: schema, table: table,
-		dialect: dialect, assetID: connID,
-		sets: []safeSetRow{{}},
-	}
-	return st
-}
-
 // extractMainTarget 从 SQL 词法提取主 FROM 目标（schema.table）。返回 (schema, table)。
 func extractMainTarget(sqlText, dialect string) (string, string) {
 	if sqlText == "" {

@@ -56,9 +56,6 @@ func (d *nativeWindow) refreshAssetsFromModules() {
 	d.app.assets = kept
 }
 
-// assetsKindOf 返回资产在左侧分类中的键。
-func assetsKindOf(a asset) string { return kindKey(a.kind) }
-
 // apiTopLevelCollectionNameTaken 报告顶层集合是否已有同名项。
 func (d *nativeWindow) apiTopLevelCollectionNameTaken(name string) bool {
 	name = strings.TrimSpace(name)

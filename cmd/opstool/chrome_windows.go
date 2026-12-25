@@ -108,13 +108,6 @@ type paintStruct struct {
 	reserve [32]byte
 }
 
-type drawItem struct {
-	controlType, id, itemID, action, state uint32
-	hwnd, dc                               uintptr
-	rect                                   wapi.RECT
-	data                                   uintptr
-}
-
 type minMaxInfo struct {
 	reserved, maxSize, maxPosition, minTrackSize, maxTrackSize wapi.POINT
 }
@@ -154,10 +147,6 @@ func normalizeFontQuality(quality byte) byte {
 	default:
 		return defaultFontQuality
 	}
-}
-
-func makeNativeFont(size, weight, dpi int32) uintptr {
-	return makeFaceFont("Segoe UI", size, weight, dpi)
 }
 
 func makeSpecFont(spec fontSpec, dpi int32) uintptr {
@@ -214,20 +203,11 @@ func makeFaceFontQuality(face string, size, weight, dpi int32, quality byte) uin
 	return font
 }
 
-// makeStackFontTenths 支持 10.5px 这类半像素逻辑字号；sizeTenths 为像素×10。
-func makeStackFontTenths(stack []string, sizeTenths, weight, dpi int32, role string) uintptr {
-	return makeStackFontTenthsQuality(stack, sizeTenths, weight, dpi, role, defaultFontQuality)
-}
-
 func makeStackFontTenthsQuality(stack []string, sizeTenths, weight, dpi int32, role string, quality byte) uintptr {
 	chosen := pickAvailable(stack)
 	font := makeFaceFontTenthsQuality(chosen, sizeTenths, weight, dpi, quality)
 	recordFont(role, stack[0], actualFaceName(font))
 	return font
-}
-
-func makeFaceFontTenths(face string, sizeTenths, weight, dpi int32) uintptr {
-	return makeFaceFontTenthsQuality(face, sizeTenths, weight, dpi, defaultFontQuality)
 }
 
 func makeFaceFontTenthsQuality(face string, sizeTenths, weight, dpi int32, quality byte) uintptr {
@@ -545,30 +525,6 @@ func setDWMNonClientRendering(hwnd uintptr, enabled bool) bool {
 }
 
 // ---- 弹窗（D12 连接弹窗、SSH 主机密钥确认等复用）----
-
-func (d *nativeWindow) showPopup() {
-	if d.popup != 0 {
-		return
-	}
-	d.ensureMainWindowVisibleForModal()
-	var owner wapi.RECT
-	wapi.GetWindowRect(d.hwnd, &owner)
-	width, height := d.px(432), d.px(185)
-	x, y := clampRectToMonitorWork(d.hwnd, (owner.Left+owner.Right-width)/2,
-		(owner.Top+owner.Bottom-height)/2, width, height)
-	popup := wapi.CreateWindowEx(0, nativeClass, "说明", xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
-		x, y, width, height, d.hwnd, 0, d.instance, 0)
-	if popup == 0 {
-		return
-	}
-	disableWindowTransitions(popup)
-	d.popup = popup
-	d.popupKind = ""
-	applyDWMDecoration(popup)
-	procEnableWindow.Call(d.hwnd, 0)
-	wapi.ShowWindow(popup, xcc.SW_SHOW)
-	wapi.SetFocus(popup)
-}
 
 func (d *nativeWindow) closePopup() {
 	popup := d.popup
@@ -984,10 +940,6 @@ func (d *nativeWindow) restoreFocus() {
 	}
 	wapi.SetFocus(d.hwnd)
 }
-
-func (d *nativeWindow) drawControl(item *drawItem) {}
-
-var _ = runtime.KeepAlive
 
 // clampFocusIndex 修复焦点链缩短后的索引，保留 -1 表示没有控件焦点。
 func (d *nativeWindow) clampFocusIndex() {

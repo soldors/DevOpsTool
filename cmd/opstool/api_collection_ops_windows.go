@@ -8,7 +8,6 @@ package main
 import (
 	"strings"
 
-	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
 )
 
@@ -177,18 +176,6 @@ func (d *nativeWindow) deleteAPICollection(collID string) bool {
 	return d.deleteAPICollectionNode(collID)
 }
 
-// confirmDeleteAPICollection / confirmDeleteAPIRequest：弹确认再执行。
-func (d *nativeWindow) confirmDeleteAPICollection(collID string) {
-	ci := d.app.api.findCollectionIndex(collID)
-	if ci < 0 {
-		return
-	}
-	name := d.app.api.collections[ci].name
-	d.showConfirmWith("删除集合", "确定删除集合「"+name+"」吗？集合需为空。", "删除", func() {
-		d.deleteAPICollection(collID)
-	})
-}
-
 func (d *nativeWindow) confirmDeleteAPIRequest(collID, reqID string) {
 	ci := d.app.api.findCollectionIndex(collID)
 	ri := d.app.api.findRequestIndex(collID, reqID)
@@ -200,8 +187,6 @@ func (d *nativeWindow) confirmDeleteAPIRequest(collID, reqID string) {
 		d.deleteAPIRequest(collID, reqID)
 	})
 }
-
-var _ = core.NewID
 
 // finishAPIRequestDeletion 在集合索引调整后统一清理，避免把被删请求的工作稿写入相邻请求。
 func (d *nativeWindow) finishAPIRequestDeletion(removed map[string]bool, editorRemoved bool) {

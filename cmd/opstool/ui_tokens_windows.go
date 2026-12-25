@@ -62,17 +62,6 @@ func uiFontSpec(role uiFontRole) fontSpec {
 	return fontSpec{13, 20, fontWeightRegular}
 }
 
-// uiFontIsMono 报告该角色是否使用等宽字体栈。
-func uiFontIsMono(role uiFontRole) bool { return role == FontMono }
-
-// uiFontRoleNames 是门禁与诊断使用的角色名表。
-func uiFontRoleNames() []string {
-	return []string{
-		"FontEmptyTitle", "FontModalTitle", "FontNav", "FontNavActive", "FontPanelTitle",
-		"FontBody", "FontBodyBold", "FontSub", "FontGroup", "FontBadge", "FontKeycap", "FontMono",
-	}
-}
-
 // 尺寸与圆角令牌（96 DPI 逻辑像素，HairlineWidth 为物理像素）。
 const (
 	WorkspaceTabHeight       = 31

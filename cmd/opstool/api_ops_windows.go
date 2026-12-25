@@ -607,9 +607,6 @@ func (a *apiState) resolveAPIVars(text string) (string, []string) {
 	return out, missing
 }
 
-var _ = fmt.Sprintf
-var _ = time.Now
-
 // presetAPIResponse 用于 D32 回归截图：预置响应显示各终态。
 func (d *nativeWindow) presetAPIResponse(kind string) {
 	a := &d.app.api

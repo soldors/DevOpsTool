@@ -46,27 +46,6 @@ var (
 
 func New() *Adapter { return &Adapter{pool: dbpool.New()} }
 
-func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
-	cfg, err := buildRuntimeConfig(t, s)
-	if err != nil {
-		return nil, err
-	}
-	connector, err := mysql.NewConnector(cfg)
-	if err != nil {
-		return nil, classify(err, "mysql.open", s)
-	}
-	db := sql.OpenDB(connector)
-	db.SetMaxOpenConns(8)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxIdleTime(3 * time.Minute)
-	db.SetConnMaxLifetime(15 * time.Minute)
-	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return nil, classify(err, "mysql.ping", s)
-	}
-	return db, nil
-}
-
 // Evict closes all resident MySQL pools for a connection.
 func (a *Adapter) Evict(connID string) {
 	if a.pool != nil {

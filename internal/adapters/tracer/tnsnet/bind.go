@@ -71,27 +71,6 @@ func extractTTCBindParameters(sql string, payload []byte) []tracer.Param {
 	return params
 }
 
-// extractBindParameters is the narrow explicit envelope form (BE16 length
-// followed by one value per unique bind), kept for direct callers/tests.
-func extractBindParameters(sql string, bindArea []byte) []tracer.Param {
-	occurrences := uniqueBindOccurrences(scanBindOccurrences(sql))
-	if len(occurrences) == 0 {
-		return nil
-	}
-	values := parseTTCBindValues(bindArea, len(occurrences))
-	params := make([]tracer.Param, 0, len(occurrences))
-	for i, occurrence := range occurrences {
-		param := tracer.Param{Name: ":" + occurrence.name, Type: "BIND", Value: "<未解析>"}
-		if occurrence.out {
-			param.Type, param.Value = "OUT", "<OUT参数，服务端返回值未解析>"
-		} else if i < len(values) && values[i].ok {
-			param.Type, param.Value = values[i].typ, values[i].value
-		}
-		params = append(params, param)
-	}
-	return params
-}
-
 func uniqueBindOccurrences(in []bindOccurrence) []bindOccurrence {
 	seen := make(map[string]struct{}, len(in))
 	out := make([]bindOccurrence, 0, len(in))
@@ -199,31 +178,6 @@ func isBindStart(c byte) bool {
 
 func isBindPart(c byte) bool {
 	return isBindStart(c) || (c >= '0' && c <= '9') || c == '$' || c == '#' || c == '_'
-}
-
-func parseTTCBindValues(payload []byte, count int) []decodedBind {
-	if count <= 0 || len(payload) < 2 {
-		return nil
-	}
-	values := make([]decodedBind, 0, count)
-	for len(values) < count && len(payload) >= 2 {
-		length := int(binary.BigEndian.Uint16(payload[:2]))
-		payload = payload[2:]
-		if length == 0 {
-			values = append(values, decodedBind{typ: "NULL", value: "NULL", ok: true})
-			continue
-		}
-		if length > 4096 || length > len(payload) {
-			return nil
-		}
-		value, typ, ok := decodeBindValue(payload[:length])
-		payload = payload[length:]
-		if !ok {
-			return nil
-		}
-		values = append(values, decodedBind{typ: typ, value: value, ok: true})
-	}
-	return values
 }
 
 func locateTTCBindArea(payload []byte, sql string) []byte {

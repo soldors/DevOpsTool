@@ -102,5 +102,3 @@ func sanitizeFileName(v string) string {
 	}
 	return out
 }
-
-func browseColumnKind() browse.ExplorerKind { return browse.ExplorerColumn }

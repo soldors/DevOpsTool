@@ -23,10 +23,6 @@ func inset(r wapi.RECT, dx, dy int32) wapi.RECT {
 	return wapi.RECT{Left: r.Left + dx, Top: r.Top + dy, Right: r.Right - dx, Bottom: r.Bottom - dy}
 }
 
-func moveControl(hwnd uintptr, rect wapi.RECT) {
-	wapi.MoveWindow(hwnd, rect.Left, rect.Top, rect.Right-rect.Left, rect.Bottom-rect.Top, true)
-}
-
 // gDPI 是进程当前 DPI，供无窗口上下文的绘制助手换算逻辑像素使用。
 var gDPI int32 = 96
 

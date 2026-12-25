@@ -511,21 +511,6 @@ func (d *nativeWindow) ctPaintFieldGrid(dc uintptr, s *session, draft *ctDraft, 
 	}
 }
 
-// ctPaintEmptyTab 绘制尚未实现的页签占位（M2 填充索引/外键/触发器）。
-func (d *nativeWindow) ctPaintEmptyTab(dc uintptr, draft *ctDraft, L ctPageLayout, pal wsPalette) {
-	p := d.painter
-	hint := ""
-	switch draft.ActiveTab {
-	case ctTabIndexes:
-		hint = "索引设计在此页签（普通/唯一/复合）"
-	case ctTabFKs:
-		hint = "外键设计在此页签（列映射与更新/删除动作）"
-	case ctTabTriggers:
-		hint = "触发器草稿在此页签（按方言生成可审阅 SQL）"
-	}
-	p.textCenter(dc, L.emptyHint, p.body, pal.Text3, hint)
-}
-
 // ctPaintPreview 绘制底部可折叠 SQL 预览与应用按钮。
 func (d *nativeWindow) ctPaintPreview(dc uintptr, draft *ctDraft, L ctPageLayout, pal wsPalette) {
 	p, px := d.painter, d.px
