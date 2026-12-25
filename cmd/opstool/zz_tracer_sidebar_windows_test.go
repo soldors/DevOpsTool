@@ -1,8 +1,12 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
 )
 
 func TestTracerSidebarMenuAndSegments(t *testing.T) {
@@ -57,5 +61,60 @@ func TestTracerSidebarMenuAndSegments(t *testing.T) {
 			}
 			d.painter.release()
 		}
+	}
+}
+
+func TestTracerContextMenuEditAndGotoExplorer(t *testing.T) {
+	d, s := v4TestSession()
+	d.app.module = moduleTrace
+	d.app.tracer = newTracerState()
+	d.app.tracer.enabled = true
+	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(assets.Record{
+		ID: "1", Name: "primary", Environment: core.EnvTesting, Driver: core.DriverMSSQL,
+		Host: "127.0.0.1", Port: 1433, Database: "appdb", CredentialRef: "fixture",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.live = &liveWorkbench{assets: store}
+	d.dispatch(act("tracer-edit-asset", "1", 0))
+	if d.modal.kind == modalSSHHost {
+		t.Fatal("tracer-edit-asset opened the SSH host form")
+	}
+	if d.conn == nil || string(d.conn.id) != "1" {
+		t.Fatalf("tracer-edit-asset did not enter database connection edit state: %+v", d.conn)
+	}
+
+	rootID := explorerRootID("1")
+	s.explorerState().nodes[rootID] = &explorerNode{id: rootID, asset: "1", label: "primary"}
+	s.explorer.tab = v4TabFavorites
+	d.dispatch(act("tracer-goto-explorer", "1", 0))
+	if d.app.module != moduleSQL {
+		t.Fatalf("tracer-goto-explorer did not switch to SQL: %v", d.app.module)
+	}
+	if d.modal.kind == modalSSHHost {
+		t.Fatal("tracer-goto-explorer opened the SSH host form")
+	}
+	if s.explorer.tab != v4TabObjects || s.explorer.selected != rootID {
+		t.Fatalf("tracer-goto-explorer did not select root in objects view: tab=%d selected=%q", s.explorer.tab, s.explorer.selected)
+	}
+}
+
+func TestResultTruncHintShowsToast(t *testing.T) {
+	d, s := v4TestSession()
+	s.result = &resultSnapshot{status: statusDone}
+	d.app.toast = ""
+	d.dispatch(act("result-trunc-hint", "", 0))
+	if d.app.toast == "" || !strings.Contains(d.app.toast, "缩小查询范围") {
+		t.Fatalf("fallback truncation hint toast=%q", d.app.toast)
+	}
+	s.result.message = "文本查询已达行数上限（10 行），保留快照预算 999/1048576 字节"
+	d.app.toast = ""
+	d.dispatch(act("result-trunc-hint", "", 0))
+	if !strings.Contains(d.app.toast, "文本查询已达行数上限") || !strings.Contains(d.app.toast, "缩小查询范围") {
+		t.Fatalf("specific truncation hint toast=%q", d.app.toast)
 	}
 }

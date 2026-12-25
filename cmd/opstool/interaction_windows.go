@@ -1242,6 +1242,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					return true
 				}
 			case "restab", "result-pane-toggle", "page", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
+				"result-trunc-hint",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
 				"inv-search", "inv-search-clear", "inv-status-pick", "asset-filter-reset", "asset-copy", "asset-more", "asset-test", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
@@ -1819,6 +1820,16 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "result-pane-toggle":
 		d.toggleResultPane(a)
+	case "result-trunc-hint":
+		msg := "结果集已达预览上限，请使用 TOP / LIMIT 或 WHERE 缩小查询范围"
+		if s := d.app.currentSession(); s != nil && s.result != nil && strings.TrimSpace(s.result.message) != "" {
+			msg = strings.TrimSpace(s.result.message)
+			const hint = "请使用 TOP / LIMIT 或 WHERE 缩小查询范围"
+			if !strings.Contains(msg, hint) {
+				msg += "；" + hint
+			}
+		}
+		d.setToast(msg)
 	case "result-set-select":
 		if s := d.app.currentSession(); s != nil {
 			d.selectResultSet(s, a.n)

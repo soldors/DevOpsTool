@@ -15,6 +15,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/adapters/tracer"
+	"opstool/internal/core"
 	"opstool/internal/core/sqltext"
 )
 
@@ -164,11 +165,32 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		d.invalidate()
 		return true
 	case "tracer-edit-asset":
-		d.dispatch(act("ssh-host-edit", "", 0))
-		d.openSSHHostForm()
+		if d.live != nil && d.live.assets != nil {
+			if _, ok := d.live.assets.Get(core.AssetID(a.a)); !ok {
+				d.setToast("未找到对应数据库连接")
+				return true
+			}
+			d.editLiveConnection(a.a)
+			return true
+		}
+		ast := d.app.assetFor(a.a)
+		if ast == nil {
+			d.setToast("未找到对应数据库连接")
+			return true
+		}
+		d.openConnEditor(ast)
 		return true
 	case "tracer-goto-explorer":
 		d.switchModule(moduleSQL)
+		if a.a != "" {
+			if s := d.visibleExplorerSession(); s != nil {
+				if root := s.explorer.nodes[explorerRootID(a.a)]; root != nil {
+					s.explorer.tab = v4TabObjects
+					d.selectExplorerNode(s, root)
+					d.rememberNodeContext(s, root)
+				}
+			}
+		}
 		d.setToast("已切换到 SQL 对象浏览器")
 		return true
 	case "tracer-tabs-all":
@@ -1030,8 +1052,10 @@ func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {
 			}
 		case "tnsproxy":
 			d.openTracerNetConfig("proxy", assetID)
-		case "edit", "explorer":
+		case "edit":
 			d.dispatch(act("tracer-edit-asset", assetID, 0))
+		case "explorer":
+			d.dispatch(act("tracer-goto-explorer", assetID, 0))
 		}
 	})
 }
