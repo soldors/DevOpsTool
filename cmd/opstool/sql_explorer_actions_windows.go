@@ -155,6 +155,24 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.connPicker.open || d.queryClosePrompt || a.n != s.id {
 		return
 	}
+	// 收藏筛选胶囊与片段插入只依赖本地收藏/树状态，不依赖远端目录服务是否就绪。
+	switch a.kind {
+	case "explorer-fav-filter":
+		switch a.a {
+		case "object":
+			s.explorer.favFilter = 1
+		case "snippet":
+			s.explorer.favFilter = 2
+		default:
+			s.explorer.favFilter = 0
+		}
+		d.app.sidebarScroll = 0
+		d.invalidate()
+		return
+	case "explorer-fav-insert":
+		d.v4InsertFavorite(s, a.a)
+		return
+	}
 	if d.handleExplorerHistoryAction(s, a) || !d.hasSQLExplorer() {
 		return
 	}

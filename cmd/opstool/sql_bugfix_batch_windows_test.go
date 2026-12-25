@@ -122,6 +122,7 @@ func TestExplorerFavFilterAndInsertRoutedProperly(t *testing.T) {
 	if strings.Contains(got, "biz_chargeSELECT") || !strings.Contains(got, "biz_charge\nSELECT") {
 		t.Fatalf("insert glued text: %q", got)
 	}
+	d.dispatch(act("explorer-fav-filter", "snippet", s.id))
 	afterOrder := snippetIDsInRows()
 	if strings.Join(afterOrder, "|") != strings.Join(beforeOrder, "|") {
 		t.Fatalf("snippet order jumped after insert: before=%v after=%v", beforeOrder, afterOrder)
@@ -268,7 +269,7 @@ func TestProcDebugExecuteRunsWithoutSilentClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := assets.Record{ID: "ms-proc", Name: "proc-ms", Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433, Database: "appdb", CredentialRef: "fixture"}
+	rec := assets.Record{ID: "ms-proc", Name: "proc-ms", Environment: core.EnvTesting, Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433, Database: "appdb", CredentialRef: "fixture"}
 	if err := a.Save(rec); err != nil {
 		t.Fatal(err)
 	}
@@ -278,6 +279,10 @@ func TestProcDebugExecuteRunsWithoutSilentClose(t *testing.T) {
 	queries.RegisterRunner(core.DriverMSSQL, runner)
 	defer queries.Close()
 	d.live = &liveWorkbench{ctx: context.Background(), assets: a, queries: queries}
+	d.live.unsubscribe = events.Subscribe(func(ev core.Event) {
+		d.postToUI(func() { d.onLiveEvent(ev) })
+	})
+	t.Cleanup(d.live.unsubscribe)
 	d.app.assets = []asset{{id: "ms-proc", name: "proc-ms", host: "127.0.0.1", port: "1433", db: "appdb", driver: "SQL Server", kind: moduleSQL}}
 	owner.assetID = "ms-proc"
 	d.app.active = 0

@@ -65,7 +65,7 @@ const (
 	scElementSelectionBackground     = 11
 	scElementInactiveSelectionColour = 17
 	sciSetIndicatorCurrent           = 2500
-	sciHideSelection                 = 2163
+	sciHideSelection                 = 2162
 	sciIndicatorFillRange            = 2504
 	sciIndicatorClearRange           = 2505
 	findIndicator                    = 8
@@ -483,24 +483,19 @@ func (p *Pane) SetFindRanges(ranges [][]int) {
 	}
 }
 
-// SetFindSelectionVisible keeps the editor selection and a high-contrast current-hit
-// highlight visible while the find bar input owns focus.
+// SetFindSelectionVisible keeps the editor selection visible while the find bar
+// input owns focus (SCI_HIDESELECTION(false)); current-hit color stays the theme's
+// selection color plus the high-alpha find indicator, so theme colors stay intact.
 func (p *Pane) SetFindSelectionVisible(active bool) {
 	if p == nil || p.findFocusOverride == active {
 		return
 	}
 	p.findFocusOverride = active
 	if active {
-		p.send(sciHideSelection, 0, 0) // SCI_HIDESELECTION(false)
-		selBack := uint32(0xC7D2FE)
-		if p.dark {
-			selBack = 0x2E3A68
-		}
-		p.send(sciSetElementColour, scElementInactiveSelectionColour, 0xFF000000|toColorRef(selBack))
-		return
+		p.send(sciHideSelection, 0, 0)
+	} else {
+		p.send(sciHideSelection, 1, 0)
 	}
-	p.send(sciHideSelection, 1, 0)
-	p.ApplyTheme(p.dark, p.dpi)
 }
 
 // ClearFindRanges clears all find indicators.
