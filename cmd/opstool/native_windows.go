@@ -458,8 +458,60 @@ func runNative(opts startOptions) error {
 	}
 }
 
+func loadAppIcons(instance uintptr) (big, small uintptr) {
+	if instance == 0 {
+		return 0, 0
+	}
+	const (
+		imageIcon     = 1
+		lrDefaultSize = 0x0040
+		lrShared      = 0x8000
+		iconResource  = 1 // 整型 RT_GROUP_ICON 资源 ID
+	)
+	flags := wapi.LR_(lrDefaultSize | lrShared)
+	bigW, bigH := wapi.GetSystemMetrics(wapi.SM_CXICON), wapi.GetSystemMetrics(wapi.SM_CYICON)
+	if bigW <= 0 || bigH <= 0 {
+		bigW, bigH = 32, 32
+	}
+	smallW, smallH := wapi.GetSystemMetrics(wapi.SM_CXSMICON), wapi.GetSystemMetrics(wapi.SM_CYSMICON)
+	if smallW <= 0 || smallH <= 0 {
+		smallW, smallH = 16, 16
+	}
+	// 先从可执行文件以数据文件方式打开资源，再以 LR_SHARED 解码大/小图标；
+	// 某些 Windows 版本对 GetModuleHandleW("") 的 Go PE 资源节查找返回 ERROR_INVALID_PARAMETER，
+	// 按文件句柄打开可稳定命中 RT_GROUP_ICON(1)。
+	resInst := loadIconResourceModule(instance)
+	if resInst != 0 {
+		big = wapi.LoadImageW(resInst, iconResource, wapi.IMAGE_(imageIcon), bigW, bigH, flags)
+		small = wapi.LoadImageW(resInst, iconResource, wapi.IMAGE_(imageIcon), smallW, smallH, flags)
+	}
+	if big == 0 {
+		big = wapi.LoadImageW(instance, iconResource, wapi.IMAGE_(imageIcon), bigW, bigH, flags)
+		small = wapi.LoadImageW(instance, iconResource, wapi.IMAGE_(imageIcon), smallW, smallH, flags)
+	}
+	// go test 不一定链接 .syso；资源缺失时静默返回 0，不影响单测与窗口创建。
+	return big, small
+}
+
+// loadIconResourceModule opens the executable image as a data file so resource
+// lookups work independently of how the loader maps the main module. The module
+// stays mapped for the process lifetime (LR_SHARED icon handles depend on it).
+func loadIconResourceModule(hInstance uintptr) uintptr {
+	var buf [windows.MAX_PATH + 1]uint16
+	n, err := windows.GetModuleFileName(windows.Handle(hInstance), &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 || uint32(n) >= uint32(len(buf)) {
+		return 0
+	}
+	proc, err := windows.LoadLibraryEx(windows.UTF16ToString(buf[:n]), 0, windows.LOAD_LIBRARY_AS_DATAFILE)
+	if err != nil || proc == 0 {
+		return 0
+	}
+	return uintptr(proc)
+}
+
 func (d *nativeWindow) create() error {
 	d.instance = wapi.GetModuleHandleW("")
+	bigIcon, smallIcon := loadAppIcons(d.instance)
 	className, _ := windows.UTF16PtrFromString(nativeClass)
 	cursor, _, _ := procLoadCursorW.Call(0, wapi.IDC_ARROW)
 	class := wapi.WNDCLASSEX{
@@ -468,8 +520,10 @@ func (d *nativeWindow) create() error {
 		HbrBackground: 0, // 自绘窗口禁止系统背景刷预涂
 		LpfnWndProc:   syscall.NewCallback(nativeWindowProc),
 		HInstance:     d.instance,
+		HIcon:         bigIcon,
 		HCursor:       cursor,
 		LpszClassName: uintptr(unsafe.Pointer(className)),
+		HIconSm:       smallIcon,
 	}
 	classAtom := wapi.RegisterClassEx(&class)
 	runtime.KeepAlive(className)
@@ -482,6 +536,13 @@ func (d *nativeWindow) create() error {
 		bounds.Left, bounds.Top, bounds.Right-bounds.Left, bounds.Bottom-bounds.Top, 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")
+	}
+	// 补发 WM_SETICON，确保 Win7/Win10/Win11 任务栏与 Alt+Tab 缩略图立即显示高清图标。
+	if bigIcon != 0 {
+		procSendMessageW.Call(d.hwnd, uintptr(wapi.WM_SETICON), wapi.ICON_BIG, bigIcon)
+	}
+	if smallIcon != 0 {
+		procSendMessageW.Call(d.hwnd, uintptr(wapi.WM_SETICON), wapi.ICON_SMALL, smallIcon)
 	}
 	d.reclaim.enabled = true
 	applyDWMDecoration(d.hwnd)

@@ -90,6 +90,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run the selected Go toolchain.' }
 
     if (-not $SkipGate) {
+        # Icon resources must match assets/opstool.ico before compiling; -check is read-only.
+        & $GoExe run ./internal/cmd/genicon -check | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Icon resource check failed; run go run ./internal/cmd/genicon.' }
         # Use the host architecture for the GDI runtime checks before cross-compiling.
         $env:GOARCH = $null
         $gate = & $GoExe test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool

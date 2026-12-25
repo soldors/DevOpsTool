@@ -30,6 +30,7 @@ var (
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
 	procScreenToClient      = user32.NewProc("ScreenToClient")
 	procLoadCursorW         = user32.NewProc("LoadCursorW")
+	procSendMessageW        = user32.NewProc("SendMessageW")
 
 	// gdi32.dll
 	procDeleteObject       = gdi32.NewProc("DeleteObject")
