@@ -230,6 +230,10 @@ func (p nativePainter) frame(dc uintptr, rect wapi.RECT, color uint32) {
 }
 
 func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text string, flags uintptr) {
+	if fb := monoCJKFallback(font); fb != 0 && containsCJK(text) {
+		drawNativeTextCJK(dc, rect, font, fb, color, text, flags)
+		return
+	}
 	chars, err := windows.UTF16FromString(text)
 	if err != nil || len(chars) <= 1 {
 		return
@@ -242,6 +246,107 @@ func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text
 	if previous != 0 {
 		procSelectObject.Call(dc, previous)
 	}
+}
+
+// drawNativeTextCJK draws mixed Latin/CJK text by selecting the matching
+// monospaced or UI fallback HFONT per homogeneous rune run.  Widths use the
+// same rune ownership as textSize, keeping caret/selection coordinates exact.
+func drawNativeTextCJK(dc uintptr, rect wapi.RECT, font, fb uintptr, color uint32, text string, flags uintptr) {
+	avail := rect.Right - rect.Left
+	if avail <= 0 {
+		return
+	}
+	prev, _, _ := procSelectObject.Call(dc, font)
+	setBkMode.Call(dc, 1)
+	setTextColor.Call(dc, colorRef(color))
+	totalW, _ := textSize(dc, font, text)
+	x := rect.Left
+	if flags&dtRight != 0 && totalW < avail {
+		x = rect.Right - totalW
+	} else if flags&dtCenter != 0 && totalW < avail {
+		x = rect.Left + (avail-totalW)/2
+	}
+	drawSeg := func(seg string, f uintptr, at int32, w int32) {
+		chars, err := windows.UTF16FromString(seg)
+		if err != nil || len(chars) <= 1 {
+			return
+		}
+		procSelectObject.Call(dc, f)
+		r := wapi.RECT{Left: at, Top: rect.Top, Right: at + max(1, w), Bottom: rect.Bottom}
+		drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
+			uintptr(unsafe.Pointer(&r)), dtSingleLine|dtVCenter|dtNoPrefix)
+		runtime.KeepAlive(chars)
+	}
+	if totalW <= avail {
+		forEachCJKRun(text, func(seg string, cjk bool) bool {
+			f := font
+			if cjk {
+				f = fb
+			}
+			w, _ := textSize(dc, f, seg)
+			drawSeg(seg, f, x, w)
+			x += w
+			return true
+		})
+	} else {
+		ellW := textWidth(dc, fb, "…")
+		budget := avail - ellW
+		if budget < 0 {
+			budget = 0
+		}
+		used := int32(0)
+		drawnEllipsis := false
+		forEachCJKRun(text, func(seg string, cjk bool) bool {
+			f := font
+			if cjk {
+				f = fb
+			}
+			segW, _ := textSize(dc, f, seg)
+			if used+segW <= budget {
+				drawSeg(seg, f, x+used, segW)
+				used += segW
+				return true
+			}
+			remain := budget - used
+			if remain < 0 {
+				remain = 0
+			}
+			prefix, pw := truncateTextToWidth(dc, f, seg, remain)
+			if prefix != "" {
+				drawSeg(prefix, f, x+used, pw)
+				used += pw
+			}
+			drawSeg("…", fb, x+used, ellW)
+			drawnEllipsis = true
+			return false
+		})
+		if !drawnEllipsis {
+			drawSeg("…", fb, x+used, ellW)
+		}
+	}
+	if prev != 0 {
+		procSelectObject.Call(dc, prev)
+	}
+}
+
+func truncateTextToWidth(dc uintptr, font uintptr, s string, maxW int32) (string, int32) {
+	runes := []rune(s)
+	lo, hi := 0, len(runes)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		w, _ := textSize(dc, font, string(runes[:mid]))
+		if w <= maxW {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	if lo == 0 {
+		return "", 0
+	}
+	out := string(runes[:lo])
+	w, _ := textSize(dc, font, out)
+	return out, w
 }
 
 func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color uint32) {

@@ -1298,7 +1298,7 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 	if s.result == nil || w <= 0 || h <= 0 {
 		return false
 	}
-	if !strings.ContainsAny(msg, "\r\n") && textWidth(dc, p.code, title+"："+msg) <= w-px(120) && h >= px(200) {
+	if !strings.ContainsAny(msg, "\r\n") && textWidth(dc, p.table, title+"："+msg) <= w-px(120) && h >= px(200) {
 		return false
 	}
 	if messages {
@@ -1310,7 +1310,7 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 			msg += "\n" + strings.Join(s.batchLog, "\n")
 		}
 	}
-	lines := wrapTextByMeasure(strings.ReplaceAll(strings.ReplaceAll(msg, "\r\n", "\n"), "\r", "\n"), w, true, func(v string) int32 { return textWidth(dc, p.code, v) })
+	lines := wrapTextByMeasure(strings.ReplaceAll(strings.ReplaceAll(msg, "\r\n", "\n"), "\r", "\n"), w, true, func(v string) int32 { return textWidth(dc, p.table, v) })
 	lineH := max(1, px(22))
 	header := min(px(28), max(0, h-lineH))
 	n := max(1, int((h-header)/lineH))
@@ -1336,7 +1336,7 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 		p.textLeft(dc, box(x, r.Top, titleW, header), p.bodyStrong, c.Danger, title)
 	}
 	for i, v := range lines[page*n : min(len(lines), (page+1)*n)] {
-		p.textLeft(dc, box(x, r.Top+header+int32(i)*lineH, w, lineH), p.code, c.Text, v)
+		p.textLeft(dc, box(x, r.Top+header+int32(i)*lineH, w, lineH), p.table, c.Text, v)
 	}
 	return true
 }
@@ -1372,43 +1372,43 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	}
 	st := s.status
 	if s.result != nil {
-		line("连接  "+d.connectionLabel(s), p.code, c.Muted)
+		line("连接  "+d.connectionLabel(s), p.table, c.Muted)
 	}
 	if s.diagnostic != nil {
 		stage := string(s.diagnostic.Stage)
 		if stage != "" {
-			line("阶段  "+stage, p.code, c.Muted)
+			line("阶段  "+stage, p.table, c.Muted)
 		}
 		if s.diagnostic.ErrorKind != "" {
-			line("错误分类  "+string(s.diagnostic.ErrorKind), p.code, c.Danger)
+			line("错误分类  "+string(s.diagnostic.ErrorKind), p.table, c.Danger)
 		}
 	}
 	switch st {
 	case statusDone:
 		if s.result != nil {
 			if s.result.eivedRows == 0 {
-				line(fmt.Sprintf("查询已完成，返回 0 行，耗时 %d ms", s.result.elapsed.Milliseconds()), p.code, c.Success)
+				line(fmt.Sprintf("查询已完成，返回 0 行，耗时 %d ms", s.result.elapsed.Milliseconds()), p.table, c.Success)
 			} else {
-				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.code, c.Success)
+				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.table, c.Success)
 			}
 			if s.result.truncated {
 				notice := s.result.message
 				if notice == "" {
 					notice = fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows)
 				}
-				line(notice, p.code, c.Warning)
+				line(notice, p.table, c.Warning)
 			}
 		}
 	case statusFailed:
-		line("查询失败："+resultMessage(s), p.code, c.Danger)
+		line("查询失败："+resultMessage(s), p.table, c.Danger)
 	case statusTimeout:
-		line("查询超时："+resultMessage(s), p.code, c.Danger)
+		line("查询超时："+resultMessage(s), p.table, c.Danger)
 	case statusCanceled:
-		line("本次查询已取消，可以调整 SQL 后重新运行。", p.code, c.Warning)
+		line("本次查询已取消，可以调整 SQL 后重新运行。", p.table, c.Warning)
 	case statusCanceling:
-		line("正在取消查询，等待本次查询结束。", p.code, c.Muted)
+		line("正在取消查询，等待本次查询结束。", p.table, c.Muted)
 	case statusRunning:
-		line("正在执行查询，可通过「停止」取消。", p.code, c.Muted)
+		line("正在执行查询，可通过「停止」取消。", p.table, c.Muted)
 	}
 	for _, entry := range s.batchLog {
 		color := c.Muted
@@ -1420,7 +1420,7 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 		case strings.Contains(entry, "[批次]"):
 			color = c.Text
 		}
-		line(entry, p.code, color)
+		line(entry, p.table, color)
 	}
 }
 

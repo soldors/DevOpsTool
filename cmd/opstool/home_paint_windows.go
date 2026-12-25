@@ -214,7 +214,7 @@ func (d *nativeWindow) paintHome(dc uintptr, area wapi.RECT) {
 			valueW := textWidth(dc, valueFont, value)
 			cx := b.Left + valueW + px(6)
 			if b.Right-cx > px(40) {
-				p.textLeft(dc, box(cx, b.Top+px(26), b.Right-cx, px(18)), p.tableMono, c.Muted, capacity)
+				p.textLeft(dc, box(cx, b.Top+px(26), b.Right-cx, px(18)), p.status, c.Muted, capacity)
 			}
 		}
 		b.Top += px(50)

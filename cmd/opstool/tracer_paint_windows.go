@@ -1146,7 +1146,7 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []trac
 
 type sqlDetailLine struct {
 	text string
-	kind uint8 // 0=SQL, 1=绑定位标题, 2=绑定参数, 3=错误
+	kind uint8 // 0=SQL, 1=绑定位标题, 2=绑定参数, 3=错误, 4=无 SQL 说明
 }
 
 // paintTracerSQLDetail 等宽展示完整 SQL，并在其下方紧凑列出绑定参数。
@@ -1192,19 +1192,25 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	y += lineH + px(6)
 	width := r.Right - r.Left - pad*2
 	text := ev.SQL
+	textKind := uint8(0)
 	if text == "" && ev.Engine == tracer.EngineOracle && (ev.OracleSample == "增量" || ev.OracleSample == "游标累计") {
 		text = "尚未取得完整 SQL 正文，已保留游标计数。可在「Oracle 诊断 → 采集完整性」查看补取状态。"
+		textKind = 4
 	}
 	if preview {
 		text = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 	}
 	lines := make([]sqlDetailLine, 0, 8)
 	add := func(v string, kind uint8) {
-		for _, line := range wrapTracerText(dc, p.code, v, width) {
+		font := p.code
+		if kind == 3 || kind == 4 {
+			font = p.table
+		}
+		for _, line := range wrapTracerText(dc, font, v, width) {
 			lines = append(lines, sqlDetailLine{text: line, kind: kind})
 		}
 	}
-	add(text, 0)
+	add(text, textKind)
 	if len(ev.Params) > 0 {
 		lines = append(lines, sqlDetailLine{})
 		add("绑定参数（"+itoa(len(ev.Params))+"）", 1)
@@ -1236,7 +1242,9 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 		case 2:
 			ink = pal.Text
 		case 3:
-			ink = p.col().Danger
+			font, ink = p.table, p.col().Danger
+		case 4:
+			font = p.table
 		}
 		p.textLeft(dc, box(r.Left+pad, y, width, lineH), font, ink, ln.text)
 		y += lineH

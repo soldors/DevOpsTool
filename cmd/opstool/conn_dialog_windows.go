@@ -250,7 +250,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 				val, col = "—", c.DisabledText
 			}
 		}
-		p.textLeft(dc, inset(vr, px(10), 0), p.code, col, val)
+		p.textLeft(dc, inset(vr, px(10), 0), p.table, col, val)
 		kind := "conn-field"
 		if cd.live && f.key == "driver" {
 			kind = "conn-driver"

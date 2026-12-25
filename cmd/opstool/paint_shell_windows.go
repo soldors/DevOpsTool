@@ -441,12 +441,14 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
 	}
 	// 右侧：内存占用 + 版本号。
-	mem := "内存 —"
+	memLabel, memValue := "内存 ", "—"
 	if mb, ok := processMemoryMB(); ok {
-		mem = fmt.Sprintf("内存 %d MB", mb)
+		memValue = fmt.Sprintf("%d MB", mb)
 	}
 	vw := textWidth(dc, p.tableMono, appVersionLabel)
-	mw := textWidth(dc, p.tableMono, mem)
+	labelW := textWidth(dc, p.status, memLabel)
+	valueW := textWidth(dc, p.tableMono, memValue)
+	mw := labelW + valueW
 	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.tableMono, c.Muted, appVersionLabel)
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
@@ -457,7 +459,9 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		ink = c.Text
 	}
 	d.hits.addFocus(memR, act("status-reclaim-memory", "", 0), "点击整理空闲内存")
-	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.tableMono, ink, mem)
+	memX := vx - px(14) - mw
+	p.textLeft(dc, box(memX, bar.Top, labelW, bar.Bottom-bar.Top), p.status, ink, memLabel)
+	p.textRight(dc, box(memX+labelW, bar.Top, valueW, bar.Bottom-bar.Top), p.tableMono, ink, memValue)
 }
 
 func (d *nativeWindow) traceStatusBarSummary() (string, bool) {

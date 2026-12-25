@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode/utf8"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -127,4 +128,91 @@ func dumpFontResolutions() {
 	for _, probe := range []string{"segoe ui", "microsoft yahei ui", "microsoft yahei", "consolas", "courier new"} {
 		fmt.Printf("installed[%s]=%v\n", probe, installed[probe])
 	}
+}
+
+// monoCJKFallbacks maps a registered monospaced HFONT to the UI HFONT that
+// shares its size/weight and supplies CJK glyphs.  It only stores existing
+// handles owned by the same painter; no additional fonts are created.
+var (
+	monoFallbackMu  sync.RWMutex
+	monoFallbackMap = map[uintptr]uintptr{}
+)
+
+func registerMonoFallback(mono, ui uintptr) {
+	if mono == 0 || ui == 0 {
+		return
+	}
+	monoFallbackMu.Lock()
+	monoFallbackMap[mono] = ui
+	monoFallbackMu.Unlock()
+}
+
+func unregisterMonoFallback(mono uintptr) {
+	if mono == 0 {
+		return
+	}
+	monoFallbackMu.Lock()
+	delete(monoFallbackMap, mono)
+	monoFallbackMu.Unlock()
+}
+
+func monoCJKFallback(font uintptr) uintptr {
+	monoFallbackMu.RLock()
+	ui := monoFallbackMap[font]
+	monoFallbackMu.RUnlock()
+	return ui
+}
+
+// isCJKRune classifies CJK ideographs and Chinese/full-width punctuation that
+// cannot be rendered by the monospaced Latin stacks.  Common typography
+// symbols (· — … → ×) deliberately stay on the original monospaced path.
+func isCJKRune(r rune) bool {
+	return (r >= 0x2E80 && r <= 0x9FFF) ||
+		(r >= 0xF900 && r <= 0xFAFF) ||
+		(r >= 0xFE30 && r <= 0xFE4F) ||
+		(r >= 0xFF00 && r <= 0xFFEF)
+}
+
+// containsCJK does a byte-level ASCII fast scan first: pure ASCII returns
+// false without allocating.
+func containsCJK(s string) bool {
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return false
+	}
+	for _, r := range s {
+		if isCJKRune(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// forEachCJKRun splits s into consecutive non-CJK / CJK substrings without
+// allocating slices.  Returning false from fn stops iteration.
+func forEachCJKRun(s string, fn func(seg string, cjk bool) bool) {
+	if s == "" || fn == nil {
+		return
+	}
+	first, size := utf8.DecodeRuneInString(s)
+	cur := isCJKRune(first)
+	start := 0
+	for i := size; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		next := isCJKRune(r)
+		if next != cur {
+			if !fn(s[start:i], cur) {
+				return
+			}
+			start, cur = i, next
+		}
+		i += n
+	}
+	fn(s[start:], cur)
 }

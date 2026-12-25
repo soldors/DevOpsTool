@@ -150,7 +150,7 @@ func (d *nativeWindow) paintAuditRows(dc uintptr, r wapi.RECT, rows []historyEnt
 				if strings.TrimSpace(summary) != "" {
 					b.Left += textWidth(dc, p.body, target) + px(6)
 					if b.Right-b.Left > px(24) {
-						p.textLeft(dc, b, p.tableMono, c.Muted, "· "+auditDetailPreview(summary, 300))
+						p.textLeft(dc, b, p.table, c.Muted, "· "+auditDetailPreview(summary, 300))
 					}
 				}
 			case 4:

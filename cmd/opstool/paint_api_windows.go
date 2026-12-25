@@ -813,7 +813,7 @@ func (d *nativeWindow) paintAPIKVCell(dc uintptr, r wapi.RECT, field string, i i
 	}
 	if inner.Right > inner.Left {
 		if value == "" && !focused {
-			p.textLeft(dc, inner, p.code, c.Muted, placeholder)
+			p.textLeft(dc, inner, p.body, c.Muted, placeholder)
 		} else {
 			if focused && textWidth(dc, p.code, value) >= inner.Right-inner.Left {
 				runes := []rune(value)

@@ -548,7 +548,7 @@ func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal
 		hit := m.searchHits[m.searchSel]
 		preview = hit.Kind + " · " + hit.Qualified + "\n\n" + hit.Detail + "\n\nEnter / 双击打开定义或预览。"
 	}
-	p.textWrapped(dc, box(right.Left+px(10), right.Top+px(8), right.Right-right.Left-px(20), right.Bottom-right.Top-px(16)), p.tableMono, pal.Text2, preview)
+	p.textWrapped(dc, box(right.Left+px(10), right.Top+px(8), right.Right-right.Left-px(20), right.Bottom-right.Top-px(16)), p.table, pal.Text2, preview)
 	// 底部快捷键提示 + 按钮。
 	p.textLeft(dc, box(px(24), r.Bottom-px(50), r.Right-px(260), px(20)), p.status, pal.Text3, "↑↓ 选择 · Enter 定位/打开 · Esc 关闭")
 	btnY := r.Bottom - px(52)

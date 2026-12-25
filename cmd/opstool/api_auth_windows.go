@@ -499,7 +499,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	if refShown == "" {
 		refShown = "凭据引用（如 cred://api/token）"
 	}
-	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "" || credDisabled, c.Muted, c.Text), refShown)
+	p.textLeft(dc, inset(refRect, px(8), 0), p.body, condU32(a.authDraftRef == "" || credDisabled, c.Muted, c.Text), refShown)
 	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
 
 	if style == "basic" {
@@ -513,7 +513,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 		if user == "" {
 			user = "Basic 用户名"
 		}
-		p.textLeft(dc, inset(userRect, px(8), 0), p.code, condU32(a.authDraftUser == "", c.Muted, c.Text), user)
+		p.textLeft(dc, inset(userRect, px(8), 0), p.body, condU32(a.authDraftUser == "", c.Muted, c.Text), user)
 		d.hits.addFocus(userRect, act("api-auth-field", "", 2), "Basic 用户名")
 	}
 
@@ -534,7 +534,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	if keyShown == "" {
 		keyShown = "秘密值（遮蔽显示）"
 	}
-	p.textLeft(dc, inset(keyRect, px(8), 0), p.code, condU32(len(a.authDraftKey) == 0 || credDisabled, c.Muted, c.Text), keyShown)
+	p.textLeft(dc, inset(keyRect, px(8), 0), p.body, condU32(len(a.authDraftKey) == 0 || credDisabled, c.Muted, c.Text), keyShown)
 	d.hits.addFocus(keyRect, act("api-auth-field", "", 1), "秘密值")
 
 	// 已有引用列表（可选择）

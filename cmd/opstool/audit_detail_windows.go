@@ -120,7 +120,7 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 			if i == 2 && (auditError(h) || h.errorKind != "") {
 				dangerAt = len(lines)
 			}
-			lines = append(lines, wrapTracerText(dc, p.tableMono, s, w-px(12))...)
+			lines = append(lines, wrapTracerText(dc, p.table, s, w-px(12))...)
 		}
 		a.detailMax = max(0, int32(len(lines))-(end-y)/rh)
 		a.detailScroll = min(a.detailScroll, a.detailMax)
@@ -129,7 +129,7 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 			if dangerAt >= 0 && i >= dangerAt {
 				fg = c.Danger
 			}
-			p.textLeft(dc, box(x, y, w-px(12), rh), p.tableMono, fg, lines[i])
+			p.textLeft(dc, box(x, y, w-px(12), rh), p.table, fg, lines[i])
 			y += rh
 		}
 	case 2:

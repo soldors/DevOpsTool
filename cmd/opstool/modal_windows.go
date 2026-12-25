@@ -1843,7 +1843,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			if strings.Contains(line, "失败") || strings.Contains(line, "错误") {
 				ink = pal.RedHard
 			}
-			p.textLeft(dc, box(px(24), y, r.Right-px(48), px(18)), p.tableMono, ink, truncateStr(line, 120))
+			p.textLeft(dc, box(px(24), y, r.Right-px(48), px(18)), p.table, ink, truncateStr(line, 120))
 			y += px(18)
 			if y > r.Bottom-px(80) {
 				break
@@ -1892,7 +1892,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 					if i < len(row) {
 						v = row[i]
 					}
-					p.textLeft(dc, box(px(24)+int32(i)*colW, gy, colW, px(14)), p.tableMono, pal.Text3, truncateStr(v, 18))
+					p.textLeft(dc, box(px(24)+int32(i)*colW, gy, colW, px(14)), p.table, pal.Text3, truncateStr(v, 18))
 				}
 				gy += px(14)
 			}

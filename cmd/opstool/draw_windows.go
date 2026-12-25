@@ -80,6 +80,9 @@ func (p nativePainter) textRight(dc uintptr, rect wapi.RECT, font uintptr, color
 
 // textWrapped 多行折行（不省略），从 rect 顶部开始。
 func (p nativePainter) textWrapped(dc uintptr, rect wapi.RECT, font uintptr, color uint32, s string) {
+	if fb := monoCJKFallback(font); fb != 0 && containsCJK(s) {
+		font = fb
+	}
 	chars, err := windows.UTF16FromString(s)
 	if err != nil || len(chars) <= 1 {
 		return
@@ -97,6 +100,9 @@ func (p nativePainter) textWrapped(dc uintptr, rect wapi.RECT, font uintptr, col
 
 // wrappedTextHeight 用 DrawTextW DT_CALCRECT 测量折行高度。
 func wrappedTextHeight(dc uintptr, font uintptr, text string, width int32) int32 {
+	if fb := monoCJKFallback(font); fb != 0 && containsCJK(text) {
+		font = fb
+	}
 	chars, err := windows.UTF16FromString(text)
 	if err != nil || len(chars) <= 1 || width <= 0 {
 		return 0
@@ -114,6 +120,30 @@ func wrappedTextHeight(dc uintptr, font uintptr, text string, width int32) int32
 
 // textSize 计算文本像素宽高，用于图标按钮命中/布局。
 func textSize(dc uintptr, font uintptr, s string) (int32, int32) {
+	if fb := monoCJKFallback(font); fb != 0 && containsCJK(s) {
+		prev, _, _ := procSelectObject.Call(dc, font)
+		var totalW, maxH int32
+		forEachCJKRun(s, func(seg string, cjk bool) bool {
+			use := font
+			if cjk {
+				use = fb
+			}
+			w, h := textExtentChunk(dc, use, seg)
+			totalW += w
+			if h > maxH {
+				maxH = h
+			}
+			return true
+		})
+		if prev != 0 {
+			procSelectObject.Call(dc, prev)
+		}
+		return totalW, maxH
+	}
+	return textExtentChunk(dc, font, s)
+}
+
+func textExtentChunk(dc uintptr, font uintptr, s string) (int32, int32) {
 	chars, err := windows.UTF16FromString(s)
 	if err != nil || len(chars) <= 1 {
 		return 0, 0

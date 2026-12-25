@@ -650,7 +650,7 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		summaryW = max(px(40), leftW-px(8))
 		badgeW = 0
 	}
-	p.textLeft(dc, box(r.Left+px(16), r.Top, summaryW, r.Bottom-r.Top), p.tableMono, c.Muted, summary)
+	p.textLeft(dc, box(r.Left+px(16), r.Top, summaryW, r.Bottom-r.Top), p.status, c.Muted, summary)
 	if badgeW > 0 {
 		br := box(r.Left+px(16)+summaryW+px(8), r.Top+(r.Bottom-r.Top-px(20))/2, badgeW, px(20))
 		// 高对比度琥珀徽章：浅色=浅琥珀底+深棕字；暗色=深琥珀底+亮琥珀字。

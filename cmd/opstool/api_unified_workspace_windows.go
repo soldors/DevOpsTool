@@ -185,7 +185,7 @@ func (d *nativeWindow) paintAPIAddressBar(dc uintptr, row2 wapi.RECT) {
 		}
 		sel := d.apiFieldAllSelected(act("api-url", "", 0)) && text != ""
 		if text == "" && api.editField != "url" && d.compositionText("api-url") == "" {
-			p.textLeft(dc, textRect, p.code, c.Muted, "输入请求 URL，例如 https://api.example.com/v1/users")
+			p.textLeft(dc, textRect, p.body, c.Muted, "输入请求 URL，例如 https://api.example.com/v1/users")
 		} else {
 			if sel {
 				aaFillRoundRect(dc, p, apiFieldSelectionRect(textRect, textWidth(dc, p.code, text), px(5), px), px(3), apiFieldSelectionBg(c))

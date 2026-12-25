@@ -297,6 +297,11 @@ func newNativePainterWithQuality(dpi int32, theme themeState, quality byte) nati
 		menuSection: makeStackFontQuality(fontStackUI, uiFontSpec(FontGroup), dpi, "menuSection", quality),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.nav, p.navActive)
+	registerMonoFallback(p.code, p.body)
+	registerMonoFallback(p.tableMono, p.table)
+	registerMonoFallback(p.codeBold, p.bodyStrong)
+	registerMonoFallback(p.keycap, p.menuSection)
+	registerMonoFallback(p.countNum, p.badge)
 	return p
 }
 
@@ -345,6 +350,9 @@ func (p *nativePainter) releaseThemeResources() {
 
 func (p nativePainter) release() {
 	p.releaseIconBitmaps()
+	for _, mono := range []uintptr{p.code, p.tableMono, p.codeBold, p.keycap, p.countNum} {
+		unregisterMonoFallback(mono)
+	}
 	for _, pen := range p.iconPens {
 		procDeleteObject.Call(pen)
 	}
