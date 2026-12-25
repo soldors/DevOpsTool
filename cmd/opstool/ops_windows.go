@@ -331,14 +331,14 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			s.view.gridHBar.Pos = 0
 		}
 		switch {
-		case e.status == statusDone && s.result != nil && s.result.truncated:
+		case e.status == statusDone && s.result != nil && s.result.active().truncated:
 			if s.result.message != "" {
 				d.setToast(s.result.message)
 			} else {
-				d.setToast(fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows))
+				d.setToast(fmt.Sprintf("结果已截断，保留 %d 行", s.result.active().eivedRows))
 			}
 		case e.status == statusDone && s.result != nil:
-			d.setToast(fmt.Sprintf("查询完成 · %d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()))
+			d.setToast(fmt.Sprintf("查询完成 · %d 行 · %d ms", s.result.active().eivedRows, s.result.active().elapsed.Milliseconds()))
 		case e.status == statusCanceled:
 			if s.result != nil {
 				s.result.message = "查询已手动取消"
@@ -353,13 +353,13 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		// 记录耗时趋势；执行计划查询则把结果转入「执行计划」视图。
 		if s.result != nil && e.status == statusDone {
-			recordQueryDuration(s, s.result.elapsed.Milliseconds())
+			recordQueryDuration(s, s.result.active().elapsed.Milliseconds())
 			if isPlan {
-				s.planText = formatPlanSnapshot(s.result.raw)
+				s.planText = formatPlanSnapshot(s.result.active().raw)
 				if strings.TrimSpace(s.planText) == "" {
 					var b strings.Builder
 					for row := 0; row < s.result.rowCount(); row++ {
-						for _, col := range s.result.columns {
+						for _, col := range s.result.active().columns {
 							if v := s.result.displayText(row, col.key); strings.TrimSpace(v) != "" {
 								b.WriteString(v)
 								b.WriteByte(10)
@@ -448,7 +448,7 @@ func (d *nativeWindow) exportCSV() {
 	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 {
 		return
 	}
-	result := s.result
+	result := s.result.active()
 	snap := *result
 	view := buildExportSnapshot(result, s.view)
 	d.exportUI = exportProgress{phase: exportChoosing}
@@ -459,7 +459,7 @@ func (d *nativeWindow) exportCSV() {
 	}
 	// The picker pumps paint messages while the export button is disabled.
 	if d.app.module == moduleSQL && d.popup == 0 && d.app.currentSession() == s &&
-		s.result == result && s.view.resultTab == 0 {
+		s.result.active() == result && s.view.resultTab == 0 {
 		d.focusAfterPaint = act("export", "", 0)
 	}
 	if path == "" {

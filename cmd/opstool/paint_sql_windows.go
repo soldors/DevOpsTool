@@ -1120,10 +1120,11 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	truncated := false
 	if s != nil && s.result != nil {
 		if s.result.status == statusDone {
-			resultCount = s.result.eivedRows
-			truncated = s.result.truncated
+			activeRes := s.result.active()
+			resultCount = activeRes.eivedRows
+			truncated = activeRes.truncated
 		}
-		msgCount = 1
+		msgCount = 1 + len(s.result.serverMessages)
 	}
 	// 流式动态测宽：页签宽 = 左右内边距 + 文字 +（可选胶囊），间距 4px。
 	const padX, gapX = 11, 4
@@ -1191,7 +1192,11 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	copyR := box(exportR.Left-px(8)-copyW, r.Top+px(7), copyW, px(28))
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
-	truncatedResult := s != nil && s.result != nil && (s.result.truncated || (s.result.raw != nil && s.result.raw.Truncated))
+	truncatedResult := false
+	if s != nil && s.result != nil {
+		activeRes := s.result.active()
+		truncatedResult = activeRes.truncated || (activeRes.raw != nil && activeRes.raw.Truncated)
+	}
 	streaming := s != nil && s.streamExport != nil && s.streamExport.active
 	switch {
 	case streaming:
@@ -1233,7 +1238,11 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p.hLine(dc, r.Left, r.Top+tabH, r.Right-r.Left, c.Border)
 
 	body := resultBodyRect(r, px)
-	if activeTab == resultTabResults && s != nil && s.gridEdit != nil && s.gridEdit.result != nil && s.gridEdit.result == s.result {
+	if activeTab == resultTabResults && s != nil && s.result != nil && len(s.result.sets) > 1 {
+		d.paintResultSetStrip(dc, box(body.Left, body.Top, body.Right-body.Left, px(28)), s.result)
+		body.Top += px(28)
+	}
+	if activeTab == resultTabResults && s != nil && s.gridEdit != nil && s.gridEdit.result != nil && s.gridEdit.result == s.result.active() {
 		edit := s.gridEdit
 		bar := box(body.Left, body.Top, body.Right-body.Left, px(34))
 		submit := box(bar.Right-px(108), bar.Top+px(2), px(100), px(28))
@@ -1276,7 +1285,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		d.paintGrid(dc, body, s)
 		if s != nil && s.result != nil && s.result.status == statusDone {
 			d.gridPaint = resultGridPaint{
-				body: body, session: s, snapshot: s.result,
+				body: body, session: s, snapshot: s.result.active(),
 				firstHit: firstHit, endHit: len(d.hits.regions),
 				firstHover: firstHover, endHover: len(d.paintHover.regions),
 			}
@@ -1386,15 +1395,15 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	switch st {
 	case statusDone:
 		if s.result != nil {
-			if s.result.eivedRows == 0 {
-				line(fmt.Sprintf("查询已完成，返回 0 行，耗时 %d ms", s.result.elapsed.Milliseconds()), p.table, c.Success)
+			if s.result.active().eivedRows == 0 {
+				line(fmt.Sprintf("查询已完成，返回 0 行，耗时 %d ms", s.result.active().elapsed.Milliseconds()), p.table, c.Success)
 			} else {
-				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.table, c.Success)
+				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.active().eivedRows, s.result.active().elapsed.Milliseconds()), p.table, c.Success)
 			}
-			if s.result.truncated {
+			if s.result.active().truncated {
 				notice := s.result.message
 				if notice == "" {
-					notice = fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows)
+					notice = fmt.Sprintf("结果已截断，保留 %d 行", s.result.active().eivedRows)
 				}
 				line(notice, p.table, c.Warning)
 			}
@@ -1421,6 +1430,16 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 			color = c.Text
 		}
 		line(entry, p.table, color)
+	}
+	if s.result != nil {
+		for _, msg := range s.result.serverMessages {
+			cardH := d.px(38)
+			card := box(r.Left+pad, y, r.Right-r.Left-pad*2, cardH)
+			aaFillRoundRect(dc, p, card, d.px(7), pal.Surface2)
+			aaStrokeRoundRect(dc, p, card, d.px(7), pal.Border, 1)
+			p.textLeft(dc, box(card.Left+d.px(10), card.Top, card.Right-card.Left-d.px(20), cardH), p.table, pal.Text2, msg)
+			y += cardH + d.px(8)
+		}
 	}
 }
 

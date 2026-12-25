@@ -144,7 +144,7 @@ func (d *nativeWindow) openSelectedRowDetail() bool {
 	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || !s.resultPaneExpanded() {
 		return false
 	}
-	order := visibleRowOrder(s.result, s.view)
+	order := visibleRowOrder(s.result.active(), s.view)
 	if len(order) == 0 {
 		return false
 	}
@@ -158,7 +158,7 @@ func (d *nativeWindow) openSelectedRowDetail() bool {
 	if r0 < 0 || r0 >= len(order) {
 		return false
 	}
-	return d.openRowDetailModal(s.result, order[r0])
+	return d.openRowDetailModal(s.result.active(), order[r0])
 }
 
 func (d *nativeWindow) rowDetailWheel(delta int32) {

@@ -21,10 +21,10 @@ func packPoint16(p wapi.POINT) uintptr {
 func (d *nativeWindow) gridSelectionClientPoint() (wapi.POINT, bool) {
 	s := d.app.currentSession()
 	if s == nil || s.result == nil || s.view.selMode == selNone || s.view.selRow < 0 || s.view.selCol < 0 ||
-		s.view.selCol >= len(s.result.columns) {
+		s.view.selCol >= len(s.result.active().columns) {
 		return wapi.POINT{}, false
 	}
-	key := s.result.columns[s.view.selCol].key
+	key := s.result.active().columns[s.view.selCol].key
 	for _, h := range d.hits.regions {
 		if h.action.kind == "cell" && h.action.a == key && h.action.n == s.view.selRow {
 			return wapi.POINT{X: (h.rect.Left + h.rect.Right) / 2, Y: (h.rect.Top + h.rect.Bottom) / 2}, true

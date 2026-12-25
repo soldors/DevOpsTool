@@ -224,7 +224,7 @@ func (st *editStagedState) ensure() {
 
 // editDisplaySnapshot 依据基准快照与暂存状态生成展示用快照（不修改基准）。
 func editDisplaySnapshot(s *session) *resultSnapshot {
-	if s == nil || s.editTable == nil || s.result == nil || s.result.raw == nil {
+	if s == nil || s.editTable == nil || s.result == nil || s.result.active().raw == nil {
 		return nil
 	}
 	base := s.result

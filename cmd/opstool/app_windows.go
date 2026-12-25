@@ -196,6 +196,56 @@ type resultSnapshot struct {
 	table       string // 当结果集明确归属单张源表时的表名（供安全更新）
 	tableSchema string
 	tableDB     string
+	// 多结果集：sets[0] 是主集本身，sets[1:] 为其余子集。单结果集时为空。
+	sets           []*resultSnapshot
+	activeSet      int
+	serverMessages []string
+}
+
+// active 返回当前选中的结果集快照；单结果集直接返回 r（行为完全不变）。
+func (r *resultSnapshot) active() *resultSnapshot {
+	if r == nil {
+		return nil
+	}
+	if len(r.sets) == 0 {
+		return r
+	}
+	if r.activeSet < 0 || r.activeSet >= len(r.sets) {
+		return r
+	}
+	return r.sets[r.activeSet]
+}
+
+func (r *resultSnapshot) allSets() []*resultSnapshot {
+	if r == nil {
+		return nil
+	}
+	if len(r.sets) > 0 {
+		return r.sets
+	}
+	return []*resultSnapshot{r}
+}
+
+func releaseResultSetRefs(r *resultSnapshot) {
+	if r == nil {
+		return
+	}
+	if len(r.sets) > 0 {
+		for _, set := range r.sets {
+			if set == nil {
+				continue
+			}
+			set.sets = nil
+			set.raw = nil
+			set.columns = nil
+			set.rows = nil
+			set.nulls = nil
+			set.orderCache = resultOrderCache{}
+			set.colWidthCache = resultWidthCache{}
+		}
+		r.sets = nil
+		r.activeSet = 0
+	}
 }
 
 // 结果区子标签索引：与 paintResults 的页签顺序（结果/消息/执行计划/耗时趋势/执行历史）一致。

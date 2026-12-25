@@ -26,6 +26,30 @@ func (d *nativeWindow) clearResultSelection(s *session) {
 	s.view.selSnapshot = nil
 }
 
+// selectResultSet 切换当前结果集，并重置依赖列集合/行序的临时视图状态。
+func (d *nativeWindow) selectResultSet(s *session, idx int) bool {
+	if s == nil || s.result == nil || len(s.result.sets) <= 1 || idx < 0 || idx >= len(s.result.sets) {
+		return false
+	}
+	if s.result.activeSet == idx {
+		return true
+	}
+	s.result.activeSet = idx
+	d.clearResultSelection(s)
+	s.view.sortKey, s.view.sortAsc = "", false
+	s.view.page = 1
+	s.view.gridScrollX, s.view.gridScrollY = 0, 0
+	s.view.gridScrollLimit, s.view.gridScrollYLimit = 0, 0
+	if s.view.gridVBar != nil {
+		s.view.gridVBar.Pos = 0
+	}
+	if s.view.gridHBar != nil {
+		s.view.gridHBar.Pos = 0
+	}
+	d.invalidate()
+	return true
+}
+
 // reconcileResultSelection 保证选区始终绑定当前结果快照。结果被替换或清空后，
 // 旧下标不再指向同一行，必须在绘制与命中校验前失效，避免改选/复制到新结果。
 func (d *nativeWindow) reconcileResultSelection(s *session) {
@@ -38,7 +62,7 @@ func (d *nativeWindow) reconcileResultSelection(s *session) {
 		}
 		return
 	}
-	if s.view.selSnapshot != nil && s.view.selSnapshot != s.result {
+	if s.view.selSnapshot != nil && s.view.selSnapshot != s.result.active() {
 		d.clearResultSelection(s)
 	}
 }
@@ -53,10 +77,10 @@ func (d *nativeWindow) resultRowActionCurrent(s *session, a action) bool {
 	if s == nil || s.result == nil || a.resultRow.snapshot == nil {
 		return false
 	}
-	if a.resultRow.snapshot != s.result || a.resultRow.sessionID != s.id || a.n < 0 {
+	if a.resultRow.snapshot != s.result.active() || a.resultRow.sessionID != s.id || a.n < 0 {
 		return false
 	}
-	order := visibleRowOrder(s.result, s.view)
+	order := visibleRowOrder(s.result.active(), s.view)
 	return a.n < len(order) && order[a.n] == a.resultRow.sourceIndex
 }
 
@@ -84,7 +108,7 @@ func (d *nativeWindow) selectedBounds(s *session) (r0, r1, c0, c1 int, ok bool) 
 	if s == nil || s.result == nil {
 		return 0, 0, 0, 0, false
 	}
-	return selectionBounds(s, len(visibleRowOrder(s.result, s.view)))
+	return selectionBounds(s, len(visibleRowOrder(s.result.active(), s.view)))
 }
 
 func selectionBounds(s *session, rows int) (r0, r1, c0, c1 int, ok bool) {
@@ -105,13 +129,14 @@ func selectionBounds(s *session, rows int) (r0, r1, c0, c1 int, ok bool) {
 	if v.selMode == selRange {
 		c0, c1 = min(v.selCol, v.selAnchorCol), max(v.selCol, v.selAnchorCol)
 	}
+	res := s.result.active()
 	if v.selMode == selRow {
-		c0, c1 = 0, len(s.result.columns)-1
+		c0, c1 = 0, len(res.columns)-1
 	}
 	r0 = max(0, min(r0, rows-1))
 	r1 = max(0, min(r1, rows-1))
-	c0 = max(0, min(c0, len(s.result.columns)-1))
-	c1 = max(0, min(c1, len(s.result.columns)-1))
+	c0 = max(0, min(c0, len(res.columns)-1))
+	c1 = max(0, min(c1, len(res.columns)-1))
 	return r0, r1, c0, c1, true
 }
 
@@ -121,7 +146,7 @@ func (d *nativeWindow) copySelection(s *session) {
 		d.setToast("暂无可复制的结果")
 		return
 	}
-	res := s.result
+	res := s.result.active()
 	order := visibleRowOrder(res, s.view)
 	r0, r1, c0, c1, ok := d.selectedBounds(s)
 	headerCopy := false
@@ -190,7 +215,7 @@ func (d *nativeWindow) copyRowWithHeader(s *session) {
 	if s == nil || s.result == nil {
 		return
 	}
-	res := s.result
+	res := s.result.active()
 	order := visibleRowOrder(res, s.view)
 	r0, r1, _, _, ok := d.selectedBounds(s)
 	if !ok || len(order) == 0 {
@@ -220,7 +245,7 @@ func (d *nativeWindow) copyAsSQLIn(s *session) {
 	if s == nil || s.result == nil {
 		return
 	}
-	res := s.result
+	res := s.result.active()
 	order := visibleRowOrder(res, s.view)
 	r0, r1, _, c1, ok := d.selectedBounds(s)
 	if !ok || len(order) == 0 {

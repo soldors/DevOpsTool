@@ -176,8 +176,8 @@ func (d *nativeWindow) handleGridCellMenuAction(s *session, kind string) {
 	}
 	st := &s.editTable.staged
 	var original editCellValue
-	if target.row < st.baseRows && s.result != nil && s.result.raw != nil {
-		if old, ok := gridOldValue(s.result.raw.Rows[target.row][target.col]); ok {
+	if target.row < st.baseRows && s.result != nil && s.result.active().raw != nil {
+		if old, ok := gridOldValue(s.result.active().raw.Rows[target.row][target.col]); ok {
 			original = editCellValue{IsNull: old.null, Text: old.text}
 		}
 	} else {
@@ -196,16 +196,16 @@ func (d *nativeWindow) handleGridCellMenuAction(s *session, kind string) {
 
 func (d *nativeWindow) gridMenuHitCell(s *session) (string, bool) {
 	target := d.gridMenuTarget
-	if target.sessionID != s.id || s.result == nil || s.result.raw == nil {
+	if target.sessionID != s.id || s.result == nil || s.result.active().raw == nil {
 		return "", false
 	}
-	if target.row < 0 || target.row >= len(s.result.raw.Rows) {
+	if target.row < 0 || target.row >= len(s.result.active().raw.Rows) {
 		return "", false
 	}
-	if target.col < 0 || target.col >= len(s.result.raw.Rows[target.row]) {
+	if target.col < 0 || target.col >= len(s.result.active().raw.Rows[target.row]) {
 		return "", false
 	}
-	return s.result.raw.Rows[target.row][target.col].Text, true
+	return s.result.active().raw.Rows[target.row][target.col].Text, true
 }
 
 var (

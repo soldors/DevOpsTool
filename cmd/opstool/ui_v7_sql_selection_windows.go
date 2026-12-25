@@ -39,8 +39,8 @@ func (d *nativeWindow) updateResultOrder(s *session, next viewState) {
 	previous := s.view
 	next.page, next.selected = 1, -1
 	if previous.selected >= 0 {
-		abs := absRowAt(visibleRowOrder(s.result, previous), previous.selected)
-		next.selected = visibleIndexOfAbs(visibleRowOrder(s.result, next), abs)
+		abs := absRowAt(visibleRowOrder(s.result.active(), previous), previous.selected)
+		next.selected = visibleIndexOfAbs(visibleRowOrder(s.result.active(), next), abs)
 		if next.selected >= 0 {
 			next.page = next.selected/d.currentResultPageSize() + 1
 		}

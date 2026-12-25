@@ -17,15 +17,16 @@ func selectedResultRow(s *session) resultRowHit {
 	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || s.view.selected < 0 {
 		return resultRowHit{}
 	}
+	res := s.result.active()
 	// 结果替换后旧选区不再有效，不能把旧下标复制成新行。
-	if s.view.selSnapshot != nil && s.view.selSnapshot != s.result {
+	if s.view.selSnapshot != nil && s.view.selSnapshot != res {
 		return resultRowHit{}
 	}
-	order := visibleRowOrder(s.result, s.view)
+	order := visibleRowOrder(s.result.active(), s.view)
 	if s.view.selected >= len(order) {
 		return resultRowHit{}
 	}
-	return resultRowHit{snapshot: s.result, sessionID: s.id, sourceIndex: order[s.view.selected]}
+	return resultRowHit{snapshot: res, sessionID: s.id, sourceIndex: order[s.view.selected]}
 }
 
 // clipboardWriter 为可注入的剪贴板写入（默认 setClipboardText），供失败路径单测替换。

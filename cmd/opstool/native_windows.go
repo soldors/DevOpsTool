@@ -1457,7 +1457,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 					}
 					// 双击：基于当前 activeCell 打开只读完整内容浮层。
 					if s := d.app.currentSession(); s != nil && s.result != nil {
-						order := visibleRowOrder(s.result, s.view)
+						order := visibleRowOrder(s.result.active(), s.view)
 						if hit.action.n >= 0 && hit.action.n < len(order) {
 							d.openCellValue(d.resultCellText(s.result, order[hit.action.n], hit.action.a))
 						}

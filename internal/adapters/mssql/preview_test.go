@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-sql/sqlexp"
+
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
@@ -40,6 +42,14 @@ type previewConnector struct {
 	opened      int
 	connects    int
 	closed      int
+	nextSets    []previewResultSet
+	notices     []string
+}
+
+type previewResultSet struct {
+	columns []string
+	types   []string
+	values  [][]driver.Value
 }
 
 func (c *previewConnector) Connect(context.Context) (driver.Conn, error) {
@@ -53,8 +63,9 @@ type previewDriver struct{}
 func (previewDriver) Open(string) (driver.Conn, error) { return nil, errors.New("use connector") }
 
 type previewConn struct {
-	owner *previewConnector
-	plan  bool
+	owner         *previewConnector
+	plan          bool
+	returnMessage *sqlexp.ReturnMessage
 }
 
 func (c *previewConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
@@ -64,6 +75,13 @@ func (c *previewConn) Close() error {
 }
 func (c *previewConn) Begin() (driver.Tx, error)  { return nil, errors.New("not supported") }
 func (c *previewConn) Ping(context.Context) error { return nil }
+func (c *previewConn) CheckNamedValue(nv *driver.NamedValue) error {
+	if m, ok := nv.Value.(*sqlexp.ReturnMessage); ok {
+		sqlexp.ReturnMessageInit(m)
+		c.returnMessage = m
+	}
+	return nil
+}
 func (c *previewConn) ExecContext(ctx context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {
 	c.owner.execs = append(c.owner.execs, query)
 	if c.owner.execHook != nil {
@@ -136,16 +154,27 @@ func (c *previewConn) QueryContext(ctx context.Context, query string, args []dri
 		}
 		return &previewRows{columns: columns, types: types, values: c.owner.planValues, err: c.owner.planRowsErr}, nil
 	}
-	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext, err: c.owner.rowsErr}, nil
+	if c.returnMessage != nil {
+		for _, notice := range c.owner.notices {
+			_ = sqlexp.ReturnMessageEnqueue(ctx, c.returnMessage, sqlexp.MsgNotice{Message: testNotice(notice)})
+		}
+	}
+	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext, err: c.owner.rowsErr, nextSets: c.owner.nextSets}, nil
 }
 
+type testNotice string
+
+func (n testNotice) String() string { return string(n) }
+
 type previewRows struct {
-	columns []string
-	types   []string
-	values  [][]driver.Value
-	index   int
-	onNext  func()
-	err     error
+	columns  []string
+	types    []string
+	values   [][]driver.Value
+	index    int
+	onNext   func()
+	err      error
+	nextSets []previewResultSet
+	setIndex int
 }
 
 func (r *previewRows) Columns() []string { return r.columns }
@@ -170,6 +199,19 @@ func (r *previewRows) ColumnTypeDatabaseTypeName(index int) string {
 		return r.types[index]
 	}
 	return ""
+}
+
+func (r *previewRows) HasNextResultSet() bool { return r.setIndex < len(r.nextSets) }
+
+func (r *previewRows) NextResultSet() error {
+	if r.setIndex >= len(r.nextSets) {
+		return io.EOF
+	}
+	next := r.nextSets[r.setIndex]
+	r.setIndex++
+	r.columns, r.types, r.values = next.columns, next.types, next.values
+	r.index, r.err, r.onNext = 0, nil, nil
+	return nil
 }
 
 func previewAdapter(c *previewConnector) *Adapter {

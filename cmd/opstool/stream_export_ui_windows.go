@@ -21,7 +21,7 @@ func (d *nativeWindow) exportDual() {
 		return
 	}
 	// 截断或下拉：弹双模式菜单（用结果区导出按钮屏幕矩形定位）。
-	if s.result.truncated || resultOverviewTruncated(s) {
+	if s.result.active().truncated || resultOverviewTruncated(s) {
 		trigger := d.exportButtonScreenRect()
 		d.openToolPopupAt("export-menu", trigger)
 		return
@@ -33,10 +33,11 @@ func resultOverviewTruncated(s *session) bool {
 	if s == nil || s.result == nil {
 		return false
 	}
-	if s.result.raw != nil {
-		return s.result.raw.Truncated
+	ar := s.result.active()
+	if ar.raw != nil {
+		return ar.raw.Truncated
 	}
-	return s.result.truncated
+	return ar.truncated
 }
 
 // exportButtonScreenRect 返回结果区导出按钮的屏幕坐标矩形（供下拉定位）。

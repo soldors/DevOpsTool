@@ -65,7 +65,7 @@ type gridSelectionCapture struct {
 func (d *nativeWindow) beginGridSelection(s *session) {
 	d.gridSelecting = true
 	d.gridSel = gridSelectionCapture{
-		session: s.id, snapshot: s.result, resultTab: s.view.resultTab,
+		session: s.id, snapshot: s.result.active(), resultTab: s.view.resultTab,
 		filter: s.view.filter, sortKey: s.view.sortKey, sortAsc: s.view.sortAsc, page: s.view.page,
 	}
 }
@@ -80,7 +80,7 @@ func (d *nativeWindow) gridSelectionMatches() bool {
 		return false
 	}
 	c := d.gridSel
-	return s.id == c.session && s.result == c.snapshot && s.view.resultTab == c.resultTab &&
+	return s.id == c.session && s.result.active() == c.snapshot && s.view.resultTab == c.resultTab &&
 		s.view.filter == c.filter && s.view.sortKey == c.sortKey && s.view.sortAsc == c.sortAsc &&
 		s.view.page == c.page
 }
@@ -261,10 +261,10 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		row, col := -1, -1
 		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
 			row = hit.action.n
-			col = d.columnIndexByKey(s.result, hit.action.a)
+			col = d.columnIndexByKey(s.result.active(), hit.action.a)
 		} else {
 			// 拖出表格边界时钳位到首/末行、末列。
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			_, headerH, pageH := d.resultGridMetrics(d.layout.results)
 			body := d.layout.results
 			if y >= body.Bottom-pageH {
@@ -273,7 +273,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 				row = 0
 			}
 			if x >= body.Right-d.px(16) {
-				col = len(s.result.columns) - 1
+				col = len(s.result.active().columns) - 1
 			} else if x <= body.Left+d.px(16) {
 				col = 0
 			}
@@ -1044,11 +1044,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			if wParam == 0x43 {
 				d.copySelection(s)
 			} else {
-				order := visibleRowOrder(s.result, s.view)
+				order := visibleRowOrder(s.result.active(), s.view)
 				if len(order) > 0 {
 					s.view.selMode = selRange
 					s.view.selAnchorRow, s.view.selAnchorCol = 0, 0
-					s.view.selRow, s.view.selCol = len(order)-1, len(s.result.columns)-1
+					s.view.selRow, s.view.selCol = len(order)-1, len(s.result.active().columns)-1
 				}
 			}
 			d.invalidate()
@@ -1057,7 +1057,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	}
 	if d.app.module == moduleSQL && inside(d.layout.results, d.windowHover.x, d.windowHover.y) {
 		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.selMode != selNone {
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			rowH := d.preferenceRowHeight(tableRowHeight)
 			moved := false
 			switch wParam {
@@ -1077,7 +1077,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					moved = true
 				}
 			case vkRight:
-				if s.view.selCol < len(s.result.columns)-1 {
+				if s.view.selCol < len(s.result.active().columns)-1 {
 					s.view.selCol++
 					moved = true
 				}
@@ -1785,6 +1785,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "result-pane-toggle":
 		d.toggleResultPane(a)
+	case "result-set-select":
+		if s := d.app.currentSession(); s != nil {
+			d.selectResultSet(s, a.n)
+		}
 	case "restab":
 		if s := d.app.currentSession(); s != nil && !s.view.resultPaneCollapsed {
 			if a.n != s.view.resultTab {
@@ -1807,7 +1811,7 @@ func (d *nativeWindow) dispatch(a action) {
 				return
 			}
 			col := -1
-			for i, c := range s.result.columns {
+			for i, c := range s.result.active().columns {
 				if c.key == a.a {
 					col = i
 					break
@@ -1822,7 +1826,7 @@ func (d *nativeWindow) dispatch(a action) {
 				}
 				s.view.selRow, s.view.selCol = a.n, col
 				s.view.selected = a.n
-				s.view.selSnapshot = s.result
+				s.view.selSnapshot = s.result.active()
 				d.followInspectorResult()
 				d.invalidate()
 			}
@@ -1830,13 +1834,13 @@ func (d *nativeWindow) dispatch(a action) {
 	case "grid-col":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
 			col := -1
-			for i, c := range s.result.columns {
+			for i, c := range s.result.active().columns {
 				if c.key == a.a {
 					col = i
 					break
 				}
 			}
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			if col >= 0 && len(order) > 0 {
 				s.view.selMode = selRange
 				s.view.selAnchorRow, s.view.selAnchorCol = 0, col
@@ -1859,10 +1863,10 @@ func (d *nativeWindow) dispatch(a action) {
 			s.view.selRow = a.n
 			s.view.selected = a.n
 			if s.view.selMode == selRange {
-				s.view.selCol = len(s.result.columns) - 1
+				s.view.selCol = len(s.result.active().columns) - 1
 				s.view.selAnchorCol = 0
 			}
-			s.view.selSnapshot = s.result
+			s.view.selSnapshot = s.result.active()
 			d.followInspectorResult()
 			d.invalidate()
 		}
@@ -2050,9 +2054,9 @@ func (d *nativeWindow) dispatch(a action) {
 		s := d.app.currentSession()
 		if d.app.module == moduleSQL && !d.connPicker.open && !d.queryClosePrompt &&
 			s != nil && s.view.resultTab == 0 && s.result != nil && s.result.status == statusDone &&
-			a.resultRow.snapshot == s.result && a.resultRow.sessionID == s.id &&
+			a.resultRow.snapshot == s.result.active() && a.resultRow.sessionID == s.id &&
 			a.n >= 0 && a.n/d.currentResultPageSize()+1 == s.view.page {
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			if a.n >= len(order) || order[a.n] != a.resultRow.sourceIndex {
 				return
 			}
@@ -2996,6 +3000,7 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	d.cancelExplorer(removing)
 	d.releasePane(removing.id)
 	dropped := sqlDropSize(removing.result)
+	releaseResultSetRefs(removing.result)
 	removing.result, removing.diagnostic, removing.planText = nil, nil, ""
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
 	d.memoryDropped(dropped, true)
@@ -3100,6 +3105,7 @@ func (d *nativeWindow) cycleConnection() {
 	s.assetID = next.id
 	s.queryDatabase = ""
 	d.memoryDropped(sqlDropSize(s.result), false)
+	releaseResultSetRefs(s.result)
 	s.result = nil
 	s.status = statusIdle
 	s.view = defaultView()

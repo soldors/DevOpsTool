@@ -151,7 +151,7 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 			return false
 		}
 	}
-	order := visibleRowOrder(s.result, s.view)
+	order := visibleRowOrder(s.result.active(), s.view)
 	if len(order) == 0 {
 		return false
 	}
@@ -168,7 +168,7 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 		}
 	}
 	s.view.selected = min(sel, len(order)-1)
-	s.view.selSnapshot = s.result
+	s.view.selSnapshot = s.result.active()
 	d.invalidate()
 	return true
 }

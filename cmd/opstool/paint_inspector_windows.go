@@ -214,8 +214,8 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	drawMiniBadge(dc, p, c, box(card.Right-px(72), card.Top+px(10), px(60), px(20)), statusLabel, statusColor(c, st))
 	rowsVal, elapsedVal := "—", "—"
 	if s.result != nil && s.result.status == statusDone {
-		rowsVal = fmt.Sprintf("%d", s.result.eivedRows)
-		elapsedVal = fmt.Sprintf("%d", s.result.elapsed.Milliseconds())
+		rowsVal = fmt.Sprintf("%d", s.result.active().eivedRows)
+		elapsedVal = fmt.Sprintf("%d", s.result.active().elapsed.Milliseconds())
 	}
 	p.textLeft(dc, box(card.Left+px(12), card.Top+px(38), px(90), px(16)), p.status, c.Muted, "返回行数")
 	p.textLeft(dc, box(card.Left+px(12), card.Top+px(54), px(90), px(24)), p.metric, c.Text, rowsVal)

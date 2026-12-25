@@ -50,7 +50,7 @@ func (d *nativeWindow) startGridCellInput(hit hitRegion) bool {
 		d.setToast("执行目标或写权限已改变，请重新查询")
 		return true
 	}
-	old, ok := gridOldValue(s.result.raw.Rows[cell.row][cell.column])
+	old, ok := gridOldValue(s.result.active().raw.Rows[cell.row][cell.column])
 	if !ok || (!old.null && (len(old.text) > 1000 || strings.ContainsAny(old.text, "\x00\r\n"))) {
 		d.setToast("该值无法在表格中安全地直接编辑")
 		return true
@@ -146,7 +146,7 @@ func (d *nativeWindow) stageGridCell(s *session, edit *gridEditState, cell gridE
 		d.setToast(err.Error())
 		return
 	}
-	old, ok := gridOldValue(s.result.raw.Rows[cell.row][cell.column])
+	old, ok := gridOldValue(s.result.active().raw.Rows[cell.row][cell.column])
 	if !ok {
 		return
 	}
@@ -162,7 +162,7 @@ func (d *nativeWindow) stageGridCell(s *session, edit *gridEditState, cell gridE
 // startEditTableCellInput 在编辑数据页启动唯一 gridCellInput（不落库）。
 func (d *nativeWindow) startEditTableCellInput(s *session, hit hitRegion) bool {
 	st := s.editTable
-	if st == nil || st.readOnly || st.reason != "" || st.loading || !st.loaded || s.result == nil || s.result.raw == nil {
+	if st == nil || st.readOnly || st.reason != "" || st.loading || !st.loaded || s.result == nil || s.result.active().raw == nil {
 		return false
 	}
 	if !d.editTableCellEditable(s, hit.action.a) {
@@ -171,15 +171,15 @@ func (d *nativeWindow) startEditTableCellInput(s *session, hit hitRegion) bool {
 	}
 	col := d.columnIndexByKey(s.result, hit.action.a)
 	row := hit.action.resultRow.sourceIndex
-	if row < 0 || row >= len(s.result.raw.Rows) && row < st.staged.baseRows {
+	if row < 0 || row >= len(s.result.active().raw.Rows) && row < st.staged.baseRows {
 		return false
 	}
-	if col < 0 || col >= len(s.result.raw.Columns) {
+	if col < 0 || col >= len(s.result.active().raw.Columns) {
 		return false
 	}
 	var original editCellValue
 	if row < st.staged.baseRows {
-		old, ok := gridOldValue(s.result.raw.Rows[row][col])
+		old, ok := gridOldValue(s.result.active().raw.Rows[row][col])
 		if !ok {
 			d.setToast("该值无法在表格中安全地直接编辑")
 			return true
@@ -264,11 +264,11 @@ func (d *nativeWindow) stageEditTableCell(input *gridCellInput, text string) {
 // 行末折到下一行首列、行首退到上一行末列；目标列在横向视口外时先滚动再定位。
 func (d *nativeWindow) moveEditTableCellInput(step int32) {
 	s := d.app.currentSession()
-	if s == nil || s.editTable == nil || s.result == nil || s.result.raw == nil {
+	if s == nil || s.editTable == nil || s.result == nil || s.result.active().raw == nil {
 		return
 	}
-	cols := len(s.result.raw.Columns)
-	rows := len(s.result.raw.Rows) + len(s.editTable.staged.inserts)
+	cols := len(s.result.active().raw.Columns)
+	rows := len(s.result.active().raw.Rows) + len(s.editTable.staged.inserts)
 	if cols == 0 || rows == 0 {
 		return
 	}
@@ -296,7 +296,7 @@ func (d *nativeWindow) moveEditTableCellInput(step int32) {
 				next = at(rows-1, cols-1)
 			}
 		}
-		label := s.result.raw.Columns[next.column].Name
+		label := s.result.active().raw.Columns[next.column].Name
 		if d.editTableCellEditable(s, label) {
 			break
 		}
@@ -312,7 +312,7 @@ func (d *nativeWindow) moveEditTableCellInput(step int32) {
 // editTableCellRect 计算指定单元格在数据视口内的目标矩形（必要时调整横向滚动）。
 func (d *nativeWindow) editTableCellRect(s *session, row, col int) (wapi.RECT, bool) {
 	body := d.gridPaint.body
-	if body.Bottom <= body.Top || s.result == nil || s.result.raw == nil {
+	if body.Bottom <= body.Top || s.result == nil || s.result.active().raw == nil {
 		return wapi.RECT{}, false
 	}
 	rowH := d.preferenceRowHeight(tableRowHeight)
@@ -348,7 +348,7 @@ func (d *nativeWindow) positionGridInput(s *session, cell gridEditCell, rect wap
 	}
 	var original editCellValue
 	if cell.row < s.editTable.staged.baseRows {
-		if old, ok := gridOldValue(s.result.raw.Rows[cell.row][cell.column]); ok {
+		if old, ok := gridOldValue(s.result.active().raw.Rows[cell.row][cell.column]); ok {
 			original = editCellValue{IsNull: old.null, Text: old.text}
 		}
 	} else {
