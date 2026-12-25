@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 func TestMemoryBoundedSessions(t *testing.T) {
@@ -160,11 +161,26 @@ func TestMemoryBoundedWorkingSet(t *testing.T) {
 }
 
 func TestCurrentPrivateMemoryAndSampleInvalidate(t *testing.T) {
+	wantSize := uintptr(56)
+	if unsafe.Sizeof(uintptr(0)) == 8 {
+		wantSize = 96
+	}
+	if got := unsafe.Sizeof(processMemoryCountersEx2{}); got != wantSize {
+		t.Fatalf("PROCESS_MEMORY_COUNTERS_EX2 size=%d want %d", got, wantSize)
+	}
 	n, ok := currentPrivateMemory()
 	if !ok || n == 0 {
 		t.Fatal("no private memory counters")
 	}
-	t.Logf("private commit: %d bytes", n)
+	ws, wsOK := currentWorkingSet()
+	if !wsOK || ws == 0 {
+		t.Fatal("no working set counters")
+	}
+	t.Logf("private working set: %d bytes", n)
+	t.Logf("working set: %d bytes", ws)
+	if n > ws+16<<20 {
+		t.Fatalf("private working set=%d far above working set=%d; still on commit-size metric?", n, ws)
+	}
 	var c workingSetSample
 	now := time.Now()
 	reads := 0
@@ -177,5 +193,35 @@ func TestCurrentPrivateMemoryAndSampleInvalidate(t *testing.T) {
 	c.invalidate()
 	if mb, ok := c.sample(now, read); !ok || mb != 2 || reads != 2 {
 		t.Fatal("sample not refreshed immediately")
+	}
+}
+
+func TestCurrentPrivateMemoryFallbackUsesWorkingSet(t *testing.T) {
+	if readProcessCounters.Find() != nil {
+		t.Skip("K32GetProcessMemoryInfo unavailable")
+	}
+	oldEX2, oldWS := readPrivateWorkingSetEX2, readWorkingSetForPrivateMemory
+	defer func() { readPrivateWorkingSetEX2, readWorkingSetForPrivateMemory = oldEX2, oldWS }()
+
+	const wsValue = uint64(333 << 20)
+	wsCalls := 0
+	readWorkingSetForPrivateMemory = func() (uint64, bool) { wsCalls++; return wsValue, true }
+	for _, tc := range []struct {
+		name     string
+		ex2OK    bool
+		ex2Value uint64
+		want     uint64
+		wantWS   int
+	}{
+		{"EX2 unsupported", false, 0, wsValue, 1},
+		{"EX2 zero private working set", true, 0, wsValue, 1},
+		{"EX2 valid", true, 222 << 20, 222 << 20, 0},
+	} {
+		wsCalls = 0
+		readPrivateWorkingSetEX2 = func() (uint64, bool) { return tc.ex2Value, tc.ex2OK }
+		got, ok := currentPrivateMemory()
+		if !ok || got != tc.want || wsCalls != tc.wantWS {
+			t.Fatalf("%s: got=(%d,%v) wsCalls=%d want=(%d,true,%d)", tc.name, got, ok, wsCalls, tc.want, tc.wantWS)
+		}
 	}
 }

@@ -34,20 +34,39 @@ type processMemoryCountersEx struct {
 	privateUsage uintptr
 }
 
-func currentPrivateMemory() (uint64, bool) {
-	if readProcessCounters.Find() != nil {
-		return 0, false
-	}
-	var counters processMemoryCountersEx
+// PROCESS_MEMORY_COUNTERS_EX2 appends SIZE_T PrivateWorkingSetSize and
+// ULONG64 SharedCommitUsage to PROCESS_MEMORY_COUNTERS_EX.
+// Exact layout size: 56 bytes on 386, 96 bytes on amd64.
+type processMemoryCountersEx2 struct {
+	processMemoryCountersEx
+	privateWorkingSet uintptr
+	sharedCommitUsage uint64
+}
+
+// readPrivateWorkingSetEX2 是唯一读取 EX2 的系统调用入口，测试可替换它而
+// 不必触发真实进程查询。返回值 (privateWorkingSet, 调用是否成功)。
+var readPrivateWorkingSetEX2 = func() (uint64, bool) {
+	var counters processMemoryCountersEx2
 	counters.size = uint32(unsafe.Sizeof(counters))
 	ok, _, _ := readProcessCounters.Call(^uintptr(0), uintptr(unsafe.Pointer(&counters)), uintptr(counters.size))
 	if ok == 0 {
 		return 0, false
 	}
-	if counters.privateUsage == 0 {
-		return uint64(counters.current), counters.current != 0
+	return uint64(counters.privateWorkingSet), true
+}
+
+// readWorkingSetForPrivateMemory 是 EX2 不可用时的回退入口。回退到常驻物理
+// 工作集 WorkingSetSize；绝不回退到 PrivateUsage（虚拟提交大小）。
+var readWorkingSetForPrivateMemory = currentWorkingSet
+
+func currentPrivateMemory() (uint64, bool) {
+	if readProcessCounters.Find() != nil {
+		return 0, false
 	}
-	return uint64(counters.privateUsage), true
+	if n, ok := readPrivateWorkingSetEX2(); ok && n > 0 {
+		return n, true
+	}
+	return readWorkingSetForPrivateMemory()
 }
 
 func currentPrivateMemoryMB() (uint64, bool) {
