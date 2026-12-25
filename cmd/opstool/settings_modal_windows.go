@@ -299,7 +299,7 @@ func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 			continue
 		}
 		switch h.kind {
-		case "seg", "toggle", "choice", "font", "font-item", "path":
+		case "seg", "toggle", "choice", "font", "font-item", "path", "workspace-backup":
 			if !insideRect(s.content, x, y) {
 				continue
 			}
@@ -416,6 +416,13 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 			return
 		}
 		d.settingsModalPath(hit.value, hit.id)
+	case "workspace-backup":
+		switch hit.value {
+		case "export":
+			d.startWorkspaceExport()
+		case "import":
+			d.startWorkspaceImport()
+		}
 	}
 }
 

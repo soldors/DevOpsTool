@@ -525,7 +525,8 @@ func (d *nativeWindow) settingsPageHeight(dc uintptr, page int, width int32) int
 	case 5:
 		return d.settingsOracleLayout(0, box(0, 0, width, 0), settingsPal{}, false)
 	default:
-		return heading + 2*toggle + px(settingsLabelStep) + 3*field + d.settingsNoteHeight(dc, width) + px(12)
+		return heading + 2*toggle + px(settingsLabelStep) + 3*field + d.settingsNoteHeight(dc, width) +
+			d.settingsWorkspaceBackupHeight(dc, width) + px(12)
 	}
 }
 
@@ -876,6 +877,34 @@ func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal s
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
 	p.textWrapped(dc, box(content.Left+px(12), y+px(24), w-px(24), noteH-px(28)), p.status, pal.text3, note)
+	y += noteH + px(18)
+	d.settingsLabel(dc, content.Left, y, w, "工作区备份与迁移", pal)
+	y += px(settingsLabelStep)
+	descH := wrappedTextHeight(dc, p.status, settingsWorkspaceBackupDesc, w)
+	p.textWrapped(dc, box(content.Left, y, w, descH), p.status, pal.text3, settingsWorkspaceBackupDesc)
+	y += descH + px(10)
+	btnH := px(32)
+	btnGap := px(10)
+	btnW := (w - btnGap) / 2
+	d.settingsWorkspaceBackupButton(dc, box(content.Left, y, btnW, btnH), "导出工作区备份…", "workspace-export", "export", pal)
+	d.settingsWorkspaceBackupButton(dc, box(content.Left+btnW+btnGap, y, btnW, btnH), "导入 / 恢复工作区…", "workspace-import", "import", pal)
+}
+
+func (d *nativeWindow) settingsWorkspaceBackupHeight(dc uintptr, w int32) int32 {
+	return d.px(18) + d.px(settingsLabelStep) +
+		wrappedTextHeight(dc, d.painter.status, settingsWorkspaceBackupDesc, w) + d.px(10) + d.px(32) + d.px(12)
+}
+
+func (d *nativeWindow) settingsWorkspaceBackupButton(dc uintptr, r wapi.RECT, label, id, value string, pal settingsPal) {
+	p, px := d.painter, d.px
+	fill, border, ink := pal.surface, pal.divider, pal.text2
+	if d.settingsDlg.hoverID == id {
+		fill, border, ink = pal.accentSoft, pal.accent, pal.accentText
+	}
+	aaFillRoundRect(dc, p, r, px(5), fill)
+	aaStrokeRoundRect(dc, p, r, px(5), border, 1)
+	p.textCenter(dc, r, p.status, ink, label)
+	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: id, kind: "workspace-backup", value: value, rect: r})
 }
 
 func (d *nativeWindow) settingsNoteHeight(dc uintptr, w int32) int32 {

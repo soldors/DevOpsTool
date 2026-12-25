@@ -9,6 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/audit"
+	"opstool/internal/core/workspace"
 )
 
 type workspaceInUseError struct{ dir string }
@@ -84,9 +85,15 @@ func (d *nativeWindow) initStartupWorkspace(dir string, allowMultiple bool) (lea
 				return nil, fmt.Errorf("无法创建工作区目录：%w", err)
 			}
 		}
+		if rep, rerr := workspace.RecoverPending(target); rerr == nil && rep != nil && rep.HadPendingImport {
+			d.workspaceRecoveryNotice = true
+		}
 		err := d.initLive(target)
 		if err == nil {
 			d.workspaceInstance = instance
+			if d.workspaceRecoveryNotice {
+				d.setToast("已自动恢复上次中断的工作区导入")
+			}
 			return group, nil
 		}
 		if !errors.Is(err, audit.ErrWriterBusy) {
