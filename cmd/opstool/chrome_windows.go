@@ -271,8 +271,15 @@ func drawNativeTextCJK(dc uintptr, rect wapi.RECT, font, fb uintptr, color uint3
 		if err != nil || len(chars) <= 1 {
 			return
 		}
+		if at >= rect.Right {
+			return
+		}
+		right := min(rect.Right, at+max(1, w))
+		if right <= at {
+			return
+		}
 		procSelectObject.Call(dc, f)
-		r := wapi.RECT{Left: at, Top: rect.Top, Right: at + max(1, w), Bottom: rect.Bottom}
+		r := wapi.RECT{Left: at, Top: rect.Top, Right: right, Bottom: rect.Bottom}
 		drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
 			uintptr(unsafe.Pointer(&r)), dtSingleLine|dtVCenter|dtNoPrefix)
 		runtime.KeepAlive(chars)

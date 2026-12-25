@@ -113,3 +113,39 @@ func TestMonoCJKDrawNativeTextNoCrashAndEllipsis(t *testing.T) {
 	p.release()
 	t.Logf("mono CJK draw GDI before=%d after=%d", before, after)
 }
+
+func TestMonoCJKNarrowRectClampsRightBoundary(t *testing.T) {
+	p := newNativePainter(96, newTheme(false))
+	defer p.release()
+	buf := testOffscreenSurface(t, 80)
+	dc := buf.dc
+	p.fillRect(dc, wapi.RECT{Right: 80, Bottom: 40}, 0xFFFFFF)
+	getPixel := gdi32.NewProc("GetPixel")
+	before := make(map[[2]int32]uint32)
+	for y := int32(0); y < 40; y++ {
+		for x := int32(14); x < 60; x++ {
+			v, _, _ := getPixel.Call(dc, uintptr(x), uintptr(y))
+			before[[2]int32{x, y}] = uint32(v)
+		}
+	}
+	// Right-Left == 4 is narrower than the CJK ellipsis glyph.
+	drawNativeText(dc, wapi.RECT{Left: 10, Top: 4, Right: 14, Bottom: 30}, p.code, 0x0000FF, "很长的中文内容需要省略", 0)
+	changed := false
+	for y := int32(4); y < 30; y++ {
+		for x := int32(10); x < 14; x++ {
+			v, _, _ := getPixel.Call(dc, uintptr(x), uintptr(y))
+			if uint32(v) != before[[2]int32{14, y}] {
+				changed = true
+			}
+		}
+		for x := int32(14); x < 60; x++ {
+			v, _, _ := getPixel.Call(dc, uintptr(x), uintptr(y))
+			if uint32(v) != before[[2]int32{x, y}] {
+				t.Fatalf("pixel beyond rect.Right changed at (%d,%d): %#x -> %#x", x, y, before[[2]int32{x, y}], uint32(v))
+			}
+		}
+	}
+	if !changed {
+		t.Fatal("narrow rect draw produced no ink inside its boundary")
+	}
+}

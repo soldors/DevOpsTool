@@ -313,6 +313,91 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 	t.Logf("row detail modal GDI before=%d after=%d", before, after)
 }
 
+func TestRowDetailModalEnterInFilterDoesNotClose(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := detailModalWindow(t)
+	defer d.painter.release()
+	defer d.closeModal()
+	snapshot := wideDetailSnapshot()
+	if !d.openRowDetailModal(snapshot, 0) || !d.modal.open || d.modal.kind != modalRowDetail {
+		t.Fatal("modalRowDetail did not open")
+	}
+	st := d.modal.rowDetail
+	if st == nil || st.filterEdit == 0 {
+		t.Fatal("row detail filter EDIT missing")
+	}
+	wapi.SendMessageW(st.filterEdit, wapi.WM_KEYDOWN, vkReturn, 0)
+	if !d.modal.open || d.modal.kind != modalRowDetail {
+		t.Fatal("Enter in row detail filter closed the modal")
+	}
+	// Direct modalAccept must also stay open for row detail.
+	d.modalAccept()
+	if !d.modal.open || d.modal.kind != modalRowDetail {
+		t.Fatal("modalAccept closed row detail modal")
+	}
+	// Esc still closes it.
+	wapi.SendMessageW(st.filterEdit, wapi.WM_KEYDOWN, vkEscape, 0)
+	if d.modal.open {
+		t.Fatal("Esc did not close row detail modal")
+	}
+	// Also verify the modal window closes through the visual × / bottom close path.
+	if !d.openRowDetailModal(snapshot, 0) {
+		t.Fatal("row detail reopen failed")
+	}
+	d.closeModal()
+	if d.modal.open {
+		t.Fatal("closeModal left row detail modal open")
+	}
+}
+
+func TestRowDetailFallbackToSelectedRowOnNonCellAction(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := detailModalWindow(t)
+	defer d.painter.release()
+	defer d.closeModal()
+	s := d.app.currentSession()
+	s.result = &resultSnapshot{
+		columns: []column{{"c0", "编号", colText}, {"c1", "名称", colText}},
+		rows: []cellRow{
+			{"c0": "A", "c1": "3"},
+			{"c0": "B", "c1": "1"},
+			{"c0": "C", "c1": "2"},
+		},
+		nulls:  []map[string]bool{{}, {}, {}},
+		status: statusDone,
+	}
+	s.view = defaultView()
+	s.view.sortKey = "c1"
+	s.view.sortAsc = true // visible order: B(1), C(2), A(3)
+	s.view.resultPaneCollapsed = false
+	s.view.selMode = selCell
+	s.view.selRow, s.view.selCol = 1, 0
+	s.view.selAnchorRow, s.view.selAnchorCol = 1, 0
+	s.view.selected = 1
+	// openRowDetailFromAction with an empty action (non-cell hit) falls back to the selected row.
+	if !d.openRowDetailFromAction(action{}) {
+		t.Fatal("openRowDetailFromAction(action{}) did not fall back to selected row")
+	}
+	if !d.modal.open || d.modal.kind != modalRowDetail || d.modal.rowDetail == nil {
+		t.Fatal("row detail modal did not open via fallback")
+	}
+	if got := d.modal.rowDetail.sourceIndex; got != 2 {
+		t.Fatalf("sourceIndex=%d want order[1]=2", got)
+	}
+	d.closeModal()
+	// No selection mode; only view.selected is valid -> falls back to that row too.
+	s.view.selMode = 0
+	s.view.selected = 0
+	if !d.openRowDetailFromAction(action{}) {
+		t.Fatal("fallback with only selected index failed")
+	}
+	if got := d.modal.rowDetail.sourceIndex; got != 1 {
+		t.Fatalf("sourceIndex=%d want order[0]=1", got)
+	}
+}
+
 func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

@@ -1753,6 +1753,10 @@ func (d *nativeWindow) modalAccept() {
 	if !m.open {
 		return
 	}
+	if m.kind == modalRowDetail {
+		// 行详情弹窗的筛选框回车不关闭弹窗，只允许 Esc / 右上角 × / 底部关闭按钮关闭。
+		return
+	}
 	if m.kind == modalSSHSnippetVars {
 		// Enter 默认执行安全的「填充到终端」，不会直接执行命令。
 		d.sshSnippetVarsAction(false)

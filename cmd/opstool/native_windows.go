@@ -493,20 +493,33 @@ func loadAppIcons(instance uintptr) (big, small uintptr) {
 	return big, small
 }
 
+var (
+	iconResModuleOnce   sync.Once
+	iconResModuleHandle uintptr
+)
+
 // loadIconResourceModule opens the executable image as a data file so resource
-// lookups work independently of how the loader maps the main module. The module
-// stays mapped for the process lifetime (LR_SHARED icon handles depend on it).
+// lookups work independently of how the loader maps the main module. The
+// result is cached for the process lifetime so repeated loadAppIcons calls do
+// not keep bumping the module reference count; LR_SHARED icon handles depend
+// on the mapping staying alive.
 func loadIconResourceModule(hInstance uintptr) uintptr {
-	var buf [windows.MAX_PATH + 1]uint16
-	n, err := windows.GetModuleFileName(windows.Handle(hInstance), &buf[0], uint32(len(buf)))
-	if err != nil || n == 0 || uint32(n) >= uint32(len(buf)) {
+	if hInstance == 0 {
 		return 0
 	}
-	proc, err := windows.LoadLibraryEx(windows.UTF16ToString(buf[:n]), 0, windows.LOAD_LIBRARY_AS_DATAFILE)
-	if err != nil || proc == 0 {
-		return 0
-	}
-	return uintptr(proc)
+	iconResModuleOnce.Do(func() {
+		var buf [windows.MAX_PATH + 1]uint16
+		n, err := windows.GetModuleFileName(windows.Handle(hInstance), &buf[0], uint32(len(buf)))
+		if err != nil || n == 0 || uint32(n) >= uint32(len(buf)) {
+			return
+		}
+		proc, err := windows.LoadLibraryEx(windows.UTF16ToString(buf[:n]), 0, windows.LOAD_LIBRARY_AS_DATAFILE)
+		if err != nil || proc == 0 {
+			return
+		}
+		iconResModuleHandle = uintptr(proc)
+	})
+	return iconResModuleHandle
 }
 
 func (d *nativeWindow) create() error {

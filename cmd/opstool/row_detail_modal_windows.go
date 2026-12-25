@@ -129,10 +129,36 @@ func (d *nativeWindow) openRowDetailModal(snapshot *resultSnapshot, sourceIndex 
 }
 
 func (d *nativeWindow) openRowDetailFromAction(a action) bool {
-	if _, ok := d.currentResultRowHit(a); !ok {
+	if _, ok := d.currentResultRowHit(a); ok {
+		return d.openRowDetailModal(a.resultRow.snapshot, a.resultRow.sourceIndex)
+	}
+	// 非单元格落点（行尾空白、行号、键盘菜单键）回退到当前选中行。
+	return d.openSelectedRowDetail()
+}
+
+func (d *nativeWindow) openSelectedRowDetail() bool {
+	if d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt || d.popup != 0 {
 		return false
 	}
-	return d.openRowDetailModal(a.resultRow.snapshot, a.resultRow.sourceIndex)
+	s := d.app.currentSession()
+	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || !s.resultPaneExpanded() {
+		return false
+	}
+	order := visibleRowOrder(s.result, s.view)
+	if len(order) == 0 {
+		return false
+	}
+	r0, _, _, _, ok := d.selectedBounds(s)
+	if !ok {
+		if s.view.selected < 0 || s.view.selected >= len(order) {
+			return false
+		}
+		r0 = s.view.selected
+	}
+	if r0 < 0 || r0 >= len(order) {
+		return false
+	}
+	return d.openRowDetailModal(s.result, order[r0])
 }
 
 func (d *nativeWindow) rowDetailWheel(delta int32) {

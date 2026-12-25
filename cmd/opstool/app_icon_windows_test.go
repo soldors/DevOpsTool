@@ -29,6 +29,13 @@ func TestAppIconLoadSafeAndNoHandleLeak(t *testing.T) {
 	if instance == 0 {
 		t.Fatal("GetModuleHandleW returned 0")
 	}
+	// Repeated calls must reuse the cached data-file module handle (sync.Once).
+	if first := loadIconResourceModule(instance); first == 0 {
+		t.Fatalf("loadIconResourceModule returned 0")
+	}
+	if got := loadIconResourceModule(instance); got != iconResModuleHandle {
+		t.Fatalf("cached module handle mismatch: got=%#x cached=%#x", got, iconResModuleHandle)
+	}
 	// Warm up once before measuring; a missing resource (go test without .syso)
 	// must silently yield 0,0 rather than panic.
 	big, small := loadAppIcons(instance)
