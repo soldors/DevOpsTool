@@ -3032,6 +3032,109 @@ func (d *nativeWindow) abortSessionRun(s *session) {
 	}
 }
 
+// forceRemoveQuerySession 是不弹确认框的强制关闭路径：仅在用户已确认的
+// 批量关闭回调（或另一个明确的强制操作）中使用。
+func (d *nativeWindow) forceRemoveQuerySession(index int) {
+	if d == nil || index < 0 || index >= len(d.app.sessions) {
+		return
+	}
+	s := d.app.sessions[index]
+	d.streamExportOnCloseTab(s)
+	if d.gridDragBar != nil && d.gridDragSessionID == s.id {
+		d.endGridDrag()
+	}
+	d.cancelGridSelectionForSession(s.id)
+	d.closeContextMenu()
+	d.abortSessionRun(s)
+	if idx := d.sessionIndexByID(s.id); idx >= 0 {
+		d.removeQuerySession(idx)
+	}
+}
+
+// closeQuerySessionsBatch 统一处理「关闭全部 / 关闭其他 / 关闭右侧」。
+// targetIDs 是稳定会话 id 的快照，所有后续查找都按 id 重算下标，绝不使用
+// 可能被前面的删除操作改变的旧 index。
+func (d *nativeWindow) closeQuerySessionsBatch(title string, targetIDs []int) {
+	if d == nil || len(targetIDs) == 0 {
+		return
+	}
+	d.finishGridCellInput(true)
+	seen := make(map[int]bool, len(targetIDs))
+	ids := make([]int, 0, len(targetIDs))
+	targets := make([]*session, 0, len(targetIDs))
+	for _, id := range targetIDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		idx := d.sessionIndexByID(id)
+		if idx < 0 {
+			continue
+		}
+		ids = append(ids, id)
+		targets = append(targets, d.app.sessions[idx])
+	}
+	if len(ids) == 0 {
+		return
+	}
+	for _, s := range targets {
+		if s.gridEdit != nil && s.gridEdit.committing {
+			d.setToast("有标签正在提交修改，请等待结束后再关闭")
+			return
+		}
+	}
+	var names []string
+	total := 0
+	hasDirtyScript, hasGridDraft, hasEditDraft, hasRunning := false, false, false, false
+	for _, s := range targets {
+		risk := false
+		if d.sessionDirty(s) {
+			hasDirtyScript = true
+			risk = true
+		}
+		if s.gridEdit != nil && len(s.gridEdit.changes) > 0 {
+			hasGridDraft = true
+			risk = true
+		}
+		if s.editTable != nil && editTableDirty(s) > 0 {
+			hasEditDraft = true
+			risk = true
+		}
+		if s.runID != "" {
+			hasRunning = true
+			risk = true
+		}
+		if risk {
+			total++
+			if len(names) < 4 {
+				names = append(names, s.name)
+			}
+		}
+	}
+	closeNow := func() {
+		for i := len(ids) - 1; i >= 0; i-- {
+			if idx := d.sessionIndexByID(ids[i]); idx >= 0 {
+				d.forceRemoveQuerySession(idx)
+			}
+		}
+	}
+	if total == 0 {
+		closeNow()
+		return
+	}
+	msg := fmt.Sprintf("以下 %d 个标签存在未保存的修改或正在执行的查询：\n%s", total, strings.Join(names, "、"))
+	if total > len(names) {
+		msg += " 等"
+	}
+	if hasDirtyScript || hasGridDraft || hasEditDraft {
+		msg += "\n确认后将放弃未保存的修改。"
+	}
+	if hasRunning {
+		msg += "\n确认后将取消运行中的查询。"
+	}
+	d.showConfirmWith(title, msg, "关闭标签", closeNow)
+}
+
 func (d *nativeWindow) removeQuerySession(index int) {
 	wasActive := d.app.active == index
 	if wasActive {

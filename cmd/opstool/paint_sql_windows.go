@@ -497,6 +497,14 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	}
 	total -= gap
 	maxScroll := max(0, total-avail)
+	activeValid := d.app.active >= 0 && d.app.active < len(widths)
+	var activeStart, activeEnd int32
+	if activeValid {
+		for i := 0; i < d.app.active; i++ {
+			activeStart += widths[i] + gap
+		}
+		activeEnd = activeStart + widths[d.app.active]
+	}
 	// 仅做边界钳位：允许激活标签在用户手动翻页时暂时滚出视口。
 	if d.tabScroll > maxScroll {
 		d.tabScroll = maxScroll
@@ -504,36 +512,17 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	if d.tabScroll < 0 {
 		d.tabScroll = 0
 	}
-	// ② 滚动偏移吸附到标签左边界：绝不把某个标签从左侧硬切半截
-	//    （否则 "2022年121.sql" 会只剩 "121.sql"）。先吸附再揭示激活标签，
-	//    确保揭示结果不会被吸附步骤回退。
-	if d.tabScroll > 0 {
-		var start int32
-		for i := range widths {
-			if start+widths[i] > d.tabScroll {
-				if start < d.tabScroll {
-					d.tabScroll = start
-				}
-				break
-			}
-			start += widths[i] + gap
-		}
-		d.tabScroll = min(d.tabScroll, maxScroll)
-	}
 	// ① 激活标签变化时自动完整滚入视口；手动滚轮滚动不被每次重绘拉回。
+	//    先揭示再吸附，且揭示后当前帧不能再被左边界吸附回退。
 	if d.tabScrollActive != d.app.active && d.tabScrollActive != -2 {
 		d.tabScrollActive = d.app.active
 	}
-	if d.tabScrollActive == d.app.active && d.app.active >= 0 && d.app.active < len(widths) && d.tabRevealPending {
-		var start int32
-		for i := 0; i < d.app.active; i++ {
-			start += widths[i] + gap
-		}
-		end := start + widths[d.app.active]
-		if start < d.tabScroll {
-			d.tabScroll = start
-		} else if end > d.tabScroll+avail {
-			d.tabScroll = end - avail
+	revealed := false
+	if d.tabScrollActive == d.app.active && activeValid && d.tabRevealPending {
+		if activeStart < d.tabScroll {
+			d.tabScroll = activeStart
+		} else if activeEnd > d.tabScroll+avail {
+			d.tabScroll = activeEnd - avail
 		}
 		if d.tabScroll > maxScroll {
 			d.tabScroll = maxScroll
@@ -542,6 +531,33 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 			d.tabScroll = 0
 		}
 		d.tabRevealPending = false
+		revealed = true
+	}
+	// ② 滚动偏移吸附到标签左边界：绝不把某个标签从左侧硬切半截。
+	//    已经贴齐最右端（tabScroll >= maxScroll）时禁止左边界回退，否则会把
+	//    刚揭示的最右侧激活标签连同关闭按钮推出视口（激活标签消失的根因）。
+	if !revealed && d.tabScroll > 0 && d.tabScroll < maxScroll {
+		var start int32
+		for i := range widths {
+			if start+widths[i] > d.tabScroll {
+				if start < d.tabScroll {
+					// 当前激活标签在吸附前是否完整可见；若左吸到 start 会切掉它的
+					// 右缘，则只能向前找不超过 activeStart 的下一个完整标签边界。
+					activeVisible := activeValid && activeStart >= d.tabScroll && activeEnd <= d.tabScroll+avail
+					if activeVisible && activeEnd > start+avail {
+						nextStart := start + widths[i] + gap
+						if nextStart > d.tabScroll && nextStart <= activeStart {
+							d.tabScroll = nextStart
+						}
+					} else {
+						d.tabScroll = start
+					}
+				}
+				break
+			}
+			start += widths[i] + gap
+		}
+		d.tabScroll = min(d.tabScroll, maxScroll)
 	}
 	d.tabViewportW, d.tabMaxScroll = avail, maxScroll
 	d.tabWidths = append(d.tabWidths[:0], widths...)

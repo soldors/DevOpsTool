@@ -1283,7 +1283,38 @@ func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
 	}
 	h := s.explorer.hist[idx]
 	// 历史双击只新建标签回填，绝不自动执行；优先沿用原连接/库。
-	d.newExplorerQuery(firstNonEmpty(h.connID, s.assetID), firstNonEmpty(h.database, s.queryDatabase), "历史 SQL", h.sql)
+	d.newExplorerQuery(firstNonEmpty(h.connID, s.assetID), firstNonEmpty(h.database, s.queryDatabase), d.nextHistoryTabTitle(h), h.sql)
+}
+
+// nextHistoryTabTitle 为从历史打开的标签生成有辨识度的名称，并在重名时追加序号。
+func (d *nativeWindow) nextHistoryTabTitle(h explorerHistoryEntry) string {
+	base := strings.TrimSpace(firstNonEmpty(suggestSnippetTitle(h.sql), h.label, h.database, "历史 SQL"))
+	if strings.HasSuffix(strings.ToLower(base), ".sql") {
+		base = strings.TrimSpace(base[:len(base)-4])
+	}
+	if base == "" {
+		base = "历史 SQL"
+	}
+	if runes := []rune(base); len(runes) > 24 {
+		base = string(runes[:23]) + "…"
+	}
+	nameExists := func(name string) bool {
+		for _, s := range d.app.sessions {
+			if s != nil && s.name == name {
+				return true
+			}
+		}
+		return false
+	}
+	if !nameExists(base + ".sql") {
+		return base
+	}
+	for n := 2; ; n++ {
+		candidate := fmt.Sprintf("%s (%d)", base, n)
+		if !nameExists(candidate + ".sql") {
+			return candidate
+		}
+	}
 }
 
 // normalizeFavoriteQuery 归一化收藏页筛选词：剥掉「对象:」「表:」「过程:」等中文前缀，

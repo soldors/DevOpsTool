@@ -87,7 +87,7 @@ func (d *nativeWindow) historyDetailModalClick(x, y int32) bool {
 	if inside(l.openR, x, y) {
 		h, asset, db := st.h, st.connID, st.database
 		d.closeModal()
-		d.newExplorerQuery(firstNonEmpty(asset, d.app.currentSession().assetID), db, "历史 SQL", h.sql)
+		d.newExplorerQuery(firstNonEmpty(asset, d.app.currentSession().assetID), db, d.nextHistoryTabTitle(h), h.sql)
 		return true
 	}
 	if inside(l.closeR, x, y) {

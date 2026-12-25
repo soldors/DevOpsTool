@@ -244,7 +244,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 
 	case "tabs":
 		for i, sess := range d.app.sessions {
-			items = append(items, toolPopupItem{title: sess.name, sub: "SQL 标签", value: fmt.Sprintf("%d", i),
+			items = append(items, toolPopupItem{title: sess.name, sub: d.tabPopupSubLabel(sess), value: fmt.Sprintf("%d", i),
 				checked: i == d.app.active})
 		}
 
@@ -272,6 +272,61 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		)
 	}
 	return items
+}
+
+// tabPopupSubLabel 给「全部标签」下拉项生成可辨识的副标题：
+// 库名 · 首行 SQL 摘要；无 SQL 正文时退回连接名 / 库名，再退回「空白查询」。
+func (d *nativeWindow) tabPopupSubLabel(sess *session) string {
+	if sess == nil {
+		return "空白查询"
+	}
+	text := ""
+	if strings.TrimSpace(sess.text) != "" {
+		text = sess.text
+	} else {
+		text = d.currentTabText(sess)
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	first := ""
+	for _, line := range strings.Split(text, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			first = summarizeSQL(line)
+			break
+		}
+	}
+	db := strings.TrimSpace(sess.queryDatabase)
+	if db == "" {
+		db = strings.TrimSpace(sess.executedDB)
+	}
+	if db == "" {
+		db = strings.TrimSpace(d.tabContextOf(sess).Database)
+	}
+	if first != "" {
+		if db != "" {
+			return db + " · " + first
+		}
+		return first
+	}
+	conn := ""
+	if a := d.app.assetFor(sess.assetID); a != nil {
+		conn = strings.TrimSpace(a.name)
+	}
+	if conn == "" {
+		conn = strings.TrimSpace(d.connectionLabel(sess))
+		if conn == "选择连接" {
+			conn = ""
+		}
+	}
+	switch {
+	case conn != "" && db != "":
+		return conn + " / " + db
+	case conn != "":
+		return conn
+	case db != "":
+		return db
+	default:
+		return "空白查询"
+	}
 }
 
 // openToolbarPopup 以工具栏触发框打开悬浮下拉。

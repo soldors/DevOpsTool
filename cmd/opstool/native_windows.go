@@ -1852,7 +1852,16 @@ func (d *nativeWindow) ensureTabVisible(index int) {
 			widths[i] = min(d.px(220), max(d.px(120), w))
 		}
 		procReleaseDC.Call(d.hwnd, dc)
+		d.tabWidths = append(d.tabWidths[:0], widths...)
 	}
+	var total int32
+	for _, w := range widths {
+		total += w + d.px(2)
+	}
+	if len(widths) > 0 {
+		total -= d.px(2)
+	}
+	maxScroll := max(0, total-d.tabViewportW)
 	var before int32
 	for i := 0; i < index && i < len(widths); i++ {
 		before += widths[i] + d.px(2)
@@ -1863,12 +1872,13 @@ func (d *nativeWindow) ensureTabVisible(index int) {
 	if right := before + widths[index]; right > d.tabScroll+d.tabViewportW {
 		d.tabScroll = right - d.tabViewportW
 	}
-	if d.tabScroll > d.tabMaxScroll {
-		d.tabScroll = d.tabMaxScroll
+	if d.tabScroll > maxScroll {
+		d.tabScroll = maxScroll
 	}
 	if d.tabScroll < 0 {
 		d.tabScroll = 0
 	}
+	d.tabMaxScroll = maxScroll
 	invalidateRegion(d.hwnd, &d.layout.sessionBar)
 }
 
@@ -2133,19 +2143,31 @@ func (d *nativeWindow) showTabContextMenu(x, y int32) {
 				d.closeQuerySession(i, func() bool { return true })
 			}
 		case "tab-close-others":
-			for i := len(d.app.sessions) - 1; i >= 0; i-- {
-				if d.app.sessions[i].id != target.id {
-					d.closeQuerySession(i, func() bool { return true })
+			ids := make([]int, 0, len(d.app.sessions)-1)
+			for _, sess := range d.app.sessions {
+				if sess.id != target.id {
+					ids = append(ids, sess.id)
 				}
 			}
+			d.closeQuerySessionsBatch("关闭其他标签", ids)
 		case "tab-close-right":
-			for i := len(d.app.sessions) - 1; i > index; i-- {
-				d.closeQuerySession(i, func() bool { return true })
+			var ids []int
+			found := false
+			for _, sess := range d.app.sessions {
+				if found {
+					ids = append(ids, sess.id)
+				}
+				if sess.id == target.id {
+					found = true
+				}
 			}
+			d.closeQuerySessionsBatch("关闭右侧标签", ids)
 		case "tab-close-all":
-			for len(d.app.sessions) > 0 {
-				d.closeQuerySession(len(d.app.sessions)-1, func() bool { return true })
+			ids := make([]int, 0, len(d.app.sessions))
+			for _, sess := range d.app.sessions {
+				ids = append(ids, sess.id)
 			}
+			d.closeQuerySessionsBatch("关闭全部标签", ids)
 		case "tab-copy-name":
 			d.copyText(target.name)
 		}

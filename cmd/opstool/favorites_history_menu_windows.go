@@ -205,7 +205,7 @@ func (d *nativeWindow) openHistoryContextMenu(s *session, idx int, screenX, scre
 		case "hist-insert":
 			d.insertExplorerHistory(target.sql)
 		case "hist-newtab":
-			d.newExplorerQuery(firstNonEmpty(target.connID, s.assetID), firstNonEmpty(target.database, s.queryDatabase), "历史 SQL", target.sql)
+			d.newExplorerQuery(firstNonEmpty(target.connID, s.assetID), firstNonEmpty(target.database, s.queryDatabase), d.nextHistoryTabTitle(target), target.sql)
 		case "hist-snippet":
 			d.openSnippetDialog(sqlstore.FavoriteItem{
 				Kind: sqlstore.FavoriteKindSnippet, Title: firstNonEmpty(target.label, summarizeSQL(target.sql)),
