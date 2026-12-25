@@ -5,6 +5,7 @@ package main
 // 回滚草稿，成功提交后再由 applyAuthBinding 关闭模态窗口。
 
 import (
+	"fmt"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -44,6 +45,7 @@ type apiAuthModalState struct {
 	pickRefs                                  []string
 	deleteRects                               []wapi.RECT
 	deleteRefs                                []string
+	confirmDeleteRef                          string
 	eyeRect                                   wapi.RECT
 	errorRect, cancelRect, saveRect           wapi.RECT
 }
@@ -135,6 +137,37 @@ func (d *nativeWindow) apiAuthHasDeleter() bool {
 		Delete(core.CredentialRef) error
 	})
 	return ok
+}
+
+// apiAuthRefUsageCount 统计当前工作区里请求与受保护变量对该凭据的引用数。
+func (d *nativeWindow) apiAuthRefUsageCount(ref string) int {
+	if d == nil || d.app == nil || strings.TrimSpace(ref) == "" {
+		return 0
+	}
+	n := 0
+	for _, c := range d.app.api.collections {
+		for _, req := range c.reqs {
+			if req.credRef == ref {
+				n++
+			}
+		}
+	}
+	for _, env := range d.app.api.environments {
+		for _, v := range env.vars {
+			if v.credRef == ref {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// apiAuthDeleteConfirmHint 是首次点击删除后底部提示栏的文本。
+func (d *nativeWindow) apiAuthDeleteConfirmHint(ref string) string {
+	if usage := d.apiAuthRefUsageCount(ref); usage > 0 {
+		return fmt.Sprintf("该凭据正被 %d 个请求/变量引用，再次点击「确认删除」将移除", usage)
+	}
+	return "再次点击「确认删除」移除该凭据，点击其他区域取消"
 }
 
 func (d *nativeWindow) apiAuthDraftMatchesSaved() bool {
@@ -238,6 +271,7 @@ func (d *nativeWindow) apiAuthDestroyEdits() {
 	m.apiAuth.segRects = nil
 	m.apiAuth.pickRects, m.apiAuth.pickRefs = nil, nil
 	m.apiAuth.deleteRects, m.apiAuth.deleteRefs = nil, nil
+	m.apiAuth.confirmDeleteRef = ""
 	m.apiAuth.eyeRect = wapi.RECT{}
 }
 
@@ -294,6 +328,9 @@ func (d *nativeWindow) apiAuthSetDraftStyle(style string) {
 		return
 	}
 	a := &d.app.api
+	if d.modal.apiAuth != nil {
+		d.modal.apiAuth.confirmDeleteRef = ""
+	}
 	if d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
 		d.apiAuthSyncDraftFromEdits()
 	}
@@ -313,6 +350,9 @@ func (d *nativeWindow) apiAuthSetDraftStyle(style string) {
 
 func (d *nativeWindow) apiAuthPickRef(ref string) {
 	a := &d.app.api
+	if d.modal.apiAuth != nil {
+		d.modal.apiAuth.confirmDeleteRef = ""
+	}
 	a.authDraftRef = ref
 	a.authDraftKey = ""
 	a.authDraftUser = ""
@@ -368,6 +408,9 @@ func (d *nativeWindow) apiAuthDeleteRef(ref string) {
 		a.authDraftRef = ""
 	}
 	d.refreshAuthRefs()
+	if d.modal.apiAuth != nil {
+		d.modal.apiAuth.confirmDeleteRef = ""
+	}
 	d.setToast("已删除 API 凭据")
 	if d.modal.kind == modalAPIAuth {
 		d.apiAuthBuildEdits()
@@ -393,6 +436,7 @@ func apiAuthEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 		st := d.modal.apiAuth
 		switch msg {
 		case 0x0007: // WM_SETFOCUS
+			st.confirmDeleteRef = ""
 			switch hwnd {
 			case st.refEdit:
 				st.focus = "ref"
@@ -408,6 +452,7 @@ func apiAuthEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 		case 0x0100: // WM_KEYDOWN
 			switch wParam {
 			case vkReturn:
+				d.apiAuthSyncDraftFromEdits()
 				d.commitAuthDraft()
 				return 0
 			case vkEscape:
@@ -417,13 +462,16 @@ func apiAuthEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 				d.apiAuthCycleFocus(shiftDown())
 				return 0
 			}
-		case 0x0300: // WM_CHAR
-			d.apiAuthSyncDraftFromEdits()
-		case 0x0102: // WM_CHAR (WM_CHAR alias used by tests)
-			d.apiAuthSyncDraftFromEdits()
 		}
 	}
 	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+	if d != nil && d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
+		switch msg {
+		case 0x0102, 0x0300, 0x0302, 0x0303, 0x0304: // WM_CHAR/WM_CUT/WM_PASTE/WM_CLEAR/WM_UNDO
+			d.apiAuthSyncDraftFromEdits()
+			d.invalidateAPIAuthModal()
+		}
+	}
 	return ret
 }
 
@@ -542,8 +590,12 @@ func (d *nativeWindow) paintAPIAuthModal(dc uintptr, r wapi.RECT) {
 		row := box(l.listArea.Left, y, l.listArea.Right-l.listArea.Left, px(apiAuthListRowH))
 		delOK := d.apiAuthHasDeleter()
 		delW := int32(0)
+		confirmingDelete := delOK && st.confirmDeleteRef == rr.ref
 		if delOK {
 			delW = px(22)
+			if confirmingDelete {
+				delW = px(56)
+			}
 		}
 		textR := box(row.Left+px(6), row.Top, row.Right-row.Left-px(76)-delW, row.Bottom-row.Top)
 		if rr.ref == draftNorm {
@@ -554,8 +606,15 @@ func (d *nativeWindow) paintAPIAuthModal(dc uintptr, r wapi.RECT) {
 		}
 		p.textRight(dc, box(row.Left, row.Top, row.Right-row.Left-px(8)-delW, row.Bottom-row.Top), p.status, pal.Text3, rr.updatedAt)
 		if delOK {
-			dr := box(row.Right-px(24), row.Top+px(3), px(20), px(18))
-			p.textCenter(dc, dr, p.status, pal.Text3, "×")
+			var dr wapi.RECT
+			if confirmingDelete {
+				dr = box(row.Right-px(60), row.Top+px(2), px(56), row.Bottom-row.Top-px(4))
+				aaFillRoundRect(dc, p, dr, px(4), c.DangerBg)
+				p.textCenter(dc, dr, p.status, c.Danger, "确认删除")
+			} else {
+				dr = box(row.Right-px(24), row.Top+px(3), px(20), px(18))
+				p.textCenter(dc, dr, p.status, pal.Text3, "×")
+			}
 			st.deleteRects = append(st.deleteRects, dr)
 			st.deleteRefs = append(st.deleteRefs, rr.ref)
 		}
@@ -600,6 +659,9 @@ func (d *nativeWindow) paintAPIAuthFooter(dc uintptr, r wapi.RECT, l apiAuthModa
 	if a.authErr != "" {
 		aaFillRoundRect(dc, p, l.errorRect, px(6), c.DangerBg)
 		p.textLeft(dc, box(l.errorRect.Left+px(10), l.errorRect.Top, l.errorRect.Right-l.errorRect.Left-px(20), l.errorRect.Bottom-l.errorRect.Top), p.status, c.Danger, a.authErr)
+	} else if st := d.modal.apiAuth; st != nil && st.confirmDeleteRef != "" {
+		aaFillRoundRect(dc, p, l.errorRect, px(6), c.DangerBg)
+		p.textLeft(dc, box(l.errorRect.Left+px(10), l.errorRect.Top, l.errorRect.Right-l.errorRect.Left-px(20), l.errorRect.Bottom-l.errorRect.Top), p.status, c.Danger, d.apiAuthDeleteConfirmHint(st.confirmDeleteRef))
 	}
 	aaFillRoundRect(dc, p, l.cancelRect, px(6), pal.Surface2)
 	aaStrokeRoundRect(dc, p, l.cancelRect, px(6), pal.Border, 1)
@@ -624,6 +686,18 @@ func (d *nativeWindow) apiAuthModalClick(x, y int32) bool {
 			st.segRects = rs
 		}
 	}
+	deleteHit := -1
+	for i, rr := range st.deleteRects {
+		if inside(rr, x, y) && i < len(st.deleteRefs) {
+			deleteHit = i
+			break
+		}
+	}
+	// 点击任何非「确认删除」热区，都取消待确认态。
+	if deleteHit < 0 && st.confirmDeleteRef != "" {
+		st.confirmDeleteRef = ""
+		d.invalidateAPIAuthModal()
+	}
 	for i, rr := range st.segRects {
 		if inside(rr, x, y) && i < len(apiAuthStyleOrder) {
 			d.apiAuthSetDraftStyle(apiAuthStyleOrder[i])
@@ -639,6 +713,7 @@ func (d *nativeWindow) apiAuthModalClick(x, y int32) bool {
 		return true
 	}
 	if inside(st.saveRect, x, y) {
+		d.apiAuthSyncDraftFromEdits()
 		d.commitAuthDraft()
 		return true
 	}
@@ -646,11 +721,16 @@ func (d *nativeWindow) apiAuthModalClick(x, y int32) bool {
 		d.cancelAuthModal()
 		return true
 	}
-	for i, rr := range st.deleteRects {
-		if inside(rr, x, y) && i < len(st.deleteRefs) {
-			d.apiAuthDeleteRef(st.deleteRefs[i])
-			return true
+	if deleteHit >= 0 {
+		ref := st.deleteRefs[deleteHit]
+		if st.confirmDeleteRef == ref {
+			st.confirmDeleteRef = ""
+			d.apiAuthDeleteRef(ref)
+		} else {
+			st.confirmDeleteRef = ref
+			d.invalidateAPIAuthModal()
 		}
+		return true
 	}
 	for i, rr := range st.pickRects {
 		if inside(rr, x, y) && i < len(st.pickRefs) {

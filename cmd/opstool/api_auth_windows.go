@@ -308,6 +308,10 @@ func (d *nativeWindow) apiAuthResetDraft() {
 // commitAuthDraft 保存凭据并绑定引用。失败时保留草稿与旧的 credRef（D58）。
 // 成功时刷新引用列表并设置 credRef；返回是否成功。
 func (d *nativeWindow) commitAuthDraft() bool {
+	if d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
+		// 点保存/按 Enter 时可能还未触发 WM_KILLFOCUS；提交前强制吸一次 EDIT 真值。
+		d.apiAuthSyncDraftFromEdits()
+	}
 	a := &d.app.api
 	fail := func(message string) bool {
 		a.authErr = message

@@ -270,3 +270,120 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 	}
 	t.Logf("API auth modal 5 rounds: GDI before=%d after=%d, edits=%d", before, after, len(allEdits))
 }
+
+func TestAPIAuthModalSyncsBeforeEnterAndSaveClick(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	defer d.closeModal()
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleAPI
+	d.authProv = newMockAuthProvider()
+	a := &d.app.api
+
+	a.authStyle, a.credRef = "none", ""
+	d.openAuthModal()
+	d.apiAuthSetDraftStyle("bearer")
+	st := d.modal.apiAuth
+	if st == nil || st.refEdit == 0 || st.secretEdit == 0 {
+		t.Fatal("bearer modal edits missing")
+	}
+	wapi.SendMessageW(st.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("his-gateway"))))
+	wapi.SendMessageW(st.secretEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("tok-save"))))
+	sr := st.saveRect
+	if sr.Right <= sr.Left {
+		sr = d.apiAuthModalLayout().saveRect
+	}
+	if !d.apiAuthModalClick((sr.Left+sr.Right)/2, (sr.Top+sr.Bottom)/2) {
+		t.Fatal("save click was not handled")
+	}
+	if a.credRef != "cred://api/his-gateway" || a.authStyle != "bearer" || d.modal.open {
+		t.Fatalf("save click without blur did not bind: ref=%q style=%q modal=%v", a.credRef, a.authStyle, d.modal.open)
+	}
+
+	a.authStyle, a.credRef = "none", ""
+	d.openAuthModal()
+	d.apiAuthSetDraftStyle("bearer")
+	st = d.modal.apiAuth
+	if st == nil || st.refEdit == 0 || st.secretEdit == 0 {
+		t.Fatal("second bearer modal edits missing")
+	}
+	wapi.SendMessageW(st.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("enter-ref"))))
+	wapi.SendMessageW(st.secretEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("tok-enter"))))
+	wapi.SendMessageW(st.secretEdit, 0x0100, vkReturn, 1)
+	if a.credRef != "cred://api/enter-ref" || a.authStyle != "bearer" || d.modal.open {
+		t.Fatalf("Enter without blur did not bind: ref=%q style=%q modal=%v err=%q", a.credRef, a.authStyle, d.modal.open, a.authErr)
+	}
+}
+
+func TestAPIAuthDeleteRefRequiresTwoStepConfirmAndCountsUsage(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	d.authProv = newMockAuthProvider()
+	a := &d.app.api
+	const ref = "cred://api/shared"
+	if err := d.authProv.Put(ref, "apikey", map[string]string{"apiKey": "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	a.authStyle, a.credRef, a.authDraftStyle = "bearer", ref, "bearer"
+	a.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求", credRef: ref}}}}
+	a.environments = []apiEnvironment{{id: "e1", name: "环境", vars: []apiVar{{key: "token", secret: true, credRef: ref}}}}
+	d.refreshAuthRefs()
+	d.modal = modalDialog{open: true, kind: modalAPIAuth, width: d.px(apiAuthModalWidth), height: d.px(apiAuthModalHeight), connSegRects: map[string][]wapi.RECT{}}
+	d.modal.apiAuth = &apiAuthModalState{}
+	buf := testOffscreenSurface(t, 2000)
+	d.paintAPIAuthModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+	st := d.modal.apiAuth
+	if len(st.deleteRects) == 0 || len(st.deleteRefs) == 0 || st.deleteRefs[0] != ref {
+		t.Fatalf("delete hit not laid out: rects=%d refs=%v", len(st.deleteRects), st.deleteRefs)
+	}
+	if got := d.apiAuthRefUsageCount(ref); got != 2 {
+		t.Fatalf("apiAuthRefUsageCount=%d want 2 (one request + one env var)", got)
+	}
+	hit := st.deleteRects[0]
+	if !d.apiAuthModalClick((hit.Left+hit.Right)/2, (hit.Top+hit.Bottom)/2) {
+		t.Fatal("first delete click was not handled")
+	}
+	if st.confirmDeleteRef != ref {
+		t.Fatalf("first click confirmDeleteRef=%q want %q", st.confirmDeleteRef, ref)
+	}
+	if !strings.Contains(d.apiAuthDeleteConfirmHint(ref), "2") {
+		t.Fatalf("confirm hint missing reference count: %q", d.apiAuthDeleteConfirmHint(ref))
+	}
+	if d.apiAuthRefUsageCount(ref) != 2 {
+		t.Fatal("first click must not delete credential")
+	}
+	found := false
+	for _, r := range d.authProv.List() {
+		if string(r.Ref) == ref {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("first click removed the credential from provider")
+	}
+
+	// 确认态重绘：热区应拓宽为 56px 胶囊按钮，且不改变确认对象。
+	d.paintAPIAuthModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+	if got := st.deleteRects[0].Right - st.deleteRects[0].Left; got != d.px(56) {
+		t.Fatalf("confirm delete hit width=%d want %d", got, d.px(56))
+	}
+	hit = st.deleteRects[0]
+	if !d.apiAuthModalClick((hit.Left+hit.Right)/2, (hit.Top+hit.Bottom)/2) {
+		t.Fatal("second delete click was not handled")
+	}
+	if st.confirmDeleteRef != "" {
+		t.Fatalf("confirmDeleteRef not cleared after confirm: %q", st.confirmDeleteRef)
+	}
+	for _, r := range d.authProv.List() {
+		if string(r.Ref) == ref {
+			t.Fatal("credential survived confirmed delete")
+		}
+	}
+	if a.credRef != "" {
+		t.Fatalf("deleting bound credential left credRef=%q", a.credRef)
+	}
+}
