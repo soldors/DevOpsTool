@@ -106,5 +106,8 @@ func snippetManagerActionAt(list wapi.RECT, scrollY, dpi int32, count int, x, y 
 	case insideRect(del, x, y):
 		return i, "del"
 	}
-	return -1, ""
+	if x >= list.Right-coreScale(20, dpi) {
+		return -1, "" // 右侧滚动条沟槽不属于行主体
+	}
+	return i, "row"
 }

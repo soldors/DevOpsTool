@@ -4,7 +4,10 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -142,7 +145,7 @@ func (d *nativeWindow) paintPlanView(dc uintptr, r wapi.RECT, s *session) {
 	padX, padY := px(20), px(16)
 	lineH := px(24)
 	y := r.Top + padY
-	lines := strings.Split(strings.ReplaceAll(s.planText, "\r\n", "\n"), "\n")
+	lines := strings.Split(strings.ReplaceAll(cleanSQLServerPlanText(s.planText), "\r\n", "\n"), "\n")
 	saved, _, _ := gdiSaveDC.Call(dc)
 	defer gdiRestoreDC.Call(dc, saved)
 	gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
@@ -246,6 +249,50 @@ func formatPlanSnapshot(snap *core.ResultSnapshot) string {
 		b.WriteString(snap.Notice)
 	}
 	return b.String()
+}
+
+var planLongFloatRE = regexp.MustCompile(`\d+\.\d{5,}`)
+
+// cleanSQLServerPlanText formats noisy floating-point estimates to at most 4 decimals
+// and merges adjacent duplicate operator columns without altering tree structure.
+func cleanSQLServerPlanText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = planLongFloatRE.ReplaceAllStringFunc(text, func(tok string) string {
+		v, err := strconv.ParseFloat(tok, 64)
+		if err != nil {
+			return tok
+		}
+		s := strconv.FormatFloat(math.Round(v*10000)/10000, 'f', 4, 64)
+		s = strings.TrimRight(s, "0")
+		s = strings.TrimRight(s, ".")
+		if s == "" || strings.HasSuffix(s, "-") {
+			return "0"
+		}
+		return s
+	})
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		sep := ""
+		if strings.Contains(line, "  │  ") {
+			sep = "  │  "
+		} else if strings.Contains(line, " | ") {
+			sep = " | "
+		}
+		if sep == "" {
+			continue
+		}
+		parts := strings.Split(line, sep)
+		dedup := parts[:0]
+		for _, part := range parts {
+			trimmed := strings.TrimSpace(part)
+			if trimmed != "" && len(dedup) > 0 && strings.TrimSpace(dedup[len(dedup)-1]) == trimmed {
+				continue
+			}
+			dedup = append(dedup, part)
+		}
+		lines[i] = strings.Join(dedup, sep)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func hasColumn(index map[string]int, name string) bool {

@@ -1248,7 +1248,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
 				"explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
-				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
+				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-fav-filter", "explorer-fav-insert", "explorer-hist",
 				"explorer-hist-insert", "explorer-hist-filter", "explorer-hist-scope", "explorer-hist-clear",
 				"explorer-toggle", "explorer-toggle-conn", "explorer-expand", "explorer-collapse", "explorer-open",
 				"explorer-toggle-pane", "explorer-options",
@@ -1799,7 +1799,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "browse":
 		d.browseAsset(a.a)
 	case "explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
-		"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
+		"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-fav-filter", "explorer-fav-insert", "explorer-hist",
 		"explorer-hist-insert", "explorer-hist-filter", "explorer-hist-scope", "explorer-hist-clear",
 		"explorer-toggle", "explorer-toggle-conn", "explorer-expand", "explorer-collapse", "explorer-open",
 		"explorer-toggle-pane", "explorer-options":
@@ -1972,7 +1972,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "save-snippet":
 		d.saveCurrentSnippet()
 	case "txn-commit", "txn-rollback":
-		d.setToast("当前为只读连接，事务写入已锁定")
+		d.sqlManualTxnAction(a.kind)
 	case "txn-toggle":
 		if s := d.app.currentSession(); s != nil {
 			s.autoCommit = !s.autoCommit

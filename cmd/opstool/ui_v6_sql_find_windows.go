@@ -229,6 +229,7 @@ func (d *nativeWindow) sqlFindApply() {
 	}
 	match := d.find.matches[idx]
 	if pane, ok := d.panes[d.sessionID()]; ok {
+		pane.SetFindSelectionVisible(true)
 		pane.SetSelection(match[0], match[1])
 		d.find.selection = [2]int{match[0], match[1]}
 		d.find.selectionTop = pane.FirstVisibleLine()

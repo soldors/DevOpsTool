@@ -212,6 +212,7 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 
 	retry := st.paramsErr != "" && st.selected == *proc
 	st.selected = *proc
+	st.execErr = ""
 	st.listOpen = false
 	key := procRememberKey(st, *proc)
 	st.curKey = key
@@ -333,7 +334,7 @@ func (d *nativeWindow) procComputeLayout(l *procHitLayout) {
 	l.selection = box(left, y, right-left, ph(26))
 	fieldsTop := l.selection.Bottom + ph(4)
 	fieldsBottom := l.bodyRect.Bottom
-	if st.policy != PolicyWritable {
+	if st.policy != PolicyWritable || st.execErr != "" {
 		fieldsBottom -= ph(34)
 	}
 	l.banner = box(left, fieldsBottom+ph(4), right-left, ph(24))

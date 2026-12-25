@@ -1445,7 +1445,8 @@ func (d *nativeWindow) insertIntoEditor(text string) {
 		return
 	}
 	start, end := pane.Selection()
-	pane.UndoGroup(func() { pane.ReplaceRange(start, end, text) })
+	insert := ensureInsertLineBreaks(pane.GetText(), start, text)
+	pane.UndoGroup(func() { pane.ReplaceRange(start, end, insert) })
 	d.setToast("已插入到编辑器")
 }
 

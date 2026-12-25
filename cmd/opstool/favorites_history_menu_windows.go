@@ -199,22 +199,23 @@ func (d *nativeWindow) openHistoryContextMenu(s *session, idx int, screenX, scre
 	if d.app.currentSession() != nil {
 		items = append([]explorerMenuEntry{{label: "回填到当前编辑器", kind: "hist-insert", icon: menuIconInsert}}, items...)
 	}
+	target := h // 捕获打开菜单时的稳定记录快照，避免菜单打开期间列表刷新导致删错/删不动。
 	d.openContextMenu(items, screenX, screenY, func(kind string) {
 		switch kind {
 		case "hist-insert":
-			d.insertExplorerHistory(h.sql)
+			d.insertExplorerHistory(target.sql)
 		case "hist-newtab":
-			d.newExplorerQuery(firstNonEmpty(h.connID, s.assetID), firstNonEmpty(h.database, s.queryDatabase), "历史 SQL", h.sql)
+			d.newExplorerQuery(firstNonEmpty(target.connID, s.assetID), firstNonEmpty(target.database, s.queryDatabase), "历史 SQL", target.sql)
 		case "hist-snippet":
 			d.openSnippetDialog(sqlstore.FavoriteItem{
-				Kind: sqlstore.FavoriteKindSnippet, Title: firstNonEmpty(h.label, summarizeSQL(h.sql)),
-				Group: "历史", Dialect: h.dialect, SQL: h.sql, ConnID: h.connID,
-				ConnName: h.connName, Database: h.database,
+				Kind: sqlstore.FavoriteKindSnippet, Title: firstNonEmpty(target.label, summarizeSQL(target.sql)),
+				Group: "历史", Dialect: target.dialect, SQL: target.sql, ConnID: target.connID,
+				ConnName: target.connName, Database: target.database,
 			})
 		case "hist-detail":
 			d.showExplorerHistoryDetail(s, idx)
 		case "hist-delete":
-			d.deleteExplorerHistory(s, idx)
+			d.deleteExplorerHistorySnapshot(target)
 		case "hist-clear":
 			d.clearExplorerHistory(s)
 		}
@@ -235,20 +236,58 @@ func (d *nativeWindow) deleteExplorerHistory(s *session, idx int) {
 	if s == nil || idx < 0 || idx >= len(s.explorer.hist) {
 		return
 	}
-	h := s.explorer.hist[idx]
+	d.deleteExplorerHistoryTarget(s, s.explorer.hist[idx])
+}
+
+func (d *nativeWindow) deleteExplorerHistorySnapshot(target explorerHistoryEntry) {
+	d.deleteExplorerHistoryTarget(nil, target)
+}
+
+func (d *nativeWindow) deleteExplorerHistoryTarget(s *session, h explorerHistoryEntry) {
 	if d.historyStore != nil && h.id != "" {
 		_ = d.historyStore.Delete(h.id)
 	}
-	if h.id != "" {
-		for _, sess := range d.explorerHistoryViews() {
-			if sess == nil {
-				continue
+	views := append([]*session(nil), d.explorerHistoryViews()...)
+	if s != nil {
+		found := false
+		for _, v := range views {
+			if v == s {
+				found = true
+				break
 			}
-			sess.explorer.hist = slices.DeleteFunc(slices.Clone(sess.explorer.hist),
-				func(item explorerHistoryEntry) bool { return item.id == h.id })
 		}
-	} else {
-		s.explorer.hist = slices.Delete(slices.Clone(s.explorer.hist), idx, idx+1)
+		if !found {
+			views = append(views, s)
+		}
+	}
+	sameItem := func(item explorerHistoryEntry) bool {
+		if h.id != "" {
+			return item.id == h.id
+		}
+		return item.sql == h.sql && item.at.Equal(h.at) &&
+			item.connID == h.connID && item.database == h.database && item.label == h.label
+	}
+	seen := map[*session]bool{}
+	for _, sess := range views {
+		if sess == nil || seen[sess] {
+			continue
+		}
+		seen[sess] = true
+		sess.explorer.hist = slices.DeleteFunc(slices.Clone(sess.explorer.hist), sameItem)
+	}
+	if d.app.sidebarScroll < 0 {
+		d.app.sidebarScroll = 0
+	}
+	if d.app.sidebarScroll > 0 {
+		// 剩余行数减少后同步收拢滚动偏移，避免停留在越界空白处。
+		rows := 0
+		if sess := d.explorerSearchSession(); sess != nil {
+			rows = len(sess.explorer.hist)
+		}
+		maxScroll := int32(max(0, rows-20)) * d.px(v4ItemRowH)
+		if d.app.sidebarScroll > maxScroll {
+			d.app.sidebarScroll = maxScroll
+		}
 	}
 	d.clearExplorerTooltip()
 	d.setToast("已删除历史记录")

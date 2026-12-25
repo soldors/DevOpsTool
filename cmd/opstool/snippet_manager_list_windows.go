@@ -97,7 +97,12 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 		if !ok {
 			continue
 		}
-		if i%2 == 1 {
+		switch {
+		case d.snippetMgr.selectedID == item.ID:
+			p.fillRect(dc, row, pal.accentSoft)
+		case d.snippetMgr.hover.itemID == item.ID:
+			p.fillRect(dc, row, blendColor(pal.surface, pal.accentSoft, 0.55))
+		case i%2 == 1:
 			p.fillRect(dc, row, pal.nav)
 		}
 		// 胶囊
@@ -177,6 +182,10 @@ func (d *nativeWindow) snippetManagerClick(action snippetManagerAction) {
 		if d.snippetMgr.filterHwnd != 0 {
 			wapi.SetFocus(d.snippetMgr.filterHwnd)
 		}
+	case "row":
+		// 单击行主体高亮选中；双击行主体（WM_LBUTTONDBLCLK）直接打开编辑弹窗。
+		d.snippetMgr.selectedID = action.itemID
+		invalidatePopup(d.snippetMgr.hwnd, nil)
 	default:
 		for _, item := range d.snippetManagerVisibleItems() {
 			if item.ID != action.itemID {

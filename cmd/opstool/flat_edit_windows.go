@@ -8,8 +8,12 @@ package main
 // 多行 SQL/代码输入走 createFlatMultilineEdit + layoutFlatMultiLineEdit。
 
 import (
+	"runtime"
 	"sync"
 	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
@@ -38,6 +42,7 @@ type flatEditState struct {
 	cue             string
 	password        bool
 	passwordVisible bool
+	multiline       bool
 }
 
 var flatEdits sync.Map
@@ -113,7 +118,7 @@ func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind
 		return 0
 	}
 	d.applyFlatEditFont(edit, kind)
-	flatEdits.Store(edit, flatEditState{owner: d, password: style&editPassword != 0})
+	flatEdits.Store(edit, flatEditState{owner: d, password: style&editPassword != 0, multiline: style&editMultiline != 0})
 	if style&editPassword != 0 {
 		setEditPasswordVisible(edit, false)
 	}
@@ -203,7 +208,34 @@ func (s flatEditState) paintCue(hwnd, dc uintptr) {
 	d := s.owner
 	r.Left += d.px(2)
 	r.Right -= d.px(2)
-	d.painter.textLeft(dc, r, flatEditBoundFont(hwnd), d.activeTheme().Text3, s.cue)
+	ink := d.activeTheme().Text3
+	if s.multiline {
+		// 多行输入框占位符按顶部对齐绘制（首行微距 px(2)），与左上角光标严格对齐。
+		r.Top += d.px(2)
+		s.cueLines(dc, r, flatEditBoundFont(hwnd), ink)
+		return
+	}
+	d.painter.textLeft(dc, r, flatEditBoundFont(hwnd), ink, s.cue)
+}
+
+// cueLines draws wrapped, top-aligned placeholder text without single-line flags.
+func (s flatEditState) cueLines(dc uintptr, r wapi.RECT, font uintptr, ink uint32) {
+	if fb := monoCJKFallback(font); fb != 0 && containsCJK(s.cue) {
+		font = fb
+	}
+	chars, err := windows.UTF16FromString(s.cue)
+	if err != nil || len(chars) <= 1 || font == 0 || dc == 0 {
+		return
+	}
+	prev, _, _ := procSelectObject.Call(dc, font)
+	setBkMode.Call(dc, 1) // TRANSPARENT
+	setTextColor.Call(dc, colorRef(ink))
+	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
+		uintptr(unsafe.Pointer(&r)), dtNoPrefix|dtWordBreak)
+	if prev != 0 {
+		procSelectObject.Call(dc, prev)
+	}
+	runtime.KeepAlive(chars)
 }
 
 // layoutFlatSingleLineEdit 按 Win32 真实字高把单行 EDIT 垂直居中放进圆角外壳。

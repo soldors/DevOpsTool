@@ -552,10 +552,15 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	}
 	x := view.Left - d.tabScroll
 	for i, sess := range sessions {
+		if avail <= 0 {
+			break
+		}
 		tab := d.workspaceTabRect(view, x, widths[i])
 		if tab.Right > view.Left && tab.Left < view.Right {
 			active := i == d.app.active
-			font, tc := d.paintWorkspaceTab(dc, tab, active)
+			drawLeft := max(tab.Left, view.Left)
+			drawTab := box(drawLeft, tab.Top, max(0, min(tab.Right, view.Right)-drawLeft), tabH)
+			font, tc := d.paintWorkspaceTab(dc, drawTab, active)
 			dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
 			dotColor := pal.BorderStrong
 			dotR := px(2)
@@ -563,23 +568,25 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 				dotColor, dotR = pal.Accent, px(3)
 			}
 			// 左侧只保留一枚连接/激活指示点，不再叠加外圈形成“双圆点”。
-			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), dotR, dotColor)
+			if dot.Left >= view.Left && dot.Right <= view.Right {
+				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), dotR, dotColor)
+			}
 			nameX := dot.Right + px(7)
 			closeR := box(tab.Right-px(20), tab.Top+(tabH-px(18))/2, px(18), px(18))
-			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(4), tabH), font, tc, sess.name)
+			d.v4TextLeft(dc, box(nameX, tab.Top, max(0, closeR.Left-nameX-px(4)), tabH), font, tc, sess.name)
 			closeHover := d.hoverIn(closeR)
 			dirty := d.sessionDirty(sess)
 			sess.dirty = dirty
 			showDirty, showClose := tabRightSlot(active, dirty, closeHover)
-			if showDirty {
+			if showDirty && closeR.Left >= view.Left && closeR.Right <= view.Right {
 				// 脏态右侧仅一枚琥珀圆点；悬停同一槽位立即切换为 ×。
 				amber := themeWarningMark
 				if d.app.theme.dark {
 					amber = themeAmberMarkDark
 				}
 				aaCircleFill(dc, (closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2, px(3), amber)
-			} else if showClose {
-				if closeHover {
+			} else if showClose && closeR.Left >= view.Left && closeR.Right <= view.Right {
+				if closeHover && closeR.Right-closeR.Left > 0 && closeR.Bottom-closeR.Top > 0 {
 					aaFillRoundRect(dc, p, closeR, px(4), pal.Surface3)
 				}
 				closeInk := pal.Text3
@@ -611,13 +618,19 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	if !overflow {
 		return
 	}
+	// 溢出控制区先用 TabStripBg 实心铺底，保证控制区与标签区之间绝对干净。
+	controlEnd := view.Right + px(1) + px(6) + 3*px(22) + 2*px(2) + px(4)
+	ctrlBg := box(view.Right, r.Top, max(0, min(controlEnd, r.Right)-view.Right), max(0, r.Bottom-r.Top))
+	if ctrlBg.Right > ctrlBg.Left && ctrlBg.Bottom > ctrlBg.Top {
+		p.fillRect(dc, ctrlBg, d.painter.col().TabStripBg)
+	}
 	// 溢出导航：分割线 + < > ▾（22×26，圆角 5，幽灵态）。
 	cx := view.Right + px(6)
 	p.vLine(dc, view.Right+px(2), view.Top+px(8), px(16), pal.BorderStrong)
 	btnY := view.Bottom - tabH + (tabH-px(26))/2
 	navigate := func(glyph string, enabled bool, a action, tip string) {
 		rr := box(cx, btnY, px(22), px(26))
-		if d.hoverIn(rr) && enabled {
+		if d.hoverIn(rr) && enabled && rr.Right-rr.Left > 0 && rr.Bottom-rr.Top > 0 {
 			aaFillRoundRect(dc, p, rr, px(5), pal.Surface3)
 		}
 		ink := pal.Text2

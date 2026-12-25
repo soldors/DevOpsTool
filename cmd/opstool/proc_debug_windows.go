@@ -57,6 +57,7 @@ type procDebugState struct {
 	nulls      map[string]bool   // 参数名 -> 勾选 NULL
 	preview    string
 	previewErr string
+	execErr    string
 	status     string
 
 	policy EffectiveReadOnlyPolicy

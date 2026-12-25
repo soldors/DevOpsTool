@@ -88,7 +88,10 @@ func (d *nativeWindow) paintProcDebug(dc uintptr, r wapi.RECT) {
 	}
 
 	footerTop := m.height - l.footerH
-	if st.policy == PolicyLockedReadOnly {
+	if st.execErr != "" {
+		aaFillRoundRect(dc, p, l.banner, px(6), blendColor(pal.Surface, pal.RedHard, 0.12))
+		p.textLeft(dc, inset(l.banner, px(8), 0), p.status, pal.RedHard, st.execErr)
+	} else if st.policy == PolicyLockedReadOnly {
 		aaFillRoundRect(dc, p, l.banner, px(6), blendColor(pal.Surface, pal.RedHard, 0.12))
 		p.textLeft(dc, inset(l.banner, px(8), 0), p.status, pal.RedHard, "当前连接被强制锁定只读，已禁用立即执行")
 	} else if st.policy == PolicyDefaultReadOnly {

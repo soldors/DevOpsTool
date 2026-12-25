@@ -32,6 +32,7 @@ type snippetManagerState struct {
 	scrollPressed bool
 	pressed       snippetManagerAction
 	shadowHwnd    uintptr
+	selectedID    string
 }
 
 type snippetManagerAction struct {
@@ -206,6 +207,27 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 }
 
 // condColor 三目颜色选择。
+// setSnippetManagerChromeVisible 同步显隐管理弹窗主窗、阴影与筛选框，避免子窗叠层穿模。
+func (d *nativeWindow) setSnippetManagerChromeVisible(visible bool) {
+	flag := xcc.SW_HIDE
+	if visible {
+		flag = xcc.SW_SHOW
+	}
+	m := d.snippetMgr
+	if m.hwnd != 0 && wapi.IsWindow(m.hwnd) {
+		wapi.ShowWindow(m.hwnd, flag)
+	}
+	if m.filterHwnd != 0 && wapi.IsWindow(m.filterHwnd) {
+		wapi.ShowWindow(m.filterHwnd, flag)
+	}
+	if m.shadowHwnd != 0 && wapi.IsWindow(m.shadowHwnd) {
+		wapi.ShowWindow(m.shadowHwnd, flag)
+	}
+	if visible {
+		invalidatePopup(m.hwnd, nil)
+	}
+}
+
 func condColor(cond bool, yes, no uint32) uint32 {
 	if cond {
 		return yes
@@ -243,6 +265,7 @@ func (d *nativeWindow) closeSnippetManager() {
 	hwnd := d.snippetMgr.hwnd
 	shadow := d.snippetMgr.shadowHwnd
 	dropped := uint64(max(0, d.snippetMgr.width)) * uint64(max(0, d.snippetMgr.height)) * 4
+	d.snippetMgr.open = false
 	fg := wapi.GetForegroundWindow()
 	restore := fg == hwnd || fg != 0 && (fg == d.snippetConfirm.hwnd || d.snippetDlg.owner == hwnd && fg == d.snippetDlg.hwnd)
 	d.closeSnippetConfirm()
@@ -350,6 +373,15 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			d.snippetManagerMouseDown(hwnd, msgX(lParam), msgY(lParam))
 		}
 		return 0
+	case 0x0203: // WM_LBUTTONDBLCLK
+		if d != nil {
+			d.snippetMgr.pressed = snippetManagerAction{}
+			releaseSnippetMouse(hwnd)
+			if hit := d.snippetManagerHit(msgX(lParam), msgY(lParam)); hit.kind == "row" {
+				d.snippetManagerClick(snippetManagerAction{kind: "edit", itemID: hit.itemID})
+			}
+		}
+		return 0
 	case wmCaptureChanged:
 		if d != nil {
 			d.snippetMgr.pressed = snippetManagerAction{}
@@ -390,7 +422,7 @@ var ()
 func snippetManagerCursor(hit string) uintptr {
 	cur, _, _ := procLoadCursorW.Call(0, 32512) // IDC_ARROW
 	switch hit {
-	case "close", "add", "footer-close", "copy", "edit", "del", "cancel", "delete":
+	case "close", "add", "footer-close", "copy", "edit", "del", "cancel", "delete", "row":
 		cur, _, _ = procLoadCursorW.Call(0, 32649) // IDC_HAND
 	case "filter":
 		cur, _, _ = procLoadCursorW.Call(0, 32513) // IDC_IBEAM

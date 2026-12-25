@@ -87,7 +87,7 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	table := box(r.Left, r.Top, r.Right-r.Left, tableBottom-r.Top)
 	d.paintGridTable(dc, table, s, res, order, headerH)
 	// 虚拟滚动：所有已加载行在同一页内，底栏显示整体统计。
-	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order), res.truncated, d.app.settings.MaxRows)
+	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order), res.truncated, d.app.settings.MaxRows, res.message)
 }
 
 // visibleRows 应用筛选与排序，返回有序行集合（导出复用同一顺序）。
@@ -613,7 +613,7 @@ func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken
 	p.textCenter(dc, br, p.table, fg, val)
 }
 
-func resultFooterSummary(total int, truncated bool, maxRows int) (string, string) {
+func resultFooterSummary(total int, truncated bool, maxRows int, reason ...string) (string, string) {
 	if !truncated {
 		return fmt.Sprintf("共 %s 行 · 已全部加载 · 虚拟滚动", commaInt(int64(total))), ""
 	}
@@ -621,12 +621,24 @@ func resultFooterSummary(total int, truncated bool, maxRows int) (string, string
 	if maxRows > 0 && total > maxRows {
 		shown = maxRows
 	}
-	// 截断态：绝不出现"已全部加载"；只展示实际可见上限（不显示 +1 探测行）。
+	byteLimit := maxRows > 0 && total < maxRows
+	if len(reason) > 0 && reason[0] != "" {
+		low := strings.ToLower(reason[0])
+		for _, kw := range []string{"字节", "byte", "内存上限", "内存/字节"} {
+			if strings.Contains(low, strings.ToLower(kw)) {
+				byteLimit = true
+				break
+			}
+		}
+	}
+	if byteLimit {
+		return fmt.Sprintf("已加载 %s 行（达到单次内存/字节上限）· 虚拟滚动", commaInt(int64(shown))), "按字节上限截断"
+	}
 	return fmt.Sprintf("已加载 %s 行（达到展示上限）· 虚拟滚动", commaInt(int64(shown))),
 		fmt.Sprintf("达上限截断 · 上限 %s 行", commaInt(int64(shown)))
 }
 
-func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int, truncated bool, maxRows int) {
+func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int, truncated bool, maxRows int, reason ...string) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Panel)
 	drawCrispHLine(p, dc, r.Left, r.Top, r.Right-r.Left, c.Border)
@@ -635,7 +647,7 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		first = 0
 	}
 	_ = first
-	summary, badge := resultFooterSummary(total, truncated, maxRows)
+	summary, badge := resultFooterSummary(total, truncated, maxRows, reason...)
 	rightW := int32(px(170))
 	leftW := r.Right - r.Left - rightW - px(16)
 	badgeW := int32(0)

@@ -62,9 +62,10 @@ func (d *nativeWindow) procModalClick(x, y int32) bool {
 	}
 	switch {
 	case inside(l.btnExec, x, y):
-		if !st.listOpen {
-			d.procDebugExecute(st)
+		if st.listOpen {
+			d.procShowList(false)
 		}
+		d.procDebugExecute(st)
 	case inside(l.btnNewTab, x, y):
 		if !st.listOpen {
 			d.procDebugOpenNewTab(st)
@@ -173,6 +174,7 @@ func (d *nativeWindow) procModalEditChanged(edit uintptr) {
 	}
 	for _, ref := range procEditsByModal[d.modal.hwnd] {
 		if edit == ref.edit {
+			st.execErr = ""
 			st.values[ref.name] = nativeEditText(edit)
 			d.procRefreshPreview()
 			invalidatePopup(d.modal.hwnd, nil)
@@ -225,23 +227,51 @@ func (d *nativeWindow) attachProcedureInvocation(s *session, st *procDebugState,
 	s.routine = &routineDraft{node: node, key: d.routineHistoryKey(&node), invocation: regexp.MustCompile("^" + regexp.QuoteMeta(normalizeRoutineStatement(sql)) + "$")}
 }
 
+func (d *nativeWindow) procFailExec(st *procDebugState, msg string) {
+	st.execErr = msg
+	d.setToast(msg)
+	if d.modal.hwnd != 0 {
+		invalidatePopup(d.modal.hwnd, nil)
+	}
+	d.invalidate()
+}
+
+// sameProcExecTarget compares frozen connection identity (ignoring Schema, which
+// follows the selected procedure's schema when proc.Schema was initially "").
+func sameProcExecTarget(a, b core.Target) bool {
+	a.Schema, b.Schema = "", ""
+	return a == b
+}
+
 // procDebugExecute runs the full generated invocation on its frozen database.
 func (d *nativeWindow) procDebugExecute(st *procDebugState) {
+	if st == nil {
+		return
+	}
+	st.execErr = ""
 	d.procCommitEdits()
 	d.procRefreshPreview()
 	proc, selected := d.procDebugCurrent(st)
 	if !selected || st.preview == "" || st.previewErr != "" {
-		d.setToast("请先选择过程并生成有效 SQL")
+		msg := "请先选择过程并生成有效 SQL"
+		if st.previewErr != "" {
+			msg = st.previewErr
+		}
+		d.procFailExec(st, msg)
 		return
 	}
 	current, ok := d.procedureExecutionTarget(st)
-	if !ok || current != st.execTarget {
-		d.setToast("连接已变化，请重新打开执行面板")
+	if !ok || (st.execTarget != (core.Target{}) && !sameProcExecTarget(current, st.execTarget)) {
+		d.procFailExec(st, "连接已变化，请重新打开执行面板")
 		return
 	}
 	rec, ok := d.connections().Get(st.assetID)
 	if !ok {
-		d.setToast("连接不可用")
+		d.procFailExec(st, "连接不可用")
+		return
+	}
+	if d.live == nil || d.live.queries == nil {
+		d.procFailExec(st, "执行服务未就绪，请稍后重试")
 		return
 	}
 	owner := d.app.currentSession()
@@ -250,31 +280,32 @@ func (d *nativeWindow) procDebugExecute(st *procDebugState) {
 	}
 	policy := d.ResolveEffectiveReadOnly(owner, rec)
 	if st.policy != PolicyWritable || policy != PolicyWritable {
-		if policy == PolicyWritable {
-			policy = st.policy
+		eff := policy
+		if eff == PolicyWritable {
+			eff = st.policy
 		}
-		d.setToast(policyDeniedMessage(policy))
+		d.procFailExec(st, policyDeniedMessage(eff))
 		return
 	}
 	sql := st.preview
-	// Snapshot bound values before closeModal releases the dialog's input maps.
+	// Snapshot all bound values and target fields before closeModal releases dialog maps.
 	call := procInvocationSpec(st, proc)
+	assetID, dbName := st.assetID, current.Database
+	ctxSchema := firstNonEmpty(proc.Schema, st.schema)
+	driver := current.Driver
+	oid := proc.OID
+	if st.openingNode != nil && proc == procSummaryFromNode(st.openingNode.entry, st.dialect) {
+		oid = st.openingNode.entry.OID
+	}
 	d.closeModal()
-	s := d.newExplorerQuerySchema(st.assetID, current.Database, firstNonEmpty(proc.Schema, st.schema), proc.Display()+" 调用", sql)
+	s := d.newExplorerQuerySchema(assetID, dbName, ctxSchema, proc.Display()+" 调用", sql)
 	if owner != nil {
 		s.readOnlyOverride = owner.readOnlyOverride
 	}
 	d.attachProcedureInvocation(s, st, proc, sql)
-	if d.readOnlyPolicyForSession(s) != PolicyWritable {
-		d.setToast("当前连接只读")
-		return
-	}
 	d.beginSQLHistory(s, sql)
-	if current.Driver == core.DriverMSSQL || current.Driver == core.DriverPostgres {
-		op := browse.ProcedureAction{Verb: "call", Schema: s.ctxSchema, Name: proc.Name, OID: proc.OID, Call: call}
-		if st.openingNode != nil && proc == procSummaryFromNode(st.openingNode.entry, st.dialect) {
-			op.OID = st.openingNode.entry.OID
-		}
+	if driver == core.DriverMSSQL || driver == core.DriverPostgres {
+		op := browse.ProcedureAction{Verb: "call", Schema: s.ctxSchema, Name: proc.Name, OID: oid, Call: call}
 		d.submitLiveProcedure(s, sql, &op)
 	} else {
 		d.submitLiveQuery(s, sql)
@@ -332,6 +363,7 @@ func (d *nativeWindow) procDebugOnClose() {
 		st.procOrder, st.procSource, st.procSearchKeys = nil, nil, nil
 		st.values, st.nulls, st.remembered = nil, nil, nil
 		st.preview, st.previewErr = "", ""
+		st.execErr = ""
 	}
 	d.modal.proc = nil
 	d.modal.procLayout = nil

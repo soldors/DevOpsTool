@@ -532,25 +532,87 @@ func statusBarTask(s status) string {
 	return "空闲"
 }
 
+// toastWrapLines wraps toast text at Chinese punctuation or space boundaries first,
+// avoiding hard mid-word splits (such as breaking a two-character term across lines).
+func toastWrapLines(dc uintptr, font uintptr, text string, maxTextW int32, maxLines int) []string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	isBreak := func(r rune) bool { return strings.ContainsRune("；，。、·，；。,;.· \t", r) }
+	isClose := func(r rune) bool { return strings.ContainsRune("，。；、）】》」』,.;:)", r) }
+	var out []string
+	flushLine := func(line string) {
+		if len(out) < maxLines {
+			out = append(out, line)
+		}
+	}
+	for _, seg := range strings.Split(text, "\n") {
+		s := strings.TrimSpace(seg)
+		for s != "" && len(out) < maxLines {
+			runes := []rune(s)
+			fit := len(runes)
+			for i := 1; i <= len(runes); i++ {
+				if textWidth(dc, font, string(runes[:i])) > maxTextW {
+					fit = max(1, i-1)
+					break
+				}
+			}
+			if fit >= len(runes) {
+				flushLine(strings.TrimRight(string(runes), " \t"))
+				break
+			}
+			cut := fit
+			minBack := max(1, fit*3/5)
+			for k := fit; k >= minBack; k-- {
+				if isBreak(runes[k-1]) && !isClose(runes[k]) {
+					cut = k
+					break
+				}
+			}
+			// Avoid leaving a single trailing rune alone on the wrapped remainder.
+			if len(runes)-cut == 1 && cut >= 3 && !isBreak(runes[cut-1]) && !isClose(runes[cut]) {
+				cut--
+			}
+			line := strings.TrimRight(string(runes[:cut]), " \t")
+			rest := strings.TrimLeft(string(runes[cut:]), " \t")
+			if len(out) == maxLines-1 && rest != "" {
+				// Last allowed line absorbs remainder (single-line render clips cleanly).
+				flushLine(strings.TrimRight(string(runes), " \t"))
+				break
+			}
+			flushLine(line)
+			s = rest
+		}
+	}
+	if len(out) == 0 {
+		out = []string{text}
+	}
+	return out
+}
+
 func toastMetrics(dc uintptr, font uintptr, text string, clientW int32, scale func(int32) int32) (int32, int32, bool) {
 	tw, _ := textSize(dc, font, text)
 	padding := scale(14)
 	iconW := scale(20)
 	bw := tw + padding*2 + iconW + scale(8)
-	maxW := min(scale(580), clientW-scale(96))
+	maxW := min(scale(520), clientW-scale(96))
 	if maxW < scale(140) {
 		maxW = max(scale(80), clientW-scale(24))
 	}
 	if bw < scale(140) {
 		bw = scale(140)
 	}
-	multi := bw > maxW
+	multi := bw > maxW || strings.Contains(text, "\n")
 	if multi {
 		bw = maxW
 	}
 	h := scale(36)
 	if multi {
-		h = scale(56)
+		maxTextW := max(1, bw-padding*2-iconW-scale(8))
+		lines := toastWrapLines(dc, font, text, maxTextW, 3)
+		lineH := scale(20)
+		h = int32(len(lines))*lineH + scale(16)
+		if h < scale(44) {
+			h = scale(44)
+		}
 	}
 	return bw, h, multi
 }
@@ -617,7 +679,13 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	}
 	textR := box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h)
 	if multi {
-		p.textWrapped(dc, box(textR.Left, textR.Top+px(6), textR.Right-textR.Left, h-px(12)), p.body, ink, text)
+		lines := toastWrapLines(dc, p.body, text, max(1, textR.Right-textR.Left), 3)
+		lineH := px(20)
+		totalH := int32(len(lines)) * lineH
+		topY := r.Top + max(px(4), (h-totalH)/2)
+		for i, line := range lines {
+			p.textLeft(dc, box(textR.Left, topY+int32(i)*lineH, textR.Right-textR.Left, lineH), p.body, ink, line)
+		}
 	} else {
 		p.textLeft(dc, textR, p.body, ink, text)
 	}

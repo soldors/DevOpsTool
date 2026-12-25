@@ -16,6 +16,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
 	"opstool/internal/sqlstore"
 )
 
@@ -476,6 +477,18 @@ func (d *nativeWindow) v4BuildFavoriteRows(s *session, content wapi.RECT, query 
 			snippets = append(snippets, it)
 		}
 		if len(snippets) > 0 {
+			// 片段按 (Pinned DESC, Title ASC) 稳定排序，MarkUsed 更新 LastUsedAt 不引起列表跳位。
+			sort.SliceStable(snippets, func(i, j int) bool {
+				if snippets[i].Pinned != snippets[j].Pinned {
+					return snippets[i].Pinned
+				}
+				ti := firstNonEmpty(snippets[i].Title, summarizeSQL(snippets[i].SQL))
+				tj := firstNonEmpty(snippets[j].Title, summarizeSQL(snippets[j].SQL))
+				if ti != tj {
+					return strings.ToLower(ti) < strings.ToLower(tj)
+				}
+				return snippets[i].ID < snippets[j].ID
+			})
 			appendRow(v4Row{kind: v4RowSection, label: "SQL 片段", count: int64(len(snippets)), hasCount: true, h: d.px(v4SectionH)})
 			for _, it := range snippets {
 				sub := it.Group
@@ -899,13 +912,25 @@ func (d *nativeWindow) insertExplorerHistory(sql string) {
 		return
 	}
 	_, caret := pane.SelectionEndpoints()
-	text := sql
-	if !strings.HasSuffix(text, "\n") {
-		text += "\n"
-	}
+	text := ensureInsertLineBreaks(pane.GetText(), caret, sql)
 	pane.UndoGroup(func() { pane.ReplaceRange(caret, caret, text) })
 	pane.Focus()
 	d.invalidate()
+}
+
+// ensureInsertLineBreaks avoids gluing inserted SQL onto existing tokens at the caret
+// (e.g. "biz_chargeSELECT ...") by adding a leading newline when needed.
+func ensureInsertLineBreaks(full string, caret int, text string) string {
+	pos := max(0, min(caret, len(full)))
+	prefix := ""
+	if pos > 0 && strings.TrimSpace(full[:pos]) != "" && !strings.HasSuffix(full[:pos], "\n") {
+		prefix = "\n"
+	}
+	out := prefix + text
+	if strings.TrimSpace(text) != "" && !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	return out
 }
 
 // pushExplorerHistoryLocal 只写入当前会话内存列表（用于打开标签时回放，不冒充执行记录）。
@@ -1071,8 +1096,53 @@ func (d *nativeWindow) v4OpenFavorite(s *session, id string) {
 			d.insertOrOpenSnippet(it.SQL)
 			return
 		}
-		d.newExplorerQuery(it.ConnID, it.Database, it.ObjectName, "")
+		// 收藏对象只读草稿预览：绝不自动执行；已有同对象未修改标签则直接复用激活。
+		schema := it.Schema
+		for i, existing := range d.app.sessions {
+			if d.sessionDirty(existing) || existing.object != it.ObjectName {
+				continue
+			}
+			if it.ConnID != "" && existing.assetID != it.ConnID && existing.browse != it.ConnID {
+				continue
+			}
+			if it.Database != "" && existing.queryDatabase != it.Database {
+				continue
+			}
+			if it.Schema != "" && existing.ctxSchema != "" && !strings.EqualFold(existing.ctxSchema, it.Schema) {
+				continue
+			}
+			schema = existing.ctxSchema
+			d.activateSession(i)
+			d.invalidate()
+			return
+		}
+		draft := favoriteObjectDraftSQL(it, schema)
+		ns := d.newExplorerQuerySchema(it.ConnID, it.Database, it.Schema, it.ObjectName, draft)
+		if ns != nil {
+			ns.object = it.ObjectName
+			ns.objectAsset = it.ConnID
+			ns.savedHash = sessionTextHash(draft)
+			ns.savedEmpty = strings.TrimSpace(draft) == ""
+		}
 		return
+	}
+}
+
+// favoriteObjectDraftSQL builds a read-only preview draft for a favorite object.
+func favoriteObjectDraftSQL(it sqlstore.FavoriteItem, schemaOverride string) string {
+	dialect := firstNonEmpty(it.Dialect, "postgres")
+	schema := firstNonEmpty(schemaOverride, it.Schema)
+	qual := sqlident.QuoteQualified(dialect, schema, it.ObjectName)
+	typ := strings.ToLower(it.ObjectType)
+	switch {
+	case strings.Contains(typ, "proc"), strings.Contains(typ, "function"), strings.Contains(typ, "routine"):
+		return fmt.Sprintf("-- 收藏对象: %s (%s)\n-- 存储过程/函数仅生成说明，不会自动执行；请补充参数后手动编写调用。\n", qual, it.ObjectType)
+	case sqlident.Normalize(dialect) == sqlident.MSSQL:
+		return fmt.Sprintf("SELECT TOP 100 * FROM %s;", qual)
+	case sqlident.Normalize(dialect) == sqlident.Oracle:
+		return sqlident.PreviewSQL(dialect, schema, it.ObjectName, 100)
+	default:
+		return fmt.Sprintf("SELECT * FROM %s LIMIT 100;", qual)
 	}
 }
 
@@ -1123,6 +1193,9 @@ func (d *nativeWindow) clearExplorerHistory(s *session) {
 }
 
 func (d *nativeWindow) handleExplorerHistoryAction(s *session, a action) bool {
+	if s == nil {
+		return false
+	}
 	switch a.kind {
 	case "explorer-hist", "explorer-hist-insert":
 		idx, err := strconv.Atoi(a.a)
@@ -1130,10 +1203,9 @@ func (d *nativeWindow) handleExplorerHistoryAction(s *session, a action) bool {
 			return true
 		}
 		if a.kind == "explorer-hist-insert" {
-			if d.explorerOpenThrottled(a.kind + ":" + a.a) {
-				return true
-			}
-			if d.app.currentSession() == s {
+			// 插入到当前激活编辑器（不要求历史面板归属的 s 与当前会话指针相同）；
+			// 只有 0 标签空态才回退新建 1 个标签回填，绝不重复新开标签。
+			if d.app.currentSession() != nil {
 				d.insertExplorerHistory(s.explorer.hist[idx].sql)
 				return true
 			}

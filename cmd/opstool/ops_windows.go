@@ -355,7 +355,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if s.result != nil && e.status == statusDone {
 			recordQueryDuration(s, s.result.elapsed.Milliseconds())
 			if isPlan {
-				s.planText = formatPlanSnapshot(s.result.raw)
+				s.planText = cleanSQLServerPlanText(formatPlanSnapshot(s.result.raw))
 				if strings.TrimSpace(s.planText) == "" {
 					var b strings.Builder
 					for row := 0; row < s.result.rowCount(); row++ {
@@ -366,7 +366,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 							}
 						}
 					}
-					s.planText = b.String()
+					s.planText = cleanSQLServerPlanText(b.String())
 				}
 
 				s.view.resultTab = 2

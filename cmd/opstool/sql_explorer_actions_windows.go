@@ -62,6 +62,7 @@ func (d *nativeWindow) explorerAction(a action) {
 			default:
 				sess.explorer.favFilter = 0
 			}
+			d.app.sidebarScroll = 0
 			d.invalidate()
 			return
 		}
@@ -131,6 +132,25 @@ func (d *nativeWindow) explorerAction(a action) {
 		return
 	}
 	s := d.app.currentSession()
+	if a.kind == "explorer-hist-insert" && s != nil {
+		// 历史面板的宿主会话可能与当前激活会话不同：解析出宿主会话后插入当前激活编辑器。
+		hs := s
+		if a.n != s.id {
+			matched := false
+			for _, cand := range d.app.sessions {
+				if cand != nil && cand.id == a.n {
+					hs, matched = cand, true
+					break
+				}
+			}
+			if !matched && d.emptyExplorer != nil && d.emptyExplorer.id == a.n {
+				hs = d.emptyExplorer
+			}
+		}
+		if d.handleExplorerHistoryAction(hs, a) {
+			return
+		}
+	}
 	if d.app.module != moduleSQL ||
 		d.connPicker.open || d.queryClosePrompt || a.n != s.id {
 		return
@@ -190,9 +210,6 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.v4OpenFavorite(s, a.a)
 		return
 	case "explorer-fav-insert":
-		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
-			return
-		}
 		d.v4InsertFavorite(s, a.a)
 		return
 	case "explorer-fav-filter":
@@ -1233,4 +1250,36 @@ func (d *nativeWindow) openRelationPreviewFromNode(s *session, n *explorerNode, 
 	if autoRun {
 		d.runCurrent()
 	}
+}
+
+// sqlManualTxnAction handles toolbar Commit/Rollback clicks honestly according to
+// the session's read-only policy and auto-commit setting.
+func (d *nativeWindow) sqlManualTxnAction(kind string) {
+	s := d.app.currentSession()
+	if s == nil {
+		d.setToast("请先打开查询标签后再操作事务")
+		return
+	}
+	readOnly := d.readOnlyPolicyForSession(s) != PolicyWritable
+	if a := d.app.assetFor(s.assetID); a != nil && a.readOnly {
+		readOnly = true
+	}
+	if readOnly {
+		d.setToast("当前连接为只读模式，无法提交或回滚事务")
+		d.invalidate()
+		return
+	}
+	if s.autoCommit {
+		d.setToast("当前为自动提交模式，每条语句已自动提交；关闭自动提交开关后可手动控制事务")
+		d.invalidate()
+		return
+	}
+	verb := "COMMIT"
+	if kind == "txn-rollback" {
+		verb = "ROLLBACK"
+	}
+	// 每条查询通过连接池独立执行，自动提交关闭时跨语句无持久事务会话；
+	// 若底层连接支持专用会话事务可在此下发 COMMIT/ROLLBACK，当前诚实提示语义。
+	d.setToast("当前会话采用连接池逐句执行，无跨语句挂起事务可" + condStr(verb == "COMMIT", "提交", "回滚"))
+	d.invalidate()
 }

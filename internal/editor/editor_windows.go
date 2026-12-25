@@ -65,6 +65,7 @@ const (
 	scElementSelectionBackground     = 11
 	scElementInactiveSelectionColour = 17
 	sciSetIndicatorCurrent           = 2500
+	sciHideSelection                 = 2163
 	sciIndicatorFillRange            = 2504
 	sciIndicatorClearRange           = 2505
 	findIndicator                    = 8
@@ -244,6 +245,7 @@ type Pane struct {
 	braceCaret                                    int
 	braceRevision                                 uint64
 	braceCache                                    bool
+	findFocusOverride                             bool
 	dark                                          bool
 	execStart, execEnd                            int
 	findRanges                                    [][2]int
@@ -464,10 +466,15 @@ func (p *Pane) SetFindRanges(ranges [][]int) {
 			p.findRanges = append(p.findRanges, [2]int{r[0], r[1]})
 		}
 	}
+	alpha, outlineAlpha := uintptr(95), uintptr(180)
+	if p.dark {
+		alpha, outlineAlpha = 110, 200
+	}
 	p.send(sciIndicSetStyle, findIndicator, indicStraightBox)
 	p.send(sciIndicSetFore, findIndicator, toColorRef(0xEAB308))
-	p.send(sciIndicSetAlpha, findIndicator, 36)
-	p.send(sciIndicSetOutlineAlpha, findIndicator, 72)
+	p.send(sciIndicSetAlpha, findIndicator, alpha)
+	p.send(sciIndicSetOutlineAlpha, findIndicator, outlineAlpha)
+	p.SetFindSelectionVisible(true)
 	p.send(sciSetIndicatorCurrent, findIndicator, 0)
 	for _, r := range p.findRanges {
 		if r[1] > r[0] {
@@ -476,8 +483,29 @@ func (p *Pane) SetFindRanges(ranges [][]int) {
 	}
 }
 
+// SetFindSelectionVisible keeps the editor selection and a high-contrast current-hit
+// highlight visible while the find bar input owns focus.
+func (p *Pane) SetFindSelectionVisible(active bool) {
+	if p == nil || p.findFocusOverride == active {
+		return
+	}
+	p.findFocusOverride = active
+	if active {
+		p.send(sciHideSelection, 0, 0) // SCI_HIDESELECTION(false)
+		selBack := uint32(0xC7D2FE)
+		if p.dark {
+			selBack = 0x2E3A68
+		}
+		p.send(sciSetElementColour, scElementInactiveSelectionColour, 0xFF000000|toColorRef(selBack))
+		return
+	}
+	p.send(sciHideSelection, 1, 0)
+	p.ApplyTheme(p.dark, p.dpi)
+}
+
 // ClearFindRanges clears all find indicators.
 func (p *Pane) ClearFindRanges() {
+	p.SetFindSelectionVisible(false)
 	if len(p.findRanges) != 0 {
 		p.send(sciSetIndicatorCurrent, findIndicator, 0)
 	}

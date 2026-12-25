@@ -39,6 +39,7 @@ type snippetDialogState struct {
 	editingID   string
 	editingPath string
 	persistFile bool
+	hiddenOwner bool
 	shortcut    bool
 	sessionID   int
 	onSaved     func(sqlstore.FavoriteItem)
@@ -298,6 +299,13 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	snippetDialogOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
+	hiddenOwner := false
+	if fromManager && d.snippetMgr.open && d.snippetMgr.hwnd == owner {
+		// 二级编辑弹窗打开期间隐藏父管理弹窗与其阴影窗，彻底消除双窗叠层露边穿模。
+		d.setSnippetManagerChromeVisible(false)
+		hiddenOwner = true
+	}
+	d.snippetDlg.hiddenOwner = hiddenOwner
 	procEnableWindow.Call(owner, 0)
 	// 首帧防闪白：先离屏预绘，再与遮罩同帧原子亮出。
 	d.showModalPairFirstFrame(hwnd, backdrop, x, y, layout.width, layout.height, true, func(dc uintptr) {
@@ -484,6 +492,9 @@ func (d *nativeWindow) closeSnippetDialog() {
 	d.snippetDlg = snippetDialogState{}
 	if m.owner != 0 && wapi.IsWindow(m.owner) {
 		procEnableWindow.Call(m.owner, 1)
+	}
+	if m.hiddenOwner && d.snippetMgr.open && d.snippetMgr.hwnd == m.owner {
+		d.setSnippetManagerChromeVisible(true)
 	}
 	hideModalPairAtomically(m.hwnd, m.backdrop)
 	snippetDialogOwners.Delete(m.hwnd)
@@ -854,7 +865,11 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 					snippetEditOwners.Delete(e)
 				}
 			}
+			hiddenOwner, ownerHwnd := d.snippetDlg.hiddenOwner, d.snippetDlg.owner
 			d.snippetDlg = snippetDialogState{}
+			if hiddenOwner && d.snippetMgr.open && d.snippetMgr.hwnd == ownerHwnd {
+				d.setSnippetManagerChromeVisible(true)
+			}
 			d.invalidate()
 		}
 		return 0
