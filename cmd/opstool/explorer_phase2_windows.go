@@ -93,17 +93,18 @@ func (d *nativeWindow) exportResultInsert() {
 			if a := d.app.assetFor(s.assetID); a != nil {
 				dialect = sqlident.Normalize(a.driver)
 			}
-			cols := make([]string, 0, len(s.result.columns))
-			for _, col := range s.result.columns {
+			res := s.result.active()
+			cols := make([]string, 0, len(res.columns))
+			for _, col := range res.columns {
 				cols = append(cols, sqlident.QuoteIdent(dialect, col.label))
 			}
 			var b strings.Builder
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			values := make([]string, 0, len(cols))
 			for _, idx := range order {
 				values = values[:0]
-				for _, col := range s.result.columns {
-					v := d.resultCellText(s.result, idx, col.key)
+				for _, col := range res.columns {
+					v := d.resultCellText(res, idx, col.key)
 					values = append(values, "'"+strings.ReplaceAll(v, "'", "''")+"'")
 				}
 				b.WriteString("INSERT INTO " + sqlident.QuoteQualified(dialect, "", name) + " (" + strings.Join(cols, ", ") + ") VALUES (" + strings.Join(values, ", ") + ");\n")
@@ -130,7 +131,7 @@ func (d *nativeWindow) exportResultXLSX() {
 	if path == "" {
 		return
 	}
-	if err := writeStreamingXLSX(path, s.result, s.view); err != nil {
+	if err := writeStreamingXLSX(path, s.result.active(), s.view); err != nil {
 		d.setToast("导出失败：" + err.Error())
 		return
 	}

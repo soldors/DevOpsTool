@@ -139,7 +139,7 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 	if s == nil || s.result == nil {
 		return
 	}
-	snapshot := s.result
+	snapshot := s.result.active()
 	resultTab := s.view.resultTab
 	if !preserveSelection {
 		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
@@ -246,7 +246,7 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 	}
 	key := hit.action.a
 	label := key
-	for _, col := range s.result.columns {
+	for _, col := range s.result.active().columns {
 		if col.key == key {
 			label = col.label
 			break
@@ -262,7 +262,7 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
-		if d.app.currentSession() != s || s.result != snapshot || s.view.resultTab != resultTab {
+		if d.app.currentSession() != s || s.result.active() != snapshot || s.view.resultTab != resultTab {
 			return
 		}
 		switch kind {
@@ -277,10 +277,10 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 			d.updateResultOrder(s, next)
 			d.setToast("已按 " + label + " 排序")
 		case "col-values":
-			order := visibleRowOrder(s.result, s.view)
+			order := visibleRowOrder(s.result.active(), s.view)
 			var b strings.Builder
 			for _, idx := range order {
-				b.WriteString(d.resultCellText(s.result, idx, key))
+				b.WriteString(d.resultCellText(s.result.active(), idx, key))
 				b.WriteString("\r\n")
 			}
 			if clipboardWriter(d.hwnd, b.String()) {

@@ -305,7 +305,7 @@ func (d *nativeWindow) gridScrollbarMouseDown(s *session, x, y int32) bool {
 
 	d.gridDragBar = bar
 	d.gridDragSessionID = s.id
-	d.gridDragResult = s.result
+	d.gridDragResult = s.result.active()
 	d.gridDragResultTab = s.view.resultTab
 	if bar.Vertical {
 		s.view.gridScrollY = int32(bar.Pos)
@@ -359,7 +359,7 @@ func (d *nativeWindow) repaintGridDrag() {
 
 func (d *nativeWindow) gridDragMatches(s *session) bool {
 	return d.gridDragBar != nil && s != nil && s.id == d.gridDragSessionID &&
-		s.result == d.gridDragResult && s.view.resultTab == d.gridDragResultTab
+		s.result.active() == d.gridDragResult && s.view.resultTab == d.gridDragResultTab
 }
 
 func (d *nativeWindow) gridScrollbarMouseMove(x, y int32) bool {

@@ -119,8 +119,12 @@ func (d *nativeWindow) clearReclaimCaches() {
 	d.app.audit.rowsCache = nil
 	for _, s := range d.app.sessions {
 		if s != nil && s.result != nil {
-			s.result.orderCache = resultOrderCache{}
-			s.result.colWidthCache = resultWidthCache{}
+			for _, set := range s.result.allSets() {
+				if set != nil {
+					set.orderCache = resultOrderCache{}
+					set.colWidthCache = resultWidthCache{}
+				}
+			}
 		}
 	}
 }
@@ -269,10 +273,17 @@ func reclaimHeap(large bool, read func(*runtime.MemStats), gc, release func()) b
 
 // Cheap estimates only signal a collection opportunity. Never walk every SQL cell.
 func sqlDropSize(res *resultSnapshot) uint64 {
-	if res == nil || res.raw == nil {
+	if res == nil {
 		return 0
 	}
-	return uint64(len(res.raw.Rows)) * (uint64(unsafe.Sizeof(core.Row{})) + uint64(len(res.columns))*uint64(unsafe.Sizeof(core.Cell{})))
+	var total uint64
+	for _, set := range res.allSets() {
+		if set == nil || set.raw == nil {
+			continue
+		}
+		total += uint64(len(set.raw.Rows)) * (uint64(unsafe.Sizeof(core.Row{})) + uint64(len(set.columns))*uint64(unsafe.Sizeof(core.Cell{})))
+	}
+	return total
 }
 
 // dropAPIResponse releases response buffers and reports dropped bytes. Passing

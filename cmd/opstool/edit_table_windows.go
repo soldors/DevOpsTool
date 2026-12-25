@@ -314,7 +314,7 @@ func (d *nativeWindow) editTableAfterResult(s *session) {
 	}
 	var cols []string
 	if s.result != nil {
-		for _, col := range s.result.columns {
+		for _, col := range s.result.active().columns {
 			cols = append(cols, col.label)
 		}
 	}
@@ -532,8 +532,8 @@ func (d *nativeWindow) editTableLoadBase(s *session) {
 		return
 	}
 	baseRows := 0
-	if s.result != nil && s.result.raw != nil {
-		baseRows = len(s.result.raw.Rows)
+	if s.result != nil && s.result.active().raw != nil {
+		baseRows = len(s.result.active().raw.Rows)
 	}
 	s.editTable.staged.reset(baseRows)
 	s.editTable.selectedRow = -1

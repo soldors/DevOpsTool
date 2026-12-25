@@ -140,13 +140,13 @@ func (d *nativeWindow) setupGridEditResult(s *session, event runEvent) {
 		return
 	}
 	edit.runID = ""
-	if s.result == nil || s.result.raw == nil || event.status != statusDone {
+	if s.result == nil || s.result.active().raw == nil || event.status != statusDone {
 		s.gridEdit = nil
 		return
 	}
 	edit.result = s.result
-	raw := s.result.raw
-	if raw.Target != edit.target || raw.Truncated || s.result.truncated {
+	raw := s.result.active().raw
+	if raw.Target != edit.target || raw.Truncated || s.result.active().truncated {
 		edit.notice = "当前快照不可编辑，请缩小查询范围并确认连接可写"
 		return
 	}
@@ -518,6 +518,7 @@ func (d *nativeWindow) commitGridEditConfirmed(s *session, confirm func(string) 
 			} else {
 				s.gridEdit = nil
 				d.memoryDropped(sqlDropSize(s.result), false)
+				releaseResultSetRefs(s.result)
 				s.result = nil
 				if current, ok := d.liveSQLTarget(s); ok && current == target && slices.Contains(d.app.sessions, s) {
 					d.beginSQLHistory(s, edit.selectSQL.Query)

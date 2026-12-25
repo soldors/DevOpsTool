@@ -120,7 +120,7 @@ func (d *nativeWindow) advanceScriptBatch(sessionID int, status status, message 
 		run := s.batchRun
 		rows, ms := 0, int64(0)
 		if s.result != nil {
-			rows, ms = s.result.eivedRows, s.result.elapsed.Milliseconds()
+			rows, ms = s.result.active().eivedRows, s.result.active().elapsed.Milliseconds()
 		}
 		switch status {
 		case statusDone:

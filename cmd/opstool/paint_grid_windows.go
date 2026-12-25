@@ -38,7 +38,11 @@ func (d *nativeWindow) resultRowsPerPage(body wapi.RECT) int {
 }
 
 func (d *nativeWindow) currentResultPageSize() int {
-	return d.resultRowsPerPage(resultBodyRect(d.layout.results, d.px))
+	body := resultBodyRect(d.layout.results, d.px)
+	if s := d.app.currentSession(); s != nil && s.result != nil && len(s.result.sets) > 1 {
+		body.Top += d.px(28)
+	}
+	return d.resultRowsPerPage(body)
 }
 
 func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
@@ -57,7 +61,7 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		clone.result = snap
 		s = &clone
 	}
-	res := s.result
+	res := s.result.active()
 	if res.status != statusDone {
 		title, detail := "未生成结果集", resultMessage(s)
 		switch res.status {

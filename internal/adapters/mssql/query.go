@@ -25,6 +25,7 @@ const (
 	maxPlanRows        = 2000
 	maxPlanBytes       = 512 << 10
 	planCleanupTimeout = 5 * time.Second
+	maxResultSets      = 16
 )
 
 // RunQuery 实现 core.QueryRunner：按目标策略执行，限制结果行数并格式化数据。
@@ -80,84 +81,148 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	}
 	queryCtx, cancelQuery := context.WithCancel(ctx)
 	defer cancelQuery()
-	rows, err := db.QueryContext(queryCtx, sqlText)
+	messageCapture := newMSSQLMessageCapture()
+	rows, err := db.QueryContext(queryCtx, sqlText, messageCapture.argument())
 	if err != nil {
 		return fail("mssql.run", err, false)
 	}
 	defer rows.Close()
-	cols, err := rows.ColumnTypes()
-	if err != nil {
-		return fail("mssql.result", err, false)
-	}
-	columns := make([]core.Column, len(cols))
-	typeNames := make([]string, len(cols))
-	byteCount := 0
-	for i, c := range cols {
-		typeNames[i] = strings.ToUpper(c.DatabaseTypeName())
-		columns[i] = core.Column{Name: c.Name(), TypeName: typeNames[i]}
-		byteCount += len(c.Name())
-	}
-	if byteCount > core.TextQueryByteLimit {
-		return nil, false, core.NewError(core.ErrInvalid, "mssql.result", "结果列名总字节数超出文本查询快照预算", nil)
-	}
+	messageCapture.start(queryCtx)
+	defer messageCapture.stop()
 	permission := core.PermissionUnknown
 	if t.ReadOnly {
 		permission = core.PermissionReadOnly
 	}
-	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Columns: columns, Permission: permission}
-	snap.Rows = make([]core.Row, 0, min(limit, 256))
-	raw := make([]any, len(cols))
-	pointers := make([]any, len(cols))
-	for i := range raw {
-		pointers[i] = &raw[i]
-	}
-	truncated, rowLimited, byteLimited, fieldLimited := false, false, false, false
-	for rows.Next() {
-		if len(snap.Rows) >= limit {
-			rowLimited = true
-			truncated = true
+	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Permission: permission}
+	var sets []core.ResultSet
+	totalRead := 0
+	byteCount := 0
+	truncated := false
+	rowLimited, byteLimited, fieldLimited := false, false, false
+	tooManySets := false
+
+	for {
+		cols, err := rows.ColumnTypes()
+		if err != nil {
+			return fail("mssql.result", err, sawRows)
+		}
+		if len(cols) == 0 {
+			if !rows.NextResultSet() {
+				break
+			}
+			continue
+		}
+		columns := make([]core.Column, len(cols))
+		typeNames := make([]string, len(cols))
+		nameBytes := 0
+		for i, c := range cols {
+			typeNames[i] = strings.ToUpper(c.DatabaseTypeName())
+			columns[i] = core.Column{Name: c.Name(), TypeName: typeNames[i]}
+			nameBytes += len(c.Name())
+		}
+		if byteCount+nameBytes > core.TextQueryByteLimit {
+			if len(sets) == 0 {
+				return nil, false, core.NewError(core.ErrInvalid, "mssql.result", "结果列名总字节数超出文本查询快照预算", nil)
+			}
+			byteLimited, truncated = true, true
 			break
 		}
-		if err := rows.Scan(pointers...); err != nil {
-			return fail("mssql.scan", err, sawRows)
-		}
-		sawRows = true
-		if len(snap.Rows) == 0 && onFirstRow != nil {
-			onFirstRow()
-		}
-		row := make(core.Row, len(cols))
-		rowBytes := 0
-		rowFieldLimited := false
+		byteCount += nameBytes
+		set := core.ResultSet{Columns: columns}
+		set.Rows = make([]core.Row, 0, min(limit, 256))
+		raw := make([]any, len(cols))
+		pointers := make([]any, len(cols))
 		for i := range raw {
-			row[i] = formatCell(raw[i], typeNames[i])
-			rowBytes += textCellBytes(row[i])
-			rowFieldLimited = rowFieldLimited || textCellTruncated(raw[i], typeNames[i])
+			pointers[i] = &raw[i]
 		}
-		if byteCount+rowBytes > core.TextQueryByteLimit {
-			byteLimited = true
-			truncated = true
+		setRowLimited, setByteLimited, setFieldLimited := false, false, false
+		for rows.Next() {
+			if len(set.Rows) >= limit {
+				setRowLimited = true
+				truncated = true
+				break
+			}
+			if err := rows.Scan(pointers...); err != nil {
+				return fail("mssql.scan", err, sawRows)
+			}
+			if !sawRows {
+				sawRows = true
+				if onFirstRow != nil {
+					onFirstRow()
+				}
+			}
+			row := make(core.Row, len(cols))
+			rowBytes := 0
+			rowFieldLimited := false
+			for i := range raw {
+				row[i] = formatCell(raw[i], typeNames[i])
+				rowBytes += textCellBytes(row[i])
+				rowFieldLimited = rowFieldLimited || textCellTruncated(raw[i], typeNames[i])
+			}
+			if byteCount+rowBytes > core.TextQueryByteLimit {
+				setByteLimited = true
+				truncated = true
+				break
+			}
+			byteCount += rowBytes
+			if rowFieldLimited {
+				setFieldLimited = true
+				truncated = true
+			}
+			set.Rows = append(set.Rows, row)
+			set.ReadRows++
+		}
+		budgetStopped := setByteLimited
+		if budgetStopped {
+			cancelQuery()
+		}
+		if err := ctx.Err(); err != nil {
+			return fail("mssql.rows", err, sawRows)
+		}
+		if err := rows.Err(); err != nil && !(budgetStopped && isContextInterruption(err)) {
+			return fail("mssql.rows", err, sawRows)
+		}
+		if err := ctx.Err(); err != nil {
+			return fail("mssql.rows", err, sawRows)
+		}
+		set.Truncated = setRowLimited || setByteLimited || setFieldLimited
+		var setNotices []string
+		if setRowLimited {
+			setNotices = append(setNotices, fmt.Sprintf("文本查询已达行数上限（%d 行），保留快照预算 %d/%d 字节", limit, byteCount, core.TextQueryByteLimit))
+		}
+		if setByteLimited {
+			setNotices = append(setNotices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行、%d 字节；超限行已由驱动解码但未保留", core.TextQueryByteLimit, set.ReadRows, byteCount))
+		}
+		if setFieldLimited {
+			setNotices = append(setNotices, fmt.Sprintf("二进制字段超过 %d 字节，已显示十六进制前缀", maxPreviewBytes))
+		}
+		set.Notice = strings.Join(setNotices, "；")
+		sets = append(sets, set)
+		totalRead += set.ReadRows
+		rowLimited = rowLimited || setRowLimited
+		byteLimited = byteLimited || setByteLimited
+		fieldLimited = fieldLimited || setFieldLimited
+		if budgetStopped {
 			break
 		}
-		byteCount += rowBytes
-		if rowFieldLimited {
-			fieldLimited = true
-			truncated = true
+		if !rows.NextResultSet() {
+			if err := rows.Err(); err != nil {
+				return fail("mssql.rows", err, sawRows)
+			}
+			break
 		}
-		snap.Rows = append(snap.Rows, row)
-		snap.ReadRows++
+		if len(sets) >= maxResultSets {
+			tooManySets, truncated = true, true
+			break
+		}
 	}
-	budgetStopped := rowLimited || byteLimited
-	if budgetStopped {
-		cancelQuery()
-	}
-	if err := ctx.Err(); err != nil {
-		return fail("mssql.rows", err, sawRows)
-	}
-	if err := rows.Err(); err != nil && !(budgetStopped && isContextInterruption(err)) {
-		return fail("mssql.rows", err, sawRows)
-	}
-	if err := ctx.Err(); err != nil {
-		return fail("mssql.rows", err, sawRows)
+	if len(sets) > 0 {
+		snap.Columns = sets[0].Columns
+		snap.Rows = sets[0].Rows
+		snap.ReadRows = sets[0].ReadRows
+		if len(sets) > 1 {
+			snap.AdditionalSets = sets[1:]
+		}
 	}
 	snap.Truncated = truncated
 	var notices []string
@@ -165,15 +230,19 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 		notices = append(notices, fmt.Sprintf("文本查询已达行数上限（%d 行），保留快照预算 %d/%d 字节", limit, byteCount, core.TextQueryByteLimit))
 	}
 	if byteLimited {
-		notices = append(notices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行、%d 字节；超限行已由驱动解码但未保留", core.TextQueryByteLimit, snap.ReadRows, byteCount))
+		notices = append(notices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行、%d 字节；超限行已由驱动解码但未保留", core.TextQueryByteLimit, totalRead, byteCount))
 	}
 	if fieldLimited {
 		notices = append(notices, fmt.Sprintf("二进制字段超过 %d 字节，已显示十六进制前缀", maxPreviewBytes))
+	}
+	if tooManySets {
+		notices = append(notices, fmt.Sprintf("结果集数量超过上限（%d 个），后续结果集未读取", maxResultSets))
 	}
 	if truncated {
 		notices = append(notices, "导出仅包含已保留的数据")
 	}
 	snap.Notice = strings.Join(notices, "；")
+	snap.Messages = sanitizeServerMessages(messageCapture.finish(), s)
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
 	return snap, false, nil

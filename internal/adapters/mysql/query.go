@@ -14,6 +14,8 @@ import (
 	"opstool/internal/core/sqltext"
 )
 
+const maxResultSets = 16
+
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int) (*core.ResultSnapshot, error) {
 	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(sqlText)), "EXPLAIN") {
 		return a.runSQL(ctx, t, s, sqlText, limit)
@@ -48,53 +50,131 @@ func (a *Adapter) runSQL(ctx context.Context, t core.Target, s core.Secrets, que
 }
 
 func scanRows(rows *sql.Rows, t core.Target, query string, limit int, started time.Time) (*core.ResultSnapshot, error) {
-	cols, err := rows.Columns()
-	if err != nil {
-		return nil, err
-	}
-	types, _ := rows.ColumnTypes()
-	columns := make([]core.Column, len(cols))
-	typeNames := make([]string, len(cols))
-	for i, name := range cols {
-		columns[i] = core.Column{Name: name}
-		if i < len(types) && types[i] != nil {
-			columns[i].TypeName = types[i].DatabaseTypeName()
-			typeNames[i] = strings.ToUpper(columns[i].TypeName)
-		}
-	}
-	snap := &core.ResultSnapshot{Target: t, SQL: query, Columns: columns, Permission: core.PermissionReadOnly}
-	raw := make([]any, len(cols))
-	dest := make([]any, len(cols))
-	for i := range raw {
-		dest[i] = &raw[i]
-	}
-	for rows.Next() {
-		if len(snap.Rows) >= limit {
-			snap.Truncated = true
-			break
-		}
-		if err := rows.Scan(dest...); err != nil {
+	snap := &core.ResultSnapshot{Target: t, SQL: query, Permission: core.PermissionReadOnly}
+	var sets []core.ResultSet
+	byteCount := 0
+	truncated := false
+	rowLimited, byteLimited := false, false
+	tooManySets := false
+	for {
+		cols, err := rows.Columns()
+		if err != nil {
 			return nil, err
 		}
-		row := make(core.Row, len(cols))
-		for i := range raw {
-			row[i] = cell(raw[i], typeNames[i])
-			raw[i] = nil
+		if len(cols) == 0 {
+			if !rows.NextResultSet() {
+				if err := rows.Err(); err != nil {
+					return nil, err
+				}
+				break
+			}
+			continue
 		}
-		snap.Rows = append(snap.Rows, row)
+		types, _ := rows.ColumnTypes()
+		columns := make([]core.Column, len(cols))
+		typeNames := make([]string, len(cols))
+		nameBytes := 0
+		for i, name := range cols {
+			columns[i] = core.Column{Name: name}
+			if i < len(types) && types[i] != nil {
+				columns[i].TypeName = types[i].DatabaseTypeName()
+				typeNames[i] = strings.ToUpper(columns[i].TypeName)
+			}
+			nameBytes += len(name)
+		}
+		if byteCount+nameBytes > core.TextQueryByteLimit {
+			if len(sets) == 0 {
+				return nil, fmt.Errorf("结果列名总字节数超出文本查询快照预算")
+			}
+			byteLimited, truncated = true, true
+			break
+		}
+		byteCount += nameBytes
+		set := core.ResultSet{Columns: columns}
+		raw := make([]any, len(cols))
+		dest := make([]any, len(cols))
+		for i := range raw {
+			dest[i] = &raw[i]
+		}
+		setRowLimited, setByteLimited := false, false
+		for rows.Next() {
+			if len(set.Rows) >= limit {
+				setRowLimited = true
+				truncated = true
+				break
+			}
+			if err := rows.Scan(dest...); err != nil {
+				return nil, err
+			}
+			row := make(core.Row, len(cols))
+			rowBytes := 0
+			for i := range raw {
+				row[i] = cell(raw[i], typeNames[i])
+				raw[i] = nil
+				rowBytes += len(row[i].Text)
+				if b, ok := row[i].Value.([]byte); ok {
+					rowBytes += len(b)
+				}
+			}
+			if byteCount+rowBytes > core.TextQueryByteLimit {
+				setByteLimited = true
+				truncated = true
+				break
+			}
+			byteCount += rowBytes
+			set.Rows = append(set.Rows, row)
+			set.ReadRows++
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		set.Truncated = setRowLimited || setByteLimited
+		if setRowLimited {
+			set.Notice = fmt.Sprintf("结果超出预览上限，已显示前 %d 行；导出仅包含已读取的数据", limit)
+		} else if setByteLimited {
+			set.Notice = fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行；超限行未保留", core.TextQueryByteLimit, set.ReadRows)
+		}
+		sets = append(sets, set)
+		rowLimited = rowLimited || setRowLimited
+		byteLimited = byteLimited || setByteLimited
+		if setByteLimited {
+			break
+		}
+		if !rows.NextResultSet() {
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			break
+		}
+		if len(sets) >= maxResultSets {
+			tooManySets, truncated = true, true
+			break
+		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	if len(sets) > 0 {
+		snap.Columns = sets[0].Columns
+		snap.Rows = sets[0].Rows
+		snap.ReadRows = sets[0].ReadRows
+		if len(sets) > 1 {
+			snap.AdditionalSets = sets[1:]
+		}
 	}
-	snap.ReadRows = len(snap.Rows)
-	if snap.Truncated {
-		snap.Notice = fmt.Sprintf("结果超出预览上限，已显示前 %d 行；导出仅包含已读取的数据", limit)
+	snap.Truncated = truncated
+	var notices []string
+	if rowLimited {
+		notices = append(notices, fmt.Sprintf("结果超出预览上限，已显示前 %d 行；导出仅包含已读取的数据", limit))
 	}
+	if byteLimited {
+		notices = append(notices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行；超限行未保留", core.TextQueryByteLimit, snap.ReadRows))
+	}
+	if tooManySets {
+		notices = append(notices, fmt.Sprintf("结果集数量超过上限（%d 个），后续结果集未读取", maxResultSets))
+	}
+	snap.Notice = strings.Join(notices, "；")
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
 	return snap, nil
 }
-
 func cell(v any, typeName string) core.Cell {
 	if v == nil {
 		return core.Cell{}

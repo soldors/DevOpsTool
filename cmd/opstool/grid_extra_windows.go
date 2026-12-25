@@ -14,7 +14,7 @@ func (d *nativeWindow) autoFitColumn(key string) {
 	if s == nil || s.result == nil {
 		return
 	}
-	res := s.result
+	res := s.result.active()
 	var col column
 	found := false
 	for _, c := range res.columns {
@@ -89,10 +89,11 @@ func (d *nativeWindow) selectedCellText() string {
 	if s == nil || s.result == nil {
 		return ""
 	}
-	order := visibleRowOrder(s.result, s.view)
+	order := visibleRowOrder(s.result.active(), s.view)
 	r0, _, c0, _, ok := d.selectedBounds(s)
 	if !ok || len(order) == 0 {
 		return ""
 	}
-	return d.resultCellText(s.result, order[r0], s.result.columns[c0].key)
+	res := s.result.active()
+	return d.resultCellText(res, order[r0], res.columns[c0].key)
 }

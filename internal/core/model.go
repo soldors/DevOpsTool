@@ -96,6 +96,15 @@ type Cell struct {
 // Row 是一行结果。
 type Row = []Cell
 
+// ResultSet 是第 2 个及之后结果集的快照载荷，字段与主集保持同一语义。
+type ResultSet struct {
+	Columns   []Column `json:"columns"`
+	Rows      []Row    `json:"rows"`
+	ReadRows  int      `json:"readRows"`
+	Truncated bool     `json:"truncated,omitempty"`
+	Notice    string   `json:"notice,omitempty"`
+}
+
 // ResultSnapshot 是一次执行的不可变结果快照（RES 契约）。
 // 来源、列、行、读取行数、耗时、截断标记与完成时间一一对应；
 // 导出与筛选排序都基于同一快照，不重跑 SQL。
@@ -111,4 +120,8 @@ type ResultSnapshot struct {
 	Elapsed     time.Duration   `json:"elapsedNanos"`
 	CompletedAt time.Time       `json:"completedAt"`
 	Notice      string          `json:"notice,omitempty"` // 附加消息（如截断说明）
+	// AdditionalSets 仅承载第 2 个及之后的结果集；主集仍使用上方原有字段。
+	AdditionalSets []ResultSet `json:"additionalSets,omitempty"`
+	// Messages 承载 PRINT / 服务器信息消息（已脱敏）。
+	Messages []string `json:"messages,omitempty"`
 }

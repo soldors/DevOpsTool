@@ -120,6 +120,7 @@ const (
 	menuIconExport
 	menuIconCollapse
 	menuIconExpand
+	menuIconCompare
 )
 
 func (d *nativeWindow) explorerMenuClose() {
@@ -284,6 +285,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
 		add(explorerMenuEntry{label: "表空间与行数排行", kind: "tablespace", icon: menuIconCount})
 		add(explorerMenuEntry{label: "导出整个库的可见表结构 (.sql)…", kind: "export-schema", icon: menuIconExport})
+		add(explorerMenuEntry{label: "结构比对…", kind: "schema-compare", icon: menuIconCompare})
 		sec("数据库")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
@@ -294,6 +296,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "在此架构筛选对象", kind: "filter-db", icon: menuIconFilter})
 		add(explorerMenuEntry{label: "新建", icon: menuIconPlus, children: newObjectChildren()})
 		add(explorerMenuEntry{label: "导出架构的可见表结构 (.sql)…", kind: "export-schema", icon: menuIconExport})
+		add(explorerMenuEntry{label: "结构比对…", kind: "schema-compare", icon: menuIconCompare})
 		sec("其他")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		add(explorerMenuEntry{label: "复制架构名", kind: "copy-name", icon: menuIconCopy})
@@ -684,6 +687,11 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		}
 		cx := (r.Left + r.Right) / 2
 		aaPolyline(dc, []wapi.POINT{{X: cx + flip*px(2), Y: r.Top + px(2)}, {X: cx - flip*px(3), Y: r.Top + px(7)}, {X: cx + flip*px(2), Y: r.Bottom - px(2)}}, color, IconStrokeWidth, false)
+	case menuIconCompare:
+		line(r.Left+px(2), r.Top+px(2), r.Left+px(2), r.Bottom-px(2))
+		line(r.Right-px(2), r.Top+px(2), r.Right-px(2), r.Bottom-px(2))
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(5), Y: r.Top + px(5)}, {X: r.Right - px(6), Y: r.Top + px(5)}, {X: r.Right - px(4), Y: r.Top + px(3)}}, color, IconStrokeWidth, false)
+		aaPolyline(dc, []wapi.POINT{{X: r.Right - px(5), Y: r.Bottom - px(5)}, {X: r.Left + px(6), Y: r.Bottom - px(5)}, {X: r.Left + px(4), Y: r.Bottom - px(3)}}, color, IconStrokeWidth, false)
 	default:
 		return
 	}
@@ -1114,6 +1122,9 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		return
 	case "export-schema", "export-schema-bulk":
 		d.exportSchemaDDL(n)
+		return
+	case "schema-compare":
+		d.openSchemaCompareFromNode(n)
 		return
 	case "data-dictionary":
 		d.exportDictionaryCatalog(n)

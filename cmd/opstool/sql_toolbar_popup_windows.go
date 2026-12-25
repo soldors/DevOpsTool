@@ -112,7 +112,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	case "export-menu":
 		n := 0
 		if s := d.app.currentSession(); s != nil && s.result != nil {
-			n = s.result.eivedRows
+			n = s.result.active().eivedRows
 		}
 		items = append(items,
 			toolPopupItem{title: fmt.Sprintf("导出当前已展示行 (%d 行)", n), sub: "从内存网格直接导出", tag: "CSV", value: "rows"},

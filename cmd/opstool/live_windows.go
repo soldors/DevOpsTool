@@ -355,6 +355,7 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 	s.running = true
 	d.clearResultSelection(s)
 	d.memoryDropped(sqlDropSize(s.result), false)
+	releaseResultSetRefs(s.result)
 	s.result = nil
 	s.gridEdit = nil
 	s.runAssetIdentity = identity
@@ -393,18 +394,42 @@ func runStatus(state string) status {
 	}
 }
 
-func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
+func liveSnapshotPart(raw *core.ResultSnapshot) *resultSnapshot {
 	out := &resultSnapshot{
 		raw: raw, runID: string(raw.RunID), source: raw.Target.AssetName, assetID: string(raw.Target.AssetID),
 		eivedRows: raw.ReadRows, elapsed: raw.Elapsed, truncated: raw.Truncated,
 		completedAt: raw.CompletedAt, status: statusDone, message: raw.Notice,
-		columns: make([]column, len(raw.Columns)),
+		columns:        make([]column, len(raw.Columns)),
+		serverMessages: append([]string(nil), raw.Messages...),
 	}
 	for i, c := range raw.Columns {
 		out.columns[i] = column{key: strconv.Itoa(i), label: c.Name, typ: colText}
 		switch c.TypeName {
 		case "int2", "int4", "int8", "float4", "float8", "numeric", "oid":
 			out.columns[i].typ = colNumber
+		}
+	}
+	return out
+}
+
+func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
+	out := liveSnapshotPart(raw)
+	if len(raw.AdditionalSets) > 0 {
+		out.sets = make([]*resultSnapshot, 1, 1+len(raw.AdditionalSets))
+		out.sets[0] = out
+		for i := range raw.AdditionalSets {
+			set := raw.AdditionalSets[i]
+			part := *raw
+			part.Columns = set.Columns
+			part.Rows = set.Rows
+			part.ReadRows = set.ReadRows
+			part.Truncated = set.Truncated
+			part.Notice = set.Notice
+			part.AdditionalSets = nil
+			part.Messages = nil
+			child := liveSnapshotPart(&part)
+			child.serverMessages = out.serverMessages
+			out.sets = append(out.sets, child)
 		}
 	}
 	return out
@@ -422,6 +447,19 @@ func trimProbeRows(rows []cellRow, maxRows int) ([]cellRow, bool) {
 // normalizeResultLimit 守住 maxRows：即使驱动误带回 maxRows+1 探测行，也只保留前 M 行，
 // 并保证 truncated 时展示行数严格等于 maxRows（绝不显示 3601）。
 func normalizeResultLimit(res *resultSnapshot, maxRows int) {
+	if res == nil || maxRows <= 0 {
+		return
+	}
+	if len(res.sets) > 0 {
+		for _, set := range res.sets {
+			normalizeResultSetLimit(set, maxRows)
+		}
+		return
+	}
+	normalizeResultSetLimit(res, maxRows)
+}
+
+func normalizeResultSetLimit(res *resultSnapshot, maxRows int) {
 	if res == nil || maxRows <= 0 {
 		return
 	}

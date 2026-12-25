@@ -221,6 +221,7 @@ type nativeWindow struct {
 	liveDataDir             string // -live 数据目录（SSH 主机持久化）
 	workspaceInstance       int
 	workspaceDir            string
+	workspaceRecoveryNotice bool
 	activation              workspaceActivationState
 	netCfg                  tracerNetConfigState
 	focusAfterPaint         action
@@ -381,6 +382,10 @@ func runNative(opts startOptions) error {
 	loadUIConfig(d)
 	d.loadSQLStores()
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
+	if d.workspaceRecoveryNotice {
+		d.setToast("已自动恢复上次中断的工作区导入")
+		d.workspaceRecoveryNotice = false
+	}
 	d.home.ready = !opts.verificationMode()
 	if d.app.module == moduleHome {
 		d.enterHome()
@@ -1452,7 +1457,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 					}
 					// 双击：基于当前 activeCell 打开只读完整内容浮层。
 					if s := d.app.currentSession(); s != nil && s.result != nil {
-						order := visibleRowOrder(s.result, s.view)
+						order := visibleRowOrder(s.result.active(), s.view)
 						if hit.action.n >= 0 && hit.action.n < len(order) {
 							d.openCellValue(d.resultCellText(s.result, order[hit.action.n], hit.action.a))
 						}
