@@ -1928,6 +1928,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindOpen()
 	case "explain-plan":
 		d.explainCurrent()
+	case "schema-compare":
+		d.openSchemaCompareFromToolbar()
 	case "proc-debug":
 		d.procDebugOpenToolbar()
 	case "grid-update-submit":

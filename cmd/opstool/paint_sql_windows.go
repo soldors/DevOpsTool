@@ -797,6 +797,10 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
 	})
 	d.hits.addFocus(procR, act("proc-debug", "", 0), "执行存储过程")
+	compareR := ghost("结构比对…", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		v4TableIcon(dc, rr, fg)
+	})
+	d.hits.addFocus(compareR, act("schema-compare", "", 0), "结构比对")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4StarIcon(dc, rr, fg, false)
 	})
