@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // bindingSep 是绑定摘要输入的字段分隔符（控制字符，不会出现在
@@ -35,6 +36,10 @@ func (f FrozenRequest) Binding() string {
 	write("timeout", strconv.Itoa(f.TimeoutSec))
 	write("auth", string(f.AuthStyle), string(f.CredentialRef))
 	write("env", f.EnvironmentID)
+	write("insecureTls", strconv.FormatBool(f.InsecureTLS))
+	if strings.TrimSpace(f.ProxyURL) != "" {
+		write("proxyUrl", f.ProxyURL)
+	}
 	if f.SSHHostID != "" {
 		write("sshHost", f.SSHHostID)
 	}

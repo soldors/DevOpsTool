@@ -143,20 +143,27 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	w := r.Right - r.Left - px(24)
 	x := r.Left + px(12)
 	rowH := min(px(27), max(px(19), (r.Bottom-y-px(20))/15))
-	line := func(label, value string) {
+	lineColor := func(label, value string, ink uint32) {
 		if y+rowH > r.Bottom {
 			return
 		}
 		left := min(w/2, textWidth(dc, p.status, label)+px(5))
 		p.textLeft(dc, box(x, y, left, rowH), p.status, pal.Text2, label)
-		p.textRight(dc, box(x+left, y, w-left, rowH), p.status, pal.Text, value)
+		p.textRight(dc, box(x+left, y, w-left, rowH), p.status, ink, value)
 		y += rowH
 	}
+	line := func(label, value string) { lineColor(label, value, pal.Text) }
 	api := &d.app.api
 	if env := api.activeEnvironment(); env != nil {
 		line("环境", env.name)
 	}
 	line("认证", authStateLabel(api))
+	if strings.TrimSpace(api.proxyURL) != "" || strings.TrimSpace(api.sshRoute) != "" || api.insecureTLS {
+		line("出口", apiNetworkExportLabel(api))
+		if api.insecureTLS {
+			lineColor("TLS 校验", "已跳过（仅本次请求）", c.Warning)
+		}
+	}
 	if spec := api.activeRequestSpec(); spec != nil {
 		line("请求摘要", apiRequestSummary(*spec))
 	}
@@ -183,6 +190,9 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	}
 	if resp.tls != "" {
 		line("协议", resp.tls)
+	}
+	if resp.tlsInsecure {
+		lineColor("TLS 校验", "已跳过证书校验", c.Warning)
 	}
 	if len(resp.timing) == 0 {
 		for _, v := range resp.phases {
@@ -612,6 +622,32 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if timeoutR.Right > timeoutR.Left {
 		edge = timeoutR.Left
 	}
+	// 请求级网络入口（代理 / TLS）：默认中性色；启用代理或跳过校验时用琥珀警示。
+	netText := "网络"
+	if api.insecureTLS {
+		netText = "TLS !"
+	} else if strings.TrimSpace(api.proxyURL) != "" {
+		netText = "代理"
+	}
+	netW := max(px(56), textWidth(dc, p.body, netText)+px(20))
+	netR := box(edge-netW-px(6), ty, netW, px(30))
+	if edge-r.Left-netW >= px(240) {
+		api.networkAnchor = netR
+		alert := api.insecureTLS || strings.TrimSpace(api.proxyURL) != ""
+		netInk := condU32(alert, c.Warning, pal.Text2)
+		if api.insecureTLS {
+			aaFillRoundRect(dc, p, netR, px(radiusControl), c.WarningBg)
+			aaStrokeRoundRect(dc, p, netR, px(radiusControl), blendColor(c.Warning, pal.Border, 0.4), 1)
+		} else {
+			aaFillRoundRect(dc, p, netR, px(radiusControl), pal.Surface2)
+			aaStrokeRoundRect(dc, p, netR, px(radiusControl), pal.Border, 1)
+		}
+		p.textCenter(dc, netR, p.body, netInk, netText)
+		if !api.pending {
+			d.hits.addFocus(netR, act("api-network", "", 0), "网络与 TLS 设置")
+		}
+		edge = netR.Left - px(4)
+	}
 	if len(d.app.ssh.hosts) > 0 || api.sshRoute != "" {
 		w := min(px(112), max(px(44), edge-r.Left-px(240)))
 		route := box(edge-w-px(6), ty, w, px(30))
@@ -686,20 +722,25 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			w           int32
 			active      bool
 		}{
-			{"校验", "check", 42, true}, {"格式化", "format", 54, true}, {"压缩", "minify", 42, true}, {"行号", "lineno", 42, api.bodyLineNo}, {"换行", "wrap", 42, api.bodyWrap}} {
+			{"校验", "check", 42, true}, {"格式化", "format", 54, true}, {"压缩", "minify", 42, true}, {"SOAP ▾", "soap", 56, true}, {"行号", "lineno", 42, api.bodyLineNo}, {"换行", "wrap", 42, api.bodyWrap}} {
 			if x+px(it.w) > innerBody.Right {
 				x = innerBody.Left
 				y += px(26)
 			}
 			b := box(x, y, px(it.w), px(24))
 			d.drawAPIGhostButton(dc, b, it.label, apiGhostButtonStyle{hover: d.hoverIn(b), active: it.active && (it.kind == "lineno" || it.kind == "wrap")})
-			d.hits.addFocus(b, act("api-body-"+it.kind, "", 0), it.label+"请求体")
+			action := "api-body-" + it.kind
+			if it.kind == "soap" {
+				action = "api-soap-template"
+				api.soapTemplateAnchor = b
+			}
+			d.hits.addFocus(b, act(action, "", 0), it.label+"请求体")
 			x = b.Right + px(2)
 		}
 		y += px(28)
 		if msg := api.editor().diagnostic; msg != "" {
 			ink := c.Danger
-			if msg == "JSON 格式正确" {
+			if msg == "JSON 格式正确" || msg == "XML 格式正确" {
 				ink = c.Success
 			}
 			p.textLeft(dc, box(innerBody.Left, y, innerBody.Right-innerBody.Left, px(20)), p.status, ink, msg)

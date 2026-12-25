@@ -1,6 +1,6 @@
 package main
 
-// api_body_windows.go · 请求体类型（无/JSON/Raw/form-urlencoded/multipart）与编码（阶段三）。
+// api_body_windows.go · 请求体类型（无/JSON/XML/Raw/form-urlencoded/multipart）与编码（阶段三）。
 //
 // 复用现有 HTTP 发送链路：bodyType 只在构造实际发送快照时决定
 // Content-Type 与请求体字节；正文与请求头仍按既有冻结/脱敏/预览机制处理。
@@ -18,6 +18,7 @@ type apiBodyKind string
 const (
 	apiBodyNone       apiBodyKind = "none"
 	apiBodyJSON       apiBodyKind = "json"
+	apiBodyXML        apiBodyKind = "xml"
 	apiBodyRaw        apiBodyKind = "raw"
 	apiBodyUrlencoded apiBodyKind = "urlencoded"
 	apiBodyMultipart  apiBodyKind = "multipart"
@@ -30,6 +31,8 @@ func apiBodyKindLabel(k apiBodyKind) string {
 		return "无"
 	case apiBodyJSON:
 		return "JSON"
+	case apiBodyXML:
+		return "XML"
 	case apiBodyRaw:
 		return "Raw"
 	case apiBodyUrlencoded:
@@ -45,7 +48,7 @@ func normalizeAPIBodyKind(k apiBodyKind) apiBodyKind {
 	switch k {
 	case "", apiBodyJSON:
 		return apiBodyJSON
-	case apiBodyNone, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart:
+	case apiBodyNone, apiBodyXML, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart:
 		return k
 	}
 	return apiBodyJSON
@@ -66,6 +69,8 @@ func apiBodyContentType(k apiBodyKind, boundary string) string {
 	switch k {
 	case apiBodyJSON:
 		return "application/json"
+	case apiBodyXML:
+		return apiXMLContentType("")
 	case apiBodyUrlencoded:
 		return "application/x-www-form-urlencoded"
 	case apiBodyMultipart:
@@ -130,6 +135,12 @@ func prepareAPIBody(kind apiBodyKind, body string, headers []apiHeader) (content
 			ct = ""
 		}
 		return ct, encoded
+	case apiBodyXML:
+		ct := apiXMLContentType(body)
+		if hasHeaderKey(headers, "Content-Type") {
+			ct = ""
+		}
+		return ct, body
 	default: // json
 		ct := apiBodyContentType(apiBodyJSON, "")
 		if hasHeaderKey(headers, "Content-Type") {
@@ -147,6 +158,26 @@ func validateAPIJSONBody(kind apiBodyKind, body string) error {
 	var v any
 	if err := json.Unmarshal([]byte(body), &v); err != nil {
 		return fmt.Errorf("JSON 正文格式有误：%v", err)
+	}
+	return nil
+}
+
+// validateAPIBody 依请求体类型在发送前校验正文（仅 json/xml 且非空时）。
+func validateAPIBody(kind apiBodyKind, body string) error {
+	switch normalizeAPIBodyKind(kind) {
+	case apiBodyJSON:
+		return validateAPIJSONBody(kind, body)
+	case apiBodyXML:
+		if strings.TrimSpace(body) == "" {
+			return nil
+		}
+		line, err := validateAPIXML(body)
+		if err != nil {
+			if line > 0 {
+				return fmt.Errorf("XML 正文格式有误 · 第 %d 行：%v", line, err)
+			}
+			return fmt.Errorf("XML 正文格式有误：%v", err)
+		}
 	}
 	return nil
 }

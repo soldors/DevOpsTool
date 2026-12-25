@@ -1281,7 +1281,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
+			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-soap-template", "api-network", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -2232,6 +2232,14 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "api-body-type":
 		d.openToolPopup("api-body-type", d.app.api.bodyTypeAnchor)
+	case "api-network":
+		d.openAPINetworkModal()
+	case "api-soap-template":
+		an := d.app.api.soapTemplateAnchor
+		if an.Right <= an.Left {
+			an = box(0, 0, 2, 2)
+		}
+		d.openToolPopup("api-soap-template", an)
 	case "api-assert-add":
 		d.addAPIAssert()
 	case "api-assert-del":
@@ -2241,7 +2249,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-curl-import":
 		// 空内容/非法命令在弹窗内校验：不关闭弹窗、不弹绿色成功 Toast，红色提示并保持焦点。
 		d.showModalValidated(modalInput, "导入 cURL", "粘贴 cURL 命令", "", "", false,
-			"仅解析生成草稿，不会自动发送；不支持 -u/-F 文件/证书等参数。", "", "导入",
+			"仅解析生成草稿，不会自动发送；支持 -k/-x，不支持 -u/-U/-F 文件/证书等参数。", "", "导入",
 			func(text string) string {
 				_, msg := validateCurlImportInput(text)
 				return msg

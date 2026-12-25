@@ -60,10 +60,12 @@ type Request struct {
 	URL           string             `json:"url"`                 // 可含 {{变量}}
 	Headers       []Header           `json:"headers"`             // 可含 {{变量}}
 	Body          string             `json:"body"`                // 可含 {{变量}}
-	BodyType      string             `json:"bodyType,omitempty"`  // none/json/raw/urlencoded/multipart；空=json（旧值）
+	BodyType      string             `json:"bodyType,omitempty"`  // none/json/xml/raw/urlencoded/multipart；空=json（旧值）
 	Asserts       []string           `json:"asserts,omitempty"`   // 每项 "kind|key|op|value"
 	TimeoutSec    int                `json:"timeoutSec"`          // 0 = 默认 30
 	SSHHostID     string             `json:"sshHostId,omitempty"` // 可选：经此 SSH 主机的代理访问目标
+	InsecureTLS   bool               `json:"insecureTls,omitempty"`
+	ProxyURL      string             `json:"proxyUrl,omitempty"` // 可含 {{变量}}；http/https/socks5/socks5h
 	CredentialRef core.CredentialRef `json:"credentialRef,omitempty"`
 	AuthStyle     AuthStyle          `json:"authStyle,omitempty"`
 	CreatedAt     time.Time          `json:"createdAt"`

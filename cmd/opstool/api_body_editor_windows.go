@@ -55,7 +55,11 @@ func (a *apiState) editBody(text string, back, replace bool) {
 	} else if text == "\n" {
 		line := a.body[strings.LastIndexByte(a.body[:lo], '\n')+1 : lo]
 		text += line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-		if strings.HasSuffix(line, "{") || strings.HasSuffix(line, "[") {
+		trimmed := strings.TrimRight(line, " \t")
+		if strings.HasSuffix(trimmed, "{") || strings.HasSuffix(trimmed, "[") ||
+			(strings.HasSuffix(trimmed, ">") && !strings.HasPrefix(trimmed, "</") &&
+				!strings.HasSuffix(trimmed, "/>") && !strings.HasSuffix(trimmed, "?>") &&
+				!strings.HasPrefix(trimmed, "<![CDATA[") && !strings.HasPrefix(trimmed, "<!--")) {
 			text += "  "
 		}
 	}
@@ -153,20 +157,47 @@ func (d *nativeWindow) bodyClick(x, y int32) {
 func (d *nativeWindow) validateBody() {
 	a := &d.app.api
 	e := a.editor()
-	var raw json.RawMessage
-	err := json.Unmarshal([]byte(a.body), &raw)
-	e.diagnostic = "JSON 格式正确"
-	if se, ok := err.(*json.SyntaxError); ok {
-		pos := max(0, min(len(a.body), int(se.Offset)-1))
-		for pos > 0 && pos < len(a.body) && !utf8.RuneStart(a.body[pos]) {
-			pos--
+	kind := normalizeAPIBodyKind(a.bodyType)
+	switch kind {
+	case apiBodyXML:
+		line, err := validateAPIXML(a.body)
+		if err == nil {
+			e.diagnostic = "XML 格式正确"
+		} else {
+			e.diagnostic = err.Error()
+			if line > 0 {
+				pos := 0
+				for n := 1; n < line && pos < len(a.body); n++ {
+					if i := strings.IndexByte(a.body[pos:], '\n'); i >= 0 {
+						pos += i + 1
+					} else {
+						pos = len(a.body)
+					}
+				}
+				e.pos = pos
+				e.reveal = true
+			}
+			d.focusAfterPaint = act("api-body", "", 0)
+			a.editField = "body"
 		}
-		prefix := a.body[:pos]
-		e.pos = pos
-		e.reveal = true
-		e.diagnostic = fmt.Sprintf("JSON 错误 · 第 %d 行，第 %d 列", strings.Count(prefix, "\n")+1, utf8.RuneCountInString(prefix[strings.LastIndexByte(prefix, '\n')+1:])+1)
-		d.focusAfterPaint = act("api-body", "", 0)
-		a.editField = "body"
+	case apiBodyJSON:
+		var raw json.RawMessage
+		err := json.Unmarshal([]byte(a.body), &raw)
+		e.diagnostic = "JSON 格式正确"
+		if se, ok := err.(*json.SyntaxError); ok {
+			pos := max(0, min(len(a.body), int(se.Offset)-1))
+			for pos > 0 && pos < len(a.body) && !utf8.RuneStart(a.body[pos]) {
+				pos--
+			}
+			prefix := a.body[:pos]
+			e.pos = pos
+			e.reveal = true
+			e.diagnostic = fmt.Sprintf("JSON 错误 · 第 %d 行，第 %d 列", strings.Count(prefix, "\n")+1, utf8.RuneCountInString(prefix[strings.LastIndexByte(prefix, '\n')+1:])+1)
+			d.focusAfterPaint = act("api-body", "", 0)
+			a.editField = "body"
+		}
+	default:
+		e.diagnostic = apiBodyKindLabel(kind) + " 请求体按原文发送"
 	}
 	d.setToast(e.diagnostic)
 	d.invalidate()

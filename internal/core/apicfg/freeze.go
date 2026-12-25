@@ -22,6 +22,8 @@ type FrozenRequest struct {
 	Body            string             `json:"body"`       // 已解析
 	TimeoutSec      int                `json:"timeoutSec"` // 0 = 默认
 	SSHHostID       string             `json:"sshHostId,omitempty"`
+	InsecureTLS     bool               `json:"insecureTls,omitempty"`
+	ProxyURL        string             `json:"proxyUrl,omitempty"` // 已解析
 	CredentialRef   core.CredentialRef `json:"credentialRef,omitempty"`
 	AuthStyle       AuthStyle          `json:"authStyle,omitempty"`
 	EnvironmentID   string             `json:"environmentId,omitempty"`
@@ -45,6 +47,7 @@ const (
 	LocHeader   SecretLocation = "header"
 	LocBody     SecretLocation = "body"
 	LocAuth     SecretLocation = "auth"
+	LocProxy    SecretLocation = "proxy"
 )
 
 // SecretSource 记录一个受保护值的使用位置（无值）。
@@ -146,6 +149,10 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 	if err != nil {
 		return FrozenRequest{}, err
 	}
+	proxyURL, err := ResolveVars(r.ProxyURL, env)
+	if err != nil {
+		return FrozenRequest{}, err
+	}
 	frozenAt := time.Now()
 	sources, values := collectSecretSources(r, env)
 	frozen := FrozenRequest{
@@ -156,6 +163,8 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		URL:             url,
 		TimeoutSec:      r.TimeoutSec,
 		SSHHostID:       r.SSHHostID,
+		InsecureTLS:     r.InsecureTLS,
+		ProxyURL:        proxyURL,
 		CredentialRef:   r.CredentialRef,
 		AuthStyle:       r.AuthStyle,
 		EnvironmentID:   envIDOf(env),
@@ -211,6 +220,7 @@ func ensureNoPendingReferenced(r Request, env *Environment) error {
 		}
 	}
 	add(r.URL)
+	add(r.ProxyURL)
 	for _, h := range r.Headers {
 		add(h.Value)
 	}
@@ -274,6 +284,9 @@ func collectSecretSources(r Request, env *Environment) ([]SecretSource, map[stri
 		}
 		if slices.Contains(MissingVars(r.Body, nil), v.Key) {
 			sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocBody})
+		}
+		if slices.Contains(MissingVars(r.ProxyURL, nil), v.Key) {
+			sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocProxy})
 		}
 	}
 	// 认证凭据来源（值来自 Send 的 secrets，位置固定为 auth）。

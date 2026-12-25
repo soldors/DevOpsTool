@@ -49,6 +49,7 @@ type Response struct {
 	TotalBytes       int64           `json:"totalBytes"` // Content-Length；-1 表示未知
 	Truncated        bool            `json:"truncated"`
 	TLSUsed          bool            `json:"tlsUsed"`
+	TLSInsecure      bool            `json:"tlsInsecure,omitempty"`
 	RemoteTLS        string          `json:"remoteTls,omitempty"` // TLS 版本描述
 	Elapsed          time.Duration   `json:"elapsedNanos"`
 	CompletedAt      time.Time       `json:"completedAt"`
@@ -320,6 +321,10 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	if httpResp.TLS != nil {
 		resp.TLSUsed = true
 		resp.RemoteTLS = tlsVersionName(httpResp.TLS.Version)
+		if f.InsecureTLS {
+			resp.TLSInsecure = true
+			resp.RemoteTLS += "（已跳过证书校验）"
+		}
 	}
 	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
 	var body []byte
@@ -391,19 +396,26 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	return resp, nil
 }
 
-// requestClient 返回本次请求使用的客户端。未配置 SSHHostID 时复用共享
-// 客户端；配置后为该请求克隆 Transport 并接管 DialContext，其余
-// TLS 校验、重定向策略与响应处理保持原样。
+// requestClient 返回本次请求使用的客户端。默认直连且严格校验时复用共享
+// 客户端（零开销）；仅当启用 InsecureTLS、ProxyURL 或 SSHHostID 时，
+// 从共享 Transport 克隆出按次独立的 Transport，绝不污染共享客户端。
+// 重定向策略与响应处理保持原样。
 func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*http.Client, *core.Error) {
-	if strings.TrimSpace(f.SSHHostID) == "" {
+	proxy := strings.TrimSpace(f.ProxyURL)
+	sshHost := strings.TrimSpace(f.SSHHostID)
+	if sshHost == "" && !f.InsecureTLS && proxy == "" {
 		return s.client, nil
 	}
-	if s.sshTunnels == nil {
-		return nil, core.NewError(core.ErrState, "http.send", "SSH 隧道管理器尚未就绪", nil)
-	}
-	dial, err := s.sshTunnels.DialContext(ctx, f.SSHHostID)
-	if err != nil {
-		return nil, classify("http.tunnel", err, nil)
+	var dial func(context.Context, string, string) (net.Conn, error)
+	if sshHost != "" {
+		if s.sshTunnels == nil {
+			return nil, core.NewError(core.ErrState, "http.send", "SSH 隧道管理器尚未就绪", nil)
+		}
+		var err error
+		dial, err = s.sshTunnels.DialContext(ctx, sshHost)
+		if err != nil {
+			return nil, classify("http.tunnel", err, nil)
+		}
 	}
 	base, ok := s.client.Transport.(*http.Transport)
 	if s.client.Transport == nil {
@@ -413,9 +425,27 @@ func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*h
 		base = http.DefaultTransport.(*http.Transport)
 	}
 	transport := base.Clone()
-	transport.DisableKeepAlives = true // Close the per-request SSH lease after the response.
-	transport.Proxy = nil              // 经 SSH 代理时不再叠加环境 HTTP 代理
-	transport.DialContext = dial
+	if dial != nil {
+		transport.DisableKeepAlives = true // Close the per-request SSH lease after the response.
+		transport.Proxy = nil              // 经 SSH 代理时不再叠加环境 HTTP 代理
+		transport.DialContext = dial
+	}
+	if proxy != "" {
+		pu, err := url.Parse(proxy)
+		if err != nil {
+			return nil, core.NewError(core.ErrInvalid, "http.send", "代理地址无法解析", err)
+		}
+		transport.Proxy = http.ProxyURL(pu)
+		transport.DisableKeepAlives = true // 避免代理连接跨请求泄漏
+	}
+	if f.InsecureTLS {
+		if transport.TLSClientConfig == nil {
+			transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		} else {
+			transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+		}
+		transport.TLSClientConfig.InsecureSkipVerify = true
+	}
 	return &http.Client{Transport: transport, CheckRedirect: s.client.CheckRedirect}, nil
 }
 

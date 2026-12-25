@@ -27,7 +27,8 @@ func (a *apiState) apiWorkingEqualSpec(spec apiRequestSpec) bool {
 	if normalizeAuthStyle(a.authStyle) != normalizeAuthStyle(spec.auth) || a.flow != spec.flow || a.sshRoute != spec.sshRoute || a.credRef != spec.credRef {
 		return false
 	}
-	if normalizeAPIBodyKind(a.bodyType) != normalizeAPIBodyKind(spec.bodyType) {
+	if normalizeAPIBodyKind(a.bodyType) != normalizeAPIBodyKind(spec.bodyType) ||
+		a.insecureTLS != spec.insecureTLS || a.proxyURL != spec.proxyURL {
 		return false
 	}
 	if headersDiffer(a.headers, spec.headers) {
@@ -172,6 +173,7 @@ func (d *nativeWindow) saveAPIDraftAsRequest() bool {
 		method: snap.method, url: snap.url, body: snap.body, bodyType: snap.bodyType,
 		headers: append([]apiHeader(nil), snap.headers...),
 		auth:    snap.auth, credRef: snap.credRef, flow: snap.flow, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
+		insecureTLS: snap.insecureTLS, proxyURL: snap.proxyURL,
 	}
 	// 收集断言（如活动请求已有断言则继承）。
 	if old := a.activeRequestSpec(); old != nil {
