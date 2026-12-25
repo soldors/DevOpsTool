@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"opstool/internal/core"
 	"os"
 	"path/filepath"
 	"slices"
@@ -216,13 +217,8 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	s.runSQL, s.runStartedAt, s.runRoutineKey = "", time.Time{}, ""
 	status := sqlstore.HistorySuccess
 	errMsg := strings.TrimSpace(e.message)
-	if e.diagnostic != nil && e.diagnostic.Message != "" {
-		diagMsg := strings.TrimSpace(e.diagnostic.Message)
-		if errMsg != "" && !strings.Contains(errMsg, diagMsg) {
-			errMsg = diagMsg + " · " + errMsg
-		} else {
-			errMsg = diagMsg
-		}
+	if errMsg == "" {
+		errMsg = liveRunErrorMessage(nil, e.diagnostic)
 	}
 	switch e.status {
 	case statusDone, statusIdle:
@@ -235,6 +231,10 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 		}
 	case statusFailed:
 		status = sqlstore.HistoryError
+		// Older permission events carry the read-only marker only in the diagnostic.
+		if diag := e.diagnostic; diag != nil && diag.ErrorKind == core.ErrPermission && strings.Contains(diag.Message, "只读") && !strings.Contains(errMsg, "只读") {
+			errMsg = "只读操作被拒绝：" + errMsg
+		}
 		lower := strings.ToLower(errMsg)
 		if strings.Contains(errMsg, "只读") || strings.Contains(lower, "read-only") || strings.Contains(lower, "readonly") {
 			status = sqlstore.HistoryBlockedRO

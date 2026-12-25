@@ -72,6 +72,9 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		case statusFailed:
 			title = "查询失败"
 		}
+		if (res.status == statusFailed || res.status == statusTimeout) && d.paintLongSQLError(dc, r, s, title, false) {
+			return
+		}
 		drawEmptyState(dc, p, c, r, title, detail)
 		return
 	}

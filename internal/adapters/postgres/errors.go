@@ -55,9 +55,17 @@ func classifyPgError(pgErr *pgconn.PgError, op string, secrets core.Secrets) *co
 	case "3D000", "58P01": // invalid_catalog_name / undefined_file
 		return core.NewError(core.ErrNotFound, op, "数据库不存在", core.ScrubError(pgErr, secrets))
 	case "42P01": // undefined_table
-		return core.NewError(core.ErrNotFound, op, "对象不存在或预览文本已失效", core.ScrubError(pgErr, secrets))
+		msg := "对象不存在或预览文本已失效"
+		if detail := strings.TrimSpace(pgErr.Message); detail != "" {
+			msg = "对象不存在：" + core.Scrub(detail, secrets)
+		}
+		return core.NewError(core.ErrNotFound, op, msg, core.ScrubError(pgErr, secrets))
 	case "42703": // undefined_column
-		return core.NewError(core.ErrInvalid, op, "预览列已失效，请刷新对象目录", core.ScrubError(pgErr, secrets))
+		msg := "预览列已失效，请刷新对象目录"
+		if detail := strings.TrimSpace(pgErr.Message); detail != "" {
+			msg = "列不存在：" + core.Scrub(detail, secrets)
+		}
+		return core.NewError(core.ErrInvalid, op, msg, core.ScrubError(pgErr, secrets))
 	case "42601": // syntax_error
 		return core.NewError(core.ErrInvalid, op, core.Scrub(pgErr.Severity+" "+pgErr.Message, secrets), core.ScrubError(pgErr, secrets))
 	case "57014": // query_canceled

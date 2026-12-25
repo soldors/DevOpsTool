@@ -192,6 +192,7 @@ type resultSnapshot struct {
 	completedAt time.Time
 	status      status
 	message     string
+	errorPage   int
 	table       string // 当结果集明确归属单张源表时的表名（供安全更新）
 	tableSchema string
 	tableDB     string

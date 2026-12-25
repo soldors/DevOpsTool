@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -460,6 +462,28 @@ func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 	}
 }
 
+// Drivers scrub known secrets. Mask labelled credentials before local display and history.
+var liveSecretField = regexp.MustCompile(`(?i)\b(password|pwd|access_token|token|api[_-]?key|secret|authorization)["']?\s*[:=]\s*(?:bearer\s+|basic\s+)?(?:"[^"]*"|'[^']*'|[^\s,;&]+)`)
+var liveURLPassword = regexp.MustCompile(`(://[^/\s:@]+:)[^@\s]+@`)
+
+func liveRunErrorMessage(err *core.Error, diag *coreexec.Diagnostic) string {
+	var msg string
+	if err != nil {
+		if errors.Is(err, core.ErrReadOnlyProtection) {
+			return "应用只读保护已拦截本次操作"
+		}
+		msg = strings.TrimSpace(core.Scrub(err.Message))
+	}
+	if msg == "" && diag != nil {
+		msg = strings.TrimSpace(core.Scrub(diag.Message))
+	}
+	if msg == "" && err != nil {
+		return "SQL 执行失败"
+	}
+	msg = liveSecretField.ReplaceAllString(msg, "$1="+core.Redact())
+	return liveURLPassword.ReplaceAllString(msg, "$1"+core.Redact()+"@")
+}
+
 func (d *nativeWindow) onLiveEvent(ev core.Event) {
 	switch ev.Kind {
 	case core.EventRun:
@@ -469,10 +493,6 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 		}
 		e := runEvent{sessionID: sessionID, runID: ev.ID, kind: evtStatus, status: runStatus(ev.State)}
 		e.diagnostic, _ = ev.Payload.(*coreexec.Diagnostic)
-		if ev.Err != nil {
-			e.message = ev.Err.Error() // 含操作/分类/真实服务器文案，便于定位
-		}
-
 		if core.RunState(ev.State).Terminal() {
 			e.kind = evtResult
 			owner := d.sessionByID(sessionID)
@@ -485,9 +505,10 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 				}
 				normalizeResultLimit(e.result, limit)
 				e.diagnostic = data.Diagnostic
-			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
-				e.message = diagnostic.Message
 			}
+		}
+		if ev.Err != nil || (e.kind == evtResult && e.status != statusDone) {
+			e.message = liveRunErrorMessage(ev.Err, e.diagnostic)
 		}
 		if e.kind == evtResult {
 			d.app.tracer.finishLocalSQL(ev, e)

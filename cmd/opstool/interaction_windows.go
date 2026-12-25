@@ -1685,6 +1685,12 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 func (d *nativeWindow) dispatch(a action) {
 	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
 	switch a.kind {
+	case "sql-error-page":
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.result.runID == a.a {
+			s.result.errorPage = a.n
+			d.invalidate()
+		}
+		return
 	case "status-reclaim-memory":
 		d.reclaimMemoryNow()
 		return

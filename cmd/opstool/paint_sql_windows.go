@@ -1294,11 +1294,73 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 }
 
+// Both result tabs share wrapping and page position for long messages.
+func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, title string, messages bool) bool {
+	p, px := d.painter, d.px
+	c := p.col()
+	w := r.Right - r.Left - 2*px(12)
+	h := r.Bottom - r.Top
+	msg := resultMessage(s)
+	if s.result == nil || w <= 0 || h <= 0 {
+		return false
+	}
+	if !strings.ContainsAny(msg, "\r\n") && textWidth(dc, p.code, title+"："+msg) <= w-px(120) && h >= px(200) {
+		return false
+	}
+	if messages {
+		msg += "\n连接  " + d.connectionLabel(s)
+		if s.diagnostic != nil && s.diagnostic.Stage != "" {
+			msg += "\n阶段  " + string(s.diagnostic.Stage)
+		}
+		if len(s.batchLog) > 0 {
+			msg += "\n" + strings.Join(s.batchLog, "\n")
+		}
+	}
+	lines := wrapTextByMeasure(strings.ReplaceAll(strings.ReplaceAll(msg, "\r\n", "\n"), "\r", "\n"), w, true, func(v string) int32 { return textWidth(dc, p.code, v) })
+	lineH := max(1, px(22))
+	header := min(px(28), max(0, h-lineH))
+	n := max(1, int((h-header)/lineH))
+	pages := (len(lines) + n - 1) / n
+	page := min(max(0, s.result.errorPage), pages-1)
+	x := r.Left + px(12)
+	titleW := w
+	if pages > 1 {
+		buttonW := min(px(144), w)
+		titleW -= buttonW
+		b := box(x+titleW, r.Top, buttonW, header)
+		label := fmt.Sprintf("%d/%d · 下一页", page+1, pages)
+		if page+1 == pages {
+			label = "返回首页"
+		}
+		p.textCenter(dc, b, p.table, c.Accent, label)
+		d.hits.add(b, act("sql-error-page", s.result.runID, (page+1)%pages), label)
+	}
+	if diag := s.diagnostic; diag != nil && diag.ErrorKind != "" {
+		title += " · " + string(diag.ErrorKind)
+	}
+	if titleW > 0 {
+		p.textLeft(dc, box(x, r.Top, titleW, header), p.bodyStrong, c.Danger, title)
+	}
+	for i, v := range lines[page*n : min(len(lines), (page+1)*n)] {
+		p.textLeft(dc, box(x, r.Top+header+int32(i)*lineH, w, lineH), p.code, c.Text, v)
+	}
+	return true
+}
+
 func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	p, c := d.painter, d.painter.col()
 	if s == nil || s.result == nil && s.status == statusIdle {
 		drawEmptyState(dc, p, c, r, "暂无执行消息", "运行查询后显示本次执行的反馈。")
 		return
+	}
+	if s.status == statusFailed || s.status == statusTimeout {
+		title := "查询失败"
+		if s.status == statusTimeout {
+			title = "查询超时"
+		}
+		if d.paintLongSQLError(dc, r, s, title, true) {
+			return
+		}
 	}
 	pad := d.px(12)
 	y := r.Top + pad

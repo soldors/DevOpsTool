@@ -106,6 +106,15 @@ func TestNormalTLSMode(t *testing.T) {
 	}
 }
 
+func TestPostgresObjectDetail(t *testing.T) {
+	for _, code := range []string{"42P01", "42703"} {
+		got := classify(&pgconn.PgError{Code: code, Message: "missing bad_key private123"}, "postgres.run", core.Secrets{"password": "private123"})
+		if !strings.Contains(got.Message, "bad_key") || strings.Contains(got.Message, "private123") {
+			t.Fatal(got)
+		}
+	}
+}
+
 func TestClassifyServerErrors(t *testing.T) {
 	cases := []struct {
 		code string

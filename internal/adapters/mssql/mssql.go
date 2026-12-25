@@ -826,37 +826,31 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 		return nil
 	}
 	msg := err.Error()
-	// 提取 SQL Server 原生错误号与行号，便于定位。
 	var se msdriver.Error
-	if errors.As(err, &se) {
-		msg = fmt.Sprintf("SQL Server 错误 %d（第 %d 行）：%s", se.Number, se.LineNo, se.Message)
+	var ptr *msdriver.Error
+	if errors.As(err, &ptr) && ptr != nil {
+		se = *ptr
 	}
 	kind := core.ErrInternal
-	lower := strings.ToLower(msg)
-	switch {
-	case strings.Contains(lower, "invalid object name"), strings.Contains(lower, "invalid column name"),
-		strings.Contains(lower, "incorrect syntax"), strings.Contains(lower, "syntax error"),
-		strings.Contains(lower, "must declare"), strings.Contains(lower, "not found"):
-		kind = core.ErrInvalid
-	case strings.Contains(lower, "cannot open database"), strings.Contains(lower, "4060"),
-		strings.Contains(lower, "not able to access the database"), strings.Contains(lower, "916"):
-		kind = core.ErrNotFound
-	case strings.Contains(lower, "1205"), strings.Contains(lower, "deadlock"):
-		kind = core.ErrTimeout
-	case errors.Is(err, context.Canceled):
-		kind = core.ErrCanceled
-	case errors.Is(err, context.DeadlineExceeded):
-		kind = core.ErrTimeout
-	case strings.Contains(lower, "login failed"), strings.Contains(lower, "18456"):
-		kind = core.ErrAuth
-	case strings.Contains(lower, "permission"), strings.Contains(lower, "229"), strings.Contains(lower, "230"):
-		kind = core.ErrPermission
-	case strings.Contains(lower, "timeout"), strings.Contains(lower, "deadline exceeded"):
-		kind = core.ErrTimeout
-	case strings.Contains(lower, "could not open a connection"), strings.Contains(lower, "tcp"), strings.Contains(lower, "no such host"):
-		kind = core.ErrAddress
-	case strings.Contains(lower, "tls"), strings.Contains(lower, "certificate"):
-		kind = core.ErrTLS
+	if ptr != nil || errors.As(err, &se) {
+		chain := se.All
+		if len(chain) == 0 {
+			chain = []msdriver.Error{se}
+		}
+		var out strings.Builder
+		for i, item := range chain {
+			if i > 0 {
+				out.WriteByte('\n')
+			}
+			fmt.Fprintf(&out, "SQL Server 错误 %d（第 %d 行）：%s", item.Number, item.LineNo, item.Message)
+			if kind == core.ErrInternal {
+				kind = sqlServerErrorKind(item.Number)
+			}
+		}
+		msg = out.String()
+	}
+	if kind == core.ErrInternal {
+		kind = classifyFallback(err, msg)
 	}
 	for _, secret := range secrets {
 		if secret != "" {
@@ -864,6 +858,53 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 		}
 	}
 	return core.NewError(kind, stage, msg, err)
+}
+
+func sqlServerErrorKind(number int32) core.ErrorKind {
+	switch number {
+	case 102, 105, 137, 156, 170, 201, 207, 208, 209, 241, 245, 248, 260, 512, 515, 547,
+		2601, 2627, 2628, 4104, 8114, 8115, 8120, 8134, 8152:
+		return core.ErrInvalid
+	case 911, 916, 4060:
+		return core.ErrNotFound
+	case 18452, 18456, 18470:
+		return core.ErrAuth
+	case 229, 230, 262, 297, 300, 15247:
+		return core.ErrPermission
+	case 1205, 1222:
+		return core.ErrTimeout
+	}
+	return core.ErrInternal
+}
+
+func classifyFallback(err error, msg string) core.ErrorKind {
+	lower := strings.ToLower(msg)
+	switch {
+	case strings.Contains(lower, "invalid object name"), strings.Contains(lower, "invalid column name"),
+		strings.Contains(lower, "incorrect syntax"), strings.Contains(lower, "syntax error"),
+		strings.Contains(lower, "must declare"), strings.Contains(lower, "not found"):
+		return core.ErrInvalid
+	case strings.Contains(lower, "cannot open database"), strings.Contains(lower, "4060"),
+		strings.Contains(lower, "not able to access the database"), strings.Contains(lower, "916"):
+		return core.ErrNotFound
+	case strings.Contains(lower, "1205"), strings.Contains(lower, "deadlock"):
+		return core.ErrTimeout
+	case errors.Is(err, context.Canceled):
+		return core.ErrCanceled
+	case errors.Is(err, context.DeadlineExceeded):
+		return core.ErrTimeout
+	case strings.Contains(lower, "login failed"), strings.Contains(lower, "18456"):
+		return core.ErrAuth
+	case strings.Contains(lower, "permission"), strings.Contains(lower, "229"), strings.Contains(lower, "230"):
+		return core.ErrPermission
+	case strings.Contains(lower, "timeout"), strings.Contains(lower, "deadline exceeded"):
+		return core.ErrTimeout
+	case strings.Contains(lower, "could not open a connection"), strings.Contains(lower, "tcp"), strings.Contains(lower, "no such host"):
+		return core.ErrAddress
+	case strings.Contains(lower, "tls"), strings.Contains(lower, "certificate"):
+		return core.ErrTLS
+	}
+	return core.ErrInternal
 }
 
 // 以下四个方法实现 core.CatalogReader：供补全/对象详情等既有路径复用，

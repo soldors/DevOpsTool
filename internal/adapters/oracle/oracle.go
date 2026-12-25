@@ -227,7 +227,13 @@ func classify(err error, op string, s core.Secrets) error {
 		}
 	}
 	kind := core.ErrInternal
-	lower := strings.ToLower(msg)
+	lower := strings.ToLower(err.Error())
+	if _, tail, ok := strings.Cut(lower, "ora-"); ok && len(tail) >= 5 {
+		switch tail[:5] {
+		case "00900", "00904", "00918", "00923", "00933", "00936", "00972", "01722", "01861", "00001":
+			return core.NewError(core.ErrInvalid, op, msg, err)
+		}
+	}
 	switch {
 	case strings.Contains(lower, "context canceled"):
 		kind = core.ErrCanceled

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"net"
 	"strconv"
 	"strings"
@@ -222,7 +223,22 @@ func classify(err error, op string, s core.Secrets) error {
 		}
 	}
 	kind := core.ErrInternal
-	lower := strings.ToLower(msg)
+	lower := strings.ToLower(err.Error())
+	var server *mysql.MySQLError
+	var number int
+	if errors.As(err, &server) {
+		number = int(server.Number)
+	} else if _, tail, ok := strings.Cut(lower, "error "); ok {
+		n := 0
+		for n < len(tail) && tail[n] >= '0' && tail[n] <= '9' {
+			n++
+		}
+		number, _ = strconv.Atoi(tail[:n])
+	}
+	switch number {
+	case 1052, 1054, 1062, 1064, 1146, 3065:
+		return core.NewError(core.ErrInvalid, op, msg, err)
+	}
 	switch {
 	case strings.Contains(lower, "context canceled"):
 		kind = core.ErrCanceled
@@ -234,6 +250,8 @@ func classify(err error, op string, s core.Secrets) error {
 		kind = core.ErrTimeout
 	case strings.Contains(lower, "access denied"), strings.Contains(lower, "authentication"):
 		kind = core.ErrAuth
+	case strings.Contains(lower, "unknown column"), strings.Contains(lower, "syntax"), strings.Contains(lower, "doesn't exist"), strings.Contains(lower, "ambiguous"), strings.Contains(lower, "duplicate entry"):
+		kind = core.ErrInvalid
 	case strings.Contains(lower, "no such host"), strings.Contains(lower, "connection refused"),
 		strings.Contains(lower, "network is unreachable"), strings.Contains(lower, "dial tcp"):
 		kind = core.ErrAddress
