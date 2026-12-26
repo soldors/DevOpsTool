@@ -107,6 +107,13 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	ctx := d.tabContextOf(d.app.currentSession())
 	var items []toolPopupItem
 	switch kind {
+	case "sql-tools":
+		return []toolPopupItem{
+			{title: "执行过程", value: "proc-debug"},
+			{title: "结构比对…", value: "schema-compare"},
+			{title: "保存片段", value: "save-snippet"},
+			{title: "快捷输入", value: "open-snippets-mgr"},
+		}
 	case "audit-period", "audit-duration", "audit-export":
 		return d.auditOptions(kind)
 	case "export-menu":
@@ -567,6 +574,10 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return
 	}
 	d.closeToolPopup()
+	if kind == "sql-tools" {
+		d.dispatch(act(item.value, "", 0))
+		return
+	}
 	if kind == "theme" {
 		d.setNativeTheme(item.value == "dark")
 		return

@@ -1247,7 +1247,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				"inv-search", "inv-search-clear", "inv-status-pick", "asset-filter-reset", "asset-copy", "asset-more", "asset-test", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
 				return true
-			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
+			case "sql-tools-open", "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
 				"explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
 				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-fav-filter", "explorer-fav-insert", "explorer-hist",
 				"explorer-hist-insert", "explorer-hist-filter", "explorer-hist-scope", "explorer-hist-clear",
@@ -1963,6 +1963,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.stopCurrent()
 	case "conn":
 		d.cycleConnection()
+	case "sql-tools-open":
+		d.openToolbarPopup("sql-tools", d.sqlToolsAnchor)
 	case "conn-open":
 		d.openToolbarPopup("conn", d.toolbarRects[0])
 	case "db-open":

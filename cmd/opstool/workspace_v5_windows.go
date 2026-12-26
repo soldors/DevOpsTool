@@ -163,7 +163,7 @@ func clipRoundRect(dc uintptr, r wapi.RECT, radius int32) func() {
 	return func() { gdiRestoreDC.Call(dc, saved) }
 }
 
-// wsToolbarStatus 返回工具栏右侧状态文本（编码 · 换行 · 行列）。
+// wsToolbarStatus 返回 SQL 底栏编辑器状态文本（编码 · 换行 · 行列）。
 func (d *nativeWindow) wsToolbarStatus() string {
 	eol := "LF"
 	ln, col := 1, 1

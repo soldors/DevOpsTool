@@ -406,5 +406,8 @@ func (d *nativeWindow) handleScintillaScrollNotification(address unsafe.Pointer)
 	switch head.Code {
 	case 2007, 2008, 2017: // SCN_UPDATEUI / SCN_MODIFIED / SCN_ZOOM
 		d.syncScintillaScrollbars(head.HwndFrom)
+		if head.Code == 2007 && d.app != nil && d.app.module == moduleSQL && d.sqlPane != nil && head.HwndFrom == d.sqlPane.Hwnd() {
+			invalidateRegion(d.hwnd, &d.layout.statusBar)
+		}
 	}
 }

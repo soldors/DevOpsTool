@@ -820,27 +820,18 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找 (Ctrl+F)")
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
-	procR := ghost("执行过程", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		// 齿轮形状代表过程调试。
-		aaCircleStroke(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(5), fg, 1.3)
-		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
-	})
-	d.hits.addFocus(procR, act("proc-debug", "", 0), "执行存储过程")
-	compareR := ghost("结构比对…", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		v4TableIcon(dc, rr, fg)
-	})
-	d.hits.addFocus(compareR, act("schema-compare", "", 0), "结构比对")
-	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		v4StarIcon(dc, rr, fg, false)
-	})
-	d.hits.addFocus(saveR, act("save-snippet", "", 0), "收藏 SQL 片段（预填智能标题）")
-	mgrR := ghost("快捷输入", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		// 闪电图标：短语 → Tab 展开。
-		aaLine(dc, rr.Left+px(7), rr.Top+px(2), rr.Left+px(3), rr.Top+px(8), fg, 1.6)
-		aaLine(dc, rr.Left+px(3), rr.Top+px(8), rr.Left+px(8), rr.Top+px(6), fg, 1.6)
-		aaLine(dc, rr.Left+px(8), rr.Top+px(6), rr.Left+px(4), rr.Top+px(12), fg, 1.6)
-	})
-	d.hits.addFocus(mgrR, act("open-snippets-mgr", "", 0), "SQL 快捷输入（短语 + Tab；支持 $CURSOR/$DATE）")
+	toolsR := box(x, btnY, textWidth(dc, p.table, "工具")+px(32), btnH)
+	d.sqlToolsAnchor = toolsR
+	toolsInk := pal.Text2
+	if d.hoverIn(toolsR) || (d.toolPopup.open && d.toolPopup.kind == "sql-tools") {
+		aaFillRoundRect(dc, p, toolsR, px(6), pal.Surface3)
+		aaStrokeRoundRect(dc, p, toolsR, px(6), pal.Border, 1)
+		toolsInk = pal.Accent
+	}
+	d.v4TextLeft(dc, box(x+px(7), btnY, toolsR.Right-x-px(26), btnH), p.table, toolsInk, "工具")
+	drawChevron(dc, p, toolsR.Right-px(10), btnY+btnH/2, px(4), true, toolsInk)
+	d.hits.addFocus(toolsR, act("sql-tools-open", "", 0), "更多工具（执行过程 / 结构比对 / 片段 / 快捷输入）")
+	x = toolsR.Right + px(4)
 
 	// 3. 事务组：仅可写连接显示；只读/未绑定整组隐藏。
 	var a *asset
@@ -906,7 +897,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	if a != nil {
 		connText = a.name
 	}
-	connR := selectBox(max(px(120), textWidth(dc, p.table, connText)+px(34)), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
+	connR := selectBox(min(px(160), max(px(84), textWidth(dc, p.table, connText)+px(34))), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
 	if !running {
 		d.hits.addFocus(connR, act("conn-open", "", 0), "选择执行连接")
 	}
@@ -921,7 +912,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			dbText = ctx.Schema
 		}
 	}
-	dbR := selectBox(max(px(110), textWidth(dc, p.table, dbText)+px(34)), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
+	dbR := selectBox(min(px(160), max(px(84), textWidth(dc, p.table, dbText)+px(34))), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
 	if s != nil {
 		d.hits.addFocus(dbR, act("db-open", "", 0), dbHint)
 	}
@@ -939,17 +930,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	aaLine(dc, timeoutR.Right-px(12), timeoutR.Top+px(11), timeoutR.Right-px(8), timeoutR.Top+px(15), pal.Text3, 1.2)
 	aaLine(dc, timeoutR.Right-px(8), timeoutR.Top+px(15), timeoutR.Right-px(4), timeoutR.Top+px(11), pal.Text3, 1.2)
 	d.hits.addFocus(timeoutR, act("timeout-open", "", 0), "执行超时")
-	x = timeoutR.Right + px(10)
-
-	// 5. 右侧状态：间距不足 12px 时隐藏，不压缩左侧控件。
-	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
-		label := d.wsToolbarStatus()
-		left, right := x, r.Right-px(12)
-		if right-left >= px(12) {
-			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, pal.Text3, label)
-		}
-	}
-	// 6. 悬停提示：为本次工具带绘制的每个按钮提供可见 Tooltip（含快捷键）。
+	// 5. 悬停提示：为本次工具带绘制的每个按钮提供可见 Tooltip（含快捷键）。
 	d.paintToolbarTooltip(dc, r, firstToolbarHit, pal, px)
 	d.toolbarRects[0], d.toolbarRects[1], d.toolbarRects[2] = connR, dbR, timeoutR
 }

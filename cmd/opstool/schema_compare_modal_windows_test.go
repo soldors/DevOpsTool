@@ -327,3 +327,14 @@ func TestSchemaCompareSameServerCrossDatabaseAllowed(t *testing.T) {
 		t.Fatalf("schema node prefill=%+v", sp)
 	}
 }
+
+func TestSchemaCompareHeaderSpacing(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		d := &nativeWindow{dpi: dpi}
+		l := d.schemaCompareLayout()
+		closeR := box(l.width-d.px(38), d.px(14), d.px(28), d.px(28))
+		if closeR.Left-l.runR.Right < d.px(12) || l.runR.Left-l.swapR.Right != d.px(8) || l.runR.Top != closeR.Top || l.runR.Bottom != closeR.Bottom || l.swapR.Top != closeR.Top || l.swapR.Bottom != closeR.Bottom {
+			t.Fatalf("dpi %d: swap=%v run=%v close=%v", dpi, l.swapR, l.runR, closeR)
+		}
+	}
+}

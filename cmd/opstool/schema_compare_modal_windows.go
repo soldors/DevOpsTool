@@ -296,8 +296,9 @@ func (d *nativeWindow) schemaCompareLayout() schemaCompareLayout {
 	}
 	px := d.px
 	l := schemaCompareLayout{width: w, height: h}
-	l.runR = box(w-px(24)-px(112), px(14), px(112), px(30))
-	l.swapR = box(l.runR.Left-px(8)-px(78), px(15), px(78), px(28))
+	// Keep a 12px gap before the shared close button.
+	l.runR = box(w-px(50)-px(92), px(14), px(92), px(28))
+	l.swapR = box(l.runR.Left-px(8)-px(74), px(14), px(74), px(28))
 	l.sourceTitle = box(px(24), px(52), px(160), px(18))
 	l.targetTitle = box(w/2+px(6), px(52), px(160), px(18))
 	colGap := px(12)

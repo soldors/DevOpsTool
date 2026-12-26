@@ -50,6 +50,7 @@ type nativeWindow struct {
 	explorerMenuHwnd  uintptr
 	toolPopup         toolPopup
 	toolbarRects      [3]wapi.RECT
+	sqlToolsAnchor    wapi.RECT
 	tabScroll         int32
 	tabViewportW      int32
 	tabMaxScroll      int32

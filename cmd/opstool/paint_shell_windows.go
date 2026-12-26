@@ -426,8 +426,9 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		if s := d.app.currentSession(); s != nil {
 			taskText = statusBarTask(s.status)
 		}
-		p.textLeft(dc, box(x, bar.Top, px(220), bar.Bottom-bar.Top), p.status, c.Muted, taskText)
-		x += px(220)
+		taskW := textWidth(dc, p.status, taskText) + px(8)
+		p.textLeft(dc, box(x, bar.Top, taskW, bar.Bottom-bar.Top), p.status, c.Muted, taskText)
+		x += taskW + px(12)
 		if d.exportUI.busy() {
 			if text := exportProgressLabel(d.exportUI); text != "" {
 				w := min(px(160), max(0, bar.Right-x-px(12)))
@@ -439,7 +440,9 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		}
 	}
 	if d.app.statusMsg != "" && d.started.IsZero() {
-		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
+		msgW := min(px(320), textWidth(dc, p.status, d.app.statusMsg)+px(8))
+		p.textLeft(dc, box(x, bar.Top, msgW, bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
+		x += msgW
 	}
 	// 右侧：内存占用 + 版本号。
 	memLabel, memValue := "内存 ", "—"
@@ -454,6 +457,14 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
 	memR := box(vx-px(14)-mw-px(6), bar.Top+px(3), mw+px(12), bar.Bottom-bar.Top-px(6))
+	if d.app.module == moduleSQL && d.panes[d.sessionID()] != nil && !d.ctActive() {
+		right := memR.Left - px(14)
+		label := fitSQLEditorStatus(d.wsToolbarStatus(), right-x-px(4), func(value string) int32 { return textWidth(dc, p.status, value) })
+		if label != "" {
+			p.textRight(dc, box(x, bar.Top, right-x, bar.Bottom-bar.Top), p.status, c.Muted, label)
+			p.vLine(dc, memR.Left-px(7), mid-px(6), px(12), c.SoftBorder)
+		}
+	}
 	ink := c.Muted
 	if d.hoverIn(memR) {
 		aaFillRoundRect(dc, p, memR, px(4), c.Hover)
@@ -463,6 +474,20 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	memX := vx - px(14) - mw
 	p.textLeft(dc, box(memX, bar.Top, labelW, bar.Bottom-bar.Top), p.status, ink, memLabel)
 	p.textRight(dc, box(memX+labelW, bar.Top, valueW, bar.Bottom-bar.Top), p.tableMono, ink, memValue)
+}
+
+// Keep complete fields and reserve the memory hit target even on narrow windows.
+func fitSQLEditorStatus(label string, available int32, width func(string) int32) string {
+	if width(label) <= available {
+		return label
+	}
+	if i := strings.LastIndex(label, " · "); i >= 0 {
+		position := label[i+len(" · "):]
+		if width(position) <= available {
+			return position
+		}
+	}
+	return ""
 }
 
 func (d *nativeWindow) traceStatusBarSummary() (string, bool) {
