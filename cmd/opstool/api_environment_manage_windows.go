@@ -178,12 +178,13 @@ func (d *nativeWindow) paintAPIEnvTab(dc uintptr, r wapi.RECT, pal v4Palette) {
 		d.toolbarAction(dc, b, name, true, d.hoverIn(b))
 		d.hits.addFocus(b, act("api-env-edit", op, i), name)
 	}
-	w := (r.Right - r.Left) / 3
+	w := (r.Right - r.Left) / 4
 
 	if env != nil {
 		p.textLeft(dc, box(r.Left, y, w, h), p.bodyStrong, pal.Text, env.name)
-		btn(box(r.Left+w, y, w, h), "重命名", "rename", 0)
-		btn(box(r.Left+2*w, y, w, h), "删除环境", "delete", 0)
+		btn(box(r.Left+w, y, w, h), "批量编辑…", "bulk", 0)
+		btn(box(r.Left+2*w, y, w, h), "重命名", "rename", 0)
+		btn(box(r.Left+3*w, y, w, h), "删除环境", "delete", 0)
 	}
 	y += h + px(4)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, pal.Border)

@@ -22,22 +22,26 @@ var varRefPattern = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
 
 // apiSendSnapshot 是一次发送冻结的请求（不随草稿变化）。
 type apiSendSnapshot struct {
-	flow        apiFlow
-	files       []apiFile
-	download    string
-	sendID      int
-	method      string
-	url         string
-	headers     []apiHeader
-	body        string
-	envID       string
-	auth        string
-	credRef     string
-	sshRoute    string
-	timeoutSec  int
-	bodyType    apiBodyKind
-	insecureTLS bool
-	proxyURL    string
+	flow              apiFlow
+	files             []apiFile
+	download          string
+	sendID            int
+	method            string
+	url               string
+	headers           []apiHeader
+	body              string
+	envID             string
+	auth              string
+	credRef           string
+	sshRoute          string
+	timeoutSec        int
+	bodyType          apiBodyKind
+	insecureTLS       bool
+	proxyURL          string
+	noFollowRedirects bool
+	clientCertPath    string
+	clientKeyPath     string
+	clientKeyPassRef  string
 }
 
 // snapshotAPIRequest 从当前视图生成稳定发送快照（D29）。
@@ -55,6 +59,8 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 		files: append([]apiFile(nil), a.fileDrafts[a.fileDraftKey()]...), download: a.downloadNext, sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
 		envID: envID, auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
 		insecureTLS: a.insecureTLS, proxyURL: a.proxyURL,
+		noFollowRedirects: a.noFollowRedirects, clientCertPath: a.clientCertPath,
+		clientKeyPath: a.clientKeyPath, clientKeyPassRef: a.clientKeyPassRef,
 	}
 }
 
@@ -62,7 +68,9 @@ func (s apiSendSnapshot) request() apicfg.Request {
 	ct, body := prepareAPIBody(s.bodyType, s.body, s.headers)
 	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: body,
 		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), SSHHostID: s.sshRoute, TimeoutSec: s.timeoutSec,
-		InsecureTLS: s.insecureTLS, ProxyURL: s.proxyURL}
+		InsecureTLS: s.insecureTLS, ProxyURL: s.proxyURL,
+		NoFollowRedirects: s.noFollowRedirects, ClientCertPath: s.clientCertPath,
+		ClientKeyPath: s.clientKeyPath, ClientKeyPassRef: core.CredentialRef(s.clientKeyPassRef)}
 	for _, h := range s.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret, Disabled: h.disabled})
 	}
@@ -414,7 +422,10 @@ func (d *nativeWindow) saveAPIRequest() bool {
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
 		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, flow: snap.flow, sshRoute: snap.sshRoute, timeoutSec: snap.timeoutSec,
-		bodyType: snap.bodyType, insecureTLS: snap.insecureTLS, proxyURL: snap.proxyURL, asserts: append([]apiAssert(nil), spec.asserts...)}
+		bodyType: snap.bodyType, insecureTLS: snap.insecureTLS, proxyURL: snap.proxyURL,
+		noFollowRedirects: snap.noFollowRedirects, clientCertPath: snap.clientCertPath,
+		clientKeyPath: snap.clientKeyPath, clientKeyPassRef: snap.clientKeyPassRef,
+		asserts: append([]apiAssert(nil), spec.asserts...)}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
 		if h.disabled {

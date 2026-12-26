@@ -37,6 +37,8 @@ func (f FrozenRequest) Binding() string {
 	write("auth", string(f.AuthStyle), string(f.CredentialRef))
 	write("env", f.EnvironmentID)
 	write("insecureTls", strconv.FormatBool(f.InsecureTLS))
+	write("noFollowRedirects", strconv.FormatBool(f.NoFollowRedirects))
+	write("clientCertPath", f.ClientCertPath, "clientKeyPath", f.ClientKeyPath, "clientKeyPassRef", string(f.ClientKeyPassRef))
 	if strings.TrimSpace(f.ProxyURL) != "" {
 		write("proxyUrl", f.ProxyURL)
 	}

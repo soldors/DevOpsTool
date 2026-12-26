@@ -121,3 +121,55 @@ func reportTime(t time.Time) string {
 	}
 	return t.Format(time.RFC3339Nano)
 }
+
+func apiMarkdownCell(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.ReplaceAll(s, "\n", "<br>")
+	s = strings.ReplaceAll(s, "|", "\\|")
+	return s
+}
+
+// markdown 输出适合贴入工单/飞书/钉钉的批量运行摘要；只含名称、状态与计数，不含凭据或响应正文。
+func (r apiRunReport) markdown() string {
+	ok, failed, skipped := 0, 0, 0
+	var times []time.Duration
+	for _, row := range r.rows {
+		switch row.status {
+		case "成功":
+			ok++
+		case "失败":
+			failed++
+		default:
+			skipped++
+		}
+		if row.elapsed > 0 {
+			times = append(times, row.elapsed)
+		}
+	}
+	sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
+	p95 := "—"
+	if len(times) > 0 {
+		p95 = fmt.Sprintf("%.1f ms", float64(times[(95*len(times)-1)/100])/1e6)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "# API 批量运行报告：%s\n\n", apiMarkdownCell(r.label))
+	fmt.Fprintf(&b, "- 执行时间：%s ~ %s\n", r.start.Format("2006-01-02 15:04:05"), r.end.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "- 汇总：通过 %d · 失败 %d · 跳过 %d · P95 %s\n\n", ok, failed, skipped, p95)
+	b.WriteString("| 请求名 | 状态 | HTTP 状态码 | 断言通过数 | 耗时 | 失败原因 |\n")
+	b.WriteString("| --- | --- | ---: | ---: | ---: | --- |\n")
+	for _, row := range r.rows {
+		code := ""
+		if row.code > 0 {
+			code = fmt.Sprintf("%d", row.code)
+		}
+		elapsed := ""
+		if row.elapsed > 0 {
+			elapsed = fmt.Sprintf("%.1f ms", float64(row.elapsed)/1e6)
+		}
+		checks := fmt.Sprintf("%d/%d", row.passed, row.checks)
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n",
+			apiMarkdownCell(row.name), apiMarkdownCell(row.status), code, checks, elapsed, apiMarkdownCell(row.reason))
+	}
+	return b.String()
+}

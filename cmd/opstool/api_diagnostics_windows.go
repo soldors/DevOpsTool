@@ -64,7 +64,9 @@ func (d *nativeWindow) apiDiagnosticItems(kind string) []toolPopupItem {
 			return nil
 		}
 		items = append(items, toolPopupItem{title: r.label + " · " + r.reason, sub: r.start.Format("01-02 15:04:05"), disabled: true}, toolPopupItem{title: r.summary(), sub: fmt.Sprintf("%.2f 秒", r.end.Sub(r.start).Seconds()), disabled: true},
-			toolPopupItem{title: "导出 CSV…", sub: "点击记录查 SQL · 共 " + itoa(len(r.rows)) + " 条", value: "export"})
+			toolPopupItem{title: "导出 CSV…", sub: "点击记录查 SQL · 共 " + itoa(len(r.rows)) + " 条", value: "export"},
+			toolPopupItem{title: "复制 Markdown 报告", sub: "贴入工单 / 飞书 / 钉钉", value: "markdown-copy"},
+			toolPopupItem{title: "导出 Markdown 报告…", sub: "规范化表格 · 不含凭据与正文", value: "markdown-export"})
 		for i, row := range r.rows {
 			desc := row.reason
 			if row.code > 0 {
@@ -110,7 +112,7 @@ func (d *nativeWindow) apiDiagnosticItems(kind string) []toolPopupItem {
 	}
 	head := 0
 	if kind == "api-report" {
-		head = 3
+		head = 5
 	} else if kind == "api-sql-window" {
 		head = 1
 	}
@@ -152,6 +154,25 @@ func (d *nativeWindow) apiDiagnosticAction(kind, v string) {
 				d.setToast("写入失败，请选择新的文件名并检查权限")
 			} else {
 				d.setToast("已导出批量报告")
+			}
+		}
+		return
+	case "markdown-copy":
+		r := a.lastReport
+		if clipboardWriter(d.hwnd, r.markdown()) {
+			d.setToast("已复制 Markdown 报告")
+		} else {
+			d.setToast("无法写入剪贴板，请重试")
+		}
+		return
+	case "markdown-export":
+		r := a.lastReport
+		path := d.saveAnyFileDialog("导出 Markdown 报告", "API-"+r.start.Format("20060102-150405")+".md")
+		if path != "" {
+			if apiPublishText(path, r.markdown(), false) != nil {
+				d.setToast("写入失败，请选择新的文件名并检查权限")
+			} else {
+				d.setToast("已导出 Markdown 报告")
 			}
 		}
 		return

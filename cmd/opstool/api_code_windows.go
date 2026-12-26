@@ -591,6 +591,9 @@ func (d *nativeWindow) minifyAPIResponseJSON() bool { return d.setResponseMode("
 // Keep exactly one original regardless of how many view changes are made.
 func (d *nativeWindow) setResponseMode(mode string) bool {
 	a := &d.app.api
+	if a.response != nil && a.response.isBinary {
+		return false
+	}
 	if a.pending || a.response == nil || a.response.body == "" {
 		return false
 	}

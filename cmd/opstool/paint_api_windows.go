@@ -1050,6 +1050,8 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		drawEmptyState(dc, p, c, bodyR, "请求失败", resp.err)
 	case api.respTab == 1:
 		d.paintResponseHeaders(dc, bodyR, resp)
+	case resp.isBinary:
+		d.paintAPIBinaryResponseCard(dc, bodyR, resp)
 	case api.respMode == "树形":
 		d.paintAPIJSONTree(dc, bodyR)
 	default:
@@ -1235,7 +1237,12 @@ func errBadgeLabel(resp *apiResponse) string {
 	return "请求失败"
 }
 
-func (r *apiResponse) bodyBytes() int64 { return int64(len(r.body)) }
+func (r *apiResponse) bodyBytes() int64 {
+	if r.isBinary && r.size > 0 {
+		return int64(r.size)
+	}
+	return int64(len(r.body))
+}
 
 func formatBytesI(n int64) string {
 	if n < 1024 {

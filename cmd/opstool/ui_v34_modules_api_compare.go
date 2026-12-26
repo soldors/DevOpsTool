@@ -127,6 +127,9 @@ func apiCompareScope(reqID, envID string) string {
 
 func (a *apiState) acceptAPIResponse(resp *apiResponse) {
 	a.respMode, a.respRawBody = "", ""
+	if a.response != nil && a.response != resp {
+		a.response.raw = nil
+	}
 	a.response, a.sent = resp, true
 	current := apiSummarizeResponse(a.sendScope, resp)
 	diff := apiCompareResponses(a.lastResponse, current)
@@ -160,6 +163,9 @@ func (a *apiState) visibleAPIComparison() string {
 
 // releaseResponseBody 释放正文及其派生引用，保留查找词和比较摘要供重发使用。
 func (a *apiState) releaseResponseBody() {
+	if a.response != nil {
+		a.response.raw = nil
+	}
 	a.response = nil
 	a.sent = false
 	a.respScroll, a.respScrollLimit = 0, 0

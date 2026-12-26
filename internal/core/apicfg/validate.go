@@ -44,6 +44,25 @@ func ValidateFrozen(f FrozenRequest) *core.Error {
 	if err := validateProxy(f); err != nil {
 		return err
 	}
+	if err := validateClientCertificate(f); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateClientCertificate(f FrozenRequest) *core.Error {
+	cert := strings.TrimSpace(f.ClientCertPath)
+	key := strings.TrimSpace(f.ClientKeyPath)
+	if (cert == "") != (key == "") {
+		return core.NewError(core.ErrInvalid, "apicfg.validate", "客户端证书与私钥必须成对填写", nil)
+	}
+	for _, p := range []string{cert, key} {
+		for i := 0; i < len(p); i++ {
+			if p[i] < 0x20 || p[i] == 0x7f {
+				return core.NewError(core.ErrInvalid, "apicfg.validate", "客户端证书路径不得包含控制字符", nil)
+			}
+		}
+	}
 	return nil
 }
 

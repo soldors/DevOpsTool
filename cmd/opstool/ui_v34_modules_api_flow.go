@@ -184,7 +184,9 @@ func apiRequestSummary(req apiRequestSpec) string {
 func apiSpecFromConfig(req apicfg.Request) apiRequestSpec {
 	spec := apiRequestSpec{id: req.ID, name: req.Name, method: string(req.Method), url: req.URL,
 		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), flow: req.Flow, sshRoute: req.SSHHostID, timeoutSec: req.TimeoutSec,
-		bodyType: apiBodyKind(req.BodyType), insecureTLS: req.InsecureTLS, proxyURL: req.ProxyURL, asserts: decodeAPIAsserts(req.Asserts)}
+		bodyType: apiBodyKind(req.BodyType), insecureTLS: req.InsecureTLS, proxyURL: req.ProxyURL,
+		noFollowRedirects: req.NoFollowRedirects, clientCertPath: req.ClientCertPath, clientKeyPath: req.ClientKeyPath,
+		clientKeyPassRef: string(req.ClientKeyPassRef), asserts: decodeAPIAsserts(req.Asserts)}
 	for _, h := range req.Headers {
 		spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret, disabled: h.Disabled})
 	}
@@ -197,7 +199,9 @@ func apiConfigFromSpec(collID string, spec apiRequestSpec) apicfg.Request {
 		Method: apicfg.RequestMethod(spec.method), URL: spec.url, Body: spec.body, BodyType: string(spec.bodyType),
 		Asserts:       encodeAPIAsserts(spec.asserts),
 		CredentialRef: core.CredentialRef(spec.credRef), AuthStyle: apicfg.AuthStyle(spec.auth), Flow: spec.flow, SSHHostID: spec.sshRoute, TimeoutSec: spec.timeoutSec,
-		InsecureTLS: spec.insecureTLS, ProxyURL: spec.proxyURL}
+		InsecureTLS: spec.insecureTLS, ProxyURL: spec.proxyURL,
+		NoFollowRedirects: spec.noFollowRedirects, ClientCertPath: spec.clientCertPath, ClientKeyPath: spec.clientKeyPath,
+		ClientKeyPassRef: core.CredentialRef(spec.clientKeyPassRef)}
 	for _, h := range spec.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret, Disabled: h.disabled})
 	}

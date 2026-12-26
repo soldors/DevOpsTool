@@ -207,9 +207,48 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 			d.finishLiveSend(sendID, b, "", nil, ferr, started, frozen)
 			return
 		}
+		var clientKeySecrets core.Secrets
+		if frozen.ClientKeyPassRef != "" {
+			if resolver == nil {
+				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrState, "api.resolve", "凭据服务不可用", nil), started, frozen)
+				return
+			}
+			kv, rerr := resolver.Resolve(ctx, frozen.ClientKeyPassRef)
+			if rerr != nil {
+				d.finishLiveSend(sendID, b, "", nil, rerr, started, frozen)
+				return
+			}
+			pass := kv["clientKeyPassphrase"]
+			if pass == "" {
+				pass = kv["password"]
+			}
+			if pass == "" {
+				pass = kv["value"]
+			}
+			if pass == "" {
+				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrInvalid, "api.resolve", "私钥口令凭据缺少口令字段", nil), started, frozen)
+				return
+			}
+			clientKeySecrets = core.Secrets{"clientKeyPassphrase": pass}
+		}
 		if isProtectedAuthStyle(string(req.AuthStyle)) {
 			if resolver == nil {
 				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrState, "api.resolve", "凭据服务不可用", nil), started, frozen)
+				return
+			}
+			if len(clientKeySecrets) > 0 {
+				authValues, rerr := (desktopAuthResolver{resolver, req.AuthStyle}).Resolve(ctx, req.CredentialRef)
+				if rerr != nil {
+					d.finishLiveSend(sendID, b, "", nil, rerr, started, frozen)
+					return
+				}
+				merged := maps.Clone(authValues)
+				if merged == nil {
+					merged = core.Secrets{}
+				}
+				merged["clientKeyPassphrase"] = clientKeySecrets["clientKeyPassphrase"]
+				id, resp, sendErr := b.service.Send(ctx, frozen, merged, 0)
+				d.finishLiveSend(sendID, b, id, resp, sendErr, started, frozen)
 				return
 			}
 			bridge := httpsvc.NewBridge(b.service, desktopAuthResolver{resolver, req.AuthStyle})
@@ -217,7 +256,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 			d.finishLiveSend(sendID, b, id, resp, sendErr, started, frozen)
 			return
 		}
-		id, resp, sendErr := b.service.Send(ctx, frozen, nil, 0)
+		id, resp, sendErr := b.service.Send(ctx, frozen, clientKeySecrets, 0)
 		d.finishLiveSend(sendID, b, id, resp, sendErr, started, frozen)
 	}()
 	d.invalidate()
@@ -396,6 +435,12 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		out.code = resp.StatusCode
 		out.body = resp.BodyPreview
 		out.charset = resp.BodyCharset
+		out.isBinary = resp.IsBinary
+		out.contentType = resp.ContentType
+		out.suggestedFilename = resp.SuggestedFilename
+		if resp.IsBinary && !resp.Truncated && resp.BodyBytes <= 4<<20 {
+			out.raw = append([]byte(nil), resp.BodyRaw...)
+		}
 		out.size = int(resp.BodyBytes)
 		out.total = resp.TotalBytes
 		out.truncate = resp.Truncated

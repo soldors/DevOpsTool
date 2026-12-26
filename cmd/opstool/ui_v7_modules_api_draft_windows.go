@@ -43,6 +43,8 @@ func (a *apiState) stashWorkingDraft() {
 			a.orphanDraft.flow = a.flow
 			a.orphanDraft.sshRoute = a.sshRoute
 			a.orphanDraft.insecureTLS, a.orphanDraft.proxyURL = a.insecureTLS, a.proxyURL
+			a.orphanDraft.noFollowRedirects, a.orphanDraft.clientCertPath = a.noFollowRedirects, a.clientCertPath
+			a.orphanDraft.clientKeyPath, a.orphanDraft.clientKeyPassRef = a.clientKeyPath, a.clientKeyPassRef
 			a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
 		}
 		return
@@ -57,6 +59,8 @@ func (a *apiState) stashWorkingDraft() {
 			id: spec.id, name: spec.name, method: a.method, url: a.url, body: a.body, bodyType: a.bodyType,
 			headers: append([]apiHeader(nil), a.headers...), auth: a.authStyle, flow: a.flow, sshRoute: a.sshRoute, credRef: a.credRef,
 			insecureTLS: a.insecureTLS, proxyURL: a.proxyURL,
+			noFollowRedirects: a.noFollowRedirects, clientCertPath: a.clientCertPath,
+			clientKeyPath: a.clientKeyPath, clientKeyPassRef: a.clientKeyPassRef,
 		},
 		editField:       a.editField,
 		editHeader:      a.editHeader,
@@ -79,6 +83,8 @@ func (a *apiState) loadWorkingDraft(id string) {
 		a.flow = dr.spec.flow
 		a.sshRoute = dr.spec.sshRoute
 		a.insecureTLS, a.proxyURL = dr.spec.insecureTLS, dr.spec.proxyURL
+		a.noFollowRedirects, a.clientCertPath = dr.spec.noFollowRedirects, dr.spec.clientCertPath
+		a.clientKeyPath, a.clientKeyPassRef = dr.spec.clientKeyPath, dr.spec.clientKeyPassRef
 		a.editField, a.editHeader = dr.editField, dr.editHeader
 		a.requestRowFirst = dr.requestRowFirst
 		a.urlCaret, a.urlView = dr.urlCaret, dr.urlView
@@ -88,6 +94,8 @@ func (a *apiState) loadWorkingDraft(id string) {
 	if spec := a.activeRequestSpec(); spec != nil {
 		a.bodyType = spec.bodyType
 		a.insecureTLS, a.proxyURL = spec.insecureTLS, spec.proxyURL
+		a.noFollowRedirects, a.clientCertPath = spec.noFollowRedirects, spec.clientCertPath
+		a.clientKeyPath, a.clientKeyPassRef = spec.clientKeyPath, spec.clientKeyPassRef
 	}
 	a.urlCaret = int32(len([]rune(a.url)))
 	a.urlView = 0
@@ -102,6 +110,7 @@ func (a *apiState) resetWorkingFields() {
 	a.flow = apiFlow{}
 	a.sshRoute = ""
 	a.insecureTLS, a.proxyURL = false, ""
+	a.noFollowRedirects, a.clientCertPath, a.clientKeyPath, a.clientKeyPassRef = false, "", "", ""
 	a.pausedParams = nil
 	a.bodyEditor = apiBodyEditor{}
 	a.bodyType = ""

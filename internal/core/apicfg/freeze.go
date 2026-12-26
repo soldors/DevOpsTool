@@ -13,22 +13,26 @@ import (
 // FrozenRequest 是发送时冻结的目标与环境快照（G16 使用）。
 // 字段全部为解析后的最终值；Secret 变量值已就位但禁止进入日志。
 type FrozenRequest struct {
-	RequestID       string             `json:"requestId"`
-	CollectionID    string             `json:"collectionId"`
-	Name            string             `json:"name"`
-	Method          RequestMethod      `json:"method"`
-	URL             string             `json:"url"`        // 已解析
-	Headers         []Header           `json:"headers"`    // 已解析
-	Body            string             `json:"body"`       // 已解析
-	TimeoutSec      int                `json:"timeoutSec"` // 0 = 默认
-	SSHHostID       string             `json:"sshHostId,omitempty"`
-	InsecureTLS     bool               `json:"insecureTls,omitempty"`
-	ProxyURL        string             `json:"proxyUrl,omitempty"` // 已解析
-	CredentialRef   core.CredentialRef `json:"credentialRef,omitempty"`
-	AuthStyle       AuthStyle          `json:"authStyle,omitempty"`
-	EnvironmentID   string             `json:"environmentId,omitempty"`
-	EnvironmentName string             `json:"environmentName,omitempty"`
-	FrozenAt        time.Time          `json:"frozenAt"` // 冻结时刻；发送后模板变化不影响本快照
+	RequestID         string             `json:"requestId"`
+	CollectionID      string             `json:"collectionId"`
+	Name              string             `json:"name"`
+	Method            RequestMethod      `json:"method"`
+	URL               string             `json:"url"`        // 已解析
+	Headers           []Header           `json:"headers"`    // 已解析
+	Body              string             `json:"body"`       // 已解析
+	TimeoutSec        int                `json:"timeoutSec"` // 0 = 默认
+	SSHHostID         string             `json:"sshHostId,omitempty"`
+	InsecureTLS       bool               `json:"insecureTls,omitempty"`
+	ProxyURL          string             `json:"proxyUrl,omitempty"` // 已解析
+	NoFollowRedirects bool               `json:"noFollowRedirects,omitempty"`
+	ClientCertPath    string             `json:"clientCertPath,omitempty"`
+	ClientKeyPath     string             `json:"clientKeyPath,omitempty"`
+	ClientKeyPassRef  core.CredentialRef `json:"clientKeyPassRef,omitempty"`
+	CredentialRef     core.CredentialRef `json:"credentialRef,omitempty"`
+	AuthStyle         AuthStyle          `json:"authStyle,omitempty"`
+	EnvironmentID     string             `json:"environmentId,omitempty"`
+	EnvironmentName   string             `json:"environmentName,omitempty"`
+	FrozenAt          time.Time          `json:"frozenAt"` // 冻结时刻；发送后模板变化不影响本快照
 
 	// SecretSources 记录受保护值被使用的位置（G54，只有名称与来源，无值）。
 	SecretSources []SecretSource `json:"secretSources,omitempty"`
@@ -156,22 +160,26 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 	frozenAt := time.Now()
 	sources, values := collectSecretSources(r, env)
 	frozen := FrozenRequest{
-		RequestID:       r.ID,
-		CollectionID:    r.CollectionID,
-		Name:            r.Name,
-		Method:          r.Method,
-		URL:             url,
-		TimeoutSec:      r.TimeoutSec,
-		SSHHostID:       r.SSHHostID,
-		InsecureTLS:     r.InsecureTLS,
-		ProxyURL:        proxyURL,
-		CredentialRef:   r.CredentialRef,
-		AuthStyle:       r.AuthStyle,
-		EnvironmentID:   envIDOf(env),
-		EnvironmentName: envNameOf(env),
-		FrozenAt:        frozenAt,
-		SecretSources:   sources,
-		secretValues:    values,
+		RequestID:         r.ID,
+		CollectionID:      r.CollectionID,
+		Name:              r.Name,
+		Method:            r.Method,
+		URL:               url,
+		TimeoutSec:        r.TimeoutSec,
+		SSHHostID:         r.SSHHostID,
+		InsecureTLS:       r.InsecureTLS,
+		ProxyURL:          proxyURL,
+		NoFollowRedirects: r.NoFollowRedirects,
+		ClientCertPath:    r.ClientCertPath,
+		ClientKeyPath:     r.ClientKeyPath,
+		ClientKeyPassRef:  r.ClientKeyPassRef,
+		CredentialRef:     r.CredentialRef,
+		AuthStyle:         r.AuthStyle,
+		EnvironmentID:     envIDOf(env),
+		EnvironmentName:   envNameOf(env),
+		FrozenAt:          frozenAt,
+		SecretSources:     sources,
+		secretValues:      values,
 	}
 	if env != nil {
 		frozen.EnvironmentID = env.ID

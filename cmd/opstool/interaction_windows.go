@@ -2266,7 +2266,11 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-new-menu":
 		d.openAPINewMenu()
 	case "api-env-edit":
-		d.environmentDialog(a.a, a.n)
+		if a.a == "bulk" {
+			d.openAPIEnvBulkEditor()
+		} else {
+			d.environmentDialog(a.a, a.n)
+		}
 	case "api-env-pick":
 		if a.n >= 0 && a.n < len(d.app.api.environments) {
 			d.app.api.activeEnv = a.n
@@ -2501,6 +2505,10 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-resp-diff":
 		if d.app.module == moduleAPI && !d.app.api.authModal {
 			d.openAPIResponseDiff()
+		}
+	case "api-binary-save":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.saveAPIBinaryResponse()
 		}
 	case "api-response-clear":
 		if d.app.module == moduleAPI && !d.app.api.pending && !d.app.api.authModal {

@@ -39,21 +39,25 @@ const (
 
 // Response 是一次请求的完整响应模型。
 type Response struct {
-	RequestID        string          `json:"requestId"`
-	StatusCode       int             `json:"statusCode"`
-	StatusText       string          `json:"statusText"`
-	Headers          []apicfg.Header `json:"headers"`
-	HeadersTruncated bool            `json:"headersTruncated,omitempty"` // G28：头数量/总字节超限
-	BodyPreview      string          `json:"bodyPreview"`
-	BodyCharset      string          `json:"bodyCharset,omitempty"`
-	BodyBytes        int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
-	TotalBytes       int64           `json:"totalBytes"` // Content-Length；-1 表示未知
-	Truncated        bool            `json:"truncated"`
-	TLSUsed          bool            `json:"tlsUsed"`
-	TLSInsecure      bool            `json:"tlsInsecure,omitempty"`
-	RemoteTLS        string          `json:"remoteTls,omitempty"` // TLS 版本描述
-	Elapsed          time.Duration   `json:"elapsedNanos"`
-	CompletedAt      time.Time       `json:"completedAt"`
+	RequestID         string          `json:"requestId"`
+	StatusCode        int             `json:"statusCode"`
+	StatusText        string          `json:"statusText"`
+	Headers           []apicfg.Header `json:"headers"`
+	HeadersTruncated  bool            `json:"headersTruncated,omitempty"` // G28：头数量/总字节超限
+	BodyPreview       string          `json:"bodyPreview"`
+	BodyCharset       string          `json:"bodyCharset,omitempty"`
+	IsBinary          bool            `json:"isBinary,omitempty"`
+	ContentType       string          `json:"contentType,omitempty"`
+	SuggestedFilename string          `json:"suggestedFilename,omitempty"`
+	BodyRaw           []byte          `json:"-"`
+	BodyBytes         int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
+	TotalBytes        int64           `json:"totalBytes"` // Content-Length；-1 表示未知
+	Truncated         bool            `json:"truncated"`
+	TLSUsed           bool            `json:"tlsUsed"`
+	TLSInsecure       bool            `json:"tlsInsecure,omitempty"`
+	RemoteTLS         string          `json:"remoteTls,omitempty"` // TLS 版本描述
+	Elapsed           time.Duration   `json:"elapsedNanos"`
+	CompletedAt       time.Time       `json:"completedAt"`
 
 	// 分段计时（G29）：全部基于实测；未采集的阶段时长为 0 且
 	// StagesCollected 对应位不置位（区分"未采集"与 0）。
@@ -137,6 +141,7 @@ type outboundGuard struct {
 	hasAuth     bool // 携带认证凭据
 	hasBody     bool // 携带正文
 	hasQuery    bool // URL 含查询参数（可能携带已解析变量）
+	noFollow    bool // 单请求强制不跟随重定向
 }
 
 type redirectGuardKey struct{}
@@ -153,6 +158,9 @@ func redirectPolicy(req *http.Request, via []*http.Request) error {
 	guard, _ := req.Context().Value(redirectGuardKey{}).(*outboundGuard)
 	if guard == nil {
 		return http.ErrUseLastResponse
+	}
+	if guard.noFollow {
+		return http.ErrUseLastResponse // 单请求：停在 3xx 原样返回
 	}
 	if guard.hasAuth || guard.hasBody || guard.hasQuery {
 		return http.ErrUseLastResponse // 显式流程：3xx 原样返回
@@ -295,7 +303,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	started := time.Now()
 	stages := &stageCollector{started: started}
 	req = req.WithContext(withStageTrace(req.Context(), stages))
-	client, cerr := s.requestClient(ctx, f)
+	client, cerr := s.requestClient(ctx, f, secrets)
 	if cerr != nil {
 		s.publish(id, "failed", nil, cerr, f.RequestID, attempt)
 		return nil, cerr
@@ -386,9 +394,19 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		}
 	}
 	resp.BodyBytes = int64(n)
-	decodedPreview, bodyCharset := decodeResponsePreview(httpResp.Header.Get("Content-Type"), body[:n])
-	resp.BodyPreview = scrubAPIPreview(decodedPreview, redact)
-	resp.BodyCharset = bodyCharset
+	ctype := httpResp.Header.Get("Content-Type")
+	isBin, mimeName, suggested := detectBinaryResponse(ctype, httpResp.Header.Get("Content-Disposition"), body[:n])
+	resp.IsBinary, resp.ContentType, resp.SuggestedFilename = isBin, mimeName, suggested
+	if isBin {
+		resp.BodyPreview = scrubAPIPreview(binaryBodyPreview(true, mimeName, suggested, int64(n)), redact)
+		if !resp.Truncated && int64(n) <= 4<<20 {
+			resp.BodyRaw = append([]byte(nil), body[:n]...)
+		}
+	} else {
+		decodedPreview, bodyCharset := decodeResponsePreview(ctype, body[:n])
+		resp.BodyPreview = scrubAPIPreview(decodedPreview, redact)
+		resp.BodyCharset = bodyCharset
+	}
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
 	// 逻辑身份与尝试序号（G79 审计对账）。
@@ -403,10 +421,11 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 // 客户端（零开销）；仅当启用 InsecureTLS、ProxyURL 或 SSHHostID 时，
 // 从共享 Transport 克隆出按次独立的 Transport，绝不污染共享客户端。
 // 重定向策略与响应处理保持原样。
-func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*http.Client, *core.Error) {
+func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest, secrets core.Secrets) (*http.Client, *core.Error) {
 	proxy := strings.TrimSpace(f.ProxyURL)
 	sshHost := strings.TrimSpace(f.SSHHostID)
-	if sshHost == "" && !f.InsecureTLS && proxy == "" {
+	hasClientCert := strings.TrimSpace(f.ClientCertPath) != ""
+	if sshHost == "" && !f.InsecureTLS && proxy == "" && !hasClientCert {
 		return s.client, nil
 	}
 	var dial func(context.Context, string, string) (net.Conn, error)
@@ -448,6 +467,18 @@ func (s *Service) requestClient(ctx context.Context, f apicfg.FrozenRequest) (*h
 			transport.TLSClientConfig = transport.TLSClientConfig.Clone()
 		}
 		transport.TLSClientConfig.InsecureSkipVerify = true
+	}
+	if hasClientCert {
+		cert, cerr := loadClientCertificate(f.ClientCertPath, f.ClientKeyPath, secrets)
+		if cerr != nil {
+			return nil, cerr
+		}
+		if transport.TLSClientConfig == nil {
+			transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		} else {
+			transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+		}
+		transport.TLSClientConfig.Certificates = append(transport.TLSClientConfig.Certificates, cert)
 	}
 	return &http.Client{Transport: transport, CheckRedirect: s.client.CheckRedirect}, nil
 }
@@ -509,7 +540,7 @@ func outboundSecrets(f apicfg.FrozenRequest, secrets core.Secrets) map[string]st
 }
 
 func requestHasProtectedValues(f apicfg.FrozenRequest) bool {
-	if (f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone) || len(f.SecretSources) > 0 || len(f.SecretValues()) > 0 {
+	if (f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone) || len(f.SecretSources) > 0 || len(f.SecretValues()) > 0 || f.ClientKeyPassRef != "" {
 		return true
 	}
 	for _, h := range f.Headers {
@@ -531,7 +562,7 @@ func containsSecretValue(text string, redact map[string]string) bool {
 
 // buildOutboundGuard 按冻结快照推导重定向防护配置。
 func buildOutboundGuard(f apicfg.FrozenRequest) *outboundGuard {
-	guard := &outboundGuard{hasBody: f.Body != "", hasAuth: requestHasProtectedValues(f)}
+	guard := &outboundGuard{hasBody: f.Body != "", hasAuth: requestHasProtectedValues(f), noFollow: f.NoFollowRedirects}
 	if u, err := url.Parse(f.URL); err == nil && u.RawQuery != "" {
 		guard.hasQuery = true
 		guard.originalURL = u

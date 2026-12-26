@@ -768,8 +768,12 @@ type apiState struct {
 	bodyType           apiBodyKind
 	bodyTypeAnchor     wapi.RECT
 	soapTemplateAnchor wapi.RECT
-	insecureTLS        bool        // 请求级跳过 TLS 证书校验（仅单次克隆，绝不污染共享 Transport）
-	proxyURL           string      // 请求级 HTTP/HTTPS/SOCKS5 代理，可含 {{变量}}
+	insecureTLS        bool   // 请求级跳过 TLS 证书校验（仅单次克隆，绝不污染共享 Transport）
+	proxyURL           string // 请求级 HTTP/HTTPS/SOCKS5 代理，可含 {{变量}}
+	noFollowRedirects  bool   // 单请求：停在 3xx，不自动跟随
+	clientCertPath     string
+	clientKeyPath      string
+	clientKeyPassRef   string
 	sendAsserts        []apiAssert // 发送时冻结的断言快照
 	inputEdit          apiInputEdit
 	batch              apiBatchState // 集合顺序执行（可选）
@@ -790,21 +794,25 @@ type apiCollection struct {
 }
 
 type apiRequestSpec struct {
-	flow        apiFlow
-	id          string
-	name        string
-	method      string
-	url         string
-	headers     []apiHeader
-	body        string
-	auth        string
-	credRef     string
-	sshRoute    string
-	timeoutSec  int
-	bodyType    apiBodyKind
-	insecureTLS bool
-	proxyURL    string
-	asserts     []apiAssert
+	flow              apiFlow
+	id                string
+	name              string
+	method            string
+	url               string
+	headers           []apiHeader
+	body              string
+	auth              string
+	credRef           string
+	sshRoute          string
+	timeoutSec        int
+	bodyType          apiBodyKind
+	insecureTLS       bool
+	proxyURL          string
+	noFollowRedirects bool
+	clientCertPath    string
+	clientKeyPath     string
+	clientKeyPassRef  string
+	asserts           []apiAssert
 }
 
 type apiHeader struct {
@@ -828,28 +836,32 @@ type apiVar struct {
 }
 
 type apiResponse struct {
-	window      apiTimeWindow
-	host, route string
-	timing      []apiTiming
-	reused      bool
-	hops        int
-	tree        []apiJSONNode
-	lineIndex   apiLineIndex
-	status      string
-	code        int
-	body        string
-	charset     string
-	size        int
-	elapsed     time.Duration
-	phases      []phase
-	reqID       int
-	truncate    bool
-	err         string
-	errKind     string
-	headers     []apiHeader
-	total       int64
-	tls         string
-	tlsInsecure bool
+	window            apiTimeWindow
+	host, route       string
+	timing            []apiTiming
+	reused            bool
+	hops              int
+	tree              []apiJSONNode
+	lineIndex         apiLineIndex
+	status            string
+	code              int
+	body              string
+	charset           string
+	isBinary          bool
+	contentType       string
+	suggestedFilename string
+	raw               []byte
+	size              int
+	elapsed           time.Duration
+	phases            []phase
+	reqID             int
+	truncate          bool
+	err               string
+	errKind           string
+	headers           []apiHeader
+	total             int64
+	tls               string
+	tlsInsecure       bool
 	// 断言评估结果（发送后回填）。
 	assertResults []apiAssertResult
 }
