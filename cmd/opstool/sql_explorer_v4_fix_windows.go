@@ -209,8 +209,19 @@ func (d *nativeWindow) v4ConnRowGeometry(rowR wapi.RECT) (chev, badge wapi.RECT)
 func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row, s *session, pal v4Palette, scrollX int32) {
 	p, px := d.painter, d.px
 	rowR := box(viewport.Left, row.y, viewport.Right-viewport.Left, row.h)
+	// 悬停与命中严格裁剪到当前可视视口，杜绝滚出半截的行遮挡顶部「清空」与底部切换栏。
+	visRowR := intersectRect(viewport, rowR)
+	if visRowR.Right <= visRowR.Left || visRowR.Bottom <= visRowR.Top {
+		return
+	}
+	addRowHit := func(r wapi.RECT, a action, label string) {
+		rr := intersectRect(viewport, r)
+		if rr.Right > rr.Left && rr.Bottom > rr.Top {
+			d.hits.addFocus(rr, a, label)
+		}
+	}
 	midY := rowR.Top + (rowR.Bottom-rowR.Top)/2
-	hover := d.hoverIn(rowR)
+	hover := d.hoverIn(visRowR)
 
 	switch row.kind {
 	case v4RowSearchAction:
@@ -218,7 +229,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			aaFillRoundRect(dc, p, rowR, px(6), pal.Surface3)
 		}
 		p.textLeft(dc, inset(rowR, px(8), 0), p.status, pal.Accent, row.label)
-		d.hits.addFocus(rowR, d.explorerHit(s, row.meta, row.nodeID), row.label)
+		addRowHit(rowR, d.explorerHit(s, row.meta, row.nodeID), row.label)
 		return
 	case v4RowHint:
 		d.v4TextLeft(dc, box(rowR.Left+px(8), rowR.Top, rowR.Right-rowR.Left-px(16), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.label)
@@ -288,7 +299,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			kind = "explorer-hist"
 		}
 		// 行主体先登记，插入按钮后登记，保证按钮位于命中栈顶。
-		d.hits.addFocus(rowR, act(kind, favKey(row), s.id), row.label)
+		addRowHit(rowR, act(kind, favKey(row), s.id), row.label)
 		if hover {
 			btn := box(rowR.Right-px(30), rowR.Top+(rowR.Bottom-rowR.Top-px(24))/2, px(24), px(24))
 			aaFillRoundRect(dc, p, btn, px(6), pal.AccentSoft)
@@ -297,7 +308,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			if row.kind == v4RowHist {
 				insertKind = "explorer-hist-insert"
 			}
-			d.hits.addFocus(btn, act(insertKind, favKey(row), s.id), "插入到编辑器")
+			addRowHit(btn, act(insertKind, favKey(row), s.id), "插入到编辑器")
 		}
 		return
 	}
@@ -356,11 +367,11 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		}
 		p.textCenter(dc, pill, p.status, latColor, latency)
 		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
-		d.hits.addFocus(rowR, act("explorer-select-conn", row.assetID, s.id), row.label)
+		addRowHit(rowR, act("explorer-select-conn", row.assetID, s.id), row.label)
 		// 箭头热区：以实际绘制的箭头中心为基准扩到 ≥20×20（后加入 -> 优先于行主体）。
-		d.hits.addFocus(v4ArrowHitRect(chev, px(20)),
+		addRowHit(v4ArrowHitRect(chev, px(20)),
 			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
-		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
+		addRowHit(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
 			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
 		return
 	}
@@ -417,13 +428,13 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	if row.nodeID != "" {
 		// 行主体：单击仅选中 + 上下文/Inspector，不展开、不发远程目录请求。
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
-		d.hits.addFocus(rowR, bodyAction, row.label)
+		addRowHit(rowR, bodyAction, row.label)
 		if row.expandable {
 			// 箭头热区必须以实际绘制的箭头中心为基准（随层级缩进移动），≥20×20。
-			d.hits.addFocus(v4ArrowHitRect(chevR, px(20)),
+			addRowHit(v4ArrowHitRect(chevR, px(20)),
 				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
 		}
-		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
+		addRowHit(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
 			d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
 	}
 }

@@ -232,8 +232,9 @@ type modalDialog struct {
 	apiAuth *apiAuthModalState
 
 	// modalAPINetwork：API 请求级网络（代理 / TLS 校验）设置弹窗。
-	network   *apiNetworkForm
-	networkUI *apiNetworkModalState
+	network        *apiNetworkForm
+	networkUI      *apiNetworkModalState
+	networkScrollY int32
 
 	// modalDeps / modalRowDetail / modalHistoryDetail：SQL 原右侧抽屉迁移的
 	// 三个统一详情弹窗。
@@ -1150,7 +1151,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
 			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork || d.modal.kind == modalRowDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
-				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
+				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars || d.modal.kind == modalAPIEnvBulk {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -1547,6 +1548,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			case modalAPIDiff:
 				d.apiDiffWheel(delta)
 				return 0
+			case modalAPINetwork:
+				d.apiNetworkModalWheel(delta)
+				return 0
 			}
 		}
 		if d != nil && d.modal.open && d.modal.kind == modalSSHConfigImport {
@@ -1870,6 +1874,10 @@ func (d *nativeWindow) modalAccept() {
 	}
 	if m.kind == modalAPIAuth {
 		d.commitAuthDraft()
+		return
+	}
+	if m.kind == modalAPIEnvBulk {
+		// 多行批量编辑：仅点击「保存」提交，弹窗空白处按 Enter 不静默关闭。
 		return
 	}
 	value := d.modalValue()

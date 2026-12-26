@@ -163,6 +163,7 @@ func (d *nativeWindow) openAPIEnvBulkEditor() bool {
 		if st.edit != 0 {
 			d.layoutFlatMultiLineEdit(st.edit, editR)
 			wapi.SendMessageW(st.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(text))))
+			setEditCue(st.edit, "每行一个变量，例如：\nBASE_URL=https://api.example.com")
 		}
 	})
 	return ok

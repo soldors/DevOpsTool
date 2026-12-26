@@ -218,6 +218,8 @@ func (d *nativeWindow) openAPINetworkModal() {
 		setEditCue(ui.passEdit, "私钥口令的凭据引用（可选，不填明文）")
 		editSubclass.Call(ui.passEdit, apiNetworkEditCallback, 95, hwnd)
 	}
+	// 按首帧实际高度/视口一次性定位并精裁全部 EDIT（越界隐藏，绝不穿透底栏）。
+	d.apiNetworkRelayoutEdits(0)
 	modalOwners.Store(hwnd, d)
 	procEnableWindow.Call(d.hwnd, 0)
 	d.showAssetFormFirstFrame(hwnd, backdrop, x, y)
@@ -237,10 +239,14 @@ type apiNetworkModalLayout struct {
 	certLabel, certShell, certBrowse    wapi.RECT
 	keyLabel, keyShell, keyBrowse       wapi.RECT
 	passLabel, passShell, clearCertRect wapi.RECT
+	bodyViewport                        wapi.RECT
+	contentH, scrollY                   int32
 	footerTop                           int32
 	errRect, cancelRect, saveRect       wapi.RECT
 }
 
+// apiNetworkModalLayout 是弹窗唯一布局真源：先钳位 scrollY 再算全部正文矩形，
+// 正文矩形已含 -scrollY 偏移；footer 固定不动，bodyViewport 为正文滚动裁剪区。
 func (d *nativeWindow) apiNetworkModalLayout() apiNetworkModalLayout {
 	w, h := d.modal.width, d.modal.height
 	if w == 0 || h == 0 {
@@ -248,31 +254,105 @@ func (d *nativeWindow) apiNetworkModalLayout() apiNetworkModalLayout {
 	}
 	px := d.px
 	l := apiNetworkModalLayout{}
-	l.seg = box(px(apiNetPadX), px(70), w-px(2*apiNetPadX), px(32))
-	l.hint = box(px(apiNetPadX), px(110), w-px(2*apiNetPadX), px(28))
-	l.proxyLabel = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(20))
-	l.proxyShell = box(px(apiNetPadX), px(174), w-px(2*apiNetPadX), px(apiNetFieldH))
-	l.directCard = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76))
-	l.sshCard = box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76))
-	l.insecureRect = box(px(apiNetPadX), px(228), w-px(2*apiNetPadX), px(54))
-	l.warningRect = box(px(apiNetPadX), px(288), w-px(2*apiNetPadX), px(42))
-	l.noFollowRect = box(px(apiNetPadX), px(338), w-px(2*apiNetPadX), px(40))
-	l.mtlsTitle = box(px(apiNetPadX), px(386), w-px(2*apiNetPadX), px(20))
-	l.mtlsHint = box(px(apiNetPadX), px(406), w-px(2*apiNetPadX), px(18))
-	l.certLabel = box(px(apiNetPadX), px(428), w-px(2*apiNetPadX), px(18))
-	l.certShell = box(px(apiNetPadX), px(448), w-px(2*apiNetPadX)-px(80), px(30))
-	l.certBrowse = box(l.certShell.Right+px(6), px(448), px(74), px(30))
-	l.keyLabel = box(px(apiNetPadX), px(484), w-px(2*apiNetPadX), px(18))
-	l.keyShell = box(px(apiNetPadX), px(504), w-px(2*apiNetPadX)-px(80), px(30))
-	l.keyBrowse = box(l.keyShell.Right+px(6), px(504), px(74), px(30))
-	l.passLabel = box(px(apiNetPadX), px(540), w-px(2*apiNetPadX), px(18))
-	l.passShell = box(px(apiNetPadX), px(560), w-px(2*apiNetPadX)-px(100), px(30))
-	l.clearCertRect = box(l.passShell.Right+px(8), px(560), px(92), px(30))
+	bodyTop := px(apiNetHeaderH)
+	bodyBottom := h - px(apiNetFooterH)
+	if bodyBottom < bodyTop {
+		bodyBottom = bodyTop
+	}
+	l.bodyViewport = box(0, bodyTop, w, bodyBottom-bodyTop)
+	// 内容总高度自 bodyTop 起算（未滚动底边 px(590) + 底部留白 px(16)），与 scrollY 无关。
+	l.contentH = px(606) - bodyTop
+	viewH := bodyBottom - bodyTop
+	maxScroll := max(int32(0), l.contentH-viewH)
+	if d.modal.networkScrollY > maxScroll {
+		d.modal.networkScrollY = maxScroll
+	}
+	if d.modal.networkScrollY < 0 {
+		d.modal.networkScrollY = 0
+	}
+	l.scrollY = d.modal.networkScrollY
+	shift := func(r wapi.RECT) wapi.RECT { return box(r.Left, r.Top-l.scrollY, r.Right-r.Left, r.Bottom-r.Top) }
+
+	l.seg = shift(box(px(apiNetPadX), px(70), w-px(2*apiNetPadX), px(32)))
+	l.hint = shift(box(px(apiNetPadX), px(110), w-px(2*apiNetPadX), px(28)))
+	l.proxyLabel = shift(box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(20)))
+	l.proxyShell = shift(box(px(apiNetPadX), px(174), w-px(2*apiNetPadX), px(apiNetFieldH)))
+	l.directCard = shift(box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76)))
+	l.sshCard = shift(box(px(apiNetPadX), px(150), w-px(2*apiNetPadX), px(76)))
+	l.insecureRect = shift(box(px(apiNetPadX), px(228), w-px(2*apiNetPadX), px(54)))
+	l.warningRect = shift(box(px(apiNetPadX), px(288), w-px(2*apiNetPadX), px(42)))
+	l.noFollowRect = shift(box(px(apiNetPadX), px(338), w-px(2*apiNetPadX), px(40)))
+	l.mtlsTitle = shift(box(px(apiNetPadX), px(386), w-px(2*apiNetPadX), px(20)))
+	l.mtlsHint = shift(box(px(apiNetPadX), px(406), w-px(2*apiNetPadX), px(18)))
+	l.certLabel = shift(box(px(apiNetPadX), px(428), w-px(2*apiNetPadX), px(18)))
+	l.certShell = shift(box(px(apiNetPadX), px(448), w-px(2*apiNetPadX)-px(80), px(30)))
+	l.certBrowse = box(l.certShell.Right+px(6), l.certShell.Top, px(74), px(30))
+	l.keyLabel = shift(box(px(apiNetPadX), px(484), w-px(2*apiNetPadX), px(18)))
+	l.keyShell = shift(box(px(apiNetPadX), px(504), w-px(2*apiNetPadX)-px(80), px(30)))
+	l.keyBrowse = box(l.keyShell.Right+px(6), l.keyShell.Top, px(74), px(30))
+	l.passLabel = shift(box(px(apiNetPadX), px(540), w-px(2*apiNetPadX), px(18)))
+	l.passShell = shift(box(px(apiNetPadX), px(560), w-px(2*apiNetPadX)-px(100), px(30)))
+	l.clearCertRect = box(l.passShell.Right+px(8), l.passShell.Top, px(92), px(30))
 	l.footerTop = h - px(apiNetFooterH)
 	l.errRect = box(px(apiNetPadX), l.footerTop+px(4), w-px(2*apiNetPadX), px(26))
 	l.saveRect = box(w-px(apiNetPadX)-px(104), l.footerTop+px(34), px(104), px(30))
 	l.cancelRect = box(l.saveRect.Left-px(8)-px(76), l.footerTop+px(34), px(76), px(30))
 	return l
+}
+
+// apiNetworkRelayoutEdits 原子同步 4 个原生 EDIT 的位置/显隐并按 bodyViewport 精裁。
+// repaintParent 传 0 时只移动/裁剪子窗（可在 paint 内安全调用，避免 WM_PAINT 递归）。
+func (d *nativeWindow) apiNetworkRelayoutEdits(repaintParent uintptr) {
+	if d.modal.kind != modalAPINetwork || d.modal.networkUI == nil {
+		return
+	}
+	l := d.apiNetworkModalLayout()
+	ui := d.modal.networkUI
+	view := l.bodyViewport
+	proxyOK := d.modal.network == nil || d.modal.network.mode == "proxy"
+	places := make([]editPlacement, 0, 4)
+	add := func(h uintptr, shell wapi.RECT, modeOK bool) {
+		if h == 0 {
+			return
+		}
+		inner := d.flatSingleLineRect(shell, flatEditUI, 0)
+		visible := modeOK && inner.Right > inner.Left && inner.Bottom > inner.Top &&
+			rectIntersectionArea(inner, view) > 0
+		places = append(places, editPlacement{hwnd: h, rect: inner, visible: visible})
+	}
+	proxyInner := d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
+	certInner := d.flatSingleLineRect(l.certShell, flatEditUI, 0)
+	keyInner := d.flatSingleLineRect(l.keyShell, flatEditUI, 0)
+	passInner := d.flatSingleLineRect(l.passShell, flatEditUI, 0)
+	add(ui.proxyEdit, l.proxyShell, proxyOK)
+	add(ui.certEdit, l.certShell, true)
+	add(ui.keyEdit, l.keyShell, true)
+	add(ui.passEdit, l.passShell, true)
+	ui.proxyInner, ui.certInner, ui.keyInner, ui.passInner = proxyInner, certInner, keyInner, passInner
+	d.deferRelayoutEdits(view, places, repaintParent)
+}
+
+// apiNetworkModalWheel 按滚轮方向滚动正文（delta > 0 向上滚，delta < 0 向下滚）。
+func (d *nativeWindow) apiNetworkModalWheel(delta int32) {
+	if d == nil || !d.modal.open || d.modal.kind != modalAPINetwork {
+		return
+	}
+	l := d.apiNetworkModalLayout()
+	viewH := l.bodyViewport.Bottom - l.bodyViewport.Top
+	maxScroll := max(int32(0), l.contentH-viewH)
+	if maxScroll <= 0 {
+		return
+	}
+	step := d.px(28)
+	if delta > 0 {
+		step = -step
+	}
+	next := max(int32(0), min(maxScroll, d.modal.networkScrollY+step))
+	if next != d.modal.networkScrollY {
+		d.modal.networkScrollY = next
+		d.apiNetworkRelayoutEdits(0)
+		d.invalidateAPINetworkModal()
+	}
 }
 
 var apiNetworkEditCallback = syscall.NewCallback(apiNetworkEditSubclass)
@@ -367,19 +447,7 @@ func (d *nativeWindow) apiNetworkSetMode(mode string) {
 	if mode == "ssh" && strings.TrimSpace(f.sshRoute) == "" && len(d.app.ssh.hosts) > 0 {
 		f.sshRoute = d.app.ssh.hosts[0].id
 	}
-	if d.modal.networkUI != nil {
-		ui := d.modal.networkUI
-		l := d.apiNetworkModalLayout()
-		ui.proxyInner = d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
-		if ui.proxyEdit != 0 {
-			d.layoutFlatSingleLineEdit(ui.proxyEdit, l.proxyShell, flatEditUI, 0)
-			if mode == "proxy" {
-				wapi.ShowWindow(ui.proxyEdit, xcc.SW_SHOW)
-			} else {
-				wapi.ShowWindow(ui.proxyEdit, xcc.SW_HIDE)
-			}
-		}
-	}
+	d.apiNetworkRelayoutEdits(0)
 	d.invalidateAPINetworkModal()
 }
 
@@ -468,79 +536,93 @@ func (d *nativeWindow) apiNetworkModalClick(x, y int32) bool {
 	if ui == nil || f == nil {
 		return false
 	}
-	if len(d.modal.connSegRects["apiNetworkMode"]) > 0 {
-		for i, rr := range d.modal.connSegRects["apiNetworkMode"] {
-			if inside(rr, x, y) && i < len(apiNetModeOrder) {
-				d.apiNetworkSetMode(apiNetModeOrder[i])
+	l := d.apiNetworkModalLayout()
+	// 正文命中严格限制在 bodyViewport 内，矩形直接取已含 -scrollY 的布局真源 l。
+	if inside(l.bodyViewport, x, y) {
+		if len(d.modal.connSegRects["apiNetworkMode"]) > 0 {
+			for i, rr := range d.modal.connSegRects["apiNetworkMode"] {
+				if inside(rr, x, y) && inside(l.seg, x, y) && i < len(apiNetModeOrder) {
+					d.apiNetworkSetMode(apiNetModeOrder[i])
+					return true
+				}
+			}
+		} else if inside(l.seg, x, y) {
+			segW := max(int32(1), (l.seg.Right-l.seg.Left)/int32(len(apiNetModeOrder)))
+			idx := int((x - l.seg.Left) / segW)
+			if idx >= 0 && idx < len(apiNetModeOrder) {
+				d.apiNetworkSetMode(apiNetModeOrder[idx])
+				return true
+			}
+		}
+		if inside(l.insecureRect, x, y) {
+			f.insecureTLS = !f.insecureTLS
+			f.err = ""
+			d.invalidateAPINetworkModal()
+			return true
+		}
+		if inside(l.noFollowRect, x, y) {
+			f.noFollowRedirects = !f.noFollowRedirects
+			f.err = ""
+			d.invalidateAPINetworkModal()
+			return true
+		}
+		if inside(l.certBrowse, x, y) || inside(l.keyBrowse, x, y) {
+			d.apiNetworkSyncDraftFromEdits()
+			title := "选择客户端证书文件"
+			if inside(l.keyBrowse, x, y) {
+				title = "选择客户端私钥文件"
+			}
+			if path, ok := pickLocalUploadFile(d.fileDialogOwner(), title); ok {
+				if inside(l.certBrowse, x, y) {
+					f.clientCertPath = path
+				} else {
+					f.clientKeyPath = path
+				}
+				f.err = ""
+				d.invalidateAPINetworkModal()
+			}
+			return true
+		}
+		if inside(l.clearCertRect, x, y) {
+			f.clientCertPath, f.clientKeyPath, f.clientKeyPassRef = "", "", ""
+			if ui.certEdit != 0 {
+				wapi.SendMessageW(ui.certEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
+			}
+			if ui.keyEdit != 0 {
+				wapi.SendMessageW(ui.keyEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
+			}
+			if ui.passEdit != 0 {
+				wapi.SendMessageW(ui.passEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
+			}
+			f.err = ""
+			d.invalidateAPINetworkModal()
+			return true
+		}
+		if f.mode == "ssh" && inside(l.sshCard, x, y) {
+			if len(d.app.ssh.hosts) == 0 {
+				return true
+			}
+			px := d.px
+			pickR := box(l.sshCard.Left+px(12), l.sshCard.Top+px(31), l.sshCard.Right-l.sshCard.Left-px(24), px(36))
+			if inside(pickR, x, y) {
+				screenRect := d.modalRectToScreen(l.sshCard)
+				d.chooseSSHRoute(&screenRect, func(id string) {
+					if d.modal.network == nil {
+						return
+					}
+					d.modal.network.sshRoute = id
+					d.modal.network.err = ""
+					d.invalidateAPINetworkModal()
+				})
 				return true
 			}
 		}
 	}
-	if inside(ui.insecureRect, x, y) {
-		f.insecureTLS = !f.insecureTLS
-		f.err = ""
-		d.invalidateAPINetworkModal()
-		return true
-	}
-	if inside(ui.noFollowRect, x, y) {
-		f.noFollowRedirects = !f.noFollowRedirects
-		f.err = ""
-		d.invalidateAPINetworkModal()
-		return true
-	}
-	if inside(ui.certBrowse, x, y) || inside(ui.keyBrowse, x, y) {
-		d.apiNetworkSyncDraftFromEdits()
-		title := "选择客户端证书文件"
-		if inside(ui.keyBrowse, x, y) {
-			title = "选择客户端私钥文件"
-		}
-		if path, ok := pickLocalUploadFile(d.fileDialogOwner(), title); ok {
-			if inside(ui.certBrowse, x, y) {
-				f.clientCertPath = path
-			} else {
-				f.clientKeyPath = path
-			}
-			f.err = ""
-			d.invalidateAPINetworkModal()
-		}
-		return true
-	}
-	if inside(ui.clearCertRect, x, y) {
-		f.clientCertPath, f.clientKeyPath, f.clientKeyPassRef = "", "", ""
-		if ui.certEdit != 0 {
-			wapi.SendMessageW(ui.certEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
-		}
-		if ui.keyEdit != 0 {
-			wapi.SendMessageW(ui.keyEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
-		}
-		if ui.passEdit != 0 {
-			wapi.SendMessageW(ui.passEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
-		}
-		f.err = ""
-		d.invalidateAPINetworkModal()
-		return true
-	}
-	if f.mode == "ssh" && (inside(ui.sshPickRect, x, y) || inside(ui.sshCard, x, y)) {
-		if len(d.app.ssh.hosts) == 0 {
-			return true
-		}
-		l := d.apiNetworkModalLayout()
-		screenRect := d.modalRectToScreen(l.sshCard)
-		d.chooseSSHRoute(&screenRect, func(id string) {
-			if d.modal.network == nil {
-				return
-			}
-			d.modal.network.sshRoute = id
-			d.modal.network.err = ""
-			d.invalidateAPINetworkModal()
-		})
-		return true
-	}
-	if inside(ui.saveRect, x, y) {
+	if inside(l.saveRect, x, y) {
 		d.apiNetworkModalSave()
 		return true
 	}
-	if inside(ui.cancelRect, x, y) {
+	if inside(l.cancelRect, x, y) {
 		d.closeModal()
 		return true
 	}
@@ -562,12 +644,17 @@ func (d *nativeWindow) paintAPINetworkModal(dc uintptr, r wapi.RECT) {
 	c := p.col()
 	l := d.apiNetworkModalLayout()
 
-	// Header 60：品牌徽标 + 标题（统一关闭按钮由 paintModal 绘制）。
+	// Header 60：品牌徽标 + 标题（统一关闭按钮由 paintModal 绘制，不参与滚动）。
 	badge := box(px(apiNetPadX), px(18), px(24), px(24))
 	aaFillRoundRect(dc, p, badge, px(6), pal.AccentSoft)
 	p.textCenter(dc, badge, p.status, pal.Accent, "API")
 	p.textLeft(dc, box(badge.Right+px(10), px(15), r.Right-badge.Right-px(10)-px(140), px(30)), p.panelTitle, pal.Text, "网络与 TLS 设置")
 	p.hLine(dc, px(apiNetPadX), px(apiNetHeaderH-1), r.Right-px(2*apiNetPadX), c.SoftBorder)
+
+	// Body 视口滚动裁剪：严格限制在 [bodyViewport.Top, bodyViewport.Bottom] 内。
+	saveBody, _, _ := gdiSaveDC.Call(dc)
+	gdiIntersectClipRect.Call(dc, uintptr(l.bodyViewport.Left), uintptr(l.bodyViewport.Top), uintptr(l.bodyViewport.Right), uintptr(l.bodyViewport.Bottom))
+	p.fillRect(dc, l.bodyViewport, c.CardSurface)
 
 	p.textLeft(dc, box(l.hint.Left, l.hint.Top, l.hint.Right-l.hint.Left, l.hint.Bottom-l.hint.Top), p.status, pal.Text2,
 		"出口通道三选一；代理地址支持 {{变量}}，严禁内嵌账密。")
@@ -683,10 +770,23 @@ func (d *nativeWindow) paintAPINetworkModal(dc uintptr, r wapi.RECT) {
 	ui.passShell = l.passShell
 	ui.passInner = d.flatSingleLineRect(l.passShell, flatEditUI, 0)
 	ui.clearCertRect = l.clearCertRect
-	d.drawAPIGhostButton(dc, l.clearCertRect, "清空证书", apiGhostButtonStyle{hover: d.hoverIn(l.clearCertRect)})
+	d.drawAPIGhostButton(dc, l.clearCertRect, "清空证书", apiGhostButtonStyle{hover: d.hoverIn(l.clearCertRect) && inside(l.bodyViewport, (l.clearCertRect.Left+l.clearCertRect.Right)/2, (l.clearCertRect.Top+l.clearCertRect.Bottom)/2)})
 	ui.mtlsTitle, ui.mtlsHint = l.mtlsTitle, l.mtlsHint
+	gdiRestoreDC.Call(dc, saveBody)
+	// 原生 EDIT 与最终滚动态外壳同步定位/显隐/精裁（repaintParent=0，不触发同步 WM_PAINT 递归）。
+	d.apiNetworkRelayoutEdits(0)
 
-	// Footer。
+	// 可滚动时绘制右侧纤细滚动指示条（纯 SDF，零 GDI 句柄增长）。
+	if viewH := l.bodyViewport.Bottom - l.bodyViewport.Top; l.contentH > viewH && viewH > 0 {
+		maxScroll := max(int32(1), l.contentH-viewH)
+		trackH := max(px(1), viewH-px(12))
+		thumbH := max(px(24), min(trackH, trackH*viewH/max(l.contentH, 1)))
+		thumbY := l.bodyViewport.Top + px(6) + (trackH-thumbH)*l.scrollY/maxScroll
+		aaFillRoundRect(dc, p, box(r.Right-px(7), thumbY, px(4), thumbH), px(2), pal.BorderStrong)
+	}
+
+	// Footer：先铺底再画分割线与按钮，确保滚动正文绝不渗透底栏。
+	p.fillRect(dc, box(0, l.footerTop, r.Right, max(0, r.Bottom-l.footerTop)), c.CardSurface)
 	p.hLine(dc, px(apiNetPadX), l.footerTop, r.Right-px(2*apiNetPadX), c.SoftBorder)
 	if f.err != "" {
 		aaFillRoundRect(dc, p, l.errRect, px(6), c.DangerBg)

@@ -149,6 +149,62 @@ func TestSQLToolsMenuAndToolbarAnchors(t *testing.T) {
 	pumpMessages()
 }
 
+func TestSQLToolsMenuIcons(t *testing.T) {
+	probe := uiGateWindow(96, false)
+	items := probe.toolPopupItems("sql-tools")
+	probe.painter.release()
+	wantByValue := map[string]int{
+		"proc-debug":        menuIconProcedure,
+		"schema-compare":    menuIconCompare,
+		"save-snippet":      menuIconStar,
+		"open-snippets-mgr": menuIconBolt,
+	}
+	if len(items) != 4 {
+		t.Fatalf("sql-tools item count=%d want 4", len(items))
+	}
+	for _, it := range items {
+		got := toolMenuIcon("sql-tools", it)
+		want, ok := wantByValue[it.value]
+		if !ok || got == menuIconNone || got != want {
+			t.Fatalf("toolMenuIcon(sql-tools, %q)=%d want %d (ok=%v)", it.value, got, want, ok)
+		}
+	}
+
+	for _, dpi := range []int32{96, 144} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			t.Cleanup(d.painter.release)
+			menuItems := d.toolPopupItems("sql-tools")
+			w, h := d.toolMenuSizeFor("sql-tools", menuItems, 0)
+			buf := testOffscreenSurface(t, max(w, d.px(600)))
+			d.toolPopup = toolPopup{open: true, kind: "sql-tools", items: menuItems, rect: box(0, 0, w, h), hover: 0, focus: 0}
+
+			// 预热一次字体/画刷惰性初始化，随后测量稳态净增长。
+			d.paintToolPopup(buf.dc)
+			d.layout = d.computeLayout(box(0, 0, d.px(1400), d.px(800)))
+			d.hits.reset()
+			d.paintToolbar(buf.dc, d.layout)
+			flushIconGDI.Call()
+			before := gdiHandleCount()
+			for i := 0; i < 3; i++ {
+				d.toolPopup.hover = i
+				d.paintToolPopup(buf.dc)
+				d.toolPopup.hover = -1
+				d.toolPopup.focus = -1
+				d.paintToolPopup(buf.dc)
+				d.hits.reset()
+				d.paintToolbar(buf.dc, d.layout)
+			}
+			flushIconGDI.Call()
+			after := gdiHandleCount()
+			if after > before {
+				t.Fatalf("dpi=%d dark=%v GDI leak: before=%d after=%d", dpi, dark, before, after)
+			}
+			t.Logf("sql-tools icons dpi=%d dark=%v size=(%d,%d) GDI before=%d after=%d", dpi, dark, w, h, before, after)
+		}
+	}
+}
+
 func TestSQLEditorStatusFitsWholeFields(t *testing.T) {
 	const pos = "第 123 行, 第 45 列"
 	const full = "UTF-8 · CRLF · " + pos

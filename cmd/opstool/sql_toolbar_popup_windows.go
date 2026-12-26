@@ -39,6 +39,10 @@ func toolPopupRowHeight(it toolPopupItem, px func(int32) int32) int32 {
 }
 
 func (d *nativeWindow) toolMenuSize(items []toolPopupItem, minWidth int32) (int32, int32) {
+	return d.toolMenuSizeFor(d.toolPopup.kind, items, minWidth)
+}
+
+func (d *nativeWindow) toolMenuSizeFor(kind string, items []toolPopupItem, minWidth int32) (int32, int32) {
 	dc, _, _ := procGetDC.Call(d.hwnd)
 	defer procReleaseDC.Call(d.hwnd, dc)
 	w, h := max(minWidth, d.px(230)), d.px(8)
@@ -47,12 +51,19 @@ func (d *nativeWindow) toolMenuSize(items []toolPopupItem, minWidth int32) (int3
 		if it.separator {
 			continue
 		}
-		width := d.px(64) + textWidth(dc, d.painter.menu, it.title)
+		textX := d.px(10)
+		if it.badge != "" {
+			textX += d.px(BadgeSize) + d.px(8)
+		} else if toolMenuIcon(kind, it) != menuIconNone {
+			// 与 paintToolPopup 的图标位严格一致：左边距 + 图标宽 + 图标与标题间距。
+			textX += d.px(IconGridSize) + d.px(8)
+		}
+		width := textX + textWidth(dc, d.painter.menu, it.title) + d.px(14)
 		if it.sub != "" {
 			width += d.px(16) + textWidth(dc, d.painter.status, it.sub)
 		}
 		if it.tag != "" {
-			width += d.px(18) + textWidth(dc, d.painter.status, it.tag)
+			width += d.px(18) + textWidth(dc, d.painter.status, it.tag) + d.px(8)
 		}
 		w = max(w, min(d.px(420), width))
 	}
@@ -372,7 +383,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	}
 	d.closeToolPopup()
 	d.toolPopup = toolPopup{open: true, kind: kind, items: items, hover: -1, focus: -1}
-	width, height := d.toolMenuSize(items, trigger.Right-trigger.Left)
+	width, height := d.toolMenuSizeFor(kind, items, trigger.Right-trigger.Left)
 	if kind == "db" {
 		height = d.databaseMenuHeight(height)
 		for i, it := range items {
@@ -544,6 +555,17 @@ func toolMenuIcon(kind string, it toolPopupItem) int {
 		return menuIconFolder
 	case "tabs", "api-tabs-all", "api-body-type", "api-soap-template":
 		return menuIconCode
+	case "sql-tools":
+		switch it.value {
+		case "proc-debug":
+			return menuIconProcedure
+		case "schema-compare":
+			return menuIconCompare
+		case "save-snippet":
+			return menuIconStar
+		case "open-snippets-mgr":
+			return menuIconBolt
+		}
 	}
 	return menuIconNone
 }
@@ -1020,7 +1042,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 		items = d.toolPopupItems(kind)
 	}
 	if height == 0 {
-		width, height = d.toolMenuSize(items, width)
+		width, height = d.toolMenuSizeFor(kind, items, width)
 	}
 	x, y := screenTrigger.Left, screenTrigger.Top
 	work := d.workAreaAtPoint(x, y)

@@ -121,6 +121,7 @@ const (
 	menuIconCollapse
 	menuIconExpand
 	menuIconCompare
+	menuIconBolt
 )
 
 func (d *nativeWindow) explorerMenuClose() {
@@ -692,6 +693,10 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		line(r.Right-px(2), r.Top+px(2), r.Right-px(2), r.Bottom-px(2))
 		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(5), Y: r.Top + px(5)}, {X: r.Right - px(6), Y: r.Top + px(5)}, {X: r.Right - px(4), Y: r.Top + px(3)}}, color, IconStrokeWidth, false)
 		aaPolyline(dc, []wapi.POINT{{X: r.Right - px(5), Y: r.Bottom - px(5)}, {X: r.Left + px(6), Y: r.Bottom - px(5)}, {X: r.Left + px(4), Y: r.Bottom - px(3)}}, color, IconStrokeWidth, false)
+	case menuIconBolt:
+		aaLine(dc, r.Left+px(8), r.Top+px(1), r.Left+px(3), r.Top+px(8), color, IconStrokeWidth)
+		aaLine(dc, r.Left+px(3), r.Top+px(8), r.Left+px(8), r.Top+px(6), color, IconStrokeWidth)
+		aaLine(dc, r.Left+px(8), r.Top+px(6), r.Left+px(4), r.Bottom-px(1), color, IconStrokeWidth)
 	default:
 		return
 	}

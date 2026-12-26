@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/apicfg"
 )
@@ -204,4 +207,153 @@ func TestAPINetworkModalMTLSAndRedirectGDINoLeak(t *testing.T) {
 		t.Fatalf("API network mTLS modal GDI grew: before=%d after=%d", before, after)
 	}
 	t.Logf("API network mTLS modal 3 cycles GDI before=%d after=%d", before, after)
+}
+
+func TestAPINetworkModalShortHeightScrollClipsEdits(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := polishModalWindow(t)
+	defer d.closeModal()
+	defer func() {
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+		}
+	}()
+	d.app.module = moduleAPI
+	d.app.api = newAPIState()
+	d.app.api.proxyURL = "http://127.0.0.1:7890"
+	d.app.api.clientCertPath = `C:\certs\client.crt`
+	d.app.api.clientKeyPath = `C:\certs\client.key`
+	d.app.api.clientKeyPassRef = "cred://api/keypass"
+	d.openAPINetworkModal()
+	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil {
+		t.Fatal("network modal did not open")
+	}
+	ui := d.modal.networkUI
+	shortW, shortH := d.modal.width, d.px(520)
+	wapi.MoveWindow(d.modal.hwnd, 0, 0, shortW, shortH, false)
+	d.modal.width, d.modal.height = shortW, shortH
+	surf := testOffscreenSurface(t, max(shortW, shortH))
+
+	ctrlRect := func(hwnd uintptr) wapi.RECT {
+		var r wapi.RECT
+		wapi.GetWindowRect(hwnd, &r)
+		pt := wapi.POINT{X: r.Left, Y: r.Top}
+		procScreenToClient.Call(d.modal.hwnd, uintptr(unsafe.Pointer(&pt)))
+		return box(pt.X, pt.Y, r.Right-r.Left, r.Bottom-r.Top)
+	}
+
+	// 1. 未滚动（scrollY=0）时，底部私钥口令框低于 bodyViewport，原生 EDIT 必须隐藏，点击其原位置不得触发清空。
+	l0 := d.apiNetworkModalLayout()
+	if l0.bodyViewport.Top != d.px(apiNetHeaderH) || l0.footerTop != shortH-d.px(apiNetFooterH) {
+		t.Fatalf("unexpected bodyViewport/footerTop: %+v footerTop=%d", l0.bodyViewport, l0.footerTop)
+	}
+	d.paintAPINetworkModal(surf.dc, box(0, 0, shortW, shortH))
+	d.apiNetworkRelayoutEdits(0)
+	if wapi.IsWindowVisible(ui.passEdit) {
+		t.Fatalf("passEdit escaped bodyViewport at scroll 0: rect=%+v viewport=%+v", ctrlRect(ui.passEdit), l0.bodyViewport)
+	}
+	cx0, cy0 := (l0.clearCertRect.Left+l0.clearCertRect.Right)/2, (l0.clearCertRect.Top+l0.clearCertRect.Bottom)/2
+	if d.apiNetworkModalClick(cx0, cy0) || d.modal.network.clientCertPath == "" {
+		t.Fatal("scrolled-out clearCertRect position hijacked click outside bodyViewport")
+	}
+
+	// 2. 通过真实 WM_MOUSEWHEEL 路径向下滚动一格，再继续滚到底，验证底栏不遮挡且控件完全落入视口。
+	wheelWParam := func(delta int32) uintptr {
+		v := int16(delta)
+		return uintptr(uint16(v)) << 16
+	}
+	modalProc(d.modal.hwnd, 0x020A, wheelWParam(-120), 0)
+	if d.modal.networkScrollY != d.px(28) {
+		t.Fatalf("WM_MOUSEWHEEL did not route to apiNetworkModalWheel: scrollY=%d want %d", d.modal.networkScrollY, d.px(28))
+	}
+	flushIconGDI.Call()
+	gdiBefore := gdiHandleCount()
+	for i := 0; i < 20; i++ {
+		d.apiNetworkModalWheel(-120)
+		d.paintAPINetworkModal(surf.dc, box(0, 0, shortW, shortH))
+	}
+	flushIconGDI.Call()
+	gdiAfter := gdiHandleCount()
+	if gdiAfter > gdiBefore {
+		t.Fatalf("network modal scroll/paint GDI leak: before=%d after=%d", gdiBefore, gdiAfter)
+	}
+
+	lEnd := d.apiNetworkModalLayout()
+	if lEnd.clearCertRect.Bottom > lEnd.footerTop || lEnd.passShell.Bottom > lEnd.footerTop {
+		t.Fatalf("scrolled clearCert/passShell crossed footerTop: clear=%+v pass=%+v footerTop=%d", lEnd.clearCertRect, lEnd.passShell, lEnd.footerTop)
+	}
+	if ui.clearCertRect.Bottom > lEnd.footerTop || ui.passShell.Bottom > lEnd.footerTop {
+		t.Fatalf("painted ui rect crossed footerTop: clear=%+v pass=%+v", ui.clearCertRect, ui.passShell)
+	}
+	passR := ctrlRect(ui.passEdit)
+	if !wapi.IsWindowVisible(ui.passEdit) || passR.Top < lEnd.bodyViewport.Top || passR.Bottom > lEnd.footerTop {
+		t.Fatalf("passEdit native rect outside bodyViewport after scroll: visible=%v rect=%+v view=%+v", wapi.IsWindowVisible(ui.passEdit), passR, lEnd.bodyViewport)
+	}
+
+	// 3. 滚到底后点击「清空证书」真实生效且不关闭弹窗；向上滚轮可回滚。
+	d.modal.network.clientCertPath, d.modal.network.clientKeyPath = `C:\c.crt`, `C:\k.key`
+	ccx, ccy := (ui.clearCertRect.Left+ui.clearCertRect.Right)/2, (ui.clearCertRect.Top+ui.clearCertRect.Bottom)/2
+	if !d.apiNetworkModalClick(ccx, ccy) || d.modal.network.clientCertPath != "" || d.modal.network.clientKeyPath != "" {
+		t.Fatalf("scrolled clearCert click failed: cert=%q key=%q", d.modal.network.clientCertPath, d.modal.network.clientKeyPath)
+	}
+	if !d.modal.open {
+		t.Fatal("clearCert unexpectedly closed modal")
+	}
+	beforeUp := d.modal.networkScrollY
+	modalProc(d.modal.hwnd, 0x020A, wheelWParam(120), 0)
+	if d.modal.networkScrollY >= beforeUp {
+		t.Fatalf("upward wheel did not decrease scrollY: before=%d after=%d", beforeUp, d.modal.networkScrollY)
+	}
+	t.Logf("network modal 150%%/short-height scroll GDI before=%d after=%d", gdiBefore, gdiAfter)
+}
+
+func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := polishModalWindow(t)
+	defer d.closeModal()
+	defer func() {
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+		}
+	}()
+	d.app.module = moduleAPI
+	a := &d.app.api
+	a.environments = []apiEnvironment{{id: "env-bulk", name: "批量环境", vars: []apiVar{
+		{key: "BASE_URL", value: "https://old.example.com"},
+	}}}
+	a.activeEnv = 0
+	if !d.openAPIEnvBulkEditor() {
+		t.Fatal("openAPIEnvBulkEditor failed")
+	}
+	if d.modal.kind != modalAPIEnvBulk || !d.modal.open || d.modal.apiEnvBulk == nil || d.modal.apiEnvBulk.edit == 0 {
+		t.Fatal("bulk env modal/edit not ready")
+	}
+	st := d.modal.apiEnvBulk
+	wantCue := "每行一个变量，例如：\nBASE_URL=https://api.example.com"
+	if v, ok := flatEdits.Load(st.edit); !ok || v.(flatEditState).cue != wantCue {
+		t.Fatalf("bulk edit cue not installed: %+v ok=%v", v, ok)
+	}
+
+	// WM_CTLCOLOREDIT 返回与圆角外壳同底色的 modalFieldBrush。
+	surf := testOffscreenSurface(t, d.px(32))
+	if brush := modalProc(d.modal.hwnd, 0x0133, surf.dc, st.edit); brush != d.modalFieldBrush() {
+		t.Fatalf("WM_CTLCOLOREDIT brush=%x want modalFieldBrush=%x", brush, d.modalFieldBrush())
+	}
+
+	// 空白处按 Enter（modalAccept 与 WM_KEYDOWN 两条路径）都不得静默关闭弹窗。
+	d.modalAccept()
+	if !d.modal.open || d.modal.kind != modalAPIEnvBulk {
+		t.Fatal("modalAccept closed modalAPIEnvBulk silently")
+	}
+	modalProc(d.modal.hwnd, 0x0100, vkReturn, 0)
+	if !d.modal.open || d.modal.kind != modalAPIEnvBulk {
+		t.Fatal("WM_KEYDOWN VK_RETURN closed modalAPIEnvBulk silently")
+	}
+	// Esc 仍可正常关闭。
+	modalProc(d.modal.hwnd, 0x0100, vkEscape, 0)
+	if d.modal.open {
+		t.Fatal("Esc should still close modalAPIEnvBulk")
+	}
 }

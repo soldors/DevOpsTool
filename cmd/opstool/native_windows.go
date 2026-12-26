@@ -952,6 +952,10 @@ func (d *nativeWindow) invalidate() {
 	if d.hwnd != 0 {
 		invalidate(d.hwnd)
 	}
+	// 悬浮查找条是兄弟子窗，主窗 WS_CLIPCHILDREN 不会连带重绘它，必须同步失效。
+	if d.find.open && d.findBarHwnd != 0 {
+		invalidate(d.findBarHwnd)
+	}
 }
 
 func (d *nativeWindow) shortcut(sc editor.Shortcut) bool {

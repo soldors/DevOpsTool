@@ -820,7 +820,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找 (Ctrl+F)")
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
-	toolsR := box(x, btnY, textWidth(dc, p.table, "工具")+px(32), btnH)
+	toolsIconSz := px(14)
+	toolsR := box(x, btnY, px(6)+toolsIconSz+px(5)+textWidth(dc, p.table, "工具")+px(26), btnH)
 	d.sqlToolsAnchor = toolsR
 	toolsInk := pal.Text2
 	if d.hoverIn(toolsR) || (d.toolPopup.open && d.toolPopup.kind == "sql-tools") {
@@ -828,7 +829,18 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		aaStrokeRoundRect(dc, p, toolsR, px(6), pal.Border, 1)
 		toolsInk = pal.Accent
 	}
-	d.v4TextLeft(dc, box(x+px(7), btnY, toolsR.Right-x-px(26), btnH), p.table, toolsInk, "工具")
+	// 2×2 圆角网格图标，间距与左侧 ghost 按钮一致，前景色随悬停/展开切换。
+	toolsIconR := box(toolsR.Left+px(6), btnY+(btnH-toolsIconSz)/2, toolsIconSz, toolsIconSz)
+	gap := px(2)
+	cell := (toolsIconSz - gap) / 2
+	for row := int32(0); row < 2; row++ {
+		for col := int32(0); col < 2; col++ {
+			cx := toolsIconR.Left + col*(cell+gap)
+			cy := toolsIconR.Top + row*(cell+gap)
+			aaFillRoundRect(dc, p, box(cx, cy, cell, cell), px(1), toolsInk)
+		}
+	}
+	d.v4TextLeft(dc, box(toolsIconR.Right+px(5), btnY, toolsR.Right-toolsIconR.Right-px(25), btnH), p.table, toolsInk, "工具")
 	drawChevron(dc, p, toolsR.Right-px(10), btnY+btnH/2, px(4), true, toolsInk)
 	d.hits.addFocus(toolsR, act("sql-tools-open", "", 0), "更多工具（执行过程 / 结构比对 / 片段 / 快捷输入）")
 	x = toolsR.Right + px(4)
@@ -1040,6 +1052,16 @@ func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 		p.textLeft(dc, box(inR.Left+px(6), inR.Top, inR.Right-inR.Left-px(12), inR.Bottom-inR.Top), p.body, c.Muted, "查找")
 	} else {
 		p.textLeft(dc, box(inR.Left+px(6), inR.Top, inR.Right-inR.Left-px(12), inR.Bottom-inR.Top), p.body, c.Text, findText)
+	}
+	// 聚焦态视觉提示与自绘竖线光标（严禁原生 CreateCaret；与外层无匹配红框并存）。
+	if d.isSQLFindInputFocused() {
+		aaStrokeRoundRect(dc, p, inR, px(4), c.Accent, 1)
+		cx := inR.Left + px(6) + textWidth(dc, p.body, findText) + px(1)
+		maxCX := max(inR.Left+px(2), inR.Right-px(4))
+		if cx > maxCX {
+			cx = maxCX
+		}
+		aaLine(dc, cx, inR.Top+px(4), cx, max(inR.Top+px(5), inR.Bottom-px(4)), c.Accent, 1.5)
 	}
 	d.hits.addFocus(inR, act("sql-find-input", "", 0), "查找文本")
 	// 命中计数徽章：0/0 时柔和红字。

@@ -285,6 +285,36 @@ func (d *nativeWindow) sqlFindCount() string {
 	return strconv.Itoa(current) + "/" + strconv.Itoa(total)
 }
 
+// sqlFindRefreshPassive 在编辑器正文变动时被动刷新查找高亮与计数。
+// 只更新 matches、指示器范围与当前序号钳位，绝不调用 SetSelection / restoreFindView 抢光标。
+func (d *nativeWindow) sqlFindRefreshPassive() {
+	if d == nil || !d.find.open {
+		return
+	}
+	text := d.sqlFindText()
+	if text == d.find.document {
+		return
+	}
+	d.find.matches = findMatchesCase(text, d.find.query, d.find.caseSensitive)
+	d.find.document = text
+	if pane := d.panes[d.sessionID()]; pane != nil {
+		if d.find.query == "" {
+			pane.ClearFindRanges()
+		} else {
+			pane.SetFindRanges(d.find.matches)
+		}
+	}
+	if len(d.find.matches) == 0 {
+		d.find.current = -1
+	} else if d.find.current < 0 || d.find.current >= len(d.find.matches) {
+		d.find.current = 0
+	}
+	d.invalidate()
+	if d.findBarHwnd != 0 {
+		invalidate(d.findBarHwnd)
+	}
+}
+
 func (d *nativeWindow) sqlFindToggleCase() {
 	d.find.caseSensitive = !d.find.caseSensitive
 	d.sqlFindRefresh()

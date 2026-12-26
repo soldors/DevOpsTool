@@ -406,6 +406,10 @@ func (d *nativeWindow) handleScintillaScrollNotification(address unsafe.Pointer)
 	switch head.Code {
 	case 2007, 2008, 2017: // SCN_UPDATEUI / SCN_MODIFIED / SCN_ZOOM
 		d.syncScintillaScrollbars(head.HwndFrom)
+		if head.Code == 2008 && d.app != nil && d.app.module == moduleSQL && d.find.open {
+			// 编辑器正文实时修改：被动刷新查找高亮与计数，绝不抢编辑器光标。
+			d.sqlFindRefreshPassive()
+		}
 		if head.Code == 2007 && d.app != nil && d.app.module == moduleSQL && d.sqlPane != nil && head.HwndFrom == d.sqlPane.Hwnd() {
 			invalidateRegion(d.hwnd, &d.layout.statusBar)
 		}

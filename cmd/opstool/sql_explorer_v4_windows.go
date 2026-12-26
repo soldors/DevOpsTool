@@ -750,6 +750,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		gdiIntersectClipRect.Call(dc, uintptr(m.viewport.Left), uintptr(m.viewport.Top), uintptr(m.viewport.Right), uintptr(m.viewport.Bottom))
 	}
 	scroll := d.app.sidebarScroll
+	firstRowHit := len(d.hits.regions)
 	for _, row := range rows {
 		y := row.y - scroll
 		if y+row.h <= m.viewport.Top || y >= m.viewport.Bottom {
@@ -766,6 +767,8 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	if saved != 0 {
 		gdiRestoreDC.Call(dc, saved)
 	}
+	// 滚动列表的命中区统一裁剪到 m.viewport：不可能覆盖顶部筛选栏「清空」或底部切换栏。
+	d.clipAssetHits(firstRowHit, m.viewport)
 	d.v4PaintScrollbars(dc, m, s, pal)
 	// 对象页的长名称也需要 Tooltip；收藏/历史页仍显示 SQL 预览。
 	if e.tab == v4TabFavorites || e.tab == v4TabHistory || d.explorerTip.visible {
