@@ -2646,7 +2646,7 @@ func (d *nativeWindow) dispatch(a action) {
 				d.refreshSFTPDir(sess)
 			} else {
 				sess.sftpLoading = false
-				sess.sftpSelected = ""
+				sess.clearSFTPSelection()
 				if sess.sftpCancel != nil {
 					sess.sftpCancel()
 					sess.sftpCancel = nil
@@ -2685,13 +2685,26 @@ func (d *nativeWindow) dispatch(a action) {
 	case "sftp-hidden":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpShowHidden = !sess.sftpShowHidden
+			sess.clearSFTPSelection()
 			sess.sftpScroll = 0
 			// 选中项被隐藏过滤掉时取消选中，避免悬空选中态。
 			if sess.sftpSelected != sftpParentName && sess.sftpEntryByName(sess.sftpSelected) == nil {
-				sess.sftpSelected = ""
+				sess.clearSFTPSelection()
 			}
 		}
 		d.invalidate()
+	case "sftp-filter":
+		d.beginSFTPInput(d.app.ssh.activeSession(), true)
+	case "sftp-sort":
+		if s := d.app.ssh.activeSession(); s != nil {
+			if s.sftpSortDesc {
+				s.sftpSortField = (s.sftpSortField + 1) % 3
+			}
+			s.sftpSortDesc = !s.sftpSortDesc
+			s.sftpScroll = 0
+			s.sftpLastSelectIdx = -1
+			d.invalidate()
+		}
 	case "sftp-path":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			d.beginSFTPPathEdit(sess)
@@ -2760,7 +2773,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.startDownload(a.a)
 	case "sftp-cancel":
 		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil && sess.sftpTrans.pending {
-			if d.sshLive != nil {
+			if cancel := sess.sftpTrans.batchCancel; cancel != nil {
+				cancel()
+				sess.sftpTrans.canceling = true
+			} else if d.sshLive != nil {
 				d.sshLive.cancelTransfer(sess.sftpTrans.id)
 				sess.sftpTrans.canceling = true
 			} else {

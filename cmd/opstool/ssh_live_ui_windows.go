@@ -138,7 +138,7 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 			return
 		}
 		sess.sftpEntries = nil
-		sess.sftpSelected = ""
+		sess.clearSFTPSelection()
 		if err != nil {
 			d.setToast("目录读取失败：" + sshErrText(err))
 		}
@@ -162,7 +162,7 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 	}
 	// 目录切换/刷新后滚动回到顶部并清除选中。
 	sess.sftpScroll = 0
-	sess.sftpSelected = ""
+	sess.clearSFTPSelection()
 	if listing.Truncated {
 		d.setToast("目录条目过多，已截断显示")
 	}

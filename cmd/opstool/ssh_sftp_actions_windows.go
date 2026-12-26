@@ -116,6 +116,9 @@ func (d *nativeWindow) sftpMetaVisible(rowWidth int32) bool {
 }
 
 func sftpEntryVisible(sess *sshSession, e sftpEntry) bool {
+	if sess != nil && sess.sftpFilter != "" && !strings.Contains(strings.ToLower(e.name), strings.ToLower(sess.sftpFilter)) {
+		return false
+	}
 	if sess != nil && sess.sftpShowHidden {
 		return true
 	}
@@ -158,11 +161,54 @@ func (sess *sshSession) sftpSameDir(path string) bool {
 
 // sftpSelectEntry 仅把列表行标记为选中，不改变目录。
 func (d *nativeWindow) sftpSelectEntry(sess *sshSession, name string) {
-	if sess == nil || sess.sftpSelected == name {
+	if sess == nil {
 		return
 	}
-	sess.sftpSelected = name
+	sess.selectSFTP(name, ctrlDown(), shiftDown())
 	d.invalidate()
+}
+func (s *sshSession) clearSFTPSelection() {
+	s.sftpSelected = ""
+	s.sftpLastSelectIdx = -1
+	s.sftpSelectedSet = nil
+}
+func (s *sshSession) selectSFTP(name string, ctrl, shift bool) {
+	rows := sftpVisibleEntries(s)
+	idx := -1
+	for i, e := range rows {
+		if e.name == name {
+			idx = i
+			break
+		}
+	}
+	if name == ".." || idx < 0 {
+		s.clearSFTPSelection()
+		s.sftpSelected = name
+		return
+	}
+	if s.sftpSelectedSet == nil || !ctrl {
+		s.sftpSelectedSet = map[string]bool{}
+	}
+	if shift && s.sftpSelected != "" && s.sftpLastSelectIdx >= 0 && s.sftpLastSelectIdx < len(rows) {
+		for i := min(idx, s.sftpLastSelectIdx); i <= max(idx, s.sftpLastSelectIdx); i++ {
+			if !rows[i].isParent {
+				s.sftpSelectedSet[rows[i].name] = true
+			}
+		}
+	} else {
+		s.sftpLastSelectIdx = idx
+		if ctrl && s.sftpSelectedSet[name] {
+			delete(s.sftpSelectedSet, name)
+			s.sftpSelected = ""
+			for k := range s.sftpSelectedSet {
+				s.sftpSelected = k
+				break
+			}
+			return
+		}
+		s.sftpSelectedSet[name] = true
+	}
+	s.sftpSelected = name
 }
 
 // sftpOpenEntry 进入当前目录下的子目录（双击目录行、Enter 或右键「打开」）。
@@ -180,7 +226,7 @@ func (d *nativeWindow) sftpOpenEntry(sess *sshSession, name string) {
 	d.cancelSFTPFollow(sess)
 	sess.sftpScroll = 0
 	sess.sftpGen++
-	sess.sftpSelected = ""
+	sess.clearSFTPSelection()
 	if d.sshLive != nil {
 		d.refreshSFTPDir(sess)
 	} else {
@@ -204,7 +250,7 @@ func (d *nativeWindow) sftpGoParent(sess *sshSession) {
 	d.cancelSFTPFollow(sess)
 	sess.sftpScroll = 0
 	sess.sftpGen++
-	sess.sftpSelected = ""
+	sess.clearSFTPSelection()
 	d.refreshSFTPDir(sess)
 	d.invalidate()
 }
@@ -260,6 +306,7 @@ func (d *nativeWindow) sftpFileMenuItems(name string) []explorerMenuEntry {
 func (d *nativeWindow) sftpDirMenuItems(name string) []explorerMenuEntry {
 	return []explorerMenuEntry{
 		{label: "打开", kind: "open", icon: menuIconFolder},
+		{label: "下载目录…", kind: "download-dir", icon: menuIconExport},
 		{label: "新建子目录…", kind: "mkdir", icon: menuIconPlus},
 		{sep: true},
 		{label: "重命名…", kind: "rename", icon: menuIconEdit},
@@ -280,6 +327,7 @@ func (d *nativeWindow) sftpBlankMenuItems() []explorerMenuEntry {
 	return []explorerMenuEntry{
 		{label: "刷新", kind: "refresh", icon: menuIconRefresh},
 		{sep: true},
+		{label: "上传文件夹…", kind: "upload-dir", icon: menuIconFolder},
 		{label: "上传…", kind: "upload", icon: menuIconPlus},
 		{label: "新建文件夹…", kind: "mkdir", icon: menuIconFolder},
 		{sep: true},
@@ -331,13 +379,39 @@ func (d *nativeWindow) openSFTPContextMenu(x, y int32) bool {
 	default:
 		items = d.sftpBlankMenuItems()
 	}
+	gen := sess.gen
+	var selected []string
+	if sess.sftpSelectedSet[name] && len(sess.sftpSelectedSet) > 1 {
+		for _, entry := range sftpVisibleEntries(sess) {
+			if !entry.isParent && sess.sftpSelectedSet[entry.name] {
+				selected = append(selected, entry.name)
+			}
+		}
+		if n := len(selected); n > 1 {
+			title = fmt.Sprintf("已选 %d 项", n)
+			items = []explorerMenuEntry{{label: fmt.Sprintf("批量下载所选 (%d 项)…", n), kind: "batch-download", icon: menuIconExport}, {label: fmt.Sprintf("批量删除所选 (%d 项)…", n), kind: "batch-delete", danger: true, icon: menuIconTrash}}
+		}
+	}
 	screen := wapi.POINT{X: x, Y: y}
 	if d.hwnd != 0 {
 		wapi.ClientToScreen(d.hwnd, &screen)
 	}
 	d.openTitledContextMenu(title, items, screen.X, screen.Y, func(choice string) {
 		cur := d.sshSessionByID(uiID)
-		if cur == nil || cur.hostID != hostID {
+		if cur == nil || cur.hostID != hostID || cur.gen != gen {
+			return
+		}
+		switch choice {
+		case "batch-download":
+			d.pickSFTPTree(cur, dirPath, selected, false)
+			return
+		case "batch-delete":
+			msg := fmt.Sprintf("确定删除 %s 下的 %d 项？目录将递归删除，无法恢复。\n%s", dirPath, len(selected), strings.Join(selected[:min(3, len(selected))], "、"))
+			d.showConfirmWith("批量删除", msg, "删除", func() {
+				if s := d.sshSessionByID(uiID); s != nil && s.gen == gen && s.hostID == hostID {
+					d.runSFTPTree(s, dirPath, "", selected, "删除")
+				}
+			})
 			return
 		}
 		d.handleSFTPMenuChoice(cur, dirPath, target, name, choice)
@@ -361,18 +435,24 @@ func (d *nativeWindow) handleSFTPMenuChoice(sess *sshSession, dirPath, target, n
 			d.refreshSFTPDir(sess)
 			d.setToast("已刷新目录")
 			d.invalidate()
+		case "upload-dir":
+			d.pickSFTPTree(sess, dirPath, nil, true)
 		case "upload":
 			d.sftpPromptUpload(sess, dirPath)
 		case "mkdir":
 			d.sftpPromptMkdir(sess, dirPath)
 		case "toggle-hidden":
 			sess.sftpShowHidden = !sess.sftpShowHidden
+			sess.clearSFTPSelection()
 			d.invalidate()
 		}
 		return
 	}
 	if target == "dir" {
 		switch choice {
+		case "download-dir":
+			d.pickSFTPTree(sess, dirPath, []string{name}, false)
+			return
 		case "open":
 			d.sftpOpenEntry(sess, name)
 			return

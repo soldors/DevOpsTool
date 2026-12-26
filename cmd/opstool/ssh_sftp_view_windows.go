@@ -62,7 +62,7 @@ func sftpVisibleEntries(sess *sshSession) []sftpEntry {
 		if e.name == "." || e.name == ".." {
 			continue
 		}
-		if !sess.sftpShowHidden && strings.HasPrefix(e.name, ".") {
+		if !sftpEntryVisible(sess, e) {
 			continue
 		}
 		out = append(out, e)
@@ -74,6 +74,15 @@ func sftpVisibleEntries(sess *sshSession) []sftpEntry {
 		}
 		if a.isDir != b.isDir {
 			return a.isDir
+		}
+		if sess.sftpSortDesc {
+			a, b = b, a
+		}
+		if sess.sftpSortField == 1 && !a.modTime.Equal(b.modTime) {
+			return a.modTime.Before(b.modTime)
+		}
+		if sess.sftpSortField == 2 && a.size != b.size {
+			return a.size < b.size
 		}
 		la, lb := strings.ToLower(a.name), strings.ToLower(b.name)
 		if la != lb {
@@ -114,6 +123,9 @@ func sftpListHint(sess *sshSession) string {
 	visible := sftpVisibleEntries(sess)
 	if len(visible) > 1 || len(visible) == 1 && !visible[0].isParent {
 		return ""
+	}
+	if sess.sftpFilter != "" {
+		return "没有匹配的文件"
 	}
 	if hidden := sftpHiddenOnlyCount(sess); hidden > 0 {
 		return fmt.Sprintf("当前目录仅有 %d 个隐藏项（%s）", hidden, sftpHiddenHintHow)
@@ -160,8 +172,8 @@ func (d *nativeWindow) sftpChromeLayout(r wapi.RECT) (title, pathR, list, footer
 	// 路径框右侧预留 56px 给「上级目录 / 刷新」图标按钮。
 	pathR = box(r.Left+px(14), r.Top+px(38), max(0, r.Right-r.Left-px(28)-px(56)), px(26))
 	rowH = px(32)
-	top := pathR.Bottom + px(8)
-	bottom := r.Bottom - px(70)
+	top := pathR.Bottom + px(40)
+	bottom := r.Bottom - px(80)
 	if bottom < top {
 		bottom = top
 	}
@@ -237,11 +249,16 @@ func (d *nativeWindow) destroySFTPPathEdit() {
 }
 
 // beginSFTPPathEdit 点击路径栏进入编辑态并聚焦全选。
-func (d *nativeWindow) beginSFTPPathEdit(sess *sshSession) {
+func (d *nativeWindow) sftpFilterRect(pathR wapi.RECT) wapi.RECT {
+	return box(pathR.Left, pathR.Bottom+d.px(6), max(0, pathR.Right-pathR.Left-d.px(24)), d.px(26))
+}
+func (d *nativeWindow) beginSFTPPathEdit(sess *sshSession) { d.beginSFTPInput(sess, false) }
+func (d *nativeWindow) beginSFTPInput(sess *sshSession, filter bool) {
 	if sess == nil || sess.status != sshConnected || !sess.sftpOpen {
 		return
 	}
 	s := &d.app.ssh
+	sess.sftpFiltering = filter
 	sess.sftpPathEditing = true
 	if d.hwnd == 0 {
 		d.invalidate()
@@ -263,6 +280,9 @@ func (d *nativeWindow) beginSFTPPathEdit(sess *sshSession) {
 		s.sftpPathHwnd = edit
 	}
 	text := sess.sftpPath
+	if filter {
+		text = sess.sftpFilter
+	}
 	wapi.SendMessageW(s.sftpPathHwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(text))))
 	d.syncSSHSFTPPathEdit(true)
 	if s.sftpPathHwnd != 0 {
@@ -304,6 +324,9 @@ func (d *nativeWindow) syncSSHSFTPPathEdit(allow bool) {
 	term := d.sshTerminalRectForPanel()
 	sftpRect := d.sshSFTPRect(term)
 	_, pathR, _, _, _ := d.sftpChromeLayout(sftpRect)
+	if sess.sftpFiltering {
+		pathR = d.sftpFilterRect(pathR)
+	}
 	if blockedRect(pathR) {
 		sess.sftpPathEditing = false
 		d.destroySFTPPathEdit()
@@ -348,7 +371,7 @@ func (d *nativeWindow) applySFTPPathSubmit(sess *sshSession, input string) bool 
 	sess.sftpHasPrev = true
 	sess.sftpPath = norm
 	sess.sftpShownFrom = ""
-	sess.sftpSelected = ""
+	sess.clearSFTPSelection()
 	sess.sftpScroll = 0
 	sess.sftpPathEditing = false
 	d.destroySFTPPathEdit()
@@ -401,6 +424,14 @@ func sftpPathEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	}
 	switch msg {
 	case 0x0100: // WM_KEYDOWN
+		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpFiltering && (wParam == vkEscape || wParam == vkReturn) {
+			if wParam == vkEscape {
+				sess.sftpFilter = ""
+				sess.clearSFTPSelection()
+			}
+			d.cancelSFTPPathEdit(sess)
+			return 0
+		}
 		switch wParam {
 		case vkEscape:
 			d.cancelSFTPPathEdit(d.app.ssh.activeSession())

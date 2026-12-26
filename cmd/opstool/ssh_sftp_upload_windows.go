@@ -126,8 +126,10 @@ func (d *nativeWindow) beginSFTPUpload(sess *sshSession, host *sshHost, localPat
 		return false
 	}
 	if st.IsDir() {
-		d.setToast("暂仅支持上传文件，不支持目录")
-		d.invalidate()
+		return d.runSFTPTree(sess, path.Dir(remotePath), "", []string{localPath}, "上传")
+	}
+	if !st.Mode().IsRegular() {
+		d.setToast("仅支持普通文件或目录")
 		return false
 	}
 	id, uerr := d.sshLive.upload(sess, host, localPath, remotePath, overwrite)
@@ -209,6 +211,7 @@ func (d *nativeWindow) handleDropFiles(hDrop uintptr) {
 		return
 	}
 	var files []string
+	tree := false
 	for i := uintptr(0); i < count; i++ {
 		n, _, _ := dragQueryFileWProc.Call(hDrop, i, 0, 0)
 		if n == 0 {
@@ -220,12 +223,13 @@ func (d *nativeWindow) handleDropFiles(hDrop uintptr) {
 		if p == "" {
 			continue
 		}
-		st, err := os.Stat(p)
+		st, err := os.Lstat(p)
 		if err != nil {
 			continue
 		}
 		if st.IsDir() {
-			d.setToast("暂仅支持上传文件，不支持目录：" + filepath.Base(p))
+			tree = true
+		} else if !st.Mode().IsRegular() {
 			continue
 		}
 		files = append(files, p)
@@ -242,6 +246,10 @@ func (d *nativeWindow) handleDropFiles(hDrop uintptr) {
 	if sess.sftpTrans != nil && sess.sftpTrans.pending {
 		d.setToast("已有传输进行中，请等待完成或取消后再拖入文件")
 		d.invalidate()
+		return
+	}
+	if tree {
+		d.runSFTPTree(sess, sess.sftpPath, "", files, "上传")
 		return
 	}
 	// 单任务队列：先传第一个，其余在成功后依次继续。
@@ -272,6 +280,9 @@ func (d *nativeWindow) sftpUploadQueueNext(sess *sshSession) {
 func sftpTransferStatusText(t *sftpTransfer) string {
 	if t == nil {
 		return ""
+	}
+	if t.batchStatus != "" && !t.canceling {
+		return t.batchStatus
 	}
 	verb := "下载"
 	if t.upload {

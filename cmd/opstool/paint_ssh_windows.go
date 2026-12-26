@@ -717,7 +717,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	d.sftpIconButton(dc, refreshR, drawRefreshGlyph, false, true, act("sftp-refresh", "", 0), "刷新目录")
 
 	// 路径栏：编辑态由原生 EDIT 覆盖显示，否则自绘路径文本。
-	if sess.sftpPathEditing {
+	if sess.sftpPathEditing && !sess.sftpFiltering {
 		p.roundRect(dc, pathR, px(radiusControl), c.Search)
 		p.roundFrame(dc, pathR, px(radiusControl), c.Accent, 1)
 	} else {
@@ -727,6 +727,25 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	}
 	d.hits.addFocus(pathR, act("sftp-path", "", 0), "点击编辑路径并按 Enter 跳转")
 
+	filter := d.sftpFilterRect(pathR)
+	d.paintModalFieldShell(dc, filter, sess.sftpPathEditing && sess.sftpFiltering, px)
+	if !sess.sftpPathEditing || !sess.sftpFiltering {
+		label := sess.sftpFilter
+		if label == "" {
+			label = "筛选文件名…"
+		}
+		p.textLeft(dc, box(filter.Left+px(7), filter.Top, max(0, filter.Right-filter.Left-px(12)), px(26)), p.status, c.Muted, label)
+	}
+	d.hits.addFocus(filter, act("sftp-filter", "", 0), "筛选文件名（Esc 清空）")
+	sortR := box(filter.Right+px(4), filter.Top, px(76), px(26))
+	order := []string{"名称", "时间", "大小"}[sess.sftpSortField]
+	if sess.sftpSortDesc {
+		order += " ↓"
+	} else {
+		order += " ↑"
+	}
+	d.drawAPIGhostButton(dc, sortR, order, apiGhostButtonStyle{hover: d.hoverIn(sortR)})
+	d.hits.addFocus(sortR, act("sftp-sort", "", 0), "切换排序字段和方向")
 	// 首行「..」+ 过滤隐藏项 + 排序（目录在前、文件在后，组内名称升序）。
 	// 目录请求在途时不绘制也不登记旧条目（避免把新路径与旧列表混在一起点击），
 	// 只显示加载提示；绝不出现「（空目录）」。
@@ -752,7 +771,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		if !e.isDir {
 			d.hoverIn(cols.download)
 		}
-		selected := e.name == sess.sftpSelected
+		selected := sess.sftpSelectedSet[e.name] || e.name == sess.sftpSelected
 		if selected || rowHover {
 			bg := c.Hover
 			if selected {
@@ -821,7 +840,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	// 抽屉下引导文字完整可读。
 	if hint := sftpListHint(sess); hint != "" {
 		textW := max(0, r.Right-r.Left-px(28))
-		if hidden := sftpHiddenOnlyCount(sess); hidden > 0 && !sess.sftpLoading {
+		if hidden := sftpHiddenOnlyCount(sess); hidden > 0 && sess.sftpFilter == "" && !sess.sftpLoading {
 			p.textLeft(dc, box(r.Left+px(14), ly, textW, px(20)), p.status, c.Muted, fmt.Sprintf("当前目录仅有 %d 个隐藏项", hidden))
 			p.textLeft(dc, box(r.Left+px(14), ly+px(20), textW, px(18)), p.status, c.Muted, "（"+sftpHiddenHintHow+"）")
 		} else {
@@ -845,6 +864,9 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		aaFillRoundRect(dc, p, box(track.Left, thumbY, px(4), thumbH), px(2), c.Muted)
 	}
 
+	if n := len(sess.sftpSelectedSet); n > 1 {
+		p.textLeft(dc, box(footer.Left, footer.Top-px(18), footer.Right-footer.Left, px(18)), p.status, c.AccentText, fmt.Sprintf("已选 %d 项", n))
+	}
 	if sess.sftpTrans != nil {
 		d.paintSFTPTransfer(dc, footer, sess.sftpTrans)
 	}

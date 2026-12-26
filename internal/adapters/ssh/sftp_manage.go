@@ -15,7 +15,6 @@ import (
 	"path"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"opstool/internal/core"
 )
@@ -221,9 +220,6 @@ func (sc *SFTPClient) ReadSmallFile(ctx context.Context, p string, maxBytes int6
 	if int64(len(data)) > maxBytes {
 		return nil, info.ModTime(), info.Mode(), core.NewError(core.ErrInvalid, "sftp.read",
 			"远端文件超过文本编辑大小上限", ErrSFTPTooLarge)
-	}
-	if !utf8.Valid(data) {
-		return nil, info.ModTime(), info.Mode(), core.NewError(core.ErrInvalid, "sftp.read", "仅支持 UTF-8 文本", ErrSFTPBinary)
 	}
 	probe := data
 	for _, b := range probe {

@@ -7,14 +7,17 @@ package main
 // Ctrl+S 保存（带在途保护），远端冲突弹覆盖确认，关闭/Esc 走未保存确认。
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"golang.org/x/text/encoding/simplifiedchinese"
 	"os"
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -30,7 +33,56 @@ const (
 	sciSetSavePoint = 2014
 )
 
+func decodeRemoteText(data []byte) (string, string, bool) {
+	bom := bytes.HasPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	if bom {
+		data = data[3:]
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", "", false
+	}
+	if utf8.Valid(data) {
+		return string(data), "UTF-8", bom
+	}
+	if !bom {
+		decoded, err := simplifiedchinese.GB18030.NewDecoder().Bytes(data)
+		if err == nil {
+			original, e := simplifiedchinese.GB18030.NewEncoder().Bytes(decoded)
+			if e == nil && bytes.Equal(original, data) {
+				return string(decoded), "GB18030", false
+			}
+		}
+	}
+	return "", "", false
+}
+
+func encodeRemoteText(text, encoding string, bom bool) ([]byte, error) {
+	if !utf8.ValidString(text) || bytes.IndexByte([]byte(text), 0) >= 0 {
+		return nil, errors.New("无效文本")
+	}
+	switch encoding {
+	case "UTF-8":
+		if bom {
+			text = "\ufeff" + text
+		}
+		return []byte(text), nil
+	case "GB18030":
+		data, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte(text))
+		if err != nil {
+			return nil, err
+		}
+		check, e := simplifiedchinese.GB18030.NewDecoder().Bytes(data)
+		if e != nil || string(check) != text {
+			return nil, errors.New("GB18030 无法无损保存")
+		}
+		return data, nil
+	}
+	return nil, errors.New("未知编码")
+}
+
 type sftpEditorWindow struct {
+	encoding     string
+	hasBOM       bool
 	hwnd         uintptr
 	owner        uintptr
 	prevFocus    uintptr
@@ -167,6 +219,14 @@ func (d *nativeWindow) sftpBeginEdit(sess *sshSession, dirPath, name string) {
 // openSFTPEditorWindow 创建自绘窗口与 Scintilla 面板。
 func (d *nativeWindow) openSFTPEditorWindow(sessionID int, hostID, hostName, remote string,
 	data []byte, modTime time.Time, mode os.FileMode) bool {
+	if d == nil {
+		return false
+	}
+	text, enc, bom := decodeRemoteText(data)
+	if enc == "" {
+		d.setToast("无法无损识别远端文件编码，已停止打开")
+		return false
+	}
 	if d == nil || d.hwnd == 0 || !ensureSFTPEditorClass(d.instance) || !d.ensureEditorLibrary() {
 		return false
 	}
@@ -199,18 +259,19 @@ func (d *nativeWindow) openSFTPEditorWindow(sessionID int, hostID, hostName, rem
 	}
 	ed := &sftpEditorWindow{
 		hwnd: hwnd, owner: owner, prevFocus: prevFocus, d: d,
-		sessionID: sessionID, hostID: hostID, hostName: hostName, remotePath: remote,
+		encoding: enc, hasBOM: bom, sessionID: sessionID, hostID: hostID, hostName: hostName, remotePath: remote,
 		width: width, height: height, modTime: modTime, mode: mode, saveStatus: "已保存",
 	}
 	d.sftpEditor = ed
 	sftpEditorOwners.Store(hwnd, d)
-	pane, err := d.editorLib.NewPane(hwnd, string(data), d.dpi, d.app.settings.EditorDirectWrite, func(editor.Shortcut) bool { return false })
+	pane, err := d.editorLib.NewPane(hwnd, text, d.dpi, d.app.settings.EditorDirectWrite, func(editor.Shortcut) bool { return false })
 	if err != nil {
 		sftpEditorOwners.Delete(hwnd)
 		d.sftpEditor = nil
 		procDestroyWindow.Call(hwnd)
 		return false
 	}
+	pane.AttachLexerForFilename(remote)
 	ed.pane = pane
 	sftpEditorPanes.Store(pane.Hwnd(), ed)
 	pane.SurfaceColors = func() (uint32, uint32) {
@@ -275,7 +336,11 @@ func (d *nativeWindow) paintSFTPEditor(dc uintptr) {
 	titleH := px(38)
 	p.fillRect(dc, box(0, 0, ed.width, titleH), pal.Surface2)
 	p.hLine(dc, 0, titleH-1, ed.width, pal.Border)
-	title := ed.hostName + " · " + ed.remotePath
+	enc := ed.encoding
+	if ed.hasBOM {
+		enc += " BOM"
+	}
+	title := "[" + enc + "] " + ed.hostName + " · " + ed.remotePath
 	titleW := ed.width - px(64)
 	p.textLeft(dc, box(px(14), 0, titleW, titleH), p.bodyStrong, pal.Text, title)
 	if ed.dirty {
@@ -302,7 +367,7 @@ func (d *nativeWindow) paintSFTPEditor(dc uintptr) {
 			status = "已保存"
 		}
 	}
-	p.textLeft(dc, box(px(12), footTop, ed.width/2, footH), p.status, pal.Text2, status+" · UTF-8")
+	p.textLeft(dc, box(px(12), footTop, ed.width/2, footH), p.status, pal.Text2, status+" · "+enc)
 	p.textRight(dc, box(ed.width/2, footTop, ed.width/2-px(12), footH), p.status, pal.Text2,
 		fmt.Sprintf("Ln %d, Col %d", max(1, ed.line), max(1, ed.col)))
 }
@@ -340,7 +405,13 @@ func (d *nativeWindow) sftpEditorSaveWith(force bool) {
 	ed.saveStatus = "保存中…"
 	invalidate(ed.hwnd)
 	hostSnap := *host
-	data := []byte(text)
+	data, encodeErr := encodeRemoteText(text, ed.encoding, ed.hasBOM)
+	if encodeErr != nil {
+		ed.saving = false
+		ed.saveStatus = "保存失败：" + encodeErr.Error()
+		invalidate(ed.hwnd)
+		return
+	}
 	baseline := ed.baseline
 	remote, mode, mod := ed.remotePath, ed.mode, ed.modTime
 	b := d.sshLive

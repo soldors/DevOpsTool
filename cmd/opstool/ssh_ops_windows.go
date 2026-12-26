@@ -157,7 +157,12 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 			delete(d.sshPendingToken, sess.id)
 		}
 		if work := sess.sftpTrans; work != nil && work.pending {
-			d.sshLive.cancelTransfer(work.id)
+			if work.batchCancel != nil {
+				work.batchCancel()
+				sess.sftpTrans = nil
+			} else {
+				d.sshLive.cancelTransfer(work.id)
+			}
 		}
 	}
 	if d.app.ssh.prompt.open && d.app.ssh.prompt.session == sess.id {

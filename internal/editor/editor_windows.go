@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -220,6 +221,7 @@ func Load() (*Library, error) {
 }
 
 type Pane struct {
+	lexerName string
 	// SurfaceColors supplies workspace and gutter RGB on every theme or font refresh.
 	SurfaceColors    func() (workspace, gutter uint32)
 	lib              *Library
@@ -603,27 +605,46 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciShowCaretLine, 1, 0)
 	p.send(sciSetCaretLineVisibleAlways, 1, 0)
 	p.send(sciSetCaretWidth, 2, 0)
-	for style, color := range map[uintptr]uint32{
-		1:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
-		2:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
-		3:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
-		4:  rgb(byte(number>>16), byte(number>>8), byte(number)),
-		5:  rgb(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
-		6:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		7:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		8:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		10: rgb(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
-		11: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
-		12: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		13: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		14: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
-		15: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
-		16: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		17: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		34: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		35: rgb(0xd4, 0x45, 0x38),
-	} {
-		p.send(sciStyleSetFore, style, uintptr(color))
+	if p.lexerName == "" || p.lexerName == "sql" {
+		for style, color := range map[uintptr]uint32{
+			1:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+			2:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+			3:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+			4:  rgb(byte(number>>16), byte(number>>8), byte(number)),
+			5:  rgb(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+			6:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+			7:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+			8:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+			10: rgb(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
+			11: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+			12: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+			13: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+			14: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+			15: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+			16: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+			17: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+			34: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+			35: rgb(0xd4, 0x45, 0x38),
+		} {
+			p.send(sciStyleSetFore, style, uintptr(color))
+		}
+	} else {
+		styles := map[string][][]uintptr{
+			"bash":  {{2}, {4, 9, 10}, {5, 6, 11, 12, 13}, {3}},
+			"props": {{1}, {2, 3, 5}, {4}, nil},
+			"json":  {{6, 7}, {4, 11, 12}, {2, 3, 9, 10}, {1}},
+			"xml":   {{9, 20}, {1, 2, 3, 4, 8, 11, 12}, {6, 7, 19}, {5}},
+			"yaml":  {{1}, {2, 3, 6, 9}, {5, 7}, {4}},
+		}
+		for i, ids := range styles[p.lexerName] {
+			for _, id := range ids {
+				color := []uint32{comment, keyword, strColor, number}[i]
+				p.send(sciStyleSetFore, id, uintptr(rgb(byte(color>>16), byte(color>>8), byte(color))))
+				if i == 0 {
+					p.send(sciStyleSetItalic, id, 1)
+				}
+			}
+		}
 	}
 	// 行号、缩进线、括号匹配与折叠边距：暗色下不再残留白块/白线。
 	p.send(sciStyleSetFore, styleLineNumber, uintptr(rgb(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
@@ -640,12 +661,17 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	}
 	p.send(sciSetWhitespaceFore, 1,
 		uintptr(rgb(byte(separator>>16), byte(separator>>8), byte(separator))))
-	// 注释斜体（原型注释为 italic）。
-	for _, style := range []uintptr{1, 2, 3} {
-		p.send(sciStyleSetItalic, style, 1)
+	if p.lexerName == "" || p.lexerName == "sql" {
+		// 注释斜体（原型注释为 italic）。
+		for _, style := range []uintptr{1, 2, 3} {
+			p.send(sciStyleSetItalic, style, 1)
+		}
+		p.sendString(sciSetKeywords, 0, sqlKeywordList0)
+		p.sendString(sciSetKeywords, 1, sqlKeywordList1)
+	} else {
+		words := map[string]string{"bash": "if then else elif fi for while in do done case esac function export local return echo exit unset readonly source break continue", "json": "true false null", "yaml": "true false null yes no on off"}
+		p.sendString(sciSetKeywords, 0, words[p.lexerName])
 	}
-	p.sendString(sciSetKeywords, 0, sqlKeywordList0)
-	p.sendString(sciSetKeywords, 1, sqlKeywordList1)
 	p.send(sciColourise, 0, ^uintptr(0))
 }
 
@@ -672,6 +698,41 @@ func (p *Pane) ReleaseDocument(doc uintptr) {
 	}
 }
 
+func LexerNameForFilename(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".sql":
+		return "sql"
+	case ".bash", ".sh", ".zsh":
+		return "bash"
+	case ".json":
+		return "json"
+	case ".xml", ".html", ".xhtml", ".wsdl", ".pom":
+		return "xml"
+	case ".yaml", ".yml":
+		return "yaml"
+	case ".ini", ".conf", ".cfg", ".properties", ".cnf", ".env", ".service":
+		return "props"
+	}
+	return "null"
+}
+func (p *Pane) AttachLexerForFilename(filename string) {
+	if p.lib == nil || p.lib.createLexer == 0 {
+		return
+	}
+	for _, kind := range []string{LexerNameForFilename(filename), "null"} {
+		name, _ := windows.BytePtrFromString(kind)
+		lexer, _, _ := syscall.SyscallN(p.lib.createLexer, uintptr(unsafe.Pointer(name)))
+		runtime.KeepAlive(name)
+		if lexer == 0 && kind != "null" {
+			continue
+		}
+		p.send(sciSetILexer, 0, lexer)
+		p.lexerName = kind
+		p.ApplyTheme(p.dark, p.dpi)
+		return
+	}
+}
+
 // AttachSQLLexer 为当前文档创建并绑定 SQL 词法器。Scintilla 5 的 ILexer
 // 归属于 Document 而非 View，每个新文档首次挂载后都必须单独调用。
 func (p *Pane) AttachSQLLexer() error {
@@ -684,6 +745,7 @@ func (p *Pane) AttachSQLLexer() error {
 	if lexer == 0 {
 		return fmt.Errorf("创建 SQL 词法器失败")
 	}
+	p.lexerName = "sql"
 	p.send(sciSetILexer, 0, lexer)
 	p.sendString(sciSetKeywords, 0, sqlKeywordList0)
 	p.sendString(sciSetKeywords, 1, sqlKeywordList1)

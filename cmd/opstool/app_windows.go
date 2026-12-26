@@ -999,9 +999,15 @@ type sshSession struct {
 	sftpPrevEntries []sftpEntry
 	sftpHasPrev     bool // 等待路径跳转结果（失败时恢复上一目录）
 
-	sftpLoading   bool   // 目录请求在途：列表显示加载态并忽略行双击
-	sftpSelected  string // 列表当前选中条目名（".." 为上级目录行；切目录/刷新后清空）
-	sftpShownFrom string // 当前列表对应的请求路径（真实路径回填前的写法，供在途动作比对目录）
+	sftpLoading       bool // 目录请求在途：列表显示加载态并忽略行双击
+	sftpFilter        string
+	sftpFiltering     bool
+	sftpSortField     int
+	sftpSortDesc      bool
+	sftpSelectedSet   map[string]bool
+	sftpLastSelectIdx int
+	sftpSelected      string // 列表当前选中条目名（".." 为上级目录行；切目录/刷新后清空）
+	sftpShownFrom     string // 当前列表对应的请求路径（真实路径回填前的写法，供在途动作比对目录）
 
 	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
 	grid           *termGrid // 活动网格（主屏或备用屏）
@@ -1181,21 +1187,23 @@ type sftpEntry struct {
 }
 
 type sftpTransfer struct {
-	uploadHost sshHost
-	uploadGen  int
-	remaining  []string // 仅本次拖入的文件，目录取 remotePath 的父目录
-	id         core.TransferID
-	name       string
-	progress   float64
-	upload     bool // true = 上传方向
-	overwrite  bool // 本次上传已获得覆盖授权
-	remotePath string
-	pending    bool
-	canceling  bool
-	canceled   bool
-	err        string
-	localPath  string
-	taskID     string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
+	batchCancel context.CancelFunc
+	batchStatus string
+	uploadHost  sshHost
+	uploadGen   int
+	remaining   []string // 仅本次拖入的文件，目录取 remotePath 的父目录
+	id          core.TransferID
+	name        string
+	progress    float64
+	upload      bool // true = 上传方向
+	overwrite   bool // 本次上传已获得覆盖授权
+	remotePath  string
+	pending     bool
+	canceling   bool
+	canceled    bool
+	err         string
+	localPath   string
+	taskID      string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
 }
 
 // activeSession 返回当前 SSH 会话。

@@ -1260,6 +1260,14 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return brush
 		}
 	case 0x0111: // WM_COMMAND
+		if uint16(wParam>>16) == 0x0300 && lParam != 0 && lParam == d.app.ssh.sftpPathHwnd {
+			if s := d.app.ssh.activeSession(); s != nil && s.sftpPathEditing && s.sftpFiltering {
+				s.sftpFilter = nativeEditText(lParam)
+				s.sftpScroll = 0
+				s.clearSFTPSelection()
+				d.invalidate()
+			}
+		}
 		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
 			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd || lParam == d.sidebarFilter.assetHwnd || lParam == d.sidebarFilter.target.hwnd || lParam == d.sidebarFilter.quick.hwnd || lParam == d.sidebarFilter.auditTarget.hwnd || lParam == d.sidebarFilter.auditSearch.hwnd) {
 			if lParam == d.sidebarFilter.auditTarget.hwnd {
