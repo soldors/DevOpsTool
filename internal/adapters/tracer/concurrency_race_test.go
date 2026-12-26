@@ -1,0 +1,248 @@
+package tracer
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"opstool/internal/core"
+)
+
+func TestConcurrentRingReadWriteAndStats(t *testing.T) {
+	const writers, readers, iters = 4, 4, 600
+	r := NewRingWithLimits(64, 64<<10)
+	done := make(chan struct{})
+	var rw sync.WaitGroup
+	for i := 0; i < readers; i++ {
+		rw.Add(1)
+		go func() {
+			defer rw.Done()
+			for {
+				select {
+				case <-done:
+					return
+				default:
+					_ = r.Snapshot()
+					_ = r.AppendSnapshot(nil)
+					_, _, _ = r.AppendSince(0, nil)
+					_ = r.SQLBytes()
+					_ = r.Len()
+					_ = r.Total()
+					_ = r.EvictedByBytes()
+				}
+			}
+		}()
+	}
+	var wg sync.WaitGroup
+	for w := 0; w < writers; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := 0; i < iters; i++ {
+				ev := TraceEvent{ID: fmt.Sprintf("%d-%d", w, i), SQLID: fmt.Sprintf("s%d", i%16),
+					SQL: strings.Repeat("x", 32+i%64), DurationMS: float64(i % 90)}
+				r.Append(ev)
+				if i%17 == 0 {
+					_ = r.UpdateByID(ev.ID, func(e *TraceEvent) { e.RowCount = int64(i) })
+				}
+				if i%29 == 0 {
+					r.FillOracleText("p/", map[string]string{ev.SQLID: "SELECT filled"})
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+	close(done)
+	rw.Wait()
+	if r.Len() > 64 || r.SQLBytes() > 64<<10 {
+		t.Fatalf("invariants broken: len=%d sqlBytes=%d", r.Len(), r.SQLBytes())
+	}
+	if r.Total() != writers*iters {
+		t.Fatalf("total=%d want %d", r.Total(), writers*iters)
+	}
+	_ = r.Snapshot()
+}
+
+func TestConcurrentMSSQLDedupExactlyOnce(t *testing.T) {
+	e := NewMSSQLEngine(nil, core.Target{}, nil, MSSQLConfig{AppName: "OpsTool"})
+	const eventsN, workers = 512, 16
+	template := make([]TraceEvent, eventsN)
+	for i := range template {
+		template[i] = TraceEvent{Engine: EngineMSSQL, Kind: KindSQL, SPID: 7,
+			Raw: map[string]string{"event_sequence": strconv.Itoa(i)}, SQL: "select 1"}
+	}
+	out := make(chan []TraceEvent, workers)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			local := append([]TraceEvent(nil), template...)
+			out <- e.dedup(local)
+			_ = e.Mode()
+			_ = e.Notice()
+		}()
+	}
+	wg.Wait()
+	close(out)
+	seenID := map[string]bool{}
+	total := 0
+	for got := range out {
+		total += len(got)
+		for _, ev := range got {
+			if ev.ID == "" || seenID[ev.ID] {
+				t.Fatalf("duplicate/empty ID %q", ev.ID)
+			}
+			seenID[ev.ID] = true
+		}
+	}
+	if total != eventsN {
+		t.Fatalf("dedup accepted %d across concurrent callers, want %d", total, eventsN)
+	}
+}
+
+type concurrentQueryRunner struct {
+	cols []string
+	rows [][]string
+}
+
+func (r *concurrentQueryRunner) StreamQuery(_ context.Context, _ core.Target, _ core.Secrets, _ string, fn func(cols []string, row []string) error) (int, error) {
+	for _, row := range r.rows {
+		if err := fn(r.cols, row); err != nil {
+			return 0, err
+		}
+	}
+	return len(r.rows), nil
+}
+
+func TestConcurrentMySQLPollDedupSingleWinner(t *testing.T) {
+	runner := &concurrentQueryRunner{
+		cols: []string{"ID", "USER", "HOST", "DB", "COMMAND", "TIME", "STATE", "INFO"},
+		rows: [][]string{
+			{"101", "app", "h:1", "shop", "Query", "1.5", "executing", "SELECT 1"},
+			{"102", "app", "h:1", "shop", "Query", "0.5", "executing", "SELECT 2"},
+		},
+	}
+	e := NewMySQLEngine(runner, core.Target{}, core.Secrets{}, MySQLConfig{})
+	if err := e.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	const workers = 8
+	out := make(chan int, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			evs, err := e.Poll(context.Background())
+			if err != nil {
+				t.Errorf("poll: %v", err)
+			}
+			out <- len(evs)
+		}()
+	}
+	wg.Wait()
+	close(out)
+	total := 0
+	for n := range out {
+		total += n
+	}
+	if total != 2 {
+		t.Fatalf("concurrent Poll accepted %d rows, want each once (2)", total)
+	}
+	_ = e.Stop(context.Background())
+}
+
+type concurrentOracleRunner struct{}
+
+func (r *concurrentOracleRunner) StreamQuery(_ context.Context, _ core.Target, _ core.Secrets, sql string, fn func(cols []string, row []string) error) (int, error) {
+	if strings.Contains(sql, "sql_fulltext") {
+		if err := fn([]string{"sql_id", "sql_fulltext"}, []string{"abc", "SELECT 1 FROM dual"}); err != nil {
+			return 0, err
+		}
+		return 1, nil
+	}
+	return 0, nil
+}
+func (r *concurrentOracleRunner) Exec(context.Context, core.Target, core.Secrets, string) error {
+	return nil
+}
+
+func TestConcurrentOracleCoverageProcessAndFetchSQLTextNow(t *testing.T) {
+	for round := 0; round < 20; round++ {
+		run := newSQLCoverageRun()
+		e := NewOracleEngine(&concurrentOracleRunner{}, core.Target{}, core.Secrets{}, OracleConfig{Marker: "m"})
+		e.sqlRun = run
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for i := 0; i < 4; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				evs := []TraceEvent{{Engine: EngineOracle, SQLID: "abc", OracleSample: "增量", Executions: 1}}
+				run.process(context.Background(), e, false, evs, time.Now(), 1, false, 60)
+			}()
+		}
+		for i := 0; i < 4; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				_, _ = e.FetchSQLTextNow(context.Background(), "abc", 0, 0)
+			}()
+		}
+		close(start)
+		wg.Wait()
+		_ = e.SQLCoverage()
+		_ = e.TakeSQLText()
+	}
+}
+
+func BenchmarkRingAppendSteady(b *testing.B) {
+	r := NewRingWithLimits(DefaultRingCapacity, DefaultRingMaxBytes)
+	ev := TraceEvent{ID: "steady", Engine: EngineMSSQL, Kind: KindSQL, SQL: "SELECT * FROM orders WHERE id = 1"}
+	for i := 0; i < DefaultRingCapacity; i++ {
+		r.Append(ev)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		r.Append(ev)
+	}
+}
+
+func BenchmarkRingSnapshot10K(b *testing.B) {
+	r := NewRingWithLimits(DefaultRingCapacity, DefaultRingMaxBytes)
+	ev := TraceEvent{Engine: EngineMSSQL, Kind: KindSQL, SQL: "SELECT 1"}
+	for i := 0; i < DefaultRingCapacity; i++ {
+		r.Append(ev)
+	}
+	dst := make([]TraceEvent, 0, DefaultRingCapacity)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		dst = r.AppendSnapshot(dst[:0])
+	}
+	if len(dst) != DefaultRingCapacity {
+		b.Fatal(len(dst))
+	}
+}
+
+func BenchmarkMSSQLDedupDuplicateSteady(b *testing.B) {
+	e := NewMSSQLEngine(nil, core.Target{}, nil, MSSQLConfig{AppName: "OpsTool"})
+	evs := make([]TraceEvent, 256)
+	for i := range evs {
+		evs[i] = TraceEvent{Engine: EngineMSSQL, Kind: KindSQL, SPID: 1, Raw: map[string]string{"event_sequence": strconv.Itoa(i)}}
+	}
+	e.dedup(evs)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = e.dedup(evs)
+	}
+}

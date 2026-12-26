@@ -58,6 +58,10 @@ func (e *OracleEngine) TakeSQLText() map[string]string {
 }
 
 func (r *sqlCoverageRun) process(ctx context.Context, e *OracleEngine, local bool, events []TraceEvent, start time.Time, count int, baseline bool, lookback int) {
+	// Poll normally calls process from one goroutine, but manual FetchSQLTextNow
+	// (UI async) shares queue/pending/cache with this path. Serialize all state.
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.polls++
 	r.scanned += int64(count)
 	if !r.last.IsZero() && start.Sub(r.last) >= time.Duration(lookback)*time.Second {
@@ -117,8 +121,6 @@ func (r *sqlCoverageRun) process(ctx context.Context, e *OracleEngine, local boo
 		fmt.Sprintf("正文待补 %d 个 · 补取查询失败 %d 次 · 重试耗尽或队列溢出 %d 次", len(r.pending), r.errors, r.pendingLost),
 		"统计仅含本次录制。超窗、游标淘汰或权限降级可能漏采，覆盖率需对照已知执行记录。",
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.report = report
 	r.patches = recovered
 }
