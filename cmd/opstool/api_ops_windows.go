@@ -64,7 +64,7 @@ func (s apiSendSnapshot) request() apicfg.Request {
 		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), SSHHostID: s.sshRoute, TimeoutSec: s.timeoutSec,
 		InsecureTLS: s.insecureTLS, ProxyURL: s.proxyURL}
 	for _, h := range s.headers {
-		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
+		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret, Disabled: h.disabled})
 	}
 	if ct != "" {
 		req.Headers = append(req.Headers, apicfg.Header{Key: "Content-Type", Value: ct})
@@ -417,6 +417,9 @@ func (d *nativeWindow) saveAPIRequest() bool {
 		bodyType: snap.bodyType, insecureTLS: snap.insecureTLS, proxyURL: snap.proxyURL, asserts: append([]apiAssert(nil), spec.asserts...)}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
+		if h.disabled {
+			continue
+		}
 		if isProtectedAPIHeader(h) {
 			d.setToast("敏感请求头请使用受保护凭据配置")
 			return false

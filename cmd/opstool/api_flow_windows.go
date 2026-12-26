@@ -120,6 +120,9 @@ func (a *apiState) prepareFlow(s apiSendSnapshot, env *apicfg.Environment, req *
 	}
 	refs := req.URL + "\n" + req.Body
 	for _, h := range req.Headers {
+		if h.Disabled {
+			continue
+		}
 		refs += "\n" + h.Value
 	}
 	runtime := map[string]string{}

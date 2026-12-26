@@ -165,6 +165,149 @@ func (d *nativeWindow) apiCloseTab(index int) {
 	d.apiCloseTabAt(index)
 }
 
+// apiCloseTabsBatch 关闭一组 API 标签（关闭其他 / 关闭右侧 / 关闭全部）。
+// 有脏标签时只弹一次聚合确认，确认后按原索引倒序统一清理并关闭，绝不死循环。
+func (d *nativeWindow) apiCloseTabsBatch(title string, indices []int) {
+	a := &d.app.api
+	if a == nil || len(indices) == 0 {
+		return
+	}
+	seen := make(map[int]bool, len(indices))
+	idxs := make([]int, 0, len(indices))
+	for _, idx := range indices {
+		if idx < 0 || idx >= len(a.openTabs) || seen[idx] {
+			continue
+		}
+		seen[idx] = true
+		idxs = append(idxs, idx)
+	}
+	if len(idxs) == 0 {
+		return
+	}
+	slices.Sort(idxs)
+	var names []string
+	total := 0
+	for _, idx := range idxs {
+		if a.apiTabDirty(a.openTabs[idx]) {
+			total++
+			if len(names) < 4 {
+				names = append(names, d.apiTabTitle(a.openTabs[idx]))
+			}
+		}
+	}
+	closeNow := func() {
+		for i := len(idxs) - 1; i >= 0; i-- {
+			idx := idxs[i]
+			if idx < 0 || idx >= len(a.openTabs) {
+				continue
+			}
+			tab := a.openTabs[idx]
+			if tab.history == nil && !tab.isDraft() {
+				delete(a.draftsByID, tab.reqID)
+				delete(a.fileDrafts, tab.reqID)
+				delete(a.fileScopes, tab.reqID)
+			}
+			d.apiCloseTabAt(idx)
+		}
+	}
+	if total == 0 {
+		closeNow()
+		return
+	}
+	msg := fmt.Sprintf("以下 %d 个标签有未保存的修改：\n%s", total, strings.Join(names, "、"))
+	if total > len(names) {
+		msg += " 等"
+	}
+	msg += "\n关闭后将放弃这些修改。"
+	d.showConfirmWith(title, msg, "关闭标签", closeNow)
+}
+
+// apiTabContextMenuIndexAt 返回坐标命中的 API 标签索引：命中标签/关闭框，
+// 或落在标签条空白区时取当前激活标签。
+func (d *nativeWindow) apiTabContextMenuIndexAt(x, y int32) (int, bool) {
+	a := &d.app.api
+	if d.app.module != moduleAPI || a.authModal || len(a.openTabs) == 0 {
+		return -1, false
+	}
+	if hit, ok := d.hits.at(x, y); ok {
+		switch hit.action.kind {
+		case "api-request-tab", "api-request-tab-close":
+			if idx := hit.action.n; idx >= 0 && idx < len(a.openTabs) {
+				return idx, true
+			}
+		}
+		return -1, false
+	}
+	_, _, work, _ := d.apiLayout(d.layout.workArea)
+	if work.Right <= work.Left {
+		return -1, false
+	}
+	row1, _, _ := d.apiWorkRows(work)
+	if inside(row1, x, y) {
+		return a.activeTabIndex, true
+	}
+	return -1, false
+}
+
+func (d *nativeWindow) apiTabIndexByValue(tab apiRequestTab) int {
+	for i := range d.app.api.openTabs {
+		if d.app.api.openTabs[i] == tab {
+			return i
+		}
+	}
+	return -1
+}
+
+// showAPITabContextMenu 打开 API 标签栏统一右键菜单。
+func (d *nativeWindow) showAPITabContextMenu(x, y int32) bool {
+	index, ok := d.apiTabContextMenuIndexAt(x, y)
+	if !ok || index < 0 {
+		return false
+	}
+	a := &d.app.api
+	target := a.openTabs[index]
+	items := []explorerMenuEntry{
+		{label: "关闭", kind: "api-tab-close", shortcut: "Ctrl+W"},
+		{label: "关闭其他", kind: "api-tab-close-others", disabled: len(a.openTabs) <= 1},
+		{label: "关闭右侧", kind: "api-tab-close-right", disabled: index >= len(a.openTabs)-1},
+		{label: "关闭全部", kind: "api-tab-close-all"},
+	}
+	screen := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(d.hwnd, &screen)
+	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
+		cur := d.apiTabIndexByValue(target)
+		switch kind {
+		case "api-tab-close":
+			if cur >= 0 {
+				d.apiCloseTab(cur)
+			}
+		case "api-tab-close-others":
+			var idxs []int
+			for i := range a.openTabs {
+				if a.openTabs[i] != target {
+					idxs = append(idxs, i)
+				}
+			}
+			d.apiCloseTabsBatch("关闭其他标签", idxs)
+		case "api-tab-close-right":
+			if cur >= 0 {
+				var idxs []int
+				for i := cur + 1; i < len(a.openTabs); i++ {
+					idxs = append(idxs, i)
+				}
+				d.apiCloseTabsBatch("关闭右侧标签", idxs)
+			}
+		case "api-tab-close-all":
+			idxs := make([]int, 0, len(a.openTabs))
+			for i := range a.openTabs {
+				idxs = append(idxs, i)
+			}
+			d.apiCloseTabsBatch("关闭全部标签", idxs)
+		}
+	})
+	return true
+}
+
 func (d *nativeWindow) saveAndCloseAPITab(index int, tab apiRequestTab) {
 	if current, ok := d.apiActiveTab(); !ok || current != tab || d.app.api.activeTabIndex != index {
 		return
@@ -336,7 +479,7 @@ func apiCursorID(kind string) uintptr {
 		return 32513 // IDC_IBEAM
 	case "api-splitter", "api-sidebar-resize":
 		return 32644 // IDC_SIZEWE
-	case "api-param-paste", "api-body-check", "api-env-edit", "api-env-pick", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
+	case "api-param-paste", "api-body-check", "api-env-edit", "api-env-pick", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-htoggle", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
 		"api-req-save", "api-coll", "api-coll-toggle", "api-coll-more", "api-req-more", "api-req", "api-request-tab", "api-request-tab-close",
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
 		"api-resp-mode", "api-resp-overflow", "api-resptab", "api-resp-copy", "api-resp-export", "api-details", "api-diag-link", "api-curl-menu", "api-body-format",

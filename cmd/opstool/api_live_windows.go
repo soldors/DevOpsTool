@@ -106,6 +106,9 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		return
 	}
 	for _, h := range snap.headers {
+		if h.disabled {
+			continue
+		}
 		if isProtectedAPIHeader(h) {
 			d.rejectAPISend(sendID, "受保护请求头尚未启用")
 			return
@@ -392,6 +395,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		out.status = resp.StatusText
 		out.code = resp.StatusCode
 		out.body = resp.BodyPreview
+		out.charset = resp.BodyCharset
 		out.size = int(resp.BodyBytes)
 		out.total = resp.TotalBytes
 		out.truncate = resp.Truncated

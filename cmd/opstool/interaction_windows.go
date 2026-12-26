@@ -1290,7 +1290,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-soap-template", "api-network", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
+			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-htoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-soap-template", "api-network", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -2362,6 +2362,13 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.editField = "hval"
 		d.app.api.editHeader = a.n
 		d.invalidate()
+	case "api-htoggle":
+		api := &d.app.api
+		if a.n >= 0 && a.n < len(api.headers) {
+			api.headers[a.n].disabled = !api.headers[a.n].disabled
+			d.setToast(condStr(api.headers[a.n].disabled, "已停用请求头：不发送、不参与变量冻结、不导出 cURL", "已启用请求头"))
+			d.invalidate()
+		}
 	case "api-hadd":
 		if len(d.app.api.headers) > 0 {
 			d.app.api.headers = append(d.app.api.headers, apiHeader{})

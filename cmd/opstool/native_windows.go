@@ -1400,7 +1400,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.onMouseUp(lParam)
 		return 0
 	case 0x007B: // WM_CONTEXTMENU（键盘右键/部分鼠标路径）
-		if d.hwnd != 0 && d.app.module == moduleSQL {
+		if d.hwnd != 0 && (d.app.module == moduleSQL || d.app.module == moduleAPI) {
 			var client wapi.POINT
 			var screen wapi.POINT
 			keyboard := lParam == ^uintptr(0)

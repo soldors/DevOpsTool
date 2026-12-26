@@ -806,9 +806,10 @@ type apiRequestSpec struct {
 }
 
 type apiHeader struct {
-	key    string
-	value  string
-	secret bool
+	key      string
+	value    string
+	secret   bool
+	disabled bool
 }
 
 type apiEnvironment struct {
@@ -835,6 +836,7 @@ type apiResponse struct {
 	status      string
 	code        int
 	body        string
+	charset     string
 	size        int
 	elapsed     time.Duration
 	phases      []phase

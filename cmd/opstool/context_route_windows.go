@@ -96,7 +96,15 @@ func (d *nativeWindow) routeContextMenu(clientPt, screenPt wapi.POINT) bool {
 }
 
 func (d *nativeWindow) routeContextMenuSource(clientPt, screenPt wapi.POINT, keyboard bool) bool {
-	if d == nil || d.hwnd == 0 || d.app.module != moduleSQL {
+	if d == nil || d.hwnd == 0 {
+		return false
+	}
+	if d.app.module == moduleAPI {
+		d.closeContextMenu()
+		d.closeToolPopup()
+		return d.showAPITabContextMenu(clientPt.X, clientPt.Y)
+	}
+	if d.app.module != moduleSQL {
 		return false
 	}
 	d.closeContextMenu()

@@ -72,6 +72,9 @@ func (d *nativeWindow) openAPIContextMenuEx(x, y int32) bool {
 	if d.app.module != moduleAPI || d.app.api.authModal {
 		return false
 	}
+	if d.showAPITabContextMenu(x, y) {
+		return true
+	}
 	t := d.apiTreeMenuAt(x, y)
 	if t.collID == "" && !t.blank {
 		return false

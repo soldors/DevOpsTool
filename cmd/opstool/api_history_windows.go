@@ -143,6 +143,9 @@ func apiCurlCommand(a *apiState) string {
 		b.WriteString(" " + shellQuote(url))
 	}
 	for _, h := range a.headers {
+		if h.disabled {
+			continue
+		}
 		key := strings.TrimSpace(h.key)
 		if key == "" || isProtectedAPIHeader(h) {
 			continue

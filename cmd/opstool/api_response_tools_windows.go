@@ -36,6 +36,9 @@ func (d *nativeWindow) paintResponseTools(dc uintptr, r wapi.RECT) (wapi.RECT, s
 				size = int64(len(a.respRawBody))
 			}
 			meta := fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(size))
+			if resp.charset != "" && resp.charset != "UTF-8" {
+				meta += " · " + resp.charset
+			}
 			mw := textWidth(dc, p.status, meta)
 			if mw+px(10)+bw <= right-x {
 				p.textRight(dc, box(right-mw, top, mw, px(30)), p.status, pal.Text2, meta)

@@ -622,45 +622,57 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if timeoutR.Right > timeoutR.Left {
 		edge = timeoutR.Left
 	}
-	// 请求级网络入口（代理 / TLS）：默认中性色；启用代理或跳过校验时用琥珀警示。
-	netText := "网络"
-	if api.insecureTLS {
-		netText = "TLS !"
-	} else if strings.TrimSpace(api.proxyURL) != "" {
+	// 请求级网络入口：直连 / 代理 / SSH 隧道 + TLS 状态统一到一个常驻入口，
+	// 不再与独立 SSH 按钮重复，把宽度留给左侧子标签。
+	hasProxy := strings.TrimSpace(api.proxyURL) != ""
+	hasSSH := strings.TrimSpace(api.sshRoute) != ""
+	netText := "直连"
+	if hasSSH {
+		host := strings.TrimSpace(api.sshRoute)
+		if h := d.sshHostByID(api.sshRoute); h != nil {
+			host = h.name
+		}
+		netText = "SSH · " + host
+	} else if hasProxy {
 		netText = "代理"
 	}
+	if api.insecureTLS {
+		netText += " · TLS!"
+	}
+	netText += " ▾"
 	netW := max(px(56), textWidth(dc, p.body, netText)+px(20))
-	netR := box(edge-netW-px(6), ty, netW, px(30))
-	if edge-r.Left-netW >= px(240) {
-		api.networkAnchor = netR
-		alert := api.insecureTLS || strings.TrimSpace(api.proxyURL) != ""
-		netInk := condU32(alert, c.Warning, pal.Text2)
+	if edge-r.Left-netW < px(240) {
+		narrow := netText
 		if api.insecureTLS {
-			aaFillRoundRect(dc, p, netR, px(radiusControl), c.WarningBg)
-			aaStrokeRoundRect(dc, p, netR, px(radiusControl), blendColor(c.Warning, pal.Border, 0.4), 1)
-		} else {
-			aaFillRoundRect(dc, p, netR, px(radiusControl), pal.Surface2)
-			aaStrokeRoundRect(dc, p, netR, px(radiusControl), pal.Border, 1)
+			narrow = "TLS! ▾"
+		} else if hasSSH {
+			narrow = "SSH ▾"
 		}
-		p.textCenter(dc, netR, p.body, netInk, netText)
-		if !api.pending {
-			d.hits.addFocus(netR, act("api-network", "", 0), "网络与 TLS 设置")
-		}
-		edge = netR.Left - px(4)
+		netText = narrow
+		netW = max(px(44), textWidth(dc, p.body, netText)+px(20))
 	}
-	if len(d.app.ssh.hosts) > 0 || api.sshRoute != "" {
-		w := min(px(112), max(px(44), edge-r.Left-px(240)))
-		route := box(edge-w-px(6), ty, w, px(30))
-		label := d.routeLabel(api.sshRoute)
-		if w < px(90) && api.sshRoute != "" {
-			label = "SSH"
-		}
-		p.textCenter(dc, route, p.status, pal.Accent, label+" ▾")
-		if !api.pending {
-			d.hits.addFocus(route, act("api-ssh-route", "", 0), "SSH 隧道 · "+d.routeLabel(api.sshRoute))
-		}
-		edge = route.Left
+	netR := box(edge-netW-px(6), ty, netW, px(30))
+	api.networkAnchor = netR
+	netInk := pal.Text2
+	if hasProxy || hasSSH {
+		netInk = c.Accent
 	}
+	if api.insecureTLS {
+		netInk = c.Warning
+		aaFillRoundRect(dc, p, netR, px(radiusControl), c.WarningBg)
+		aaStrokeRoundRect(dc, p, netR, px(radiusControl), blendColor(c.Warning, pal.Border, 0.4), 1)
+	} else if hasProxy || hasSSH {
+		aaFillRoundRect(dc, p, netR, px(radiusControl), pal.AccentSoft)
+		aaStrokeRoundRect(dc, p, netR, px(radiusControl), blendColor(c.Accent, pal.Border, 0.4), 1)
+	} else {
+		aaFillRoundRect(dc, p, netR, px(radiusControl), pal.Surface2)
+		aaStrokeRoundRect(dc, p, netR, px(radiusControl), pal.Border, 1)
+	}
+	p.textCenter(dc, netR, p.body, netInk, netText)
+	if !api.pending {
+		d.hits.addFocus(netR, act("api-network", "", 0), "网络与 TLS 设置 · "+netText)
+	}
+	edge = netR.Left - px(4)
 	tx := r.Left
 	for i, name := range tabs {
 		remaining := int32(len(tabs) - i)
@@ -776,22 +788,28 @@ func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) 
 		}
 		count = len(params)
 	}
-	width := r.Right - r.Left - px(actions)
+	rowLeft := r.Left
+	if headers {
+		rowLeft += px(22)
+	}
+	width := r.Right - rowLeft - px(actions)
 	half := width / 2
 	y := r.Top + px(26)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, px(26)), c.Raised)
-	p.textLeft(dc, box(r.Left+px(8), r.Top, half-px(8), px(26)), p.tableHead, c.Muted, "键")
-	p.textLeft(dc, box(r.Left+half+px(10), r.Top, half-px(10), px(26)), p.tableHead, c.Muted, "值")
+	p.textLeft(dc, box(rowLeft+px(8), r.Top, half-px(8), px(26)), p.tableHead, c.Muted, "键")
+	p.textLeft(dc, box(rowLeft+half+px(10), r.Top, half-px(10), px(26)), p.tableHead, c.Muted, "值")
 	first, last := d.apiEditWindow(r, max(1, count), tab)
 	firstHit := len(d.hits.regions)
 	for i := first; i < last; i++ {
 		key, value := "", ""
 		paused := !headers && count > 0 && i >= enabled
+		muted := paused
 		protected := false
 		if i < count {
 			if headers {
 				h := a.headers[i]
 				key, value = h.key, h.value
+				muted = h.disabled
 				protected = isProtectedAPIHeader(h)
 				if protected {
 					value = maskedValue(value)
@@ -801,10 +819,25 @@ func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) 
 			}
 		}
 		p.hLine(dc, r.Left, y+px(30)-1, r.Right-r.Left, c.SoftBorder)
-		keyR := box(r.Left, y+px(2), half-px(2), px(26))
-		valR := box(r.Left+half+px(2), y+px(2), width-half-px(2), px(26))
-		d.paintAPIKVCell(dc, keyR, prefix+"key", i, key, "键", name, paused, false)
-		d.paintAPIKVCell(dc, valR, prefix+"val", i, value, "值", name, paused, protected)
+		keyR := box(rowLeft, y+px(2), half-px(2), px(26))
+		valR := box(rowLeft+half+px(2), y+px(2), width-half-px(2), px(26))
+		d.paintAPIKVCell(dc, keyR, prefix+"key", i, key, "键", name, muted, false)
+		d.paintAPIKVCell(dc, valR, prefix+"val", i, value, "值", name, muted, protected)
+		if headers && i < count {
+			cb := box(r.Left+px(4), y+px(7), px(16), px(16))
+			p.roundRect(dc, cb, px(3), c.Canvas)
+			p.roundFrame(dc, cb, px(3), c.Border, 1)
+			if !a.headers[i].disabled {
+				p.roundRect(dc, cb, px(3), c.Accent)
+				p.stroke(dc, cb.Left+px(3), cb.Top+px(8), cb.Left+px(6), cb.Bottom-px(4), c.PrimaryText)
+				p.stroke(dc, cb.Left+px(6), cb.Bottom-px(4), cb.Right-px(3), cb.Top+px(4), c.PrimaryText)
+			}
+			toggleLabel := "停用请求头"
+			if a.headers[i].disabled {
+				toggleLabel = "启用请求头"
+			}
+			d.hits.addFocus(box(r.Left, y+px(2), px(24), px(26)), act("api-htoggle", "", i), toggleLabel)
+		}
 		if count > 0 {
 			if !headers {
 				label := "停用参数"

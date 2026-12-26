@@ -45,6 +45,7 @@ type Response struct {
 	Headers          []apicfg.Header `json:"headers"`
 	HeadersTruncated bool            `json:"headersTruncated,omitempty"` // G28：头数量/总字节超限
 	BodyPreview      string          `json:"bodyPreview"`
+	BodyCharset      string          `json:"bodyCharset,omitempty"`
 	BodyBytes        int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
 	TotalBytes       int64           `json:"totalBytes"` // Content-Length；-1 表示未知
 	Truncated        bool            `json:"truncated"`
@@ -385,7 +386,9 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		}
 	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = scrubAPIPreview(safeTruncateUTF8(string(body[:n]), n), redact)
+	decodedPreview, bodyCharset := decodeResponsePreview(httpResp.Header.Get("Content-Type"), body[:n])
+	resp.BodyPreview = scrubAPIPreview(decodedPreview, redact)
+	resp.BodyCharset = bodyCharset
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
 	// 逻辑身份与尝试序号（G79 审计对账）。

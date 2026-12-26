@@ -178,6 +178,9 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		frozen.EnvironmentName = env.Name
 	}
 	for _, h := range r.Headers {
+		if h.Disabled {
+			continue
+		}
 		value, err := ResolveVars(h.Value, env)
 		if err != nil {
 			return FrozenRequest{}, err
@@ -222,6 +225,9 @@ func ensureNoPendingReferenced(r Request, env *Environment) error {
 	add(r.URL)
 	add(r.ProxyURL)
 	for _, h := range r.Headers {
+		if h.Disabled {
+			continue
+		}
 		add(h.Value)
 	}
 	add(r.Body)
@@ -277,6 +283,9 @@ func collectSecretSources(r Request, env *Environment) ([]SecretSource, map[stri
 			}
 		}
 		for _, h := range r.Headers {
+			if h.Disabled {
+				continue
+			}
 			if slices.Contains(MissingVars(h.Value, nil), v.Key) {
 				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef,
 					Location: LocHeader, Name: h.Key})

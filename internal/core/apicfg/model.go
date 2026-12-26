@@ -40,9 +40,10 @@ const (
 
 // Header 是一个请求头；Secret=true 表示值来自凭据引用，展示时打码。
 type Header struct {
-	Key    string `json:"key"`
-	Value  string `json:"value"`
-	Secret bool   `json:"secret,omitempty"`
+	Key      string `json:"key"`
+	Value    string `json:"value"`
+	Secret   bool   `json:"secret,omitempty"`
+	Disabled bool   `json:"disabled,omitempty"`
 }
 
 // Request 是一条 API 请求配置。

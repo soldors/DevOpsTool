@@ -57,6 +57,9 @@ func normalizeAPIBodyKind(k apiBodyKind) apiBodyKind {
 // hasHeaderKey 报告是否已存在某请求头（大小写不敏感）。
 func hasHeaderKey(headers []apiHeader, key string) bool {
 	for _, h := range headers {
+		if h.disabled {
+			continue
+		}
 		if strings.EqualFold(strings.TrimSpace(h.key), key) {
 			return true
 		}

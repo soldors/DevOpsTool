@@ -186,7 +186,7 @@ func apiSpecFromConfig(req apicfg.Request) apiRequestSpec {
 		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), flow: req.Flow, sshRoute: req.SSHHostID, timeoutSec: req.TimeoutSec,
 		bodyType: apiBodyKind(req.BodyType), insecureTLS: req.InsecureTLS, proxyURL: req.ProxyURL, asserts: decodeAPIAsserts(req.Asserts)}
 	for _, h := range req.Headers {
-		spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})
+		spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret, disabled: h.Disabled})
 	}
 	return spec
 }
@@ -199,7 +199,7 @@ func apiConfigFromSpec(collID string, spec apiRequestSpec) apicfg.Request {
 		CredentialRef: core.CredentialRef(spec.credRef), AuthStyle: apicfg.AuthStyle(spec.auth), Flow: spec.flow, SSHHostID: spec.sshRoute, TimeoutSec: spec.timeoutSec,
 		InsecureTLS: spec.insecureTLS, ProxyURL: spec.proxyURL}
 	for _, h := range spec.headers {
-		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
+		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret, Disabled: h.disabled})
 	}
 	return req
 }

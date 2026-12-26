@@ -289,6 +289,9 @@ func (a *apiState) orderAPIFlow(items []apiBatchItem) ([]apiBatchItem, error) {
 		}
 		text := spec.url + "\n" + spec.body
 		for _, h := range spec.headers {
+			if h.disabled {
+				continue
+			}
 			text += "\n" + h.value
 		}
 		refs := apicfg.MissingVars(text, nil)
