@@ -945,33 +945,36 @@ type sshLine struct {
 
 // sshHost 是主机清单项（D39/D40）。
 type sshHost struct {
-	id         string
-	name       string
-	host       string
-	port       string
-	user       string
-	credRef    string
-	authKind   string // sshAuthPassword / sshAuthKey
-	keyPath    string // 私钥认证的本地路径（非秘密；口令在凭据存储）
-	env        environment
-	Group      string `json:"group,omitempty"`      // 主机分组（空 = 未分组）
-	JumpHostID string `json:"jumpHostId,omitempty"` // 跳板主机 id（空 = 直连）
-	live       bool   // -live 真实主机（需信任/门禁）
+	id           string
+	name         string
+	host         string
+	port         string
+	user         string
+	credRef      string
+	authKind     string // sshAuthPassword / sshAuthKey
+	keyPath      string // 私钥认证的本地路径（非秘密；口令在凭据存储）
+	env          environment
+	Group        string `json:"group,omitempty"` // 主机分组（空 = 未分组）
+	LegacyCrypto bool   `json:"legacyCrypto,omitempty"`
+	JumpHostID   string `json:"jumpHostId,omitempty"` // 跳板主机 id（空 = 直连）
+	live         bool   // -live 真实主机（需信任/门禁）
 }
 
 // sshSession 是一个独立终端会话（D39/D42）。
 type sshSession struct {
-	connectedHost sshHost
-	id            int
-	hostID        string
-	title         string
-	status        sshSessionStatus
-	lines         []sshLine
-	input         string
-	scroll        int
-	gen           int    // 重连代次
-	sshID         string // 后端 SSHID（-live）
-	cols, rows    int
+	lastDblClickAt  time.Time
+	lastDblClickRow int
+	connectedHost   sshHost
+	id              int
+	hostID          string
+	title           string
+	status          sshSessionStatus
+	lines           []sshLine
+	input           string
+	scroll          int
+	gen             int    // 重连代次
+	sshID           string // 后端 SSHID（-live）
+	cols, rows      int
 	// SFTP 抽屉（每会话独立）
 	sftpOpen        bool
 	sftpPath        string
@@ -1159,6 +1162,7 @@ type sshHostForm struct {
 	env           environment // 分段选择的环境（生产/测试/开发/自定义）
 	envSet        bool        // 是否显式选择过环境（未选择时沿用旧 envProd 语义）
 	editing       string      // 兼容旧输入路由
+	legacyCrypto  bool
 	jumpHostID    string
 	err           string
 	tested        string // 弹窗内「测试连接」反馈

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,15 +25,38 @@ import (
 
 const MaxJumpHops = 5
 
+// Keep the library defaults untouched unless this particular hop opts in.
+// x/crypto/ssh does not implement AES-256-CBC or DSA.
+func applyLegacySSHAlgorithms(cfg *gossh.ClientConfig) {
+	cfg.SetDefaults()
+	extend := func(base []string, extra ...string) []string {
+		out := slices.Clone(base)
+		for _, name := range extra {
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+		return out
+	}
+	cfg.KeyExchanges = extend(cfg.KeyExchanges, "diffie-hellman-group-exchange-sha256", gossh.InsecureKeyExchangeDHGEXSHA1, gossh.InsecureKeyExchangeDH14SHA1, gossh.InsecureKeyExchangeDH1SHA1)
+	cfg.Ciphers = extend(cfg.Ciphers, gossh.InsecureCipherAES128CBC, gossh.InsecureCipherTripleDESCBC)
+	cfg.MACs = extend(cfg.MACs, "hmac-sha1")
+	if cfg.HostKeyAlgorithms == nil {
+		cfg.HostKeyAlgorithms = gossh.SupportedAlgorithms().HostKeys
+	}
+	cfg.HostKeyAlgorithms = extend(cfg.HostKeyAlgorithms, gossh.KeyAlgoRSA, gossh.CertAlgoRSAv01)
+}
+
 // JumpHost 是一跳的拨号参数。ID 用于环路检测，Secrets 只驻留内存。
 type JumpHost struct {
-	ID         string
-	Name       string
-	Host       string
-	Port       int
-	User       string
-	JumpHostID string
-	Secrets    core.Secrets
+	LegacyCrypto bool
+	ID           string
+	Name         string
+	Host         string
+	Port         int
+	User         string
+	JumpHostID   string
+	Secrets      core.Secrets
 }
 
 // ChallengeHandler 处理 keyboard-interactive 挑战；返回的应答仅驻留内存，
@@ -41,8 +65,9 @@ type ChallengeHandler func(ctx context.Context, name, instruction string, questi
 
 // DialOptions 附加在 context 上，随 Manager/Browse/Transfer 的 ctx 透传。
 type DialOptions struct {
-	JumpHosts []JumpHost
-	Challenge ChallengeHandler
+	LegacyCrypto bool
+	JumpHosts    []JumpHost
+	Challenge    ChallengeHandler
 }
 
 type dialOptionsKey struct{}
@@ -218,6 +243,9 @@ func (c *Client) dialHop(ctx context.Context, hop JumpHost,
 		HostKeyCallback: hostKeyCallback(c, hop, hop.Host, port),
 		Timeout:         10 * time.Second,
 	}
+	if hop.LegacyCrypto {
+		applyLegacySSHAlgorithms(config)
+	}
 	var raw net.Conn
 	if prev == nil {
 		d := net.Dialer{}
@@ -335,6 +363,9 @@ func (c *Client) dialChain(ctx context.Context, t core.Target, s core.Secrets, o
 		Auth:            methods,
 		HostKeyCallback: hostKeyCallback(c, JumpHost{}, t.Host, port),
 		Timeout:         10 * time.Second,
+	}
+	if opts.LegacyCrypto {
+		applyLegacySSHAlgorithms(config)
 	}
 	var raw net.Conn
 	var err error

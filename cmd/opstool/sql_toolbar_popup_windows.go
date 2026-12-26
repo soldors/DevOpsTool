@@ -107,6 +107,18 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	ctx := d.tabContextOf(d.app.currentSession())
 	var items []toolPopupItem
 	switch kind {
+	case "ssh-more":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			shown := d.sshToolsShown
+			for _, tool := range d.sshToolbarActions(sess) {
+				if shown > 0 && tool.icon != nil {
+					shown--
+					continue
+				}
+				items = append(items, tool.toolPopupItem)
+			}
+		}
+		return items
 	case "sql-tools":
 		return []toolPopupItem{
 			{title: "执行过程", value: "proc-debug"},
@@ -574,7 +586,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return
 	}
 	d.closeToolPopup()
-	if kind == "sql-tools" {
+	if kind == "sql-tools" || kind == "ssh-more" {
 		d.dispatch(act(item.value, "", 0))
 		return
 	}

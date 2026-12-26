@@ -84,6 +84,9 @@ func (c *Client) inspect(ctx context.Context, host string, port int) (HostKeyInf
 		Timeout:         10 * time.Second,
 	}
 	addr := net.JoinHostPort(host, fmt.Sprintf("%d", portOrDefault(port)))
+	if dialOptionsFromContext(ctx).LegacyCrypto {
+		applyLegacySSHAlgorithms(config)
+	}
 	conn, err := dialContext(ctx, addr, config)
 	if err == nil {
 		conn.Close()

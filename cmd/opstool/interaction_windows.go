@@ -418,6 +418,10 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		return
 	}
 	r, ok := d.hits.at(x, y)
+	if d.app.module == moduleSSH && ok && r.action.kind == "ssh-term-focus" && !d.modal.open && d.popup == 0 && d.sshTermMouseBegin(x, y, shiftDown(), 0) {
+		d.explorerDoubleClick = !d.app.ssh.selDragging && !d.app.ssh.mouseReporting
+		return
+	}
 	if d.app.module == moduleSSH && (!ok || r.action.kind != "ssh-term-focus") {
 		d.sshTermBlurViewport()
 	}
@@ -651,6 +655,10 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.app.module == moduleSSH && d.sshTermMouseEnd(msgX(lParam), msgY(lParam), 0) {
+		d.explorerDoubleClick = false
+		return
+	}
 	if d.homeScrollbarMouseUp(msgX(lParam), msgY(lParam)) {
 		return
 	}
@@ -1201,7 +1209,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-monitor", "ssh-record-toggle", "ssh-toggle", "sftp-follow", "ssh-tunnel-menu", "sftp-toggle", "sftp-download", "sftp-upload", "sftp-hidden", "sftp-path", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm", "ssh-find-prev", "ssh-find-next", "ssh-find-close":
+			case "ssh-more", "ssh-monitor", "ssh-record-toggle", "ssh-toggle", "sftp-follow", "ssh-tunnel-menu", "sftp-toggle", "sftp-download", "sftp-upload", "sftp-hidden", "sftp-path", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm", "ssh-find-prev", "ssh-find-next", "ssh-find-close":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -2705,6 +2713,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.syncSSHRemoteMonitors()
 		d.syncSSHActivePTY()
 		d.invalidate()
+	case "ssh-more":
+		d.openToolPopup("ssh-more", d.sshMoreAnchor)
 	case "ssh-tunnel-menu":
 		d.openSSHTunnelMenu()
 	case "dl-row":

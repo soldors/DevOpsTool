@@ -456,15 +456,18 @@ func sshTermSyncLines(sess *sshSession) {
 	sess.lines = out
 }
 
+func sshTermViewStart(sess *sshSession, visibleRows int) int {
+	total := len(sess.scrollback) + sess.grid.rows
+	return max(0, total-visibleRows-max(0, sess.scrollBack))
+}
+
 // sshTermViewRows 返回考虑滚动偏移后的可视行（网格行，可能含历史）。
 func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	if sess == nil || sess.grid == nil {
 		return nil, 0
 	}
 	g := sess.grid
-	total := len(sess.scrollback) + g.rows
-	offset := min(max(0, sess.scrollBack), max(0, total-visibleRows))
-	start := max(0, total-visibleRows-offset)
+	start := sshTermViewStart(sess, visibleRows)
 	rows := make([]termCellRow, 0, visibleRows)
 	for i := 0; i < visibleRows; i++ {
 		abs := start + i

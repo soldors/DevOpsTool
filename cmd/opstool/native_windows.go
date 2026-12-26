@@ -131,49 +131,52 @@ type nativeWindow struct {
 	baseDPI     int32
 	settingsDlg settingsModalState
 	// 新建表设计器：当前页几何与正在编辑的单元格（供输入命中与原生 EDIT 覆盖使用）。
-	ctPage             ctPageLayout
-	ctActiveCell       string
-	ctEdit             ctEditOverlay
-	ctTypeMenu         ctTypeMenu
-	ctPicker           ctPicker
-	ctCopySourceTable  string
-	ctEditBody         bool
-	sshPreferenceFont  uintptr
-	sftpEditor         *sftpEditorWindow
-	thread             uint32
-	instance           uintptr
-	painter            nativePainter
-	app                *appState
-	hits               hitRegistry
-	popupHits          hitRegistry
-	windowBuffer       paintBuffer
-	popupBuffer        paintBuffer
-	windowHover        hoverState
-	popupHover         hoverState
-	paintHover         *hoverState
-	titleBarDirty      bool
-	explorerTreeDirty  bool
-	tabBarDirty        bool
-	emptyStateDirty    bool
-	resultGridDirty    bool
-	rightDrawerDirty   bool
-	statusBarDirty     bool
-	settingsModalDirty bool
-	themeTrace         func(string)
-	editBrush          uintptr
-	editBrushDark      bool
-	fieldBrush         uintptr
-	fieldBrushDark     bool
-	slimBySci          map[uintptr]*slimScrollPair
-	slimSyncing        bool
-	gridDragBar        *SlimScrollBarCore
-	gridInput          *gridCellInput
-	gridInputHwnd      uintptr
-	gridNullItalicFont uintptr
-	gridNullFontDPI    int32
-	gridMenuTarget     editGridMenuTarget
-	snippetMgr         snippetManagerState
-	snippetConfirm     snippetConfirmState
+	ctPage               ctPageLayout
+	ctActiveCell         string
+	ctEdit               ctEditOverlay
+	ctTypeMenu           ctTypeMenu
+	ctPicker             ctPicker
+	ctCopySourceTable    string
+	ctEditBody           bool
+	sshPreferenceFont    uintptr
+	sshPreferenceCJKFont uintptr
+	sshMoreAnchor        wapi.RECT
+	sshToolsShown        int
+	sftpEditor           *sftpEditorWindow
+	thread               uint32
+	instance             uintptr
+	painter              nativePainter
+	app                  *appState
+	hits                 hitRegistry
+	popupHits            hitRegistry
+	windowBuffer         paintBuffer
+	popupBuffer          paintBuffer
+	windowHover          hoverState
+	popupHover           hoverState
+	paintHover           *hoverState
+	titleBarDirty        bool
+	explorerTreeDirty    bool
+	tabBarDirty          bool
+	emptyStateDirty      bool
+	resultGridDirty      bool
+	rightDrawerDirty     bool
+	statusBarDirty       bool
+	settingsModalDirty   bool
+	themeTrace           func(string)
+	editBrush            uintptr
+	editBrushDark        bool
+	fieldBrush           uintptr
+	fieldBrushDark       bool
+	slimBySci            map[uintptr]*slimScrollPair
+	slimSyncing          bool
+	gridDragBar          *SlimScrollBarCore
+	gridInput            *gridCellInput
+	gridInputHwnd        uintptr
+	gridNullItalicFont   uintptr
+	gridNullFontDPI      int32
+	gridMenuTarget       editGridMenuTarget
+	snippetMgr           snippetManagerState
+	snippetConfirm       snippetConfirmState
 	// API 集合树右键目标（阶段二：改名/移动/删除）。
 	apiCtxColl     string
 	apiCtxReq      string
@@ -1435,6 +1438,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.explorerDoubleClick = true
 			return 0
 		}
+		if d.app.module == moduleSSH && d.sshTermDoubleClick(msgX(lParam), msgY(lParam)) {
+			d.explorerDoubleClick = true
+			return 0
+		}
 		if d.app.module == moduleSSH && d.onSSHHostDoubleClick(msgX(lParam), msgY(lParam)) {
 			d.explorerDoubleClick = true
 			return 0
@@ -1472,6 +1479,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 1
 		}
 	case wmCaptureChanged:
+		d.app.ssh.selDragging = false
 		d.endExplorerScrollDrag(false)
 		d.pressedResultAction = action{}
 		if d.app.module == moduleAPI && d.explorerDragging {
@@ -1526,6 +1534,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return ret
 	case wapi.WM_MOUSEMOVE:
 		const mkLButton = 0x0001
+		if d.app.module == moduleSSH && wParam&mkLButton != 0 && (d.app.ssh.selDragging || d.app.ssh.mouseReporting) && d.sshTermMouseDragHandler(msgX(lParam), msgY(lParam), shiftDown()) {
+			return 0
+		}
 		if d.explorerScrollOwner != nil {
 			capture, _, _ := getCapture.Call()
 			if wParam&mkLButton == 0 || capture != hwnd {

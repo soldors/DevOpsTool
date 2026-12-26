@@ -168,6 +168,7 @@ func sshHostPlan(f *sshHostForm, px func(int32) int32) sshHostLayoutPlan {
 		addRow("password", rowH)
 	}
 	addRow("jump", rowH)
+	addRow("legacy", px(48))
 	plan.contentH = px(sshHostFieldPad) + y + px(sshHostFieldPad)
 	return plan
 }
@@ -211,7 +212,8 @@ func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 	f := &d.app.ssh.hostForm
 	plan := sshHostPlan(f, ph)
 	l.contentH = plan.contentH
-	contentTop := l.body.Top + ph(sshHostFieldPad)
+	m.sshBodyScroll = min(max(0, m.sshBodyScroll), max(0, plan.contentH-(bodyBottom-bodyTop)))
+	contentTop := l.body.Top + ph(sshHostFieldPad) - m.sshBodyScroll
 	for key, top := range plan.rowTops {
 		l.rowTops[key] = contentTop + top
 	}
@@ -655,7 +657,8 @@ func (d *nativeWindow) openSSHHostModal() {
 	}
 	width := d.sshHostModalWidth()
 	desired := d.sshHostModalDesiredHeight()
-	maxH := int32(float64(ch) * 0.85)
+	work := monitorInfo(d.hwnd).RcWork
+	maxH := work.Bottom - work.Top
 	height := desired
 	if height > maxH && maxH > 0 {
 		height = maxH
@@ -704,6 +707,29 @@ func (d *nativeWindow) openSSHHostModal() {
 }
 
 // ---------- 绘制 ----------
+
+func (d *nativeWindow) sshHostModalWheel(delta int32) {
+	if delta == 0 {
+		return
+	}
+	m := &d.modal
+	old := m.sshBodyScroll
+	step := d.px(sshHostRowStep)
+	if delta > 0 {
+		step = -step
+	}
+	m.sshBodyScroll += step
+	d.sshHostModalLayout()
+	if old != m.sshBodyScroll {
+		m.sshGroupPickerOpen = false
+		d.sshHostRelayoutEdits()
+		d.invalidateSSHHostModal()
+	}
+}
+
+func (d *nativeWindow) sshLegacyRect(l sshHostModalLayout) wapi.RECT {
+	return box(d.px(24), l.rowTops["legacy"], max(0, d.modal.width-d.px(48)), d.px(26))
+}
 
 // paintSSHHostModal 绘制 SSH 主机表单卡片。
 func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
@@ -778,6 +804,12 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 				sel = 2
 			}
 			d.paintConnSegmented(dc, "sshAuth", l.segRects["auth"], []string{"密码", "私钥", "SSH Agent"}, sel, pal)
+		case "legacy":
+			check := d.sshLegacyRect(l)
+			drawCheckbox(dc, p, c, check, "兼容老旧 SSH 设备（启用传统 RSA / SHA-1 算法）", f.legacyCrypto)
+			if f.legacyCrypto {
+				p.textLeft(dc, box(check.Left+px(22), check.Bottom, check.Right-check.Left-px(22), px(18)), p.status, pal.Text3, "仅用于无法升级的老旧服务器或网络设备")
+			}
 		case "jump":
 			m.sshJumpRect = shell
 			d.paintModalDropdown(dc, shell, d.sshJumpLabel(), m.sshJumpHover, pal)
@@ -932,7 +964,7 @@ func (d *nativeWindow) paintSSHHostGroupPicker(dc uintptr, pal wsPalette, px fun
 // sshHostModalClick 处理弹窗内的按钮/分段/眼睛点击。
 func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 	m := &d.modal
-	if shell := d.sshHostFieldShell("jump"); shell.Right > shell.Left && inside(shell, x, y) {
+	if shell := d.sshHostFieldShell("jump"); inside(m.sshBodyRect, x, y) && shell.Right > shell.Left && inside(shell, x, y) {
 		d.sshHostCommitEdits()
 		anchor := d.modalRectToScreen(shell)
 		d.openSSHJumpMenu(&anchor)
@@ -977,6 +1009,13 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 		}
 		m.sshGroupPickerOpen = false
 		invalidatePopup(m.hwnd, nil)
+	}
+	if l := d.sshHostModalLayout(); inside(l.body, x, y) && inside(d.sshLegacyRect(l), x, y) {
+		f := &d.app.ssh.hostForm
+		f.legacyCrypto = !f.legacyCrypto
+		f.tested = ""
+		d.invalidateSSHHostModal()
+		return true
 	}
 	if br := d.sshHostBrowseRect(); br.Right > br.Left && inside(br, x, y) {
 		d.sshHostBrowseKey()
@@ -1072,13 +1111,15 @@ func (d *nativeWindow) sshHostModalTest() {
 	// 编辑态留空则沿用已存凭据：测试连接与保存使用同一套有效凭据。
 	secrets, _ := d.sshHostEffectiveSecrets()
 	user := strings.TrimSpace(f.user)
+	legacy := f.legacyCrypto
 	jumpHostID := strings.TrimSpace(f.jumpHostID)
 	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 8*time.Second)
+	ctx = ssh.WithDialOptions(ctx, ssh.DialOptions{LegacyCrypto: legacy})
 	go func() {
 		defer cancel()
 		// 跳板链测试：Ping 会逐跳校验指纹/认证；不跳过任何 Trust.Verify。
 		if jumpHostID != "" {
-			opts, oerr := d.sshLive.hostDialOptions(ctx, sshHost{id: "ssh-form", JumpHostID: jumpHostID})
+			opts, oerr := d.sshLive.hostDialOptions(ctx, sshHost{id: "ssh-form", LegacyCrypto: legacy, JumpHostID: jumpHostID})
 			if oerr != nil {
 				d.postToUI(func() {
 					if d.modal.kind == modalSSHHost && d.modal.hwnd == dialog && d.app.ssh.hostForm.authMode == authMode {

@@ -158,7 +158,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 	go func() {
 		defer b.wg.Done()
 		defer cancel()
-		info, state, err := b.client.InspectHostKey(ctx, host.host, port)
+		info, state, err := b.client.InspectHostKey(ssh.WithDialOptions(ctx, ssh.DialOptions{LegacyCrypto: host.LegacyCrypto}), host.host, port)
 		// ErrHostKey 表示 unknown/changed（指纹仍有效，需确认/阻断），非真正失败。
 		if err != nil && !core.IsKind(err, core.ErrHostKey) {
 			e := err
@@ -690,17 +690,18 @@ func sshErrText(err error) string {
 
 // sshHostRecord 是真实主机持久化记录（不含秘密，只存凭据引用）。
 type sshHostRecord struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Host       string `json:"host"`
-	Port       string `json:"port"`
-	User       string `json:"user"`
-	CredRef    string `json:"credRef"`
-	AuthKind   string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
-	KeyPath    string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
-	Env        string `json:"env"`
-	Group      string `json:"group,omitempty"`
-	JumpHostID string `json:"jumpHostId,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Host         string `json:"host"`
+	Port         string `json:"port"`
+	User         string `json:"user"`
+	CredRef      string `json:"credRef"`
+	AuthKind     string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
+	KeyPath      string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
+	Env          string `json:"env"`
+	Group        string `json:"group,omitempty"`
+	LegacyCrypto bool   `json:"legacyCrypto,omitempty"`
+	JumpHostID   string `json:"jumpHostId,omitempty"`
 }
 
 // loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
@@ -734,7 +735,7 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
 			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env),
-			Group: r.Group, JumpHostID: r.JumpHostID, live: true,
+			Group: r.Group, JumpHostID: r.JumpHostID, LegacyCrypto: r.LegacyCrypto, live: true,
 		})
 	}
 }
@@ -805,7 +806,7 @@ func sshHostRecords(hosts []sshHost) []sshHostRecord {
 		recs = append(recs, sshHostRecord{
 			ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user,
 			CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath,
-			Env: envCanonical(h.env), Group: h.Group, JumpHostID: h.JumpHostID,
+			Env: envCanonical(h.env), Group: h.Group, JumpHostID: h.JumpHostID, LegacyCrypto: h.LegacyCrypto,
 		})
 	}
 	return recs

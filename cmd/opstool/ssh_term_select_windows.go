@@ -1,5 +1,78 @@
 package main
 
+import (
+	"golang.org/x/sys/windows"
+	"strings"
+	"time"
+	"unicode"
+)
+
+var sshDoubleClickTime = windows.NewLazySystemDLL("user32.dll").NewProc("GetDoubleClickTime")
+
+func sshTermWordBounds(line string, col int) (int, int) {
+	if col < 0 {
+		return 0, 0
+	}
+	start, pos, prev := 0, 0, 0
+	for _, r := range line {
+		w := sshTermRuneWidth(r)
+		if w == 0 {
+			continue
+		}
+		class := 0
+		switch {
+		case unicode.IsSpace(r):
+			class = 1
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("_-./:@", r):
+			class = 2
+		}
+		if class == 0 || class != prev {
+			if pos > col {
+				return start, pos
+			}
+			start, prev = pos, class
+		}
+		pos += w
+	}
+	if col >= pos {
+		return pos, pos
+	}
+	return start, pos
+}
+
+func sshTermLineBounds(line string) (int, int) {
+	return 0, sshTermTextWidth(strings.TrimRightFunc(line, unicode.IsSpace))
+}
+
+func (d *nativeWindow) sshTermDoubleClick(x, y int32) bool {
+	h, ok := d.hits.at(x, y)
+	if !ok || h.action.kind != "ssh-term-focus" {
+		return false
+	}
+	d.sshFocusTerminalPaneByHit(h.action.n)
+	sess := d.sshFocusedPaneSession()
+	if sess == nil || sess.status != sshConnected {
+		return false
+	}
+	if d.sshTermMouseEnabled() && !shiftDown() {
+		return d.sshTermMouseBegin(x, y, false, 0)
+	}
+	row, col, ok := d.sshTermCellAt(x, y, sess)
+	if !ok || !d.sshTermFocusViewport(sess) {
+		return false
+	}
+	a, b := sshTermWordBounds(sess.lines[row].value, col)
+	d.sshSelectRange(row, a, b)
+	sess.lastDblClickAt, sess.lastDblClickRow = time.Now(), row
+	return true
+}
+
+func (d *nativeWindow) sshSelectRange(row, a, b int) {
+	d.sshTermSelEnd()
+	d.app.ssh.termSel = sshTermSelection{active: true, anchor: sshTermSelPos{row: row, col: a}, caret: sshTermSelPos{row: row, col: b}}
+	d.invalidate()
+}
+
 // ssh_term_select_windows.go · 终端鼠标选区与复制/粘贴。
 //
 // 在终端正文区按下即开始选区（并顺带把焦点切到终端直连），拖动扩展，
@@ -15,6 +88,11 @@ type sshTermMetrics struct {
 
 // sshTermCellAt 把客户区坐标映射为缓冲行列（行号为 sess.lines 下标）。
 func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int, ok bool) {
+	return d.sshTermCoordinates(x, y, sess, false)
+}
+
+// Mouse reports use viewport coordinates, while selections index the entire scrollback.
+func (d *nativeWindow) sshTermCoordinates(x, y int32, sess *sshSession, viewport bool) (row, col int, ok bool) {
 	if sess == nil {
 		return 0, 0, false
 	}
@@ -29,7 +107,7 @@ func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int
 			m = s.splitMetrics[pane]
 		}
 	}
-	if sess == nil || m.charW <= 0 || m.lineH <= 0 || m.cols <= 0 {
+	if m.charW <= 0 || m.lineH <= 0 || m.cols <= 0 {
 		return 0, 0, false
 	}
 	if m.textY <= y && y < m.textY+int32(m.rows)*m.lineH {
@@ -41,36 +119,26 @@ func (d *nativeWindow) sshTermCellAt(x, y int32, sess *sshSession) (row, col int
 		if col > m.cols {
 			col = m.cols
 		}
-		// vis 行 → 缓冲行：软换行会把一行折成多段，这里按累计宽度反查。
-		bufRow, okRow := sshTermVisToBufferRowCols(sess, m.start+visRow, m.cols)
-		if !okRow {
-			return 0, 0, false
+		if viewport {
+			return visRow, min(col, m.cols-1), true
 		}
-		return bufRow, col, true
+		if sess.grid != nil {
+			row = m.start + visRow
+			return row, col, row < len(sess.lines)
+		}
+		index := m.start + visRow
+		for i, line := range sess.lines {
+			offset := 0
+			for _, part := range sshTermSoftWrap(line.value, m.cols) {
+				if index == 0 {
+					return i, offset + col, true
+				}
+				index--
+				offset += sshTermTextWidth(part)
+			}
+		}
 	}
 	return 0, 0, false
-}
-
-// sshTermVisToBufferRowCols 按给定列宽把可视行下标映射回缓冲行下标。
-func sshTermVisToBufferRowCols(sess *sshSession, visIndex, cols int) (int, bool) {
-	if sess == nil || visIndex < 0 {
-		return 0, false
-	}
-	if cols <= 0 {
-		return 0, false
-	}
-	idx := 0
-	for row := 0; row < len(sess.lines); row++ {
-		n := len(sshTermSoftWrap(sess.lines[row].value, cols))
-		if n < 1 {
-			n = 1
-		}
-		if visIndex < idx+n {
-			return row, true
-		}
-		idx += n
-	}
-	return 0, false
 }
 
 // sshTermSelBegin 终端正文按下：开始选区并聚焦终端。
@@ -90,6 +158,15 @@ func (d *nativeWindow) sshTermSelBegin(x, y int32) bool {
 		return false
 	}
 	d.sshTermFocusViewport(sess)
+	if last := sess.lastDblClickAt; !last.IsZero() {
+		sess.lastDblClickAt = time.Time{}
+		ms, _, _ := sshDoubleClickTime.Call()
+		if row == sess.lastDblClickRow && time.Since(last) <= time.Duration(ms)*time.Millisecond {
+			a, b := sshTermLineBounds(sess.lines[row].value)
+			d.sshSelectRange(row, a, b)
+			return true
+		}
+	}
 	pos := sshTermSelPos{row: row, col: col}
 	d.app.ssh.termSel = sshTermSelection{active: true, anchor: pos, caret: pos}
 	d.app.ssh.selDragging = true

@@ -195,6 +195,7 @@ type modalDialog struct {
 	sshEyeRect          wapi.RECT
 	sshFooterBtns       map[string]wapi.RECT
 	sshBodyRect         wapi.RECT
+	sshBodyScroll       int32
 	sshFeedbackRect     wapi.RECT // 「测试连接」反馈条区域（与 EDIT 不重叠）
 	sshHeaderH          int32
 	sshFooterH          int32
@@ -1505,6 +1506,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil && d.modal.open {
 			delta := int32(int16(uint16(wParam >> 16)))
 			switch d.modal.kind {
+			case modalSSHHost:
+				d.sshHostModalWheel(delta)
+				return 0
 			case modalDeps:
 				d.depsModalWheel(delta)
 				return 0

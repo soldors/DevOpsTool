@@ -794,7 +794,7 @@ func TestSSHP2BroadcastPaintBarHits(t *testing.T) {
 	d.paintSSH(0, d.layout.workArea)
 	hits := nightHits(d)
 	for _, kind := range []string{
-		"ssh-broadcast-toggle", "ssh-broadcast-targets", "ssh-broadcast-targets-panes",
+		"ssh-more", "ssh-broadcast-targets", "ssh-broadcast-targets-panes",
 		"ssh-broadcast-targets-all", "ssh-broadcast-targets-clear", "ssh-broadcast-compose",
 		"ssh-broadcast-send", "ssh-broadcast-send-enter", "ssh-broadcast-livekeys",
 	} {
@@ -822,8 +822,12 @@ func TestSSHP2BroadcastPaintBarHits(t *testing.T) {
 	if len(hits["ssh-broadcast-send"]) != 0 || len(hits["ssh-broadcast-compose"]) != 0 {
 		t.Fatalf("bar hits remain after disable: %v", hits)
 	}
-	if len(hits["ssh-broadcast-toggle"]) != 1 {
-		t.Fatalf("broadcast toggle missing after disable: %v", hits["ssh-broadcast-toggle"])
+	if len(hits["ssh-more"]) != 1 {
+		t.Fatal("missing SSH overflow")
+	}
+	_, toggle := sshP2FindItem(t, d.toolPopupItems("ssh-more"), "ssh-broadcast-toggle")
+	if toggle.checked || toggle.disabled {
+		t.Fatal("broadcast toggle state after disable")
 	}
 }
 

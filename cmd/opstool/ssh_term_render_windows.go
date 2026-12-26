@@ -533,7 +533,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 				c++
 				continue
 			}
-			st := termStyleOf(cell, sess, sel, row.row, c, wp, tok, mode, hits)
+			st := termStyleOf(cell, sess, sel, row.abs, c, wp, tok, mode, hits)
 			key := st.key()
 			start := c
 			text := append(brush.text[:0], cell.ch)
@@ -545,7 +545,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 					c++
 					continue
 				}
-				nst := termStyleOf(nx, sess, sel, row.row, c, wp, tok, mode, hits)
+				nst := termStyleOf(nx, sess, sel, row.abs, c, wp, tok, mode, hits)
 				if !nx.widthEqual(key, nst) {
 					break
 				}
@@ -667,8 +667,34 @@ func (b *termRunBrush) draw(text []rune, col, endCol int, color uint32) {
 	if len(text) == 0 || endCol <= col {
 		return
 	}
+	for _, r := range text {
+		if r >= 128 && isCJKRune(r) {
+			if ui := monoCJKFallback(b.font); ui != 0 {
+				start, left := 0, col
+				cjk := isCJKRune(text[0])
+				for i, ch := range text {
+					if next := isCJKRune(ch); next != cjk {
+						b.drawSegment(text[start:i], left, col, color, cjk, ui)
+						start, left, cjk = i, col, next
+					}
+					col += sshTermRuneWidth(ch)
+				}
+				b.drawSegment(text[start:], left, endCol, color, cjk, ui)
+				return
+			}
+			break
+		}
+	}
+	b.drawSegment(text, col, endCol, color, false, 0)
+}
+
+func (b *termRunBrush) drawSegment(text []rune, col, endCol int, color uint32, cjk bool, ui uintptr) {
+	font := b.font
+	if cjk {
+		font = ui
+	}
 	b.sub = box(b.rect.Left+int32(col)*b.charW, b.rect.Top, int32(endCol-col)*b.charW, b.lineH)
-	drawTermText(b.dc, &b.sub, b.font, color, termUTF16(text, b.utf16[:0]))
+	drawTermText(b.dc, &b.sub, font, color, termUTF16(text, b.utf16[:0]))
 }
 
 // termUTF16 把 rune 片段编码为以 NUL 结尾的 UTF-16（BMP 之外的字符展开为代理对）；

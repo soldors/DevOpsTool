@@ -64,7 +64,7 @@ func (b *sshLive) hostDialOptions(ctx context.Context, host sshHost) (ssh.DialOp
 		id = strings.TrimSpace(h.JumpHostID)
 	}
 	// 从最外层（链尾）开始拨号。
-	opts := ssh.DialOptions{Challenge: b.challengeFor(host)}
+	opts := ssh.DialOptions{LegacyCrypto: host.LegacyCrypto, Challenge: b.challengeFor(host)}
 	for i := len(chain) - 1; i >= 0; i-- {
 		h := chain[i]
 		secrets, err := b.hostSecrets(ctx, h)
@@ -77,7 +77,7 @@ func (b *sshLive) hostDialOptions(ctx context.Context, host sshHost) (ssh.DialOp
 		}
 		opts.JumpHosts = append(opts.JumpHosts, ssh.JumpHost{
 			ID: h.id, Name: h.name, Host: h.host, Port: port, User: h.user,
-			JumpHostID: h.JumpHostID, Secrets: secrets,
+			JumpHostID: h.JumpHostID, LegacyCrypto: h.LegacyCrypto, Secrets: secrets,
 		})
 	}
 	return opts, nil

@@ -228,128 +228,39 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	p.fillRect(dc, tb, c.Panel)
 	p.hLine(dc, tb.Left, tb.Bottom-1, tb.Right-tb.Left, c.Border)
 	bx := content.Left + px(PaneContentPad)
-	// 状态徽标
-	drawMiniBadge(dc, p, c, box(bx, tb.Top+px(11), px(120), px(22)), sshSessionLabel(sess), sshStatusColor(c, sess.status))
-	bx += px(132)
-	// 连接/断开
-	label := "断开会话"
-	connectIcon := drawSSHDisconnect
-	if sess.status == sshDisconnected || sess.status == sshFailed || sess.status == sshIdle {
-		label, connectIcon = "连接", drawPlayGlyph
+	right := tb.Right - px(10)
+	moreW := min(px(72), max(0, right-bx))
+	more := box(right-moreW, tb.Top+px(8), moreW, px(28))
+	d.sshMoreAnchor = more
+	badgeW := min(px(120), more.Left-bx-px(12))
+	if badgeW > 0 {
+		drawMiniBadge(dc, p, c, box(bx, tb.Top+px(11), badgeW, px(22)), sshSessionLabel(sess), sshStatusColor(c, sess.status))
+		bx += badgeW + px(12)
 	}
-	w := sshToolWidth(d, dc, label)
-	tog := box(bx, tb.Top+px(8), w, px(28))
-	sshToolButton(d, dc, tog, label, connectIcon, true)
-	d.hits.addFocus(tog, act("ssh-toggle", "", 0), label)
-	bx += w + px(4)
-	// 连接态门禁：断开时禁用依赖会话的按钮（重连/清屏/传输/下载任务）。
-	conn := sess.status == sshConnected
-	busy := sess.status == sshConnecting || sess.status == sshAwaitTrust
-	// 重连：仅在已连接/失败时可用；断开态隐藏（突出主操作「连接」）。
-	if conn || busy || sess.status == sshFailed {
-		re := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "重连"), px(28))
-		sshToolButton(d, dc, re, "重连", drawRefreshGlyph, !busy)
-		if !busy {
-			d.hits.addFocus(re, act("ssh-reconnect", "", 0), "重连")
+	d.sshToolsShown = 0
+	tools := d.sshToolbarActions(sess)
+	for _, tool := range tools {
+		if tool.icon == nil {
+			break
 		}
-		bx += re.Right - re.Left + px(4)
-	}
-	// 中断（Ctrl+C → \x03）：仅连接态可用。
-	ab := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "中断"), px(28))
-	sshToolButton(d, dc, ab, "中断", drawStopGlyph, conn)
-	if conn {
-		d.hits.addFocus(ab, act("ssh-interrupt", "", 0), "中断（Ctrl+C）")
-	}
-	bx += ab.Right - ab.Left + px(4)
-	// 清屏：连接态可用。
-	clr := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "清屏"), px(28))
-	sshToolButton(d, dc, clr, "清屏", drawSSHClearIcon, conn)
-	if conn {
-		d.hits.addFocus(clr, act("ssh-clear", "", 0), "清屏")
-	}
-	bx += clr.Right - clr.Left + px(8)
-	// 录制开关（P2-4）：录制中显示红点与耗时。
-	recLabel, recording := sshRecordingStatusText(sess)
-	recW := sshToolWidth(d, dc, recLabel)
-	rec := box(bx, tb.Top+px(8), recW, px(28))
-	if d.hoverIn(rec) && conn {
-		p.roundRect(dc, rec, px(RadiusControl), c.Hover)
-	}
-	recInk := c.Text
-	if !conn {
-		recInk = c.DisabledText
-	} else if recording {
-		recInk = c.Danger
-	}
-	recIcon := box(rec.Left+px(8), rec.Top+(rec.Bottom-rec.Top-px(10))/2, px(10), px(10))
-	if recording {
-		p.dot(dc, (recIcon.Left+recIcon.Right)/2, (recIcon.Top+recIcon.Bottom)/2, px(5), c.Danger)
-	} else {
-		aaCircleStroke(dc, (recIcon.Left+recIcon.Right)/2, (recIcon.Top+recIcon.Bottom)/2, px(4), condU32(conn, recInk, c.DisabledText), 1.2)
-	}
-	p.textLeft(dc, box(recIcon.Right+px(6), rec.Top, rec.Right-recIcon.Right-px(8), rec.Bottom-rec.Top), p.status, recInk, recLabel)
-	if conn {
-		tooltip := "开始录制会话日志"
-		if recording {
-			tooltip = "停止录制（已录制 " + recLabel + "）"
+		w := sshToolWidth(d, dc, tool.title)
+		if bx+w+px(4) > more.Left {
+			break
 		}
-		d.hits.addFocus(rec, act("ssh-record-toggle", "", 0), tooltip)
+		btn := box(bx, more.Top, w, px(28))
+		sshToolButtonState(d, dc, btn, tool.title, tool.icon, !tool.disabled, tool.checked)
+		if !tool.disabled {
+			d.hits.addFocus(btn, act(tool.value, "", 0), tool.title)
+		}
+		bx = btn.Right + px(4)
+		d.sshToolsShown++
 	}
-	bx = rec.Right + px(8)
-	p.vLine(dc, bx, tb.Top+px(10), px(24), c.Border)
-	bx += px(10)
-	// SFTP 抽屉（远程文件浏览）：连接态可用，文案明确为「SFTP 文件」。
-	sfLabel := "SFTP 文件"
-	if sess.sftpOpen {
-		sfLabel = "收起文件"
+	active := sshRecordingActive(sess) || s.broadcastOn || s.splitMode != ""
+	d.drawAPIGhostButton(dc, more, "更多 ▾", apiGhostButtonStyle{hover: d.hoverIn(more), active: active})
+	if active {
+		FillAACircle(dc, more.Right-px(5), more.Top+px(5), px(3), c.Danger)
 	}
-	sf := box(bx, tb.Top+px(8), sshToolWidth(d, dc, sfLabel), px(28))
-	sshToolButton(d, dc, sf, sfLabel, drawFolderGlyph, conn)
-	if conn {
-		d.hits.addFocus(sf, act("sftp-toggle", "", 0), sfLabel)
-	}
-	bx += sf.Right - sf.Left + px(4)
-	// 下载任务中心：连接态可用（也允许查看已有任务列表）。
-	tcLabel := "下载任务"
-	if s.downloadsOpen {
-		tcLabel = "退出任务"
-	}
-	tc := box(bx, tb.Top+px(8), sshToolWidth(d, dc, tcLabel), px(28))
-	sshToolButton(d, dc, tc, tcLabel, drawFileGlyph, conn || s.downloadsOpen)
-	if conn || s.downloadsOpen {
-		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
-	}
-	bx += tc.Right - tc.Left + px(4)
-	// 广播开关（P2-1）：轻量无底框按钮，激活时强调色文字 + 浅底。
-	bcW := sshToolWidth(d, dc, "广播")
-	bc := box(bx, tb.Top+px(8), bcW, px(28))
-	sshToolButtonState(d, dc, bc, "广播", drawSSHBroadcast, true, s.broadcastOn)
-	d.hits.addFocus(bc, act("ssh-broadcast-toggle", "", 0), "广播")
-	bx = bc.Right + px(4)
-	if s.splitMode != "" {
-		unW := textWidth(dc, d.painter.status, "取消分屏") + px(18)
-		un := box(bx, tb.Top+px(8), unW, px(28))
-		d.drawAPIGhostButton(dc, un, "取消分屏", apiGhostButtonStyle{hover: d.hoverIn(un)})
-		d.hits.addFocus(un, act("ssh-unsplit", "", 0), "取消分屏")
-		bx = un.Right + px(4)
-	}
-	// 远程主机资源监控：真实连接可用；Demo 点击给出不可用提示。
-	monLabel := "监控"
-	monEnabled := conn || sess.monitor.on
-	mon := box(bx, tb.Top+px(8), sshToolWidth(d, dc, monLabel), px(28))
-	sshToolButtonState(d, dc, mon, monLabel, drawSSHMonitorGlyph, monEnabled, sess.monitor.on)
-	if monEnabled {
-		d.hits.addFocus(mon, act("ssh-monitor", "", 0), "远程监控")
-	}
-	bx = mon.Right + px(4)
-	// SSH 隧道：有运行中隧道时显示运行计数徽标；断开态也允许查看/启停。
-	tunLabel := "隧道"
-	if n := d.sshTunnelRunningCount(); n > 0 {
-		tunLabel = "隧道 " + itoaSmall(n)
-	}
-	tun := box(bx, tb.Top+px(8), sshToolWidth(d, dc, tunLabel), px(28))
-	sshToolButton(d, dc, tun, tunLabel, drawFileGlyph, true)
-	d.hits.addFocus(tun, act("ssh-tunnel-menu", "", 0), "SSH 隧道")
+	d.hits.addFocus(more, act("ssh-more", "", 0), "更多 SSH 工具")
 	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
@@ -416,23 +327,64 @@ func drawSSHDisconnect(dc uintptr, _ nativePainter, r wapi.RECT, ink uint32) {
 	sshToolPath(dc, r, ink, [2]int32{11, 4}, [2]int32{15, 8}, [2]int32{11, 12})
 }
 
-func drawSSHBroadcast(dc uintptr, _ nativePainter, r wapi.RECT, ink uint32) {
-	sshToolPath(dc, r, ink, [2]int32{2, 6}, [2]int32{5, 6}, [2]int32{11, 3}, [2]int32{11, 12}, [2]int32{5, 9}, [2]int32{2, 9}, [2]int32{2, 6})
-	sshToolPath(dc, r, ink, [2]int32{4, 9}, [2]int32{5, 14}, [2]int32{7, 14})
-	sshToolPath(dc, r, ink, [2]int32{14, 6}, [2]int32{15, 8}, [2]int32{14, 10})
-}
-
 func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
 	px := d.px
 	return px(14) + px(6) + textWidth(dc, d.painter.status, label) + px(16)
 }
 
-// sshToolButton 绘制 SQL 风格的无底框图标+文字工具项。
-func sshToolButton(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled bool) {
-	sshToolButtonState(d, dc, r, label, icon, enabled, false)
+// nil icon marks actions always shown in the menu. Build fresh state when opening it.
+type sshToolbarAction struct {
+	toolPopupItem
+	icon func(uintptr, nativePainter, wapi.RECT, uint32)
 }
 
-// sshToolButtonState 同 sshToolButton，active 表示开关类工具的开启态。
+func (d *nativeWindow) sshToolbarActions(sess *sshSession) []sshToolbarAction {
+	s := &d.app.ssh
+	conn := sess.status == sshConnected
+	busy := sess.status == sshConnecting || sess.status == sshAwaitTrust
+	var tools []sshToolbarAction
+	add := func(kind, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled, checked bool) {
+		tools = append(tools, sshToolbarAction{toolPopupItem{title: label, value: kind, disabled: !enabled, checked: checked}, icon})
+	}
+	if conn || busy {
+		add("ssh-toggle", "断开会话", drawSSHDisconnect, true, false)
+	} else {
+		add("ssh-toggle", "连接", drawPlayGlyph, true, false)
+	}
+	if conn || busy || sess.status == sshFailed {
+		add("ssh-reconnect", "重连", drawRefreshGlyph, !busy, false)
+	}
+	add("ssh-interrupt", "中断", drawStopGlyph, conn, false)
+	add("ssh-clear", "清屏", drawSSHClearIcon, conn, false)
+	sf := "SFTP 文件"
+	if sess.sftpOpen {
+		sf = "收起文件"
+	}
+	add("sftp-toggle", sf, drawFolderGlyph, conn, false)
+	add("ssh-monitor", "监控", drawSSHMonitorGlyph, conn || sess.monitor.on, sess.monitor.on)
+	tunnel := "隧道"
+	if n := d.sshTunnelRunningCount(); n > 0 {
+		tunnel += " " + itoaSmall(n)
+	}
+	add("ssh-tunnel-menu", tunnel, drawFileGlyph, true, false)
+	rec, on := sshRecordingStatusText(sess)
+	if on {
+		rec = "停止录制 " + rec
+	}
+	add("ssh-record-toggle", rec, nil, conn, on)
+	tasks := "下载任务"
+	if s.downloadsOpen {
+		tasks = "退出任务"
+	}
+	add("taskcenter-toggle", tasks, nil, conn || s.downloadsOpen, s.downloadsOpen)
+	add("ssh-broadcast-toggle", "广播", nil, true, s.broadcastOn)
+	if s.splitMode != "" {
+		add("ssh-unsplit", "取消分屏", nil, true, false)
+	}
+	return tools
+}
+
+// sshToolButtonState 绘制工具项，active 表示开关类工具的开启态。
 func sshToolButtonState(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled, active bool) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	ink := c.Text
@@ -583,6 +535,9 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 	}
 	metrics := d.sshViewportMetrics(dc, r, font)
 	d.applySSHViewportSize(sess, metrics)
+	if sess.grid != nil {
+		metrics.start = sshTermViewStart(sess, metrics.rows)
+	}
 	cols, rows := metrics.cols, metrics.rows
 	textX, termTop, charW, lineH := metrics.textX, metrics.textY, metrics.charW, metrics.lineH
 	textW, termBottom := int32(cols)*charW, termTop+int32(rows)*lineH
@@ -628,6 +583,12 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 			start = 0
 		}
 	}
+	if pane >= 0 && pane < len(s.splitMetrics) {
+		s.splitMetrics[pane].start = start
+	}
+	if focused {
+		s.termMetrics.start = start
+	}
 	ly := termTop
 	for _, ln := range vis[start:] {
 		if ly+lineH > termBottom {
@@ -654,8 +615,13 @@ func (d *nativeWindow) paintTerminalPane(dc uintptr, r wapi.RECT, sess *sshSessi
 func (d *nativeWindow) sshTerminalFont() uintptr {
 	if d.sshPreferenceFont == 0 {
 		p := d.preferences()
-		d.sshPreferenceFont = makeStackFont([]string{p.SSHFont, "Consolas", "Courier New"},
-			fontSpec{p.SSHSize, p.SSHSize + 9, 400}, d.dpi, "terminal")
+		spec := fontSpec{p.SSHSize, p.SSHSize + 9, 400}
+		quality := fontRenderingQuality(d.app.settings.FontRendering)
+		d.sshPreferenceFont = makeStackFontQuality([]string{p.SSHFont, "Consolas", "Courier New"}, spec, d.dpi, "terminal", quality)
+		if d.sshPreferenceFont != 0 {
+			d.sshPreferenceCJKFont = makeStackFontQuality(fontStackUI, spec, d.dpi, "terminal-cjk", quality)
+			registerMonoFallback(d.sshPreferenceFont, d.sshPreferenceCJKFont)
+		}
 	}
 	if d.sshPreferenceFont == 0 {
 		return d.painter.code
@@ -665,8 +631,13 @@ func (d *nativeWindow) sshTerminalFont() uintptr {
 
 func (d *nativeWindow) releaseSSHPreferenceFont() {
 	if d.sshPreferenceFont != 0 {
+		unregisterMonoFallback(d.sshPreferenceFont)
 		procDeleteObject.Call(d.sshPreferenceFont)
 		d.sshPreferenceFont = 0
+	}
+	if d.sshPreferenceCJKFont != 0 {
+		procDeleteObject.Call(d.sshPreferenceCJKFont)
+		d.sshPreferenceCJKFont = 0
 	}
 }
 

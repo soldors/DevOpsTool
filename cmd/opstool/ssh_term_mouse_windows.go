@@ -50,7 +50,7 @@ func (d *nativeWindow) sshTermMouseBegin(x, y int32, shift bool, button int) boo
 	if sess == nil || sess.status != sshConnected {
 		return false
 	}
-	row, col, ok := d.sshTermCellAt(x, y, sess)
+	row, col, ok := d.sshTermCoordinates(x, y, sess, true)
 	if ok && d.sshTermMouseEnabled() && !shift {
 		// 上报表内坐标（1-based）；记录按压态以便抬起发送 release。
 		d.sshTermMouseReport(button, col+1, row+1, false)
@@ -68,7 +68,7 @@ func (d *nativeWindow) sshTermMouseDragHandler(x, y int32, shift bool) bool {
 		return false
 	}
 	if d.app.ssh.mouseReporting && d.sshTermMouseEnabled() && !shift {
-		if row, col, ok := d.sshTermCellAt(x, y, sess); ok {
+		if row, col, ok := d.sshTermCoordinates(x, y, sess, true); ok {
 			d.sshTermMouseReport(32, col+1, row+1, false)
 			return true
 		}
@@ -84,7 +84,7 @@ func (d *nativeWindow) sshTermMouseEnd(x, y int32, button int) bool {
 		d.app.ssh.mouseReporting = false
 		if sess != nil && d.sshTermMouseEnabled() {
 			row, col := 1, 1
-			if r, c, ok := d.sshTermCellAt(x, y, sess); ok {
+			if r, c, ok := d.sshTermCoordinates(x, y, sess, true); ok {
 				row, col = r+1, c+1
 			}
 			d.sshTermMouseReport(button, col, row, true)
