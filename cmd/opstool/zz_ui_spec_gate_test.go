@@ -245,6 +245,8 @@ func TestUISpecGate(t *testing.T) {
 	t.Run("AllModulesLayoutAndTheme", testUIGateLayout)
 	t.Run("SDFAntiAliasing", testUIGateSDF)
 	t.Run("ZeroGDILeakAcrossModules", testUIGateHandles)
+	t.Run("OffscreenDPIMatrix", testUIGateOffscreenDPI)
+	t.Run("OffscreenHandleConvergence", testUIGateOffscreenHandleConvergence)
 }
 
 func uiGateName(expr ast.Expr) string {
