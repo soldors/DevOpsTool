@@ -67,6 +67,12 @@ func isTransactionProbeNoise(ev TraceEvent) bool {
 	if sql == "COMMIT" || sql == "COMMIT WORK" || sql == "ROLLBACK" || sql == "ROLLBACK WORK" {
 		return true
 	}
+	if strings.Contains(sql, "SP_RESET_CONNECTION") {
+		return true
+	}
+	if strings.HasPrefix(sql, "SET TRANSACTION ISOLATION LEVEL ") && !strings.Contains(sql, ";") {
+		return true
+	}
 	return strings.Contains(sql, "DBMS_TRANSACTION") ||
 		strings.Contains(sql, "SELECT SYSDATE FROM DUAL") ||
 		strings.Contains(sql, "SELECT 1 FROM DUAL")
@@ -156,11 +162,8 @@ func isSystemNoise(ev TraceEvent) bool {
 	if strings.Contains(app, "opstool") || strings.Contains(app, "dbopsstudio") {
 		return true
 	}
-	if strings.EqualFold(ev.Schema, "sys") || strings.EqualFold(ev.Login, "sa") && ev.AppName == "" {
-		// 仅把明显的系统 schema 当作噪音；sa 的空应用名不单独判噪音。
-		if strings.EqualFold(ev.Schema, "sys") {
-			return true
-		}
+	if strings.EqualFold(ev.Schema, "sys") {
+		return true
 	}
 	mod := strings.ToLower(ev.Module)
 	if mod == "dbms_scheduler" || mod == "dbms_job" {

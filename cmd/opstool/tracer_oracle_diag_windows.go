@@ -331,12 +331,13 @@ func (d *nativeWindow) pickOracleSession(s *tracerSession) {
 				d.setToast("未找到可跟踪的独立服务器会话")
 				return
 			}
-			var items []explorerMenuEntry
+			d.setToast("仅列当前实例 DEDICATED 独立会话；RAC 或连接池请直连目标实例")
+			items := []explorerMenuEntry{{label: "仅列当前实例 DEDICATED 独立会话；RAC 或连接池请直连目标实例", disabled: true}}
 			for i, t := range targets {
-				items = append(items, explorerMenuEntry{kind: strconv.Itoa(i), label: fmt.Sprintf("%d,%s · %s · %s · %s · %s", t.SPID, t.Raw["SERIAL#"], t.Login, t.ClientHost, t.AppName, t.Raw["status"])})
+				items = append(items, explorerMenuEntry{kind: strconv.Itoa(i), label: fmt.Sprintf("INST #%d · SID %d,%s · %s · %s · %s · %s", t.InstanceID, t.SPID, t.Raw["SERIAL#"], t.Login, t.ClientHost, t.AppName, t.Raw["status"])})
 			}
 			x, y := d.tracerToolbarAnchor("tracer-oracle-menu")
-			d.openTitledContextMenu("选择本实例会话 · SID,序列号", items, x, y, func(k string) {
+			d.openTitledContextMenu("选择本实例会话 · INST_ID / SID / 序列号", items, x, y, func(k string) {
 				i, err := strconv.Atoi(k)
 				if err == nil && i >= 0 && i < len(targets) && s.runCtx == run {
 					d.confirmOracleCapture(s, targets[i])

@@ -104,6 +104,76 @@ func collapseInList(s string) string {
 		b.WriteByte(s[i])
 		i++
 	}
+	return collapseValueTuples(b.String())
+}
+
+func placeholderTupleAt(s string, i int) (int, bool) {
+	if i >= len(s) || s[i] != '(' {
+		return 0, false
+	}
+	depth, marks := 0, 0
+	for j := i; j < len(s); j++ {
+		switch s[j] {
+		case '(':
+			depth++
+			if depth > 1 {
+				return 0, false
+			}
+		case ')':
+			depth--
+			if depth == 0 {
+				return j + 1, marks > 0
+			}
+		case '?':
+			marks++
+		case ',', ' ', '\t', '\n':
+		default:
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// collapseValueTuples 把连续只含占位符的 `values (?, ?), (?, ?), ...` 归约为单组元组。
+func collapseValueTuples(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		if strings.HasPrefix(s[i:], "values") &&
+			(i == 0 || !(s[i-1] >= 'a' && s[i-1] <= 'z' || s[i-1] >= '0' && s[i-1] <= '9' || s[i-1] == '_')) &&
+			(i+6 == len(s) || !(s[i+6] >= 'a' && s[i+6] <= 'z' || s[i+6] >= '0' && s[i+6] <= '9' || s[i+6] == '_')) {
+			j := i + 6
+			for j < len(s) && (s[j] == ' ' || s[j] == '\t' || s[j] == '\n' || s[j] == '\r') {
+				j++
+			}
+			if end, ok := placeholderTupleAt(s, j); ok {
+				groupEnd := end
+				for {
+					k := groupEnd
+					for k < len(s) && (s[k] == ' ' || s[k] == '\t' || s[k] == '\n' || s[k] == '\r') {
+						k++
+					}
+					if k >= len(s) || s[k] != ',' {
+						break
+					}
+					k++
+					for k < len(s) && (s[k] == ' ' || s[k] == '\t' || s[k] == '\n' || s[k] == '\r') {
+						k++
+					}
+					next, ok := placeholderTupleAt(s, k)
+					if !ok {
+						break
+					}
+					groupEnd = next
+				}
+				b.WriteString(s[i:end])
+				i = groupEnd
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
 	return b.String()
 }
 

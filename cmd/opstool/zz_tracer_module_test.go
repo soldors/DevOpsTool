@@ -181,7 +181,7 @@ func TestTracerMultiEngineTabsAndColumns(t *testing.T) {
 	d.hits.reset()
 	d.paintTracer(0, v5WorkArea(1200, 800))
 	hits := tracerHits(d)
-	if hits["tracer-tab"] != 2 || hits["tracer-tab-close"] < 2 {
+	if hits["tracer-tab"] != 2 || hits["tracer-tab-close"] != 1 {
 		t.Fatalf("标签栏命中异常: %v", hits)
 	}
 }

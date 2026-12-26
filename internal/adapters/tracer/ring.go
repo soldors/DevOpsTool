@@ -5,21 +5,35 @@ import "sync"
 // DefaultRingCapacity 是默认环形缓冲上限（约 1 万条，长跑不 OOM）。
 const DefaultRingCapacity = 10000
 
+// DefaultRingMaxBytes 是保留 SQL 文本的默认软字节上限（64 MiB）。
+const DefaultRingMaxBytes uint64 = 64 << 20
+
 // Ring 是线程安全的固定容量事件环，超限淘汰最旧记录。
 type Ring struct {
-	mu    sync.RWMutex
-	start int // 最旧事件的下标，未填满时为 0
-	items []TraceEvent
-	cap   int
-	total int64 // 累计写入数（含已淘汰），用于状态栏「已捕获 N 条」
+	mu             sync.RWMutex
+	start          int // 最旧事件的下标，未填满时为 0
+	items          []TraceEvent
+	cap            int
+	total          int64 // 累计写入数（含已淘汰），用于状态栏「已捕获 N 条」
+	maxBytes       uint64
+	sqlBytes       uint64
+	evictedByBytes int64
 }
 
 // NewRing 创建容量为 capacity 的环形缓冲（<=0 时使用默认值）。
 func NewRing(capacity int) *Ring {
+	return NewRingWithLimits(capacity, DefaultRingMaxBytes)
+}
+
+// NewRingWithLimits 创建同时受条数 capacity 与 SQL 文本软字节 maxBytes 限制的环。
+func NewRingWithLimits(capacity int, maxBytes uint64) *Ring {
 	if capacity <= 0 {
 		capacity = DefaultRingCapacity
 	}
-	return &Ring{cap: capacity, items: make([]TraceEvent, 0, min(capacity, 1024))}
+	if maxBytes == 0 {
+		maxBytes = DefaultRingMaxBytes
+	}
+	return &Ring{cap: capacity, maxBytes: maxBytes, items: make([]TraceEvent, 0, min(capacity, 1024))}
 }
 
 // Append 追加事件，超出容量时淘汰最旧记录。
@@ -33,6 +47,8 @@ func (r *Ring) Append(events ...TraceEvent) {
 	if len(events) >= r.cap {
 		r.items = append(r.items[:0], events[len(events)-r.cap:]...)
 		r.start = 0
+		r.recountSQLBytesLocked()
+		r.enforceSQLByteLimitLocked()
 		return
 	}
 	n := min(len(events), r.cap-len(r.items))
@@ -41,6 +57,51 @@ func (r *Ring) Append(events ...TraceEvent) {
 		r.items[r.start] = ev
 		r.start = (r.start + 1) % r.cap
 	}
+	r.recountSQLBytesLocked()
+	r.enforceSQLByteLimitLocked()
+}
+
+func (r *Ring) recountSQLBytesLocked() {
+	var n uint64
+	for i := range r.items {
+		n += uint64(len(r.items[i].SQL))
+	}
+	r.sqlBytes = n
+}
+
+// enforceSQLByteLimitLocked 按最旧优先淘汰，至少保留最新 1 条。
+func (r *Ring) enforceSQLByteLimitLocked() {
+	if r.maxBytes == 0 || r.sqlBytes <= r.maxBytes || len(r.items) <= 1 {
+		return
+	}
+	oldLen := len(r.items)
+	removed := 0
+	for r.sqlBytes > r.maxBytes && len(r.items)-removed > 1 {
+		idx := (r.start + removed) % oldLen
+		r.sqlBytes -= uint64(len(r.items[idx].SQL))
+		r.items[idx] = TraceEvent{}
+		removed++
+		r.evictedByBytes++
+	}
+	if removed == 0 {
+		return
+	}
+	kept := make([]TraceEvent, 0, oldLen-removed)
+	for k := 0; k < oldLen-removed; k++ {
+		kept = append(kept, r.items[(r.start+removed+k)%oldLen])
+	}
+	r.items = kept
+	r.start = 0
+}
+
+// EvictedByBytes 返回因 SQL 文本软字节上限被淘汰的累计条数。
+func (r *Ring) EvictedByBytes() int64 {
+	if r == nil {
+		return 0
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.evictedByBytes
 }
 
 // Snapshot 按时间顺序返回独立切片。
@@ -69,6 +130,9 @@ func (r *Ring) AppendSince(seenTotal int64, dst []TraceEvent) (out []TraceEvent,
 	if seenTotal <= 0 || seenTotal > total || total-seenTotal > int64(r.cap) {
 		return dst, total, true
 	}
+	if want := min(int(total), r.cap); len(r.items) < want {
+		return dst, total, true // 字节上限曾淘汰旧项，缓存必须全量重建
+	}
 	delta := int(total - seenTotal)
 	if delta <= 0 {
 		return dst, total, false
@@ -90,11 +154,7 @@ func (r *Ring) SQLBytes() uint64 {
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var n uint64
-	for i := range r.items {
-		n += uint64(len(r.items[i].SQL))
-	}
-	return n
+	return r.sqlBytes
 }
 
 func (r *Ring) Len() int {
@@ -127,6 +187,8 @@ func (r *Ring) Clear() {
 	r.items = r.items[:0]
 	r.start = 0
 	r.total = 0
+	r.sqlBytes = 0
+	r.evictedByBytes = 0
 }
 
 // UpdateByID mutates the retained event with the given ID, if present. The
@@ -139,7 +201,17 @@ func (r *Ring) UpdateByID(id string, fn func(*TraceEvent)) bool {
 	defer r.mu.Unlock()
 	for i := range r.items {
 		if r.items[i].ID == id {
+			before := uint64(len(r.items[i].SQL))
 			fn(&r.items[i])
+			after := uint64(len(r.items[i].SQL))
+			if after >= before {
+				r.sqlBytes += after - before
+			} else if r.sqlBytes >= before-after {
+				r.sqlBytes -= before - after
+			} else {
+				r.sqlBytes = 0
+			}
+			r.enforceSQLByteLimitLocked()
 			return true
 		}
 	}

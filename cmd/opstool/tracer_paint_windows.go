@@ -620,8 +620,8 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 				ink = pal.RedHard
 			}
 			drawCloseCross(dc, p, insetRect(cl, px(5), px(5)), ink)
+			d.hits.add(cl, act("tracer-tab-close", "", i), "关闭追踪标签")
 		}
-		d.hits.add(cl, act("tracer-tab-close", "", i), "关闭追踪标签")
 		x = tr.Right + px(4)
 	}
 }
@@ -1085,7 +1085,7 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = ev.Schema
 		ink = c.Muted
 	case "spid":
-		text = itoa64(constrainInt(ev.SPID))
+		text = itoa64(ev.SPID)
 		ink = c.Muted
 	case "sid":
 		text = ev.SessionID
@@ -1165,8 +1165,6 @@ func itoa64(v int64) string {
 	}
 	return strconv.FormatInt(v, 10)
 }
-
-func constrainInt(v int64) int64 { return v }
 
 // paintTracerDetails 绘制下半区详情（4 子页签 + 右侧动作按钮）。
 func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
@@ -1274,6 +1272,13 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	if ev.Error && ev.Raw["message"] != "" {
 		add("错误："+ev.Raw["message"], 3)
 	}
+	if ev.Engine == tracer.EngineOracle && ev.SQL == "" && ev.SQLID != "" {
+		if sess := d.app.tracer.activeSession(); sess != nil {
+			if _, ok := sess.impl.(*tracer.OracleEngine); ok {
+				lines = append(lines, sqlDetailLine{text: "立即补取完整 SQL", kind: 5})
+			}
+		}
+	}
 	count := int((r.Bottom - y - px(4)) / lineH)
 	if count <= 0 {
 		return
@@ -1288,6 +1293,14 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	}
 	for i := int(bar.Pos); i < min(len(lines), int(bar.Pos)+count); i++ {
 		ln := lines[i]
+		if ln.kind == 5 {
+			bw := textWidth(dc, p.status, ln.text) + px(22)
+			br := box(r.Left+pad, y, bw, px(22))
+			d.drawAPIGhostButton(dc, br, ln.text, apiGhostButtonStyle{hover: d.hoverIn(br)})
+			d.hits.addFocus(br, act("tracer-oracle-fetch-sql", ev.SQLID, 0), "立即补取完整 SQL")
+			y += lineH
+			continue
+		}
 		font, ink := p.code, pal.Text
 		switch ln.kind {
 		case 1:

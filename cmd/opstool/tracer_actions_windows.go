@@ -469,6 +469,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-oracle-binds":
 		d.readOracleBindings()
 		return true
+	case "tracer-oracle-fetch-sql":
+		d.tracerOracleFetchSQLNow(a.a)
+		return true
 	case "tracer-detail-tab":
 		if sess := s.activeSession(); sess != nil {
 			sess.diag = oracleDiagnosticView{}
@@ -643,6 +646,57 @@ func (d *nativeWindow) tracerToggleSQLPreview() {
 	s.sqlPreview = !s.sqlPreview
 	s.view.sql.Pos = 0
 	d.invalidate()
+}
+
+// tracerOracleFetchSQLNow 手动立即补取截断/缺失的 Oracle SQL 正文。
+func (d *nativeWindow) tracerOracleFetchSQLNow(sqlID string) {
+	s := &d.app.tracer
+	sess := s.activeSession()
+	if sess == nil || sess.engine != tracer.EngineOracle || strings.TrimSpace(sqlID) == "" {
+		return
+	}
+	eng, ok := sess.impl.(*tracer.OracleEngine)
+	if !ok || eng == nil {
+		d.setToast("当前没有可用的 Oracle 追踪引擎")
+		return
+	}
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok || ev.SQLID != sqlID {
+		ev = tracer.TraceEvent{SQLID: sqlID}
+		for _, e := range d.tracerVisibleEvents() {
+			if e.SQLID == sqlID {
+				ev = e
+				break
+			}
+		}
+	}
+	run := sess.runCtx
+	ctx := run
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	prefix := itoa64(sess.started.UnixNano()) + "/"
+	if i := strings.LastIndex(ev.ID, "/"); i >= 0 {
+		prefix = ev.ID[:i+1]
+	}
+	child, inst := ev.ChildNumber, ev.InstanceID
+	go func() {
+		text, err := eng.FetchSQLTextNow(ctx, sqlID, child, inst)
+		d.postToUI(func() {
+			if sess.runCtx != run || sess.impl != eng || ctx.Err() != nil {
+				return
+			}
+			if err != nil || text == "" {
+				d.setToast("补取失败：该游标可能已老化出共享池或权限不足")
+				d.invalidate()
+				return
+			}
+			sess.ring.FillOracleText(prefix, map[string]string{sqlID: text})
+			d.app.tracer.viewCache = nil
+			d.setToast("已补取完整 SQL")
+			d.invalidate()
+		})
+	}()
 }
 
 // tracerFormatSQL 复用 SQL 模块的格式化函数美化 SQL。
