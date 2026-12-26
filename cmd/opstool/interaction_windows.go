@@ -2397,7 +2397,14 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-ssh-route":
 		d.chooseSSHRoute(nil, func(id string) {
 			if !d.app.api.pending {
-				d.app.api.sshRoute = id
+				a := &d.app.api
+				a.sshRoute = id
+				if strings.TrimSpace(id) != "" {
+					a.proxyURL = "" // SSH 隧道与 HTTP/SOCKS5 代理严格互斥
+				}
+				if spec := a.activeRequestSpec(); spec != nil {
+					spec.sshRoute, spec.proxyURL = a.sshRoute, a.proxyURL
+				}
 				d.invalidate()
 			}
 		})

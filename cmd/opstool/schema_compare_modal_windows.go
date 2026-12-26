@@ -893,15 +893,9 @@ func (d *nativeWindow) openSchemaCompareFromNode(n *explorerNode) bool {
 	return d.openSchemaCompareModal(d.schemaComparePrefillForNode(n))
 }
 
-func (d *nativeWindow) openSchemaCompareForNode(n *explorerNode) bool {
-	return d.openSchemaCompareFromNode(n)
-}
-
 func (d *nativeWindow) openSchemaCompareFromToolbar() bool {
 	return d.openSchemaCompareModal(d.schemaComparePrefillFromToolbar())
 }
-
-func (d *nativeWindow) openSchemaCompare() bool { return d.openSchemaCompareFromToolbar() }
 
 type schemaCompareDetailLine struct {
 	text  string

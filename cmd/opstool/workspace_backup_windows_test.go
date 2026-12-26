@@ -192,6 +192,26 @@ func TestWorkspaceExportSnapshotAndPlanImportEndToEnd(t *testing.T) {
 	if !foundColl || len(d.app.api.environments) == 0 {
 		t.Fatalf("reload did not refresh API collections/environments: %+v", d.app.api.collections)
 	}
+	// 导入热重载后聚合资产 d.app.assets 立即包含导入的 API 集合与 SSH 主机。
+	if err := saveSSHHosts(filepath.Join(target, "ssh_hosts.json"), []sshHostRecord{{
+		ID: "ssh-backup-1", Name: "imported-ssh", Host: "ssh.backup.example", Port: "22", User: "ops", Env: "test",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	d.app.module = moduleHome
+	d.reloadWorkspaceAfterImport()
+	hasAPICard, hasSSHCard := false, false
+	for _, a := range d.app.assets {
+		if a.id == "api:coll-backup-1" {
+			hasAPICard = true
+		}
+		if a.id == "ssh:ssh-backup-1" && a.kind == moduleSSH {
+			hasSSHCard = true
+		}
+	}
+	if !hasAPICard || !hasSSHCard {
+		t.Fatalf("aggregated d.app.assets not refreshed after import: hasAPI=%v hasSSH=%v assets=%d", hasAPICard, hasSSHCard, len(d.app.assets))
+	}
 }
 
 func TestWorkspaceImportModalLifecycleAndGDINoLeak(t *testing.T) {

@@ -46,6 +46,7 @@ type apiNetworkModalState struct {
 	proxyInner   wapi.RECT
 	directCard   wapi.RECT
 	sshCard      wapi.RECT
+	sshPickRect  wapi.RECT
 	insecureRect wapi.RECT
 	errRect      wapi.RECT
 	cancelRect   wapi.RECT
@@ -160,6 +161,10 @@ func (d *nativeWindow) openAPINetworkModal() {
 		wapi.SendMessageW(ui.proxyEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(draft.proxyURL))))
 		setEditCue(ui.proxyEdit, "http://127.0.0.1:7890 或 socks5://127.0.0.1:1080（支持 {{变量}}）")
 		editSubclass.Call(ui.proxyEdit, apiNetworkEditCallback, 92, hwnd)
+		if draft.mode != "proxy" {
+			// createFlatEdit 默认 WS_VISIBLE；直连/SSH 态首帧前必须先隐藏，避免浮盖卡片。
+			wapi.ShowWindow(ui.proxyEdit, xcc.SW_HIDE)
+		}
 	}
 	modalOwners.Store(hwnd, d)
 	procEnableWindow.Call(d.hwnd, 0)
@@ -271,6 +276,9 @@ func (d *nativeWindow) apiNetworkSetMode(mode string) {
 	d.apiNetworkSyncDraftFromEdits()
 	f.mode = mode
 	f.err = ""
+	if mode == "ssh" && strings.TrimSpace(f.sshRoute) == "" && len(d.app.ssh.hosts) > 0 {
+		f.sshRoute = d.app.ssh.hosts[0].id
+	}
 	if d.modal.networkUI != nil {
 		ui := d.modal.networkUI
 		l := d.apiNetworkModalLayout()
@@ -310,8 +318,11 @@ func (d *nativeWindow) apiNetworkModalSave() {
 			}
 		}
 	case "ssh":
+		if strings.TrimSpace(f.sshRoute) == "" && len(d.app.ssh.hosts) > 0 {
+			f.sshRoute = d.app.ssh.hosts[0].id
+		}
 		if strings.TrimSpace(f.sshRoute) == "" {
-			f.err = "当前未选择 SSH 隧道，请先在请求行选择隧道或改用代理"
+			f.err = "请选择 SSH 隧道主机，或改用直连/代理"
 			d.invalidateAPINetworkModal()
 			return
 		}
@@ -328,6 +339,15 @@ func (d *nativeWindow) apiNetworkModalSave() {
 	a.insecureTLS = f.insecureTLS
 	if spec := a.activeRequestSpec(); spec != nil {
 		spec.proxyURL, spec.sshRoute, spec.insecureTLS = a.proxyURL, a.sshRoute, a.insecureTLS
+		// 已保存请求且处于 live 存储态：仅按 spec 字段落盘（不覆盖用户未保存的正文/URL 草稿）。
+		if d.live != nil && d.live.api != nil && d.live.api.store != nil && a.liveMode {
+			if err := d.live.api.store.SaveRequest(apiConfigFromSpec(a.collections[a.activeColl].id, *spec)); err != nil {
+				f.err = "网络设置落盘失败：" + err.Error()
+				d.setToast(f.err)
+				d.invalidateAPINetworkModal()
+				return
+			}
+		}
 	}
 	d.closeModal()
 	d.setToast("已更新请求网络设置" + condStr(a.insecureTLS, " · TLS 证书校验已跳过", " · TLS 严格校验"))
@@ -352,6 +372,22 @@ func (d *nativeWindow) apiNetworkModalClick(x, y int32) bool {
 		f.insecureTLS = !f.insecureTLS
 		f.err = ""
 		d.invalidateAPINetworkModal()
+		return true
+	}
+	if f.mode == "ssh" && (inside(ui.sshPickRect, x, y) || inside(ui.sshCard, x, y)) {
+		if len(d.app.ssh.hosts) == 0 {
+			return true
+		}
+		l := d.apiNetworkModalLayout()
+		screenRect := d.modalRectToScreen(l.sshCard)
+		d.chooseSSHRoute(&screenRect, func(id string) {
+			if d.modal.network == nil {
+				return
+			}
+			d.modal.network.sshRoute = id
+			d.modal.network.err = ""
+			d.invalidateAPINetworkModal()
+		})
 		return true
 	}
 	if inside(ui.saveRect, x, y) {
@@ -392,21 +428,38 @@ func (d *nativeWindow) paintAPINetworkModal(dc uintptr, r wapi.RECT) {
 	d.paintConnSegmented(dc, "apiNetworkMode", l.seg, apiNetModeLabels, apiNetModeIndex(f.mode), pal)
 	ui.seg = l.seg
 
+	if f.mode != "proxy" && ui.proxyEdit != 0 && wapi.IsWindowVisible(ui.proxyEdit) {
+		wapi.ShowWindow(ui.proxyEdit, xcc.SW_HIDE)
+	}
 	switch f.mode {
 	case "proxy":
 		p.textLeft(dc, l.proxyLabel, p.body, pal.Text2, "代理地址（http / https / socks5 / socks5h）")
 		d.paintModalFieldShell(dc, l.proxyShell, false, px)
 		ui.proxyShell, ui.proxyInner = l.proxyShell, d.flatSingleLineRect(l.proxyShell, flatEditUI, 0)
-		ui.directCard, ui.sshCard = wapi.RECT{}, wapi.RECT{}
+		ui.directCard, ui.sshCard, ui.sshPickRect = wapi.RECT{}, wapi.RECT{}, wapi.RECT{}
 	case "ssh":
 		aaFillRoundRect(dc, p, l.sshCard, px(8), pal.Surface2)
 		aaStrokeRoundRect(dc, p, l.sshCard, px(8), pal.Border, 1)
-		p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(10), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
-			p.bodyStrong, pal.Text, "使用请求行选定的 SSH 隧道")
-		p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(38), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
-			p.status, pal.Text3, "当前隧道："+truncateStr(d.routeLabel(f.sshRoute), 40))
 		ui.proxyShell, ui.proxyInner = wapi.RECT{}, wapi.RECT{}
 		ui.directCard = wapi.RECT{}
+		ui.sshCard = l.sshCard
+		ui.sshPickRect = wapi.RECT{}
+		if len(d.app.ssh.hosts) == 0 {
+			p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(12), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
+				p.bodyStrong, pal.Text, "选择 SSH 隧道主机")
+			p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(40), l.sshCard.Right-l.sshCard.Left-px(24), px(22)),
+				p.status, c.Warning, "暂无已保存的 SSH 主机，请先前往 SSH 模块添加")
+		} else {
+			p.textLeft(dc, box(l.sshCard.Left+px(12), l.sshCard.Top+px(7), l.sshCard.Right-l.sshCard.Left-px(24), px(20)),
+				p.status, pal.Text3, "选择 SSH 隧道主机（点击右侧选择器更换）")
+			pickR := box(l.sshCard.Left+px(12), l.sshCard.Top+px(31), l.sshCard.Right-l.sshCard.Left-px(24), px(36))
+			p.roundRect(dc, pickR, px(6), pal.Surface)
+			p.roundFrame(dc, pickR, px(6), pal.BorderStrong, 1)
+			p.textLeft(dc, box(pickR.Left+px(10), pickR.Top, pickR.Right-pickR.Left-px(40), pickR.Bottom-pickR.Top),
+				p.bodyStrong, pal.Text, truncateStr(d.routeLabel(f.sshRoute), 34))
+			drawChevronIcon(dc, p, box(pickR.Right-px(28), pickR.Top+(pickR.Bottom-pickR.Top-px(14))/2, px(14), px(14)), false, pal.Text3)
+			ui.sshPickRect = pickR
+		}
 	default:
 		aaFillRoundRect(dc, p, l.directCard, px(8), pal.Surface2)
 		aaStrokeRoundRect(dc, p, l.directCard, px(8), pal.Border, 1)
@@ -415,7 +468,7 @@ func (d *nativeWindow) paintAPINetworkModal(dc uintptr, r wapi.RECT) {
 		p.textLeft(dc, box(l.directCard.Left+px(12), l.directCard.Top+px(38), l.directCard.Right-l.directCard.Left-px(24), px(22)),
 			p.status, pal.Text3, "不使用代理或 SSH 隧道，遵循系统默认网络路径。")
 		ui.proxyShell, ui.proxyInner = wapi.RECT{}, wapi.RECT{}
-		ui.sshCard = wapi.RECT{}
+		ui.sshCard, ui.sshPickRect = wapi.RECT{}, wapi.RECT{}
 	}
 
 	// TLS 跳过校验开关：琥珀警示，强调只作用于本次请求。

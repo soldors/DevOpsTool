@@ -302,6 +302,11 @@ func (d *nativeWindow) reloadWorkspaceAfterImport() {
 	if d.sshLive != nil {
 		d.sshLive.refreshHosts()
 	}
+	// 聚合视图（资产页、首页）依赖 d.app.assets，导入后立即同步 API 集合与 SSH 主机。
+	d.refreshAssetsFromModules()
+	if d.app.module == moduleHome {
+		d.enterHome()
+	}
 	d.invalidate()
 }
 

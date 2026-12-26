@@ -1,10 +1,14 @@
 package main
 
 import (
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/apicfg"
 )
 
 func TestAPIXMLValidatePrettyMinifyAndTree(t *testing.T) {
@@ -274,5 +278,200 @@ func TestAPINetworkModalLayoutAndPaint(t *testing.T) {
 	}
 	if d.modal.network.insecureTLS == before {
 		t.Fatal("TLS toggle did not change draft")
+	}
+}
+
+func TestAPISSHRouteClearsProxyURLForMutualExclusion(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := polishModalWindow(t)
+	defer d.closeMenuPopup()
+	defer func() {
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+		}
+	}()
+	d.app.module = moduleAPI
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "c1", name: "测试集", reqs: []apiRequestSpec{{
+		id: "r1", name: "请求", method: "GET", url: "https://api.example.com/v1/items",
+		proxyURL: "http://127.0.0.1:7890", sshRoute: "",
+	}}}}
+	a.activeColl, a.activeReq = 0, 0
+	a.proxyURL, a.sshRoute = "http://127.0.0.1:7890", ""
+	d.app.ssh.hosts = []sshHost{{id: "ssh-2", name: "jump-2", host: "10.0.0.2", port: "22", user: "ops"}}
+	d.hits.reset()
+	d.hits.addFocus(box(0, 0, d.px(160), d.px(28)), act("api-ssh-route", "", 0), "SSH 隧道")
+
+	// 在配过代理的前提下经 SSH 路线选择非空主机 id。
+	d.dispatch(act("api-ssh-route", "", 0))
+	if !d.explorerMenu.open || d.explorerMenu.onChoose == nil {
+		t.Fatalf("api-ssh-route did not open route menu (open=%v)", d.explorerMenu.open)
+	}
+	choose := d.explorerMenu.onChoose
+	choose("route:ssh-2")
+	d.closeMenuPopup()
+
+	if a.proxyURL != "" || a.sshRoute != "ssh-2" {
+		t.Fatalf("SSH route did not clear proxyURL: proxy=%q ssh=%q", a.proxyURL, a.sshRoute)
+	}
+	spec := a.activeRequestSpec()
+	if spec == nil || spec.proxyURL != "" || spec.sshRoute != "ssh-2" {
+		t.Fatalf("active spec not synced: %+v", spec)
+	}
+	fr, err := apicfg.FreezeRequest(apiConfigFromSpec("c1", *spec), nil)
+	if err != nil {
+		t.Fatalf("FreezeRequest failed: %v", err)
+	}
+	if ce := apicfg.ValidateFrozen(fr); ce != nil {
+		t.Fatalf("ValidateFrozen rejected SSH-only frozen request: %v", ce)
+	}
+}
+
+func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := polishModalWindow(t)
+	defer d.closeModal()
+	defer func() {
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+		}
+	}()
+	d.app.module = moduleAPI
+
+	// 准备 live 持久化存储与已保存请求。
+	store, err := apicfg.Open(filepath.Join(t.TempDir(), "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveCollection(apicfg.Collection{ID: "c1", Name: "测试集"}); err != nil {
+		t.Fatal(err)
+	}
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "c1", name: "测试集", reqs: []apiRequestSpec{{
+		id: "r1", name: "请求", method: "GET", url: "https://saved.example.com/api", proxyURL: "http://127.0.0.1:7890",
+	}}}}
+	a.activeColl, a.activeReq = 0, 0
+	a.liveMode = true
+	d.live = &liveWorkbench{api: &apiLive{store: store}}
+	initialReq := apiConfigFromSpec("c1", a.collections[0].reqs[0])
+	if err := store.SaveRequest(initialReq); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟编辑器存在未保存的 URL 草稿，落盘网络设置时绝不能覆盖 spec.url 写到磁盘。
+	a.url = "https://unsaved-draft.example.com/other"
+	d.app.ssh.hosts = []sshHost{
+		{id: "h1", name: "ssh-1", host: "10.0.0.1", port: "22", user: "ops"},
+		{id: "h2", name: "ssh-2", host: "10.0.0.2", port: "22", user: "ops"},
+	}
+
+	gdiWarm := func() {
+		buf := testOffscreenSurface(t, max(d.modal.width, d.modal.height))
+		d.paintAPINetworkModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+	}
+	// 预热一个完整打开/关闭周期，排除共享 GDI 缓存分配。
+	a.proxyURL, a.sshRoute = "", ""
+	d.openAPINetworkModal()
+	d.closeModal()
+
+	// 1. 三种初始态的首帧 proxyEdit 显隐。
+	for _, mode := range []string{"direct", "ssh", "proxy"} {
+		switch mode {
+		case "proxy":
+			a.proxyURL, a.sshRoute = "http://127.0.0.1:7890", ""
+		case "ssh":
+			a.proxyURL, a.sshRoute = "", "h1"
+		default:
+			a.proxyURL, a.sshRoute = "", ""
+		}
+		d.openAPINetworkModal()
+		if !d.modal.open || d.modal.network == nil || d.modal.network.mode != mode {
+			t.Fatalf("modal open/mode mismatch for %q: %+v", mode, d.modal.network)
+		}
+		edit := d.modal.networkUI.proxyEdit
+		if edit == 0 {
+			t.Fatalf("proxyEdit not created for %q", mode)
+		}
+		vis := wapi.IsWindowVisible(edit)
+		if vis != (mode == "proxy") {
+			t.Fatalf("mode %q proxyEdit visible=%v want %v", mode, vis, mode == "proxy")
+		}
+		gdiWarm()
+		d.closeModal()
+	}
+	flushIconGDI.Call()
+	gdiBefore := gdiHandleCount()
+	for i := 0; i < 6; i++ {
+		a.proxyURL, a.sshRoute = "", ""
+		d.openAPINetworkModal()
+		d.apiNetworkSetMode("proxy")
+		d.apiNetworkSetMode("ssh")
+		d.closeModal()
+	}
+	flushIconGDI.Call()
+	gdiAfter := gdiHandleCount()
+	if gdiAfter > gdiBefore {
+		t.Fatalf("network modal cycles GDI growth: before=%d after=%d", gdiBefore, gdiAfter)
+	}
+
+	// 2. 弹窗内选择 SSH 主机并成功应用与持久化（先直接切到 SSH，空 sshRoute 自动选首台）。
+	a.proxyURL, a.sshRoute = "", ""
+	d.openAPINetworkModal()
+	d.apiNetworkSetMode("ssh")
+	f := d.modal.network
+	if f.sshRoute != "h1" {
+		t.Fatalf("auto default sshRoute=%q want h1", f.sshRoute)
+	}
+	buf := testOffscreenSurface(t, max(d.modal.width, d.modal.height))
+	d.paintAPINetworkModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+	pick := d.modal.networkUI.sshPickRect
+	if pick.Right <= pick.Left {
+		t.Fatal("ssh picker rect missing")
+	}
+	px, py := (pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2
+	if !d.apiNetworkModalClick(px, py) {
+		t.Fatal("clicking ssh picker did not handle click")
+	}
+	if !d.explorerMenu.open || d.explorerMenu.onChoose == nil {
+		t.Fatal("ssh picker did not open host menu")
+	}
+	chooseHost := d.explorerMenu.onChoose
+	chooseHost("route:h2")
+	d.closeMenuPopup()
+	if f.sshRoute != "h2" {
+		t.Fatalf("picked sshRoute=%q want h2", f.sshRoute)
+	}
+	// 点击「应用」保存。
+	saveR := d.modal.networkUI.saveRect
+	if !d.apiNetworkModalClick((saveR.Left+saveR.Right)/2, (saveR.Top+saveR.Bottom)/2) {
+		t.Fatal("save button click not handled")
+	}
+	if d.modal.open {
+		t.Fatal("modal did not close after applying SSH network settings")
+	}
+	specAfter := a.activeRequestSpec()
+	if specAfter == nil || a.sshRoute != "h2" || a.proxyURL != "" || specAfter.sshRoute != "h2" || specAfter.proxyURL != "" {
+		t.Fatalf("applied state wrong: a.ssh=%q a.proxy=%q spec=%+v", a.sshRoute, a.proxyURL, specAfter)
+	}
+	persisted, ok := store.GetRequest("r1")
+	if !ok {
+		t.Fatal("persisted request missing")
+	}
+	if persisted.SSHHostID != "h2" || persisted.ProxyURL != "" {
+		t.Fatalf("persisted network fields wrong: ssh=%q proxy=%q", persisted.SSHHostID, persisted.ProxyURL)
+	}
+	if persisted.URL != "https://saved.example.com/api" {
+		t.Fatalf("unsaved editor URL draft leaked into disk: %q", persisted.URL)
+	}
+
+	// 3. 无 SSH 主机时提示并禁止保存空隧道。
+	d.app.ssh.hosts = nil
+	a.sshRoute, a.proxyURL = "", ""
+	d.openAPINetworkModal()
+	d.apiNetworkSetMode("ssh")
+	d.apiNetworkModalSave()
+	if !d.modal.open || d.modal.network.err == "" {
+		t.Fatal("SSH save without hosts must keep modal open with error")
 	}
 }
