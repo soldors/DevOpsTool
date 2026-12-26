@@ -134,6 +134,18 @@ func (a *apiState) acceptAPIResponse(resp *apiResponse) {
 	if diff.Comparable {
 		a.compareLine = apiCompareLine(diff)
 	}
+	a.responseBodyDiff = apiResponseBodyDiff{}
+	if a.lastResponse.RequestKey == a.sendScope && a.lastResponseBody != "" && apiResponseBodyEligible(resp) {
+		a.responseBodyDiff = apiResponseBodyDiff{
+			Available: true, BeforeBody: a.lastResponseBody, AfterBody: resp.body,
+			Before: a.lastResponse, After: current,
+		}
+	}
+	if apiResponseBodyEligible(resp) {
+		a.lastResponseBody = resp.body
+	} else {
+		a.lastResponseBody = ""
+	}
 	a.lastResponse = current
 	// 历史只在响应确实归属当前会话时记录（调用方已过滤迟到响应）。
 	a.recordAPIHistory(resp, a.sendScope)
@@ -167,6 +179,8 @@ func apiClearResponseSession(a *apiState) {
 	a.releaseResponseBody()
 	a.lastResponse = apiResponseSummary{}
 	a.compareLine = ""
+	a.lastResponseBody = ""
+	a.responseBodyDiff = apiResponseBodyDiff{}
 }
 
 // apiResponseReleased 报告响应是否已随会话释放（无响应且无发送中）。

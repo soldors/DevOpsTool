@@ -634,20 +634,22 @@ type apiState struct {
 	pausedParams []apiPausedParam
 	envFirst     int
 
-	method       string
-	url          string
-	tab          int // 0 参数, 1 请求头, 2 请求体
-	body         string
-	region       string
-	token        string
-	sent         bool
-	pending      bool
-	response     *apiResponse
-	lastResponse apiResponseSummary
-	sendScope    string
-	compareLine  string
-	reqID        int
-	draft        string
+	method           string
+	url              string
+	tab              int // 0 参数, 1 请求头, 2 请求体
+	body             string
+	region           string
+	token            string
+	sent             bool
+	pending          bool
+	response         *apiResponse
+	lastResponse     apiResponseSummary
+	lastResponseBody string // 上一份未截断文本响应正文（仅 512 KiB，供正文对比）
+	responseBodyDiff apiResponseBodyDiff
+	sendScope        string
+	compareLine      string
+	reqID            int
+	draft            string
 
 	// D27+ 集合/环境/请求结构（原型三分栏）
 	collections                       []apiCollection

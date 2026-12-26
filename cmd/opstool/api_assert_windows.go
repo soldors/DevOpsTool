@@ -19,6 +19,7 @@ const (
 	apiAssertStatus apiAssertKind = "status"
 	apiAssertHeader apiAssertKind = "header"
 	apiAssertJSON   apiAssertKind = "json"
+	apiAssertXML    apiAssertKind = "xml"
 )
 
 // apiAssert 是一条断言定义。
@@ -113,6 +114,24 @@ func evaluateOneAssert(a apiAssert, resp *apiResponse, parsed any, jsonParsed bo
 			return res
 		}
 		applyStringCompare(&res, jsonValueString(node), a)
+	case apiAssertXML:
+		if resp.truncate {
+			res.Reason = "响应已截断，无法完整解析 XML"
+			return res
+		}
+		got, found := xmlPathLookup(resp.body, a.Key)
+		if a.Op == "exists" {
+			res.Pass = found
+			if !found {
+				res.Reason = "XML 路径不存在：" + a.Key
+			}
+			return res
+		}
+		if !found {
+			res.Reason = "XML 路径不存在：" + a.Key
+			return res
+		}
+		applyStringCompare(&res, got, a)
 	default:
 		res.Reason = "未知断言类型"
 	}

@@ -55,8 +55,12 @@ func apiRules(text string) (map[string]string, error) {
 			if h == "" || strings.ContainsAny(h, " \r\n\t:") {
 				return nil, errors.New("请输入有效响应头名")
 			}
+		} else if x, xmlRule := strings.CutPrefix(v, "xml:"); xmlRule {
+			if strings.TrimSpace(x) == "" || strings.ContainsAny(x, "\r\n") {
+				return nil, errors.New("请输入有效 XML 路径，例如 xml://SessionId")
+			}
 		} else if !apiExtractPath.MatchString(v) {
-			return nil, errors.New("示例 token=$.data.token;id=$.items[0].id")
+			return nil, errors.New("示例 token=$.data.token;id=$.items[0].id;sid=xml://SessionId")
 		}
 		out[k] = v
 	}
@@ -162,6 +166,10 @@ func (r *apiFlowRun) capture(status int, h http.Header, body []byte, truncated b
 		var val string
 		if header, ok := strings.CutPrefix(path, "header:"); ok {
 			val = h.Get(header)
+		} else if xmlExpr, ok := strings.CutPrefix(path, "xml:"); ok {
+			if !truncated {
+				val, _ = xmlPathLookup(string(body), xmlExpr)
+			}
 		} else {
 			v, _ := jsonPathLookup(root, strings.TrimPrefix(path, "$"))
 			switch x := v.(type) {

@@ -155,6 +155,7 @@ func (d *nativeWindow) apiContextItems() []explorerMenuEntry {
 			{label: "新建请求", kind: "new-request", icon: menuIconPlus},
 			{label: "批量运行", kind: "batch", icon: menuIconPlay},
 			{label: "新建子文件夹", kind: "new-folder", icon: menuIconFolder},
+			{label: "导出集合 (Postman JSON)…", kind: "export-collection", icon: menuIconExport},
 			{sep: true},
 			{label: "重命名", shortcut: "F2", kind: "rename", icon: menuIconEdit},
 			{label: "移动文件夹…", kind: "move-folder", icon: menuIconFolder},
@@ -212,6 +213,8 @@ func (d *nativeWindow) handleAPIContextChoice(value string) {
 		d.startAPIBatch(collID)
 	case "new-folder":
 		d.addAPIFolder(collID)
+	case "export-collection":
+		d.exportAPICollection(collID)
 	case "move-folder", "move":
 		pt := wapi.POINT{X: d.apiCtxAnchor.Left, Y: d.apiCtxAnchor.Top}
 		wapi.ClientToScreen(d.hwnd, &pt)

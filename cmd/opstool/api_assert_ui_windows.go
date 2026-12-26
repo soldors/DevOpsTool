@@ -20,6 +20,8 @@ func apiAssertKindLabel(k apiAssertKind) string {
 		return "响应头"
 	case apiAssertJSON:
 		return "JSON 路径"
+	case apiAssertXML:
+		return "XML"
 	}
 	return string(k)
 }
@@ -98,7 +100,7 @@ func (d *nativeWindow) paintAPIAsserts(dc uintptr, r wapi.RECT) {
 }
 
 // apiAssertKindIndex / value 映射，供添加弹窗。
-var apiAssertKindCycle = []apiAssertKind{apiAssertStatus, apiAssertHeader, apiAssertJSON}
+var apiAssertKindCycle = []apiAssertKind{apiAssertStatus, apiAssertHeader, apiAssertJSON, apiAssertXML}
 
 // addAPIAssert 打开添加断言输入（简化为一行 "类型|key|op|value" 文本，降低 UI 复杂度但真实可操作）。
 func (d *nativeWindow) addAPIAssert() {
@@ -108,7 +110,7 @@ func (d *nativeWindow) addAPIAssert() {
 		return
 	}
 	d.showModal(modalInput, "添加断言", "输入：类型|键|比较符|期望值", "status||=|200", "", false,
-		"类型：status/header/json；比较符：=、!=、contains、exists（status 无需 key）。例：json|data.id|=|7", "", "添加",
+		"类型：status/header/json/xml；比较符：=、!=、contains、exists（status 无需 key）。例：json|data.id|=|7；xml|//Code|=|OK", "", "添加",
 		func(text string, _ bool) {
 			d.applyAPIAssertInput(text)
 		})
@@ -127,7 +129,7 @@ func parseAPIAssertInput(text string) (apiAssert, bool) {
 		return ""
 	}
 	kind := apiAssertKind(strings.ToLower(get(0)))
-	if kind != apiAssertStatus && kind != apiAssertHeader && kind != apiAssertJSON {
+	if kind != apiAssertStatus && kind != apiAssertHeader && kind != apiAssertJSON && kind != apiAssertXML {
 		return apiAssert{}, false
 	}
 	a := apiAssert{Kind: kind, Key: get(1), Op: get(2), Value: get(3)}

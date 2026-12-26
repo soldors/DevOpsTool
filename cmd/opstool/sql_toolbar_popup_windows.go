@@ -173,6 +173,9 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			{separator: true},
 			{title: "导入集合…", value: "collection", sub: "Postman / OpenAPI · JSON"},
 			{title: "复制 cURL", sub: "不含受保护头与凭据", value: "copy"},
+			{title: "复制 Go (net/http)", sub: "标准库 · 可直接运行", value: "copy-go"},
+			{title: "复制 Python (requests)", sub: "requests 片段 · 已脱敏", value: "copy-python"},
+			{title: "复制 PowerShell", sub: "Invoke-RestMethod · WinPS 5.1+", value: "copy-powershell"},
 			{title: "导入 cURL…", sub: "粘贴命令生成草稿，不自动发送", value: "import"},
 		}
 	case "api-resp-mode":
@@ -181,6 +184,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	case "api-resp-overflow":
 		items = append(items, d.app.api.respHidden...)
 		items = append(items, toolPopupItem{title: "发送并下载完整响应…", value: "api-download", disabled: d.app.api.pending})
+		items = append(items, toolPopupItem{title: "正文对比", value: "api-resp-diff", disabled: !apiCanShowResponseDiff(&d.app.api), sub: "上一份与当前未截断文本响应"})
 		return append(items, toolPopupItem{title: "清空响应", value: "api-response-clear", disabled: d.app.api.response == nil || d.app.api.pending})
 	case "api-tabs-all":
 		for i, tab := range d.app.api.openTabs {
@@ -616,15 +620,24 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		d.apiDiagnosticAction(kind, item.value)
 		return
 	}
-	if kind == "api-uploads" || kind == "api-cookies" || (kind == "api-curl-menu" && item.value != "copy" && item.value != "import") {
+	if kind == "api-uploads" || kind == "api-cookies" {
 		d.apiFlowAction(item.value)
 		return
 	}
 	if kind == "api-curl-menu" {
-		if item.value == "import" {
+		switch item.value {
+		case "import":
 			d.dispatch(act("api-curl-import", "", 0))
-		} else {
+		case "copy":
 			d.dispatch(act("api-curl-copy", "", 0))
+		case "copy-go":
+			d.copyAPICode("go")
+		case "copy-python":
+			d.copyAPICode("python")
+		case "copy-powershell":
+			d.copyAPICode("powershell")
+		default:
+			d.apiFlowAction(item.value)
 		}
 		return
 	}

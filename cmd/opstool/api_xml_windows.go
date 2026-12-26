@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -413,6 +414,144 @@ func xmlNodeText(n *apiXMLNode) (string, bool) {
 		}
 	}
 	return b.String(), hasText
+}
+
+func xmlPathLocalName(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndexByte(s, ':'); i >= 0 {
+		s = s[i+1:]
+	}
+	return s
+}
+
+func xmlPathText(n *apiXMLNode) string {
+	var b strings.Builder
+	var walk func(*apiXMLNode)
+	walk = func(cur *apiXMLNode) {
+		if cur == nil {
+			return
+		}
+		if cur.kind == apiXMLChars || cur.kind == apiXMLCData {
+			b.WriteString(cur.text)
+			return
+		}
+		for _, ch := range cur.children {
+			walk(ch)
+		}
+	}
+	walk(n)
+	return strings.TrimSpace(b.String())
+}
+
+func xmlPathCollect(n *apiXMLNode, name string, out *[]*apiXMLNode) {
+	if n == nil || n.kind != apiXMLElement {
+		return
+	}
+	if xmlPathLocalName(n.name.Local) == name {
+		*out = append(*out, n)
+	}
+	for _, ch := range n.children {
+		if ch.kind == apiXMLElement {
+			xmlPathCollect(ch, name, out)
+		}
+	}
+}
+
+func xmlPathStep(part string) (name string, index int, attr bool, ok bool) {
+	part = strings.TrimSpace(part)
+	index = -1
+	if strings.HasPrefix(part, "@") {
+		name = xmlPathLocalName(part[1:])
+		return name, -1, true, name != ""
+	}
+	if i := strings.IndexByte(part, '['); i >= 0 && strings.HasSuffix(part, "]") {
+		n, err := strconv.Atoi(strings.TrimSpace(part[i+1 : len(part)-1]))
+		if err != nil || n < 0 {
+			return "", -1, false, false
+		}
+		index = n
+		part = part[:i]
+	}
+	name = xmlPathLocalName(part)
+	return name, index, false, name != ""
+}
+
+// xmlPathLookup 按简化 XML 路径取值（忽略命名空间前缀）。
+// 支持 Envelope.Body.Resp.Code、//Code、//Item[0].Name、//Result/@status。
+func xmlPathLookup(raw string, expr string) (string, bool) {
+	roots, err := decodeAPIXML(raw)
+	if err != nil {
+		return "", false
+	}
+	var elems []*apiXMLNode
+	for _, r := range roots {
+		if r.kind == apiXMLElement {
+			elems = append(elems, r)
+		}
+	}
+	if len(elems) == 0 {
+		return "", false
+	}
+	path := strings.TrimSpace(expr)
+	path = strings.TrimPrefix(path, "$")
+	deep := strings.HasPrefix(path, "//")
+	path = strings.TrimLeft(path, "/")
+	path = strings.ReplaceAll(path, "/", ".")
+	parts := strings.Split(path, ".")
+	cur := elems
+	for i, part := range parts {
+		if strings.TrimSpace(part) == "" {
+			continue
+		}
+		name, idx, attr, ok := xmlPathStep(part)
+		if !ok {
+			return "", false
+		}
+		if attr {
+			for _, n := range cur {
+				for _, a := range n.attrs {
+					if xmlPathLocalName(a.Name.Local) == name {
+						return strings.TrimSpace(a.Value), true
+					}
+				}
+			}
+			return "", false
+		}
+		var next []*apiXMLNode
+		if i == 0 && !deep {
+			for _, n := range cur {
+				if n.name.Local == name {
+					next = append(next, n)
+				}
+			}
+		} else if i == 0 && deep {
+			for _, n := range cur {
+				xmlPathCollect(n, name, &next)
+			}
+		} else {
+			for _, n := range cur {
+				for _, ch := range n.children {
+					if ch.kind == apiXMLElement && ch.name.Local == name {
+						next = append(next, ch)
+					}
+				}
+			}
+		}
+		if len(next) == 0 {
+			return "", false
+		}
+		if idx >= 0 {
+			if idx >= len(next) {
+				return "", false
+			}
+			next = next[idx : idx+1]
+		}
+		cur = next
+	}
+	if len(cur) == 0 {
+		return "", false
+	}
+	return xmlPathText(cur[0]), true
 }
 
 func xmlHasMarkup(n *apiXMLNode) bool {

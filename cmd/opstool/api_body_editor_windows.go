@@ -18,24 +18,119 @@ type apiBodyEditor struct {
 	area            wapi.RECT
 	rows            []apiCodeRow
 	diagnostic      string
+	undoStack       []apiBodyUndoState
+	redoStack       []apiBodyUndoState
+	selStart        int
+	selEnd          int
+	selAnchor       int
+	dragging        bool
+}
+
+type apiBodyUndoState struct {
+	body string
+	pos  int
 }
 
 func (a *apiState) editor() *apiBodyEditor {
 	e := &a.bodyEditor
-	if e.doc != a.body || e.view != a.viewID {
-		*e = apiBodyEditor{doc: a.body, view: a.viewID, pos: len(a.body)}
+	if e.view != a.viewID || e.doc != a.body {
+		// 外部切换请求/重置正文时清空编辑器状态（含撤销、重做与选区）。
+		pos := len(a.body)
+		*e = apiBodyEditor{doc: a.body, view: a.viewID, pos: pos, selStart: pos, selEnd: pos, selAnchor: pos}
 	}
 	return e
 }
 
+func (a *apiState) bodySelection() (int, int, bool) {
+	e := a.editor()
+	lo, hi := e.selStart, e.selEnd
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	lo = max(0, min(lo, len(a.body)))
+	hi = max(0, min(hi, len(a.body)))
+	return lo, hi, hi > lo
+}
+
+func (a *apiState) setBodyCaret(e *apiBodyEditor, pos int, extend bool) {
+	pos = max(0, min(pos, len(a.body)))
+	if extend {
+		if e.selStart == e.selEnd {
+			e.selAnchor = e.pos
+		}
+		if e.selAnchor <= pos {
+			e.selStart, e.selEnd = e.selAnchor, pos
+		} else {
+			e.selStart, e.selEnd = pos, e.selAnchor
+		}
+	} else {
+		e.selStart, e.selEnd, e.selAnchor = pos, pos, pos
+	}
+	e.pos = pos
+}
+
+func appendBodyUndo(stack []apiBodyUndoState, s apiBodyUndoState) []apiBodyUndoState {
+	if len(stack) >= 64 {
+		copy(stack, stack[1:])
+		stack[len(stack)-1] = s
+		return stack
+	}
+	return append(stack, s)
+}
+
+func (d *nativeWindow) apiBodyUndo() bool {
+	a := &d.app.api
+	e := a.editor()
+	if len(e.undoStack) == 0 {
+		return true
+	}
+	e.redoStack = appendBodyUndo(e.redoStack, apiBodyUndoState{body: a.body, pos: e.pos})
+	st := e.undoStack[len(e.undoStack)-1]
+	e.undoStack = e.undoStack[:len(e.undoStack)-1]
+	a.body = st.body
+	e.doc = a.body
+	e.pos = max(0, min(st.pos, len(a.body)))
+	e.selStart, e.selEnd, e.selAnchor = e.pos, e.pos, e.pos
+	e.reveal, e.rows = true, nil
+	a.inputEdit = apiInputEdit{}
+	d.invalidate()
+	return true
+}
+
+func (d *nativeWindow) apiBodyRedo() bool {
+	a := &d.app.api
+	e := a.editor()
+	if len(e.redoStack) == 0 {
+		return true
+	}
+	e.undoStack = appendBodyUndo(e.undoStack, apiBodyUndoState{body: a.body, pos: e.pos})
+	st := e.redoStack[len(e.redoStack)-1]
+	e.redoStack = e.redoStack[:len(e.redoStack)-1]
+	a.body = st.body
+	e.doc = a.body
+	e.pos = max(0, min(st.pos, len(a.body)))
+	e.selStart, e.selEnd, e.selAnchor = e.pos, e.pos, e.pos
+	e.reveal, e.rows = true, nil
+	a.inputEdit = apiInputEdit{}
+	d.invalidate()
+	return true
+}
+
 func (a *apiState) replaceBody(start, end int, text string) {
 	e := a.editor()
+	next := a.body[:start] + text + a.body[end:]
+	if next != a.body {
+		e.undoStack = appendBodyUndo(e.undoStack, apiBodyUndoState{body: a.body, pos: e.pos})
+		e.redoStack = nil
+	}
 	a.inputEdit = apiInputEdit{target: composeTarget{module: moduleAPI, field: act("api-body", "", 0), apiView: a.viewID}, before: a.body, caret: int32(e.pos), undo: true}
-	a.body = a.body[:start] + text + a.body[end:]
+	a.body = next
 	a.inputEdit.after = a.body
 	e.rows = nil
 	e.doc = a.body
 	e.pos = start + len(text)
+	e.selStart, e.selEnd, e.selAnchor = e.pos, e.pos, e.pos
+	e.dragging = false
 	e.reveal = true
 	e.diagnostic = ""
 	a.editField = "body"
@@ -46,6 +141,8 @@ func (a *apiState) editBody(text string, back, replace bool) {
 	lo, hi := e.pos, e.pos
 	if replace {
 		lo, hi = 0, len(a.body)
+	} else if sLo, sHi, has := a.bodySelection(); has {
+		lo, hi = sLo, sHi
 	} else if back {
 		if lo == 0 {
 			return
@@ -73,14 +170,24 @@ func (d *nativeWindow) bodyKey(key uintptr) bool {
 	a := &d.app.api
 	e := a.editor()
 	s, pos := a.body, e.pos
+	extend := shiftDown()
 	switch key {
 	case vkLeft:
-		_, n := utf8.DecodeLastRuneInString(s[:pos])
-		pos -= n
+		if pos > 0 {
+			_, n := utf8.DecodeLastRuneInString(s[:pos])
+			pos -= n
+		}
+		a.setBodyCaret(e, pos, extend)
 	case vkRight:
 		_, n := utf8.DecodeRuneInString(s[pos:])
 		pos += n
+		a.setBodyCaret(e, pos, extend)
 	case vkDelete:
+		if lo, hi, has := a.bodySelection(); has {
+			a.replaceBody(lo, hi, "")
+			d.invalidate()
+			return true
+		}
 		_, n := utf8.DecodeRuneInString(s[pos:])
 		if n > 0 {
 			a.replaceBody(pos, pos+n, "")
@@ -118,6 +225,7 @@ func (d *nativeWindow) bodyKey(key uintptr) bool {
 				pos += n
 			}
 		}
+		a.setBodyCaret(e, pos, extend)
 	default:
 		return false
 	}
@@ -127,10 +235,9 @@ func (d *nativeWindow) bodyKey(key uintptr) bool {
 	return true
 }
 
-func (d *nativeWindow) bodyClick(x, y int32) {
+func (d *nativeWindow) bodyOffsetAt(x, y int32) int {
 	a := &d.app.api
 	e := a.editor()
-	a.editField = "body"
 	i := int((y - e.area.Top) / d.px(18))
 	if i >= 0 && i < len(e.rows) {
 		r := e.rows[i]
@@ -145,12 +252,58 @@ func (d *nativeWindow) bodyClick(x, y int32) {
 			if n > 0 && rel-width(n-1) < width(n)-rel {
 				n--
 			}
-			e.pos = r.start + len(string(runes[:n]))
+			return r.start + len(string(runes[:n]))
 		}
-	} else {
-		e.pos = len(a.body)
 	}
+	return len(a.body)
+}
+
+func (d *nativeWindow) bodyClick(x, y int32) {
+	a := &d.app.api
+	e := a.editor()
+	a.editField = "body"
+	pos := d.bodyOffsetAt(x, y)
+	e.pos = pos
+	e.selStart, e.selEnd, e.selAnchor = pos, pos, pos
+	e.dragging = false
 	e.reveal = true
+	d.invalidate()
+}
+
+func (d *nativeWindow) startBodyDrag(x, y int32) {
+	a := &d.app.api
+	e := a.editor()
+	a.editField = "body"
+	pos := d.bodyOffsetAt(x, y)
+	e.pos = pos
+	e.selStart, e.selEnd, e.selAnchor = pos, pos, pos
+	e.dragging = true
+	e.reveal = true
+	if d.hwnd != 0 {
+		procSetCapture.Call(d.hwnd)
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) bodyDragTo(x, y int32) {
+	a := &d.app.api
+	e := a.editor()
+	if !e.dragging {
+		return
+	}
+	pos := d.bodyOffsetAt(x, y)
+	a.setBodyCaret(e, pos, true)
+	e.reveal = true
+	d.invalidate()
+}
+
+func (d *nativeWindow) endBodyDrag() {
+	e := &d.app.api.bodyEditor
+	if !e.dragging {
+		return
+	}
+	e.dragging = false
+	procReleaseCapture.Call()
 	d.invalidate()
 }
 
@@ -256,8 +409,23 @@ func (d *nativeWindow) paintBodyEditor(dc uintptr, r wapi.RECT) {
 			aaFillRoundRect(dc, p, apiFieldSelectionRect(lineRect, textWidth(dc, p.code, line.text), px(2), px), px(3), selBg)
 		}
 	}
+	bodySelLo, bodySelHi, hasBodySel := a.bodySelection()
+	if !sel && hasBodySel {
+		selBg := apiFieldSelectionBg(p.col())
+		for idx, line := range e.rows {
+			lo := max(bodySelLo, line.start)
+			hi := min(bodySelHi, line.start+len(line.text))
+			if lo >= hi {
+				continue
+			}
+			x1 := e.area.Left + textWidth(dc, p.code, line.text[:lo-line.start])
+			x2 := e.area.Left + textWidth(dc, p.code, line.text[:hi-line.start])
+			y := r.Top + int32(idx)*px(18)
+			aaFillRoundRect(dc, p, box(x1, y+px(2), max(px(2), x2-x1), px(14)), px(3), selBg)
+		}
+	}
 	drawAPIJSONCodeRows(d, dc, p, p.col(), r, a.body, e.rows, 0, e.top, a.bodyLineNo, nil)
-	if a.editField == "body" && !sel && row >= e.top && row-e.top < len(e.rows) {
+	if a.editField == "body" && !sel && !hasBodySel && row >= e.top && row-e.top < len(e.rows) {
 		line := e.rows[row-e.top]
 		x := e.area.Left + textWidth(dc, p.code, a.body[line.start:e.pos])
 		p.fillRect(dc, box(x, r.Top+int32(row-e.top)*px(18), px(1), px(17)), p.col().Accent)

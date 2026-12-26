@@ -105,7 +105,7 @@ func (d *nativeWindow) apiFlowAction(op string) {
 	case "collection":
 		d.importAPICollection()
 	case "extract":
-		prompt("提取响应变量", "token=$.data.token;id=$.id;trace=header:X-Trace", a.flow.Extract, func(v string) error {
+		prompt("提取响应变量", "token=$.data.token;id=$.id;trace=header:X-Trace;sid=xml://SessionId", a.flow.Extract, func(v string) error {
 			if _, e := apiRules(v); e != nil {
 				return e
 			}

@@ -181,6 +181,10 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	d.windowHover.move(d.hwnd, x, y)
 	d.updateExplorerTooltip(x, y)
+	if d.app.module == moduleAPI && d.app.api.bodyEditor.dragging {
+		d.bodyDragTo(x, y)
+		return
+	}
 	if d.app.module == moduleHome {
 		if d.homeScrollbarMouseMove(x, y) {
 			return
@@ -442,6 +446,13 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
 		wapi.SetFocus(d.hwnd)
 	}
+	if ok && d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-body" {
+		d.focusIndex = d.hits.focusIndex(x, y)
+		d.keyboardFocus = false
+		d.textTargetKind = ""
+		d.startBodyDrag(x, y)
+		return
+	}
 	if d.beginTracerDrag(x, y) {
 		return
 	}
@@ -655,6 +666,11 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.app.module == moduleAPI && d.app.api.bodyEditor.dragging {
+		d.bodyDragTo(msgX(lParam), msgY(lParam))
+		d.endBodyDrag()
+		return
+	}
 	if d.app.module == moduleSSH && d.sshTermMouseEnd(msgX(lParam), msgY(lParam), 0) {
 		d.explorerDoubleClick = false
 		return
@@ -1291,7 +1307,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					return true
 				}
 			case "api-param-paste", "api-tree-fold", "api-tree-copy", "api-ptoggle", "api-htoggle", "api-body-check", "api-body-minify", "api-body-format", "api-body-wrap", "api-body-lineno", "api-body-type", "api-soap-template", "api-network", "api-env-edit", "api-env-pick", "api-batch-start", "api-batch-cancel", "api-assert-add", "api-assert-del", "api-coll-toggle", "api-coll-more", "api-req-more", "api-coll", "api-req", "api-diag-link", "api-details", "api-reqtab", "api-resptab",
-				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
+				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-resp-diff", "api-response-clear", "api-resp-overflow", "api-resp-mode", "api-resp-copy", "api-resp-export", "api-resp-find-open", "api-resp-lineno", "api-resp-wrap":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
 					return true
@@ -1427,7 +1443,7 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 		return true
 	}
 	switch {
-	case wParam == 1 || wParam == 3 || wParam == 24 || wParam == 26:
+	case wParam == 1 || wParam == 3 || wParam == 24 || wParam == 25 || wParam == 26:
 		return d.apiFieldControl(wParam)
 	case wParam == 0x16: // Ctrl+V, translated by the Win32 message loop
 		return d.pasteToFocus()
@@ -2482,6 +2498,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.saveAPIRequest()
 	case "api-req-duplicate":
 		d.duplicateAPIRequest(a.a, a.b)
+	case "api-resp-diff":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.openAPIResponseDiff()
+		}
 	case "api-response-clear":
 		if d.app.module == moduleAPI && !d.app.api.pending && !d.app.api.authModal {
 			d.dropAPIResponse(&d.app.api, true)

@@ -93,6 +93,17 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 	if v == nil {
 		return false
 	}
+	if t.field.kind == "api-body" {
+		switch key {
+		case 26:
+			if shiftDown() {
+				return d.apiBodyRedo()
+			}
+			return d.apiBodyUndo()
+		case 25:
+			return d.apiBodyRedo()
+		}
+	}
 	if protected && key != 1 && key != vkDelete {
 		d.setToast("受保护的请求头值不允许复制或撤销")
 		return true
@@ -108,11 +119,28 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 		// 空文本无内容可选：不置全选态，也不弹无意义的提示。
 		if *v != "" {
 			e.selected = true
+			if t.field.kind == "api-body" {
+				ed := a.editor()
+				ed.selStart, ed.selEnd, ed.selAnchor = 0, len(a.body), 0
+			}
 			d.setToast("已全选")
 		} else {
 			e.selected = false
 		}
 	case 3, 24:
+		if t.field.kind == "api-body" {
+			if lo, hi, has := a.bodySelection(); has {
+				if !clipboardWriter(d.hwnd, a.body[lo:hi]) {
+					d.setToast("复制失败")
+					return true
+				}
+				if key == 24 {
+					a.replaceBody(lo, hi, "")
+				}
+				d.invalidate()
+				return true
+			}
+		}
 		if !e.selected {
 			return false
 		}
