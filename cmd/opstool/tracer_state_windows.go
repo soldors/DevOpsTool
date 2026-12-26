@@ -165,17 +165,21 @@ type tracerState struct {
 	records                        []tracer.SnapshotFile
 	recordsLoading, recordsPending bool
 
-	view       tracerViewport
-	splitRatio float64 // 手动拖动后的结果区占比，0 表示自动布局
-	splitDrag  bool
-	detailTab  int
-	selected   int
-	sqlPreview bool // SQL 详情：以带参预览显示绑定占位符
-	follow     bool
-	sortKey    string
-	sortCol    int
-	sortDir    int
-	scroll     int
+	view              tracerViewport
+	splitRatio        float64 // 手动拖动后的结果区占比，0 表示自动布局
+	splitDrag         bool
+	detailTab         int
+	selected          int
+	sqlPreview        bool // SQL 详情：以带参预览显示绑定占位符
+	follow            bool
+	sortKey           string
+	sortCol           int
+	sortDir           int
+	topSortKey        string
+	topSortDesc       bool
+	scroll            int
+	lastInvalidate    time.Time
+	invalidatePending bool
 
 	filter        tracer.FilterSpec
 	advancedOpen  bool
@@ -193,6 +197,7 @@ type tracerState struct {
 func newTracerState() tracerState {
 	return tracerState{
 		active: -1, follow: true,
+		topSortKey: "total", topSortDesc: true,
 		templates: builtinTracerTemplates(),
 	}
 }
@@ -246,6 +251,10 @@ func tracerEngineOfDriver(driver string) (tracer.Engine, bool) {
 		return tracer.EngineMSSQL, true
 	case "oracle", "ora":
 		return tracer.EngineOracle, true
+	case "mysql", "mariadb":
+		return tracer.EngineMySQL, true
+	case "postgres", "postgresql", "pgsql", "pg":
+		return tracer.EnginePostgres, true
 	}
 	return tracer.Engine(""), false
 }
@@ -273,6 +282,12 @@ func (d *nativeWindow) tracerFilteredTargets() []tracerTarget {
 			continue
 		}
 		if s.engineFilter == "or" && t.engine != tracer.EngineOracle {
+			continue
+		}
+		if s.engineFilter == "my" && t.engine != tracer.EngineMySQL {
+			continue
+		}
+		if s.engineFilter == "pg" && t.engine != tracer.EnginePostgres {
 			continue
 		}
 		if kw != "" {
@@ -386,6 +401,22 @@ func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mod
 		})
 		oe.SetMode(mode)
 		return oe, target, secrets, nil
+	case tracer.EngineMySQL:
+		runner := d.live.my
+		if runner == nil {
+			return nil, target, secrets, errTracerNoLive
+		}
+		return tracer.NewMySQLEngine(runner, target, secrets, tracer.MySQLConfig{
+			Interval: time.Second, Filter: filter, AppName: "OpsTool",
+		}), target, secrets, nil
+	case tracer.EnginePostgres:
+		runner := d.live.pg
+		if runner == nil {
+			return nil, target, secrets, errTracerNoLive
+		}
+		return tracer.NewPostgresEngine(runner, target, secrets, tracer.PostgresConfig{
+			Interval: time.Second, Filter: filter, AppName: "OpsTool",
+		}), target, secrets, nil
 	}
 	return nil, target, secrets, errTracerNoAsset
 }
@@ -704,7 +735,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					if d.app.tracer.activeSession() == sess && d.app.tracer.selected < 0 && sess.ring.Len() > 0 {
 						d.app.tracer.selected = 0
 					}
-					d.invalidate()
+					d.tracerRequestInvalidate(false)
 				}
 				if finished {
 					sess.status = tracerStopped
@@ -756,6 +787,35 @@ func tracerPollFatalError(err error) bool {
 		}
 	}
 	return false
+}
+
+var tracerUIFlushInterval = 200 * time.Millisecond
+
+// tracerRequestInvalidate 合并高频非终态刷屏：200ms 内只排一次尾部刷新，绝不滞留最后一批。
+func (d *nativeWindow) tracerRequestInvalidate(force bool) {
+	s := &d.app.tracer
+	now := time.Now()
+	if force || s.lastInvalidate.IsZero() || now.Sub(s.lastInvalidate) >= tracerUIFlushInterval {
+		s.lastInvalidate = now
+		s.invalidatePending = false
+		d.invalidate()
+		return
+	}
+	if s.invalidatePending {
+		return
+	}
+	s.invalidatePending = true
+	delay := tracerUIFlushInterval - now.Sub(s.lastInvalidate)
+	if delay < 0 {
+		delay = 0
+	}
+	time.AfterFunc(delay, func() {
+		d.postToUI(func() {
+			s.invalidatePending = false
+			s.lastInvalidate = time.Now()
+			d.invalidate()
+		})
+	})
 }
 
 // tracerPause 暂停采集（保留连接与服务端会话）。
@@ -977,7 +1037,7 @@ func sameTracerFilter(a, b tracer.FilterSpec) bool {
 	return a.ProceduresOnly == b.ProceduresOnly && a.LocksOnly == b.LocksOnly &&
 		a.Schema == b.Schema && a.AppName == b.AppName && a.ClientHost == b.ClientHost &&
 		a.ClientIP == b.ClientIP && a.Login == b.Login && a.SQLID == b.SQLID &&
-		a.MinDurationMS == b.MinDurationMS && a.Keyword == b.Keyword &&
+		a.Fingerprint == b.Fingerprint && a.MinDurationMS == b.MinDurationMS && a.Keyword == b.Keyword &&
 		a.ExcludeSystem == b.ExcludeSystem && a.SlowOnly == b.SlowOnly &&
 		a.ErrorOnly == b.ErrorOnly && a.HideNoise == b.HideNoise && a.SlowMS == b.SlowMS &&
 		slices.Equal(a.Databases, b.Databases) && slices.Equal(a.ExcludeDBs, b.ExcludeDBs)
@@ -1002,6 +1062,42 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	}
 	if c := s.viewCache; c != nil && c.key == k && sameTracerFilter(c.filter, s.filter) && slices.Equal(c.ips, s.machine.ips) {
 		return c
+	}
+	// 实时采集且仍是时间序时，只追回 Ring 的增量尾部；Top SQL 延后到真正查看时再聚合。
+	activeSort := tracerActiveSortKey(s)
+	if c := s.viewCache; c != nil && !k.replay && !c.key.replay && (activeSort == "" || activeSort == "time") && s.sortCol == 0 &&
+		tracerViewBaseKeyEqual(c.key, k) && sameTracerFilter(c.filter, s.filter) && slices.Equal(c.ips, s.machine.ips) {
+		if tail, newTotal, reset := sess.ring.AppendSince(c.key.total, nil); !reset && newTotal <= int64(sess.ring.Capacity()) {
+			if len(tail) > 0 {
+				c.total = int(newTotal)
+				c.slow += tracer.CountSlow(tail, s.filter.SlowThreshold())
+				c.errors += tracer.CountErrors(tail)
+				f := s.filter
+				if f.SlowMS <= 0 {
+					f.SlowMS = 500
+				}
+				compiled := compileTracerFilter(f)
+				kept := make([]tracer.TraceEvent, 0, len(tail))
+				for _, ev := range tail {
+					if sess.apiWindow.matches(ev.At) && s.machine.matchesCompiled(compiled, ev) {
+						kept = append(kept, ev)
+					}
+				}
+				if s.sortDir < 0 {
+					rev := make([]tracer.TraceEvent, 0, len(kept))
+					for i := len(kept) - 1; i >= 0; i-- {
+						rev = append(rev, kept[i])
+					}
+					c.events = append(rev, c.events...)
+				} else {
+					c.events = append(c.events, kept...)
+				}
+				c.events = c.events[:len(c.events):len(c.events)]
+				c.top = nil
+			}
+			c.key = k
+			return c
+		}
 	}
 	c := &tracerViewCache{key: k, filter: s.filter, ips: slices.Clone(s.machine.ips)}
 	c.filter.Databases = slices.Clone(s.filter.Databases)
@@ -1048,6 +1144,12 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	c.events = out[:len(out):len(out)]
 	s.viewCache = c
 	return c
+}
+
+func tracerViewBaseKeyEqual(a, b tracerViewKey) bool {
+	a.total, a.size = 0, 0
+	b.total, b.size = 0, 0
+	return a == b
 }
 
 // tracerSortableKey 是事件表可排序列的统一白名单。
@@ -1177,10 +1279,10 @@ func (c compiledTracerFilter) matches(ev tracer.TraceEvent) bool {
 		return false
 	}
 	if f.Schema != "" && !strings.EqualFold(f.Schema, ev.Schema) ||
-		f.AppName != "" && !strings.Contains(lowerTrim(ev.AppName), f.AppName) &&
-			(ev.Engine != tracer.EngineOracle || !strings.Contains(lowerTrim(ev.Module), f.AppName)) ||
-		f.ClientHost != "" && !strings.Contains(lowerTrim(ev.ClientHost), c.host) ||
-		f.Login != "" && !strings.Contains(lowerTrim(ev.Login), f.Login) {
+		f.AppName != "" && !tracer.ContainsFoldASCII(strings.TrimSpace(ev.AppName), f.AppName) &&
+			(ev.Engine != tracer.EngineOracle || !tracer.ContainsFoldASCII(strings.TrimSpace(ev.Module), f.AppName)) ||
+		f.ClientHost != "" && !tracer.ContainsFoldASCII(strings.TrimSpace(ev.ClientHost), c.host) ||
+		f.Login != "" && !tracer.ContainsFoldASCII(strings.TrimSpace(ev.Login), f.Login) {
 		return false
 	}
 	if ev.ClientPID > 0 && c.numericID == int64(ev.ClientPID) {
@@ -1215,6 +1317,58 @@ func (d *nativeWindow) tracerTopSQL() []tracer.TopSQL {
 		c.top = top[:len(top):len(top)]
 	}
 	return c.top
+}
+
+func tracerTopSortableKey(key string) bool {
+	switch key {
+	case "calls", "total", "avg", "max", "logical", "errors":
+		return true
+	}
+	return false
+}
+
+func tracerTopSortState(s *tracerState) (string, bool) {
+	key, desc := s.topSortKey, s.topSortDesc
+	if key == "" {
+		return "total", true
+	}
+	return key, desc
+}
+
+func tracerTopSortValue(t tracer.TopSQL, key string) float64 {
+	switch key {
+	case "calls":
+		return float64(t.Calls)
+	case "avg":
+		return t.AvgMS()
+	case "max":
+		return t.MaxMS
+	case "logical":
+		return float64(t.TotalLogical)
+	case "errors":
+		return float64(t.Errors)
+	}
+	return t.TotalMS
+}
+
+// tracerTopSQLSorted 返回不修改 c.top 缓存的排序副本。
+func (d *nativeWindow) tracerTopSQLSorted() []tracer.TopSQL {
+	top := append([]tracer.TopSQL(nil), d.tracerTopSQL()...)
+	key, desc := tracerTopSortState(&d.app.tracer)
+	slices.SortStableFunc(top, func(a, b tracer.TopSQL) int {
+		x, y := tracerTopSortValue(a, key), tracerTopSortValue(b, key)
+		order := 0
+		if x < y {
+			order = -1
+		} else if x > y {
+			order = 1
+		}
+		if desc {
+			return -order
+		}
+		return order
+	})
+	return top
 }
 
 // tracerEventByIndex 按可见下标取事件。

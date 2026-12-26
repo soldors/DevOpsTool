@@ -8,9 +8,10 @@ type tracerViewport struct {
 
 	area, table, detail, split wapi.RECT
 	vbar, hbar, sql            SlimScrollBarCore
+	topBar                     SlimScrollBarCore
 	drag                       *SlimScrollBarCore
 	inset                      int32
-	wheel                      [3]int
+	wheel                      [4]int
 }
 
 func (d *nativeWindow) tracerSplitHeight(area wapi.RECT, h int32) int32 {
@@ -53,7 +54,11 @@ func (d *nativeWindow) scrollTracer(x, y int32, delta int, horizontal bool) {
 	v := &s.view
 	bar, i, step := &v.vbar, 0, int64(3)
 	if inside(v.detail, x, y) {
-		bar, i = &v.sql, 1
+		if s.detailTab == 2 {
+			bar, i = &v.topBar, 3
+		} else {
+			bar, i = &v.sql, 1
+		}
 	} else if !inside(v.table, x, y) {
 		return
 	} else if horizontal {
@@ -80,7 +85,7 @@ func (d *nativeWindow) beginTracerDrag(x, y int32) bool {
 		s.splitDrag = true
 		v.inset = v.table.Bottom - y
 	} else {
-		for _, bar := range []*SlimScrollBarCore{&v.vbar, &v.hbar, &v.sql} {
+		for _, bar := range []*SlimScrollBarCore{&v.vbar, &v.hbar, &v.sql, &v.topBar} {
 			if bar.Visible && bar.OnMouseDown(int(x), int(y)) {
 				v.drag = bar
 				d.setTracerPosition(bar, bar.Pos)

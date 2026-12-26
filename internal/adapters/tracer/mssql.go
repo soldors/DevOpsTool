@@ -282,6 +282,11 @@ func parseXEvent(item xeEvent, cfg MSSQLConfig) (TraceEvent, bool) {
 	}
 	ev.SessionID = strconv.FormatInt(ev.SPID, 10)
 	ev.Kind = kindOfXEvent(item.Name)
+	if item.Name == "rpc_completed" && len(ev.Params) == 0 {
+		if _, ps, ok := ParseMSSQLSpExecutesql(ev.SQL); ok && len(ps) > 0 {
+			ev.Params = ps
+		}
+	}
 	ev.Error = ev.Kind == KindError || parseI(firstField(fields, "severity", "error_number")) >= 11
 	ev.Slow = ev.DurationMS >= cfg.SlowMS
 	ev.WaitType = strings.TrimSpace(fields["wait_type"])

@@ -57,6 +57,32 @@ func (r *Ring) AppendSnapshot(dst []TraceEvent) []TraceEvent {
 	return append(dst, r.items[:r.start]...)
 }
 
+// AppendSince 仅拷贝累计写入数 seenTotal 之后的新尾部事件。若期间发生环满覆盖
+// （或计数回退/Clear），返回 reset=true 由调用方走全量 Snapshot 重建。
+func (r *Ring) AppendSince(seenTotal int64, dst []TraceEvent) (out []TraceEvent, newTotal int64, reset bool) {
+	if r == nil {
+		return dst, 0, true
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	total := r.total
+	if seenTotal <= 0 || seenTotal > total || total-seenTotal > int64(r.cap) {
+		return dst, total, true
+	}
+	delta := int(total - seenTotal)
+	if delta <= 0 {
+		return dst, total, false
+	}
+	n := len(r.items)
+	if delta > n {
+		return dst, total, true
+	}
+	for i := n - delta; i < n; i++ {
+		dst = append(dst, r.items[(r.start+i)%n])
+	}
+	return dst, total, false
+}
+
 // SQLBytes estimates retained SQL text without allocating an event snapshot.
 func (r *Ring) SQLBytes() uint64 {
 	if r == nil {

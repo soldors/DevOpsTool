@@ -459,9 +459,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-top-row":
 		// 单击 Top SQL 行：切到 SQL 详情并在当前可见事件中选中该指纹的最新一条。
-		if top := d.tracerTopSQL(); a.n >= 0 && a.n < len(top) {
+		if top := d.tracerTopSQLSorted(); a.n >= 0 && a.n < len(top) {
 			d.tracerSelectTopSQLRow(top[a.n])
 		}
+		return true
+	case "tracer-top-sort":
+		d.tracerTopSortBy(a.a)
 		return true
 	case "tracer-oracle-binds":
 		d.readOracleBindings()
@@ -610,12 +613,19 @@ func (d *nativeWindow) tracerCopySQLWithParams() {
 	sql := ev.SQL
 	toast := "该事件没有绑定参数，已复制 SQL"
 	if len(ev.Params) > 0 {
-		sql = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		sql = tracerFormatSQLWithParams(ev)
 		toast = "已复制带参 SQL"
 	}
 	if clipboardWriter(d.hwnd, sql) {
 		d.setToast(toast)
 	}
+}
+
+func tracerFormatSQLWithParams(ev tracer.TraceEvent) string {
+	if ev.Engine == tracer.EngineMSSQL {
+		return tracer.FormatMSSQLWithParams(ev.SQL, ev.Params)
+	}
+	return tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 }
 
 // tracerToggleSQLPreview 在 SQL 详情中切换原始 SQL 与带参预览。
@@ -697,7 +707,7 @@ func (d *nativeWindow) tracerOpenInSQLEditor() {
 	// 带参数事件优先直接带入展开后的可执行 SQL，而不是把绑定值只放在注释里。
 	body := ev.SQL
 	if len(ev.Params) > 0 {
-		body = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		body = tracerFormatSQLWithParams(ev)
 	}
 	d.switchModule(moduleSQL)
 	// 绑定连接上下文：新建查询标签并写入 SQL。
@@ -977,6 +987,21 @@ func (d *nativeWindow) tracerSortBy(key string) {
 	d.tracerFilterChanged()
 }
 
+func (d *nativeWindow) tracerTopSortBy(key string) {
+	if !tracerTopSortableKey(key) {
+		return
+	}
+	s := &d.app.tracer
+	cur, _ := tracerTopSortState(s)
+	if cur == key {
+		s.topSortDesc = !s.topSortDesc
+	} else {
+		s.topSortKey, s.topSortDesc = key, true
+	}
+	s.view.topBar.Pos = 0
+	d.invalidate()
+}
+
 // openTracerContextMenu 使用右键事件坐标，键盘和行末入口共享菜单。
 func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 	if d.app.module != moduleTrace || !d.app.tracer.enabled || d.modal.open || d.confirm.open {
@@ -1013,6 +1038,14 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 	if !ok {
 		return false
 	}
+	if h.action.kind == "tracer-top-row" {
+		top := d.tracerTopSQLSorted()
+		if h.action.n < 0 || h.action.n >= len(top) {
+			return false
+		}
+		d.openTracerTopSQLMenu(top[h.action.n], x, y)
+		return true
+	}
 	if h.action.kind == "tracer-client" {
 		st := &d.app.tracer
 		if h.action.a == "self" || h.action.n < 0 || h.action.n >= len(st.oci.rows) ||
@@ -1034,6 +1067,37 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 	}
 	d.openTracerTargetMenu(h.action, x, y)
 	return true
+}
+
+func (d *nativeWindow) openTracerTopSQLMenu(row tracer.TopSQL, x, y int32) {
+	items := []explorerMenuEntry{
+		{label: "在 SQL 编辑器中打开", kind: "open-sql"},
+		{label: "复制示例 SQL", kind: "copy-sql"},
+		{label: "按此指纹筛选", kind: "filter-fp"},
+	}
+	pt := wapi.POINT{X: x, Y: y}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	d.openTitledContextMenu("Top SQL", items, pt.X, pt.Y, func(choice string) {
+		switch choice {
+		case "open-sql":
+			d.tracerSelectTopSQLRow(row)
+			d.tracerDispatch(act("tracer-open-sql", "", 0))
+		case "copy-sql":
+			if clipboardWriter(d.hwnd, row.Sample) {
+				d.setToast("已复制示例 SQL")
+			}
+		case "filter-fp":
+			s := &d.app.tracer
+			s.filter.Fingerprint = row.Fingerprint
+			s.filter.SQLID = ""
+			s.viewCache = nil
+			s.follow = false
+			d.setToast("已按此指纹筛选")
+			d.invalidate()
+		}
+	})
 }
 
 func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {

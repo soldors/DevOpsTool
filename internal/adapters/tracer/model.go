@@ -17,8 +17,10 @@ import (
 type Engine string
 
 const (
-	EngineMSSQL  Engine = "mssql"
-	EngineOracle Engine = "oracle"
+	EngineMSSQL    Engine = "mssql"
+	EngineOracle   Engine = "oracle"
+	EngineMySQL    Engine = "mysql"
+	EnginePostgres Engine = "postgres"
 )
 
 // Label 返回引擎的展示名。
@@ -28,6 +30,10 @@ func (e Engine) Label() string {
 		return "SQL Server"
 	case EngineOracle:
 		return "Oracle"
+	case EngineMySQL:
+		return "MySQL"
+	case EnginePostgres:
+		return "PostgreSQL"
 	}
 	return string(e)
 }
@@ -39,6 +45,10 @@ func (e Engine) Badge() string {
 		return "MS"
 	case EngineOracle:
 		return "OR"
+	case EngineMySQL:
+		return "MY"
+	case EnginePostgres:
+		return "PG"
 	}
 	return "DB"
 }
@@ -174,6 +184,7 @@ type FilterSpec struct {
 
 	// 前端快筛（不重下发）。
 	Keyword       string  `json:"keyword,omitempty"`
+	Fingerprint   string  `json:"fingerprint,omitempty"`
 	ExcludeSystem bool    `json:"excludeSystem,omitempty"`
 	SlowOnly      bool    `json:"slowOnly,omitempty"`
 	ErrorOnly     bool    `json:"errorOnly,omitempty"`
@@ -211,6 +222,10 @@ const (
 	ModeTraceFile   Mode = "oracle-trc"
 	ModeSQLV        Mode = "vsql"     // V$SQL 增量统计
 	ModeSessionV    Mode = "vsession" // V$SESSION 活跃实时
+
+	// MySQL / PostgreSQL 轻量只读
+	ModeProcessList Mode = "processlist"
+	ModePGActivity  Mode = "pg_stat_activity"
 )
 
 // ModeLabel 返回模式的展示名。
@@ -241,6 +256,10 @@ func ModeLabel(e Engine, m Mode) string {
 			return "活跃会话"
 		}
 		return "V$SQL 增量"
+	case EngineMySQL:
+		return "进程列表"
+	case EnginePostgres:
+		return "pg_stat_activity"
 	}
 	return string(m)
 }
@@ -249,6 +268,12 @@ func ModeLabel(e Engine, m Mode) string {
 func Modes(e Engine) []Mode {
 	if e == EngineMSSQL {
 		return []Mode{ModeXEvents, ModeDMV}
+	}
+	switch e {
+	case EngineMySQL:
+		return []Mode{ModeProcessList}
+	case EnginePostgres:
+		return []Mode{ModePGActivity}
 	}
 	return []Mode{ModeSQLV, ModeSessionV}
 }
