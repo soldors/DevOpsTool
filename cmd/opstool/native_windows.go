@@ -1486,6 +1486,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.applyCursorAtCursor()
 			return 1
 		}
+		if d != nil && d.hwnd != 0 && d.app.module == moduleSSH && d.app.ssh.hoverURL != "" {
+			if cur, _, _ := procLoadCursorW.Call(0, 32649); cur != 0 { // IDC_HAND
+				procSetCursor.Call(cur)
+			}
+			return 1
+		}
 	case wmCaptureChanged:
 		d.app.ssh.selDragging = false
 		d.endExplorerScrollDrag(false)
@@ -1564,6 +1570,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
 		d.clearExplorerTooltip()
+		if d.app.module == moduleSSH && d.sshTermClearURLHover() {
+			d.invalidate()
+		}
 		if d.captionPressed != "" {
 			d.captionPressed = ""
 			invalidate(hwnd)

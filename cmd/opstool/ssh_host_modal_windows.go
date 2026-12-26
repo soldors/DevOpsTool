@@ -82,6 +82,8 @@ func sshHostRowLabel(key string) string {
 		return "私钥口令"
 	case "jump":
 		return "跳板机（可选）"
+	case "keepalive":
+		return "心跳保活"
 	}
 	return ""
 }
@@ -169,6 +171,8 @@ func sshHostPlan(f *sshHostForm, px func(int32) int32) sshHostLayoutPlan {
 	}
 	addRow("jump", rowH)
 	addRow("legacy", px(48))
+	addRow("keepalive", rowH)
+	addRow("forwardAgent", px(48))
 	plan.contentH = px(sshHostFieldPad) + y + px(sshHostFieldPad)
 	return plan
 }
@@ -731,6 +735,10 @@ func (d *nativeWindow) sshLegacyRect(l sshHostModalLayout) wapi.RECT {
 	return box(d.px(24), l.rowTops["legacy"], max(0, d.modal.width-d.px(48)), d.px(26))
 }
 
+func (d *nativeWindow) sshForwardAgentRect(l sshHostModalLayout) wapi.RECT {
+	return box(d.px(24), l.rowTops["forwardAgent"], max(0, d.modal.width-d.px(48)), d.px(26))
+}
+
 // paintSSHHostModal 绘制 SSH 主机表单卡片。
 func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
@@ -810,6 +818,13 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 			if f.legacyCrypto {
 				p.textLeft(dc, box(check.Left+px(22), check.Bottom, check.Right-check.Left-px(22), px(18)), p.status, pal.Text3, "仅用于无法升级的老旧服务器或网络设备")
 			}
+		case "keepalive":
+			d.paintConnSegmented(dc, "sshKeepalive", shell, []string{"跟随全局", "关闭", "15s", "30s", "60s"}, sshKeepaliveSegmentIndex(f.keepaliveSec), pal)
+		case "forwardAgent":
+			check := d.sshForwardAgentRect(l)
+			drawCheckbox(dc, p, c, check, "启用 SSH Agent 转发（-A）", f.forwardAgent)
+			p.textLeft(dc, box(check.Left+px(22), check.Bottom, check.Right-check.Left-px(22), px(18)), p.status, pal.Text3,
+				"仅建议对可信主机开启；远端可临时使用本机已加载的 ssh-agent 密钥")
 		case "jump":
 			m.sshJumpRect = shell
 			d.paintModalDropdown(dc, shell, d.sshJumpLabel(), m.sshJumpHover, pal)
@@ -1017,6 +1032,13 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 		d.invalidateSSHHostModal()
 		return true
 	}
+	if l := d.sshHostModalLayout(); inside(l.body, x, y) && inside(d.sshForwardAgentRect(l), x, y) {
+		f := &d.app.ssh.hostForm
+		f.forwardAgent = !f.forwardAgent
+		f.tested = ""
+		d.invalidateSSHHostModal()
+		return true
+	}
 	if br := d.sshHostBrowseRect(); br.Right > br.Left && inside(br, x, y) {
 		d.sshHostBrowseKey()
 		return true
@@ -1057,7 +1079,46 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 			return true
 		}
 	}
+	if rects := m.connSegRects["sshKeepalive"]; len(rects) == 5 {
+		for i, r := range rects {
+			if !inside(r, x, y) {
+				continue
+			}
+			f := &d.app.ssh.hostForm
+			switch i {
+			case 0:
+				f.keepaliveSec = 0
+			case 1:
+				f.keepaliveSec = -1
+			case 2:
+				f.keepaliveSec = 15
+			case 3:
+				f.keepaliveSec = 30
+			case 4:
+				f.keepaliveSec = 60
+			}
+			f.tested = ""
+			invalidatePopup(m.hwnd, nil)
+			return true
+		}
+	}
 	return false
+}
+
+func sshKeepaliveSegmentIndex(sec int) int {
+	switch {
+	case sec < 0:
+		return 1
+	case sec == 0:
+		return 0
+	case sec == 15:
+		return 2
+	case sec == 30:
+		return 3
+	case sec == 60:
+		return 4
+	}
+	return 0
 }
 
 // sshHostSwitchAuth 切换认证方式并重建输入框（保留已填内容）。

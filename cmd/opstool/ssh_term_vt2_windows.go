@@ -47,18 +47,11 @@ func sshTermGridResize(sess *sshSession, cols, rows int) {
 	if sess == nil || sess.grid == nil || cols <= 0 || rows <= 0 {
 		return
 	}
-	if main := sess.mainGrid; main != nil {
-		for i := 0; i < main.curRow-rows+1; i++ {
-			sshTermAppendHistoryCells(sess, main.cells[i], main.rowText(i), main.wrapCols[i])
-		}
-		if main != sess.grid {
-			main.resize(rows, cols, sess.sgr)
-		}
+	if sess.grid == sess.mainGrid && sess.altGrid == nil && cols != sess.grid.cols {
+		sshTermReflowMain(sess, cols, rows)
+		return
 	}
-	sess.grid.resize(rows, cols, sess.sgr)
-	sess.curRow, sess.curCol = sess.grid.curRow, sess.grid.curCol
-	sess.scrollBack = min(sess.scrollBack, len(sess.scrollback))
-	sshTermSyncLines(sess)
+	sshTermGridResizeLegacy(sess, cols, rows)
 }
 
 // sshTermGridFeed 把文本写入网格（处理 CR/LF/BS/TAB、自动换行、滚动与历史）。

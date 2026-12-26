@@ -570,6 +570,13 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 				p.fillRect(dc, box(rect.Left, (rect.Top+rect.Bottom)/2, runW, max(1, px(1))), st.fg)
 			}
 		}
+		if focused && d.app.ssh.hoverURL != "" && d.app.ssh.hoverURLRow == row.abs {
+			x1 := textX + int32(d.app.ssh.hoverURLStart)*charW
+			x2 := textX + int32(d.app.ssh.hoverURLEnd)*charW
+			if x2 > x1 {
+				p.fillRect(dc, box(x1, ly+lineH-max(1, px(1)), x2-x1, max(1, px(1))), tok.Accent)
+			}
+		}
 	}
 
 	// Text and caret share the absolute index of the first displayed row.

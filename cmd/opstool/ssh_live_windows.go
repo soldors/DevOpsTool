@@ -330,7 +330,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			cur.status = sshConnected
 			b.d.sshConnectionReady(cur, host)
 			// 真实会话建立后按设置挂载心跳保活（重连后的新代次同样走这里）。
-			if sec := b.d.app.settings.SSHKeepaliveSec; sec > 0 {
+			if sec := effectiveSSHKeepaliveSec(host.KeepaliveSec, b.d.app.settings.SSHKeepaliveSec); sec > 0 {
 				if liveSess, ok := b.sessions.Get(id); ok {
 					liveSess.StartKeepalive(time.Duration(sec)*time.Second, nil)
 				}
@@ -702,6 +702,8 @@ type sshHostRecord struct {
 	Group        string `json:"group,omitempty"`
 	LegacyCrypto bool   `json:"legacyCrypto,omitempty"`
 	JumpHostID   string `json:"jumpHostId,omitempty"`
+	KeepaliveSec int    `json:"keepaliveSec,omitempty"`
+	ForwardAgent bool   `json:"forwardAgent,omitempty"`
 }
 
 // loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
@@ -735,7 +737,8 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
 			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env),
-			Group: r.Group, JumpHostID: r.JumpHostID, LegacyCrypto: r.LegacyCrypto, live: true,
+			Group: r.Group, JumpHostID: r.JumpHostID, LegacyCrypto: r.LegacyCrypto,
+			KeepaliveSec: r.KeepaliveSec, ForwardAgent: r.ForwardAgent, live: true,
 		})
 	}
 }
@@ -807,6 +810,7 @@ func sshHostRecords(hosts []sshHost) []sshHostRecord {
 			ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user,
 			CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath,
 			Env: envCanonical(h.env), Group: h.Group, JumpHostID: h.JumpHostID, LegacyCrypto: h.LegacyCrypto,
+			KeepaliveSec: h.KeepaliveSec, ForwardAgent: h.ForwardAgent,
 		})
 	}
 	return recs
@@ -841,11 +845,50 @@ func (b *sshLive) updateKeepalive(seconds int) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for _, id := range b.uiToSSH {
+	for uiID, id := range b.uiToSSH {
+		host := b.keepaliveHostForUISession(uiID)
+		if host == nil || host.KeepaliveSec != 0 {
+			continue // 仅跟随全局的主机才热更新；独立秒数/强制关闭绝不被覆写
+		}
 		if sess, ok := b.sessions.Get(id); ok {
-			sess.StartKeepalive(time.Duration(seconds)*time.Second, nil)
+			sess.StartKeepalive(time.Duration(effectiveSSHKeepaliveSec(host.KeepaliveSec, seconds))*time.Second, nil)
 		}
 	}
+}
+
+func (b *sshLive) keepaliveHostForUISession(uiID int) *sshHost {
+	if b == nil || b.d == nil {
+		return nil
+	}
+	uiSess := b.d.sshSessionByID(uiID)
+	if uiSess == nil {
+		return nil
+	}
+	hosts := b.hostList()
+	for i := range hosts {
+		if hosts[i].id == uiSess.hostID {
+			return &hosts[i]
+		}
+	}
+	if b.d.app != nil {
+		for i := range b.d.app.ssh.hosts {
+			if b.d.app.ssh.hosts[i].id == uiSess.hostID {
+				return &b.d.app.ssh.hosts[i]
+			}
+		}
+	}
+	return nil
+}
+
+// effectiveSSHKeepaliveSec 解析主机级 KeepAlive 覆盖：-1 强制关闭、>0 独立秒数、0 跟随全局。
+func effectiveSSHKeepaliveSec(hostKeepalive, globalKeepalive int) int {
+	if hostKeepalive < 0 {
+		return 0
+	}
+	if hostKeepalive > 0 {
+		return hostKeepalive
+	}
+	return globalKeepalive
 }
 
 func (b *sshLive) startTunnels() {

@@ -40,6 +40,7 @@ func (d *nativeWindow) openSSHHostEditForm(hostID string) bool {
 		envSet:        true,
 		editingHostID: h.id,
 		origAuthMode:  authMode, jumpHostID: h.JumpHostID, legacyCrypto: h.LegacyCrypto,
+		keepaliveSec: h.KeepaliveSec, forwardAgent: h.ForwardAgent,
 		origKeyPath: h.keyPath,
 	}
 	// 旧档只有 cred:// 引用时，把它回显到私钥路径，保持可编辑。
@@ -93,6 +94,8 @@ func (d *nativeWindow) sshHostUpdateExisting() bool {
 	h.authKind = f.authMode
 	h.LegacyCrypto = f.legacyCrypto
 	h.JumpHostID = strings.TrimSpace(f.jumpHostID)
+	h.KeepaliveSec = f.keepaliveSec
+	h.ForwardAgent = f.forwardAgent
 	if f.authMode == sshAuthKey {
 		if kp := strings.TrimSpace(f.keyPath); !strings.HasPrefix(kp, "cred://") {
 			h.keyPath = kp

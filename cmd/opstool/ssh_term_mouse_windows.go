@@ -50,6 +50,9 @@ func (d *nativeWindow) sshTermMouseBegin(x, y int32, shift bool, button int) boo
 	if sess == nil || sess.status != sshConnected {
 		return false
 	}
+	if button == 0 && ctrlDown() && d.sshTermOpenURLAt(x, y, sess) {
+		return true
+	}
 	row, col, ok := d.sshTermCoordinates(x, y, sess, true)
 	if ok && d.sshTermMouseEnabled() && !shift {
 		// 上报表内坐标（1-based）；记录按压态以便抬起发送 release。

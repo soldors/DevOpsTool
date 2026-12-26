@@ -68,6 +68,7 @@ type DialOptions struct {
 	LegacyCrypto bool
 	JumpHosts    []JumpHost
 	Challenge    ChallengeHandler
+	ForwardAgent bool
 }
 
 type dialOptionsKey struct{}

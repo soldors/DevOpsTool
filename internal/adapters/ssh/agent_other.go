@@ -16,6 +16,11 @@ import (
 	"opstool/internal/core"
 )
 
+// openAgentConn 在非 Windows 平台明确不支持 SSH Agent 转发（Windows 为主平台）。
+func openAgentConn() (net.Conn, error) {
+	return nil, core.NewError(core.ErrInvalid, "ssh.agent", "当前平台不支持 SSH Agent 转发", nil)
+}
+
 func agentSigners(contexts ...context.Context) ([]gossh.Signer, error) {
 	path := strings.TrimSpace(os.Getenv("SSH_AUTH_SOCK"))
 	if path == "" {

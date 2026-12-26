@@ -181,6 +181,9 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	d.windowHover.move(d.hwnd, x, y)
 	d.updateExplorerTooltip(x, y)
+	if d.app.module == moduleSSH {
+		d.sshTermUpdateURLHover(x, y)
+	}
 	if d.app.module == moduleAPI && d.app.api.bodyEditor.dragging {
 		d.bodyDragTo(x, y)
 		return

@@ -973,6 +973,8 @@ type sshHost struct {
 	Group        string `json:"group,omitempty"` // 主机分组（空 = 未分组）
 	LegacyCrypto bool   `json:"legacyCrypto,omitempty"`
 	JumpHostID   string `json:"jumpHostId,omitempty"` // 跳板主机 id（空 = 直连）
+	KeepaliveSec int    `json:"keepaliveSec,omitempty"`
+	ForwardAgent bool   `json:"forwardAgent,omitempty"`
 	live         bool   // -live 真实主机（需信任/门禁）
 }
 
@@ -1118,23 +1120,27 @@ type sshState struct {
 	// SFTP 路径栏原生 EDIT 句柄（切换会话/收起面板/切模块/弹窗时销毁）。
 	sftpPathHwnd uintptr
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
-	sidebar      sshSidebarState
-	hostFilter   string
-	filterRect   wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
-	termFocus    int       // 终端直连焦点（会话 id；0 = 未聚焦）
-	tabScroll    int       // 会话标签溢出翻页起点
-	tabActiveID  int
-	tabWidth     int32
-	tabAllAnchor wapi.RECT        // 标签溢出「▾」锚点
-	termCaret    wapi.RECT        // 终端光标客户区矩形（绘制时写入）
-	termView     wapi.RECT        // 终端正文视口（点击聚焦命中）
-	termMetrics  sshTermMetrics   // 像素↔行列映射（绘制时写入）
-	termSel      sshTermSelection // 终端选区
-	selDragging  bool
-	hostScroll   int
-	hostSel      int    // 选中主机索引（-1 无）
-	probeText    string // 最近一次测试连接结果（显示在主机行/提示）
-	probing      bool
+	sidebar       sshSidebarState
+	hostFilter    string
+	filterRect    wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
+	termFocus     int       // 终端直连焦点（会话 id；0 = 未聚焦）
+	tabScroll     int       // 会话标签溢出翻页起点
+	tabActiveID   int
+	tabWidth      int32
+	tabAllAnchor  wapi.RECT        // 标签溢出「▾」锚点
+	termCaret     wapi.RECT        // 终端光标客户区矩形（绘制时写入）
+	termView      wapi.RECT        // 终端正文视口（点击聚焦命中）
+	termMetrics   sshTermMetrics   // 像素↔行列映射（绘制时写入）
+	termSel       sshTermSelection // 终端选区
+	selDragging   bool
+	hoverURLRow   int
+	hoverURLStart int
+	hoverURLEnd   int
+	hoverURL      string
+	hostScroll    int
+	hostSel       int    // 选中主机索引（-1 无）
+	probeText     string // 最近一次测试连接结果（显示在主机行/提示）
+	probing       bool
 
 	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
 	downloadsOpen         bool
@@ -1186,6 +1192,8 @@ type sshHostForm struct {
 	editing       string      // 兼容旧输入路由
 	legacyCrypto  bool
 	jumpHostID    string
+	keepaliveSec  int
+	forwardAgent  bool
 	err           string
 	tested        string // 弹窗内「测试连接」反馈
 }

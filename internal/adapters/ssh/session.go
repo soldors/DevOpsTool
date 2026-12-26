@@ -39,6 +39,7 @@ type Session struct {
 	onClose        func(core.SSHID, error)
 	pumpDone       chan struct{}
 	keepalive      *keepaliveConfig
+	agentConn      io.Closer
 }
 
 // Write 发送 PTY 输入；已关闭的会话返回错误。
@@ -218,21 +219,47 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 		m.publish(id, generation, "closed", err)
 		return id, nil, core.NewError(core.ErrInternal, "ssh.pty", "PTY 请求被拒绝", err)
 	}
+	var agentConn io.Closer
+	if dialOptionsFromContext(ctx).ForwardAgent {
+		ac, aerr := sshStartAgentForwarding(conn.Client, sess)
+		if aerr != nil {
+			if onOutput != nil {
+				onOutput(id, []byte("\r\n[警告] 已启用 SSH Agent 转发，但本机 ssh-agent 不可用："+aerr.Error()+"\r\n"))
+			}
+		} else {
+			agentConn = ac
+		}
+	}
 	if err := sess.Shell(); err != nil {
+		if agentConn != nil {
+			_ = agentConn.Close()
+		}
 		conn.Close()
 		m.publish(id, generation, "closed", err)
 		return id, nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
 	}
 	stopSetupCancel()
 	if err := ctx.Err(); err != nil {
+		if agentConn != nil {
+			_ = agentConn.Close()
+		}
 		_ = conn.Close()
 		cause := classifyDial(err)
 		m.publish(id, generation, "closed", cause)
 		return id, nil, cause
 	}
 
+	closeTransport := sync.OnceValue(func() error {
+		err := conn.Close()
+		if agentConn != nil {
+			if cerr := agentConn.Close(); err == nil {
+				err = cerr
+			}
+		}
+		return err
+	})
 	session := &Session{
-		closeTransport: sync.OnceValue(conn.Close),
+		closeTransport: closeTransport,
 		ID:             id,
 		Generation:     m.currentGeneration(id),
 		conn:           conn,
@@ -241,6 +268,7 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 		onOutput:       onOutput,
 		onClose:        onClose,
 		pumpDone:       make(chan struct{}),
+		agentConn:      agentConn,
 	}
 	m.mu.Lock()
 	if m.closed {

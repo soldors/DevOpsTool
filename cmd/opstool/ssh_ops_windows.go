@@ -472,6 +472,7 @@ func (d *nativeWindow) sshFormConnect() {
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user),
 		JumpHostID: trimSpace(f.jumpHostID), LegacyCrypto: f.legacyCrypto, credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f),
+		KeepaliveSec: f.keepaliveSec, ForwardAgent: f.forwardAgent,
 		Group: trimSpace(f.group), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。

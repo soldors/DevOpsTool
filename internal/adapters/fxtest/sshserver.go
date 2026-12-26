@@ -35,17 +35,18 @@ type SSHServer struct {
 	config   *gossh.ServerConfig
 	key      gossh.Signer
 
-	activeSessions int32
-	sessionSeq     int32
-	sftpRoot       string
-	sftpGate       *sftpOutputGate
-	stallSFTP      atomic.Bool
-	sftpRequests   atomic.Int32
-	initialPTY     atomic.Uint64
-	currentPTY     atomic.Uint64
-	authCounter    *int32       // 认证回调计数（G65 阶段边界验证）
-	keepaliveCount atomic.Int32 // keepalive@openssh.com 请求计数
-	stallKeepalive atomic.Bool  // true = 不回应心跳（超时/断连夹具）
+	activeSessions       int32
+	sessionSeq           int32
+	sftpRoot             string
+	sftpGate             *sftpOutputGate
+	stallSFTP            atomic.Bool
+	sftpRequests         atomic.Int32
+	initialPTY           atomic.Uint64
+	currentPTY           atomic.Uint64
+	authCounter          *int32       // 认证回调计数（G65 阶段边界验证）
+	keepaliveCount       atomic.Int32 // keepalive@openssh.com 请求计数
+	stallKeepalive       atomic.Bool  // true = 不回应心跳（超时/断连夹具）
+	agentForwardRequests atomic.Int32 // auth-agent-req@openssh.com 请求计数
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
@@ -279,6 +280,9 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 				continue // 不应答心跳：驱动客户端超时保护
 			}
 			req.Reply(true, nil)
+		case "auth-agent-req@openssh.com":
+			s.agentForwardRequests.Add(1)
+			req.Reply(true, nil)
 		case "subsystem":
 			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
 				s.sftpRequests.Add(1)
@@ -353,6 +357,9 @@ func (s *SSHServer) SetStallSFTP(stall bool) { s.stallSFTP.Store(stall) }
 
 // KeepaliveRequests counts observed keepalive@openssh.com requests.
 func (s *SSHServer) KeepaliveRequests() int32 { return s.keepaliveCount.Load() }
+
+// AgentForwardRequests counts observed auth-agent-req@openssh.com requests.
+func (s *SSHServer) AgentForwardRequests() int32 { return s.agentForwardRequests.Load() }
 
 // SetStallKeepalive 开启后不应答心跳请求（验证回复超时与断连保护）。
 func (s *SSHServer) SetStallKeepalive(stall bool) { s.stallKeepalive.Store(stall) }
