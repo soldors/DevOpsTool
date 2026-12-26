@@ -93,7 +93,8 @@ type explorerLoad struct {
 	cancel  context.CancelFunc
 	// requestKey 冻结本次请求的分类身份（连接/库/Schema/分类/筛选/排序）。
 	// 响应返回时不匹配说明筛选或上下文已切换，迟到结果必须丢弃。
-	requestKey string
+	requestKey  string
+	searchEpoch uint64
 }
 
 func (s *session) explorerState() *explorerSession {
@@ -282,7 +283,7 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 		return
 	}
 	e.pending[id] = explorerLoad{node: n.id, offset: offset, command: command, cancel: cancel,
-		requestKey: explorerRequestKey(n, command)}
+		requestKey: explorerRequestKey(n, command), searchEpoch: d.searchNav.epoch}
 	if e.started == nil {
 		e.started = map[core.BrowseID]time.Time{}
 	}
@@ -440,7 +441,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		}
 	}
 	d.invalidate()
-	if d.searchNav.active {
+	if d.searchNav.active && load.searchEpoch == d.searchNav.epoch {
 		d.advanceSearchLocate(s)
 	}
 	return true

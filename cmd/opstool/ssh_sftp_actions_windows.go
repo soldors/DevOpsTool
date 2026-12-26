@@ -517,7 +517,7 @@ func (d *nativeWindow) runSFTPManage(sess *sshSession, host *sshHost, failPrefix
 		return
 	}
 	b := d.sshLive
-	uiID, gen := sess.id, sess.gen
+	uiID, gen, sftpGen := sess.id, sess.gen, sess.sftpGen
 	hostSnap := *host
 	b.wg.Add(1)
 	go func() {
@@ -531,7 +531,7 @@ func (d *nativeWindow) runSFTPManage(sess *sshSession, host *sshHost, failPrefix
 		err := b.withSFTP(ctx, &hostSnap, fn)
 		d.postToUI(func() {
 			cur := d.sshSessionByID(uiID)
-			if cur == nil || cur.gen != gen {
+			if cur == nil || cur.gen != gen || cur.sftpGen != sftpGen {
 				return
 			}
 			if err != nil {

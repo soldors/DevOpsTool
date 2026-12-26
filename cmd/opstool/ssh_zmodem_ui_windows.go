@@ -531,6 +531,9 @@ func (d *nativeWindow) sshZmodemConfirmOverwrite(ctx context.Context, name strin
 	result := make(chan bool, 1)
 	message := "目标位置已存在同名文件：\n" + name + "\n覆盖后原文件内容将丢失。"
 	d.postToUI(func() {
+		if ctx.Err() != nil || d.closed {
+			return
+		}
 		ok := d.confirmAction("覆盖已存在文件", message, "覆盖")
 		select {
 		case result <- ok:

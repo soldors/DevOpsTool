@@ -655,7 +655,6 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					consecutiveErrs = 0
 				} else {
 					consecutiveErrs++
-					sess.lastErr = err.Error()
 					mssqlFatal = consecutiveErrs >= 5 || tracerPollFatalError(err)
 					if !mssqlFatal {
 						idleLevel = 0
@@ -863,6 +862,7 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	}
 	if c := d.app.tracer.capture; c != nil && c.owner == sess {
 		c.cancel()
+		d.app.tracer.capture = nil
 	}
 	sess.diag = oracleDiagnosticView{}
 	sess.pendingSQL = nil

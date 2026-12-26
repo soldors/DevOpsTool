@@ -143,7 +143,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 	ctx = httpsvc.WithTransfer(ctx, httpsvc.Transfer{Files: snap.files, DownloadPath: snap.download, Progress: func(direction string, n, total int64) {
 		d.postToUI(func() {
 			a := &d.app.api
-			if a.activeSendID != sendID || !a.pending {
+			if a.activeSendID != sendID || !a.pending || a.sendRunID != a.runID || a.sendViewID != a.viewID {
 				return
 			}
 			label := "上传"

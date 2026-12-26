@@ -184,6 +184,8 @@ func (d *nativeWindow) sftpBeginEdit(sess *sshSession, dirPath, name string) {
 		return
 	}
 	uiID, gen := sess.id, sess.gen
+	d.sftpEditorReadSeq++
+	readSeq := d.sftpEditorReadSeq
 	hostSnap := *host
 	b := d.sshLive
 	b.wg.Add(1)
@@ -197,6 +199,9 @@ func (d *nativeWindow) sftpBeginEdit(sess *sshSession, dirPath, name string) {
 		defer cancel()
 		data, mod, mode, err := b.sftpReadSmall(ctx, &hostSnap, remote)
 		d.postToUI(func() {
+			if readSeq != d.sftpEditorReadSeq {
+				return
+			}
 			cur := d.sshSessionByID(uiID)
 			if cur == nil || cur.gen != gen || cur.status != sshConnected {
 				return

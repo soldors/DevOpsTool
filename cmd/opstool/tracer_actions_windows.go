@@ -671,10 +671,10 @@ func (d *nativeWindow) tracerOracleFetchSQLNow(sqlID string) {
 		}
 	}
 	run := sess.runCtx
-	ctx := run
-	if ctx == nil {
-		ctx = context.Background()
+	if run == nil || run.Err() != nil || d.app.tracer.activeSession() != sess {
+		return
 	}
+	ctx := run
 	prefix := itoa64(sess.started.UnixNano()) + "/"
 	if i := strings.LastIndex(ev.ID, "/"); i >= 0 {
 		prefix = ev.ID[:i+1]
@@ -683,7 +683,7 @@ func (d *nativeWindow) tracerOracleFetchSQLNow(sqlID string) {
 	go func() {
 		text, err := eng.FetchSQLTextNow(ctx, sqlID, child, inst)
 		d.postToUI(func() {
-			if sess.runCtx != run || sess.impl != eng || ctx.Err() != nil {
+			if sess.runCtx != run || sess.impl != eng || ctx.Err() != nil || d.app.tracer.activeSession() != sess {
 				return
 			}
 			if err != nil || text == "" {

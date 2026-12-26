@@ -352,6 +352,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 	if !ok || s.runCtx == nil {
 		return
 	}
+	run := s.runCtx
 	target := fmt.Sprintf("%s · 实例 %d · SID %d,%s · %s", s.connName, ev.InstanceID, ev.SPID, ev.Raw["SERIAL#"], ev.Login+" "+ev.ClientHost)
 	d.showConfirmWith("开启指定会话 SQL Trace", target+"\n服务器将记录 SQL 和等待事件，可能包含敏感文本。不开启绑定值转储。60 秒后自动停止，异常断线需 DBA 核查。", "开启跟踪", func() {
 		st := &d.app.tracer
@@ -373,7 +374,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 			defer cancel()
 			err := engine.CaptureSession(ctx, ev, func(path string) {
 				d.postToUI(func() {
-					if st.capture == c {
+					if st.capture == c && s.runCtx == run && ctx.Err() == nil {
 						s.tracePath = path
 						c.status = "SQL Trace 录制中（最长 60 秒）"
 						d.invalidate()
@@ -384,7 +385,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 				log.Printf("Oracle SQL Trace SID %d: %v", ev.SPID, err)
 			}
 			d.postToUI(func() {
-				if st.capture != c {
+				if st.capture != c || s.runCtx != run || ctx.Err() != nil {
 					return
 				}
 				st.capture = nil

@@ -399,6 +399,8 @@ func (d *nativeWindow) runGlobalSearch() {
 	if !m.open || m.kind != modalSearch || m.searchNode == nil {
 		return
 	}
+	m.searchSeq++
+	seq := m.searchSeq
 	keyword := strings.TrimSpace(d.modalValue())
 	if keyword == "" {
 		m.searchHits = nil
@@ -447,7 +449,7 @@ func (d *nativeWindow) runGlobalSearch() {
 		})
 		d.postToUI(func() {
 			m = &d.modal
-			if !m.open || m.kind != modalSearch {
+			if !m.open || m.kind != modalSearch || m.searchSeq != seq {
 				return
 			}
 			m.searchBusy = false
@@ -584,6 +586,8 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 	// 都基于同一快照，期间资产被修改也不会让后半程换到另一个连接。
 	currentSignature := wizardImportSignatureFor(&d.modal, table, schema, target)
 	ctx, cancel := context.WithCancel(d.live.ctx)
+	d.wizardRunSeq++
+	runSeq := d.wizardRunSeq
 	countText := "流式读取"
 	if total >= 0 {
 		countText = fmt.Sprintf("共 %d 行", total)
@@ -609,7 +613,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 		defer cancel()
 		secrets, err := d.live.creds.Resolve(ctx, target.CredentialRef)
 		if err != nil {
-			d.postToUI(func() { d.failImport("无法读取连接凭据", nil) })
+			d.postToUI(func() { d.failImport("无法读取连接凭据", nil, runSeq) })
 			return
 		}
 		var inspector datatransfer.TargetInspector
@@ -633,7 +637,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			Transaction:  transaction,
 		})
 		if err != nil {
-			d.postToUI(func() { d.failImport("预检失败", err) })
+			d.postToUI(func() { d.failImport("预检失败", err, runSeq) })
 			return
 		}
 		if plan.SourceFingerprint() != expectedFingerprint || currentSignature != expectedSignature ||
@@ -641,7 +645,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			summary := importApprovalSummary(target, schema, table, transaction, plan.TableFingerprint())
 			d.postToUI(func() {
 				m := &d.modal
-				if !m.open || m.kind != modalWizard {
+				if !m.open || m.kind != modalWizard || d.wizardRunSeq != runSeq {
 					return
 				}
 				preview := plan.Preview()
@@ -662,38 +666,38 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			return
 		}
 		if headers := plan.Headers(); !sameImportHeaders(headers, expectedHeaders) {
-			d.postToUI(func() { d.failImport("源文件表头已变化，请关闭向导重新选择文件", nil) })
+			d.postToUI(func() { d.failImport("源文件表头已变化，请关闭向导重新选择文件", nil, runSeq) })
 			return
 		}
 		confirmation, err := plan.Confirm(target, clear)
 		if err != nil {
-			d.postToUI(func() { d.failImport("确认失败", err) })
+			d.postToUI(func() { d.failImport("确认失败", err, runSeq) })
 			return
 		}
 		if err := plan.ValidateTarget(target); err != nil {
-			d.postToUI(func() { d.failImport("目标校验失败", err) })
+			d.postToUI(func() { d.failImport("目标校验失败", err, runSeq) })
 			return
 		}
 		if err := plan.ValidateSource(); err != nil {
-			d.postToUI(func() { d.failImport("源文件校验失败，请重新预检", err) })
+			d.postToUI(func() { d.failImport("源文件校验失败，请重新预检", err, runSeq) })
 			return
 		}
 		description, err := inspector.InspectImportTable(ctx, target, secrets, schema, table)
 		if err != nil {
-			d.postToUI(func() { d.failImport("目标表检查失败", err) })
+			d.postToUI(func() { d.failImport("目标表检查失败", err, runSeq) })
 			return
 		}
 		if err := plan.ValidateTable(description); err != nil {
-			d.postToUI(func() { d.failImport("目标表结构已变化，请重新预检", err) })
+			d.postToUI(func() { d.failImport("目标表结构已变化，请重新预检", err, runSeq) })
 			return
 		}
 		if err := plan.ValidateConfirmation(confirmation, target); err != nil {
-			d.postToUI(func() { d.failImport("确认已失效，请重新确认", err) })
+			d.postToUI(func() { d.failImport("确认已失效，请重新确认", err, runSeq) })
 			return
 		}
 		d.postToUI(func() {
 			m := &d.modal
-			if !m.open || m.kind != modalWizard {
+			if !m.open || m.kind != modalWizard || d.wizardRunSeq != runSeq {
 				return
 			}
 			m.wizardPlan = plan
@@ -715,7 +719,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			func(p datatransfer.ImportProgress) {
 				d.postToUI(func() {
 					m := &d.modal
-					if !m.open || m.kind != modalWizard {
+					if !m.open || m.kind != modalWizard || d.wizardRunSeq != runSeq {
 						return
 					}
 					m.wizardPhase = p.Phase
@@ -725,12 +729,15 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 					invalidatePopup(m.hwnd, nil)
 				})
 			})
-		d.postToUI(func() { d.finishImport(n, result, runErr) })
+		d.postToUI(func() { d.finishImport(n, result, runErr, runSeq) })
 	}()
 }
 
 // finishImport 发布唯一终态；不把进度回包当作成功。
-func (d *nativeWindow) finishImport(n *explorerNode, result datatransfer.ImportResult, runErr error) {
+func (d *nativeWindow) finishImport(n *explorerNode, result datatransfer.ImportResult, runErr error, seq ...int) {
+	if len(seq) > 0 && d.wizardRunSeq != seq[0] {
+		return
+	}
 	text := importTerminalText(result, runErr)
 	m := &d.modal
 	if m.open && m.kind == modalWizard {
@@ -756,7 +763,10 @@ func (d *nativeWindow) finishImport(n *explorerNode, result datatransfer.ImportR
 	}
 }
 
-func (d *nativeWindow) failImport(prefix string, err error) {
+func (d *nativeWindow) failImport(prefix string, err error, seq ...int) {
+	if len(seq) > 0 && d.wizardRunSeq != seq[0] {
+		return
+	}
 	text := prefix
 	if err != nil {
 		text += "：" + importSafeError(err)

@@ -139,11 +139,13 @@ func (d *nativeWindow) retryTaskFromCenter() {
 		return
 	}
 	uiID := 0
+	uiGen := 0
 	if sess := s.activeSession(); sess != nil {
 		uiID = sess.id
+		uiGen = sess.gen
 	}
 	d.sshLive.mu.Lock()
-	d.sshLive.transfers[id] = transferOwner{uiID: uiID, host: *host, started: time.Now(), taskID: v.TaskID}
+	d.sshLive.transfers[id] = transferOwner{uiID: uiID, gen: uiGen, host: *host, started: time.Now(), taskID: v.TaskID}
 	d.sshLive.mu.Unlock()
 	d.setToast("已开始重试 " + v.FileName + "（尝试 " + itoa(len(v.Attempts)+1) + "）")
 	d.invalidate()
