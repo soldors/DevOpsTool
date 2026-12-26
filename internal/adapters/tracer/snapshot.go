@@ -12,6 +12,10 @@ import (
 // SnapshotVersion 是快照格式版本（向前兼容用）。
 const SnapshotVersion = 1
 
+// MaxSnapshotBytes caps a single snapshot load; snapshots hold whole event
+// slices and json.Unmarshal keeps the file bytes alive during decode.
+const MaxSnapshotBytes int64 = 64 << 20
+
 // SnapshotMeta 是快照的连接元信息。
 type SnapshotMeta struct {
 	Name     string     `json:"name"`
@@ -99,6 +103,13 @@ func SaveSnapshotWithOptions(dir string, meta SnapshotMeta, events []TraceEvent,
 
 // LoadSnapshot 读取快照文件。
 func LoadSnapshot(path string) (*Snapshot, error) {
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		return nil, statErr
+	}
+	if info.Size() > MaxSnapshotBytes {
+		return nil, fmt.Errorf("tracer: 快照文件过大（%d MB，上限 %d MB）；请拆分或导出为 CSV", info.Size()>>20, MaxSnapshotBytes>>20)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

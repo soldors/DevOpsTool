@@ -1067,36 +1067,48 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	activeSort := tracerActiveSortKey(s)
 	if c := s.viewCache; c != nil && !k.replay && !c.key.replay && (activeSort == "" || activeSort == "time") && s.sortCol == 0 &&
 		tracerViewBaseKeyEqual(c.key, k) && sameTracerFilter(c.filter, s.filter) && slices.Equal(c.ips, s.machine.ips) {
-		if tail, newTotal, reset := sess.ring.AppendSince(c.key.total, nil); !reset && newTotal <= int64(sess.ring.Capacity()) {
-			if len(tail) > 0 {
-				c.total = int(newTotal)
-				c.slow += tracer.CountSlow(tail, s.filter.SlowThreshold())
-				c.errors += tracer.CountErrors(tail)
-				f := s.filter
-				if f.SlowMS <= 0 {
-					f.SlowMS = 500
+		if tail, _, reset := sess.ring.AppendSince(c.key.total, nil); !reset {
+			newSize := sess.ring.Len()
+			drop := c.total + len(tail) - newSize
+			fastOK := drop == 0 || (drop > 0 && s.sortDir >= 0 && drop <= len(c.events) && c.total == len(c.events))
+			if fastOK {
+				if drop > 0 {
+					// Only reachable when no filter is active (c.events is the full
+					// ordered window), so the evicted prefix is directly visible.
+					c.slow -= tracer.CountSlow(c.events[:drop], s.filter.SlowThreshold())
+					c.errors -= tracer.CountErrors(c.events[:drop])
+					c.events = c.events[drop:]
 				}
-				compiled := compileTracerFilter(f)
-				kept := make([]tracer.TraceEvent, 0, len(tail))
-				for _, ev := range tail {
-					if sess.apiWindow.matches(ev.At) && s.machine.matchesCompiled(compiled, ev) {
-						kept = append(kept, ev)
+				c.total = newSize
+				if len(tail) > 0 {
+					c.slow += tracer.CountSlow(tail, s.filter.SlowThreshold())
+					c.errors += tracer.CountErrors(tail)
+					f := s.filter
+					if f.SlowMS <= 0 {
+						f.SlowMS = 500
 					}
-				}
-				if s.sortDir < 0 {
-					rev := make([]tracer.TraceEvent, 0, len(kept))
-					for i := len(kept) - 1; i >= 0; i-- {
-						rev = append(rev, kept[i])
+					compiled := compileTracerFilter(f)
+					kept := make([]tracer.TraceEvent, 0, len(tail))
+					for _, ev := range tail {
+						if sess.apiWindow.matches(ev.At) && s.machine.matchesCompiled(compiled, ev) {
+							kept = append(kept, ev)
+						}
 					}
-					c.events = append(rev, c.events...)
-				} else {
-					c.events = append(c.events, kept...)
+					if s.sortDir < 0 {
+						rev := make([]tracer.TraceEvent, 0, len(kept))
+						for i := len(kept) - 1; i >= 0; i-- {
+							rev = append(rev, kept[i])
+						}
+						c.events = append(rev, c.events...)
+					} else {
+						c.events = append(c.events, kept...)
+					}
+					c.events = c.events[:len(c.events):len(c.events)]
+					c.top = nil
 				}
-				c.events = c.events[:len(c.events):len(c.events)]
-				c.top = nil
+				c.key = k
+				return c
 			}
-			c.key = k
-			return c
 		}
 	}
 	c := &tracerViewCache{key: k, filter: s.filter, ips: slices.Clone(s.machine.ips)}

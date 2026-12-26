@@ -47,17 +47,31 @@ func (r *Ring) Append(events ...TraceEvent) {
 	if len(events) >= r.cap {
 		r.items = append(r.items[:0], events[len(events)-r.cap:]...)
 		r.start = 0
-		r.recountSQLBytesLocked()
+		// One pass for the final window only; never recount the old ring here.
+		var n uint64
+		for i := range r.items {
+			n += uint64(len(r.items[i].SQL))
+		}
+		r.sqlBytes = n
 		r.enforceSQLByteLimitLocked()
 		return
 	}
 	n := min(len(events), r.cap-len(r.items))
 	r.items = append(r.items, events[:n]...)
+	for i := 0; i < n; i++ {
+		r.sqlBytes += uint64(len(events[i].SQL))
+	}
 	for _, ev := range events[n:] {
+		old := uint64(len(r.items[r.start].SQL))
+		if r.sqlBytes >= old {
+			r.sqlBytes -= old
+		} else {
+			r.sqlBytes = 0
+		}
 		r.items[r.start] = ev
+		r.sqlBytes += uint64(len(ev.SQL))
 		r.start = (r.start + 1) % r.cap
 	}
-	r.recountSQLBytesLocked()
 	r.enforceSQLByteLimitLocked()
 }
 

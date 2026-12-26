@@ -21,10 +21,12 @@ import (
 
 // streamExportState 是一个标签的全量导出任务状态（每标签至多 1 个）。
 type streamExportState struct {
-	active   bool
-	cancel   context.CancelFunc
+	// rows/bytes 必须位于结构体最前，保证 386 上 8 字节对齐（sync/atomic 的
+	// 64 位原始原子操作在 32 位下要求目标地址自然对齐，否则运行时 panic）。
 	rows     int64
 	bytes    int64
+	active   bool
+	cancel   context.CancelFunc
 	started  time.Time
 	path     string
 	stage    string // 进度阶段文案（如 "流式导出中"）

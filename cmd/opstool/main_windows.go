@@ -101,6 +101,9 @@ func (opts startOptions) verificationMode() bool {
 }
 
 func run(opts startOptions) error {
+	if err := checkWindowsStartupGate(); err != nil {
+		return err
+	}
 	if opts.verificationMode() {
 		cleanup, err := useTemporaryUserProfile()
 		if err != nil {
