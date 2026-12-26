@@ -172,6 +172,7 @@ type tracerState struct {
 	selected   int
 	sqlPreview bool // SQL 详情：以带参预览显示绑定占位符
 	follow     bool
+	sortKey    string
 	sortCol    int
 	sortDir    int
 	scroll     int
@@ -547,10 +548,13 @@ func (d *nativeWindow) tracerFailure(sess *tracerSession, err error) {
 // Only the UI thread publishes batches. A stopped or replaced run cannot update its successor.
 func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, impl tracerSessionEngine) {
 	oracle := sess.engine == tracer.EngineOracle
-	interval := 800 * time.Millisecond
+	mssql := sess.engine == tracer.EngineMSSQL
+	interval := tracerMSSQLPollInterval
 	if oracle {
 		interval = time.Second
 	}
+	consecutiveErrs := 0
+	idleLevel := 0
 	go func() {
 		previousNotice := impl.Notice()
 		ociFinished := func() bool {
@@ -614,6 +618,31 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 				return
 			}
 			notice := impl.Notice()
+			mssqlFatal := false
+			if mssql {
+				if err == nil {
+					consecutiveErrs = 0
+				} else {
+					consecutiveErrs++
+					sess.lastErr = err.Error()
+					mssqlFatal = consecutiveErrs >= 5 || tracerPollFatalError(err)
+					if !mssqlFatal {
+						idleLevel = 0
+						ticker.Reset(tracerMSSQLBackoff(consecutiveErrs))
+					}
+				}
+				if err == nil {
+					if len(events) > 0 {
+						idleLevel = 0
+						ticker.Reset(interval)
+					} else if !finished && len(recovered) == 0 {
+						if idleLevel < 2 {
+							idleLevel++
+						}
+						ticker.Reset(time.Duration(idleLevel+1) * interval)
+					}
+				}
+			}
 			if err == nil && len(events) == 0 && len(recovered) == 0 && notice == previousNotice && !finished {
 				continue
 			}
@@ -623,7 +652,7 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					return
 				}
 				if err != nil {
-					if oracle {
+					if oracle || mssqlFatal {
 						d.tracerFailure(sess, err)
 					} else {
 						sess.lastErr = err.Error()
@@ -686,11 +715,47 @@ func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, 
 					d.invalidate()
 				}
 			})
-			if finished || (oracle && err != nil) {
+			if finished || (oracle && err != nil) || (mssql && mssqlFatal) {
 				return
 			}
 		}
 	}()
+}
+
+func tracerMSSQLBackoff(consecutive int) time.Duration {
+	switch {
+	case consecutive <= 1:
+		return tracerPollBackoffUnit
+	case consecutive == 2:
+		return 2 * tracerPollBackoffUnit
+	case consecutive == 3:
+		return 4 * tracerPollBackoffUnit
+	default:
+		return 8 * tracerPollBackoffUnit
+	}
+}
+
+var (
+	tracerMSSQLPollInterval = 800 * time.Millisecond
+	tracerPollBackoffUnit   = time.Second
+)
+
+func tracerPollFatalError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, s := range []string{
+		"permission", "denied", "not have permission", "权限", "拒绝",
+		"login failed", "登录失败", "authentication failed", "认证失败",
+		"not exist", "does not exist", "不存在", "no such",
+		"18456", "4060", "229", "15247",
+	} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // tracerPause 暂停采集（保留连接与服务端会话）。
@@ -895,6 +960,7 @@ type tracerViewKey struct {
 	first, last, firstSQL, lastSQL string
 	window                         apiTimeWindow
 	host                           string
+	sortKey                        string
 	sortCol, sortDir               int
 }
 
@@ -927,7 +993,8 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 		return nil
 	}
 	k := tracerViewKey{session: sess, ring: sess.ring, total: sess.ring.Total(), size: sess.ring.Len(),
-		replay: sess.status == tracerReplay, window: sess.apiWindow, host: s.machine.host, sortCol: s.sortCol, sortDir: s.sortDir}
+		replay: sess.status == tracerReplay, window: sess.apiWindow, host: s.machine.host,
+		sortKey: tracerActiveSortKey(s), sortCol: s.sortCol, sortDir: s.sortDir}
 	if k.replay && len(sess.replay) > 0 {
 		k.data, k.count = unsafe.SliceData(sess.replay), len(sess.replay)
 		first, last := &sess.replay[0], &sess.replay[k.count-1]
@@ -964,14 +1031,14 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 		}
 	}
 	clear(events[len(out):])
-	switch s.sortCol {
-	case 0: // 时间
+	switch tracerActiveSortKey(s) {
+	case "", "time": // 时间
 		if s.sortDir < 0 {
 			reverseEvents(out)
 		}
-	case 1: // 耗时
+	case "dur", "cpu", "reads", "gets", "exec", "avg", "rows", "spid", "clientpid", "sid":
 		slices.SortStableFunc(out, func(a, b tracer.TraceEvent) int {
-			order := cmp.Compare(a.DurationMS, b.DurationMS)
+			order := tracerCompareEvents(tracerActiveSortKey(s), a, b)
 			if s.sortDir < 0 {
 				return -order
 			}
@@ -981,6 +1048,83 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	c.events = out[:len(out):len(out)]
 	s.viewCache = c
 	return c
+}
+
+// tracerSortableKey 是事件表可排序列的统一白名单。
+func tracerSortableKey(key string) bool {
+	switch key {
+	case "time", "dur", "cpu", "reads", "gets", "exec", "avg", "rows", "spid", "clientpid", "sid":
+		return true
+	}
+	return false
+}
+
+func tracerSortColForKey(key string) int {
+	switch key {
+	case "time":
+		return 0
+	case "dur":
+		return 1
+	default:
+		return 2
+	}
+}
+
+// tracerActiveSortKey 读取新 sortKey；兼容旧测试/旧状态里只设置 sortCol 的路径。
+func tracerActiveSortKey(s *tracerState) string {
+	if s == nil {
+		return ""
+	}
+	if s.sortKey != "" {
+		return s.sortKey
+	}
+	switch s.sortCol {
+	case 1:
+		return "dur"
+	case 0:
+		if s.sortDir != 0 {
+			return "time"
+		}
+	}
+	return ""
+}
+
+func tracerCompareEvents(key string, a, b tracer.TraceEvent) int {
+	switch key {
+	case "dur":
+		return cmp.Compare(a.DurationMS, b.DurationMS)
+	case "cpu":
+		return cmp.Compare(a.CPUMS, b.CPUMS)
+	case "reads":
+		if a.Engine == tracer.EngineOracle || b.Engine == tracer.EngineOracle {
+			return cmp.Compare(a.DiskReads, b.DiskReads)
+		}
+		return cmp.Compare(a.LogicalReads, b.LogicalReads)
+	case "gets":
+		return cmp.Compare(a.BufferGets, b.BufferGets)
+	case "exec":
+		return cmp.Compare(a.Executions, b.Executions)
+	case "avg":
+		return cmp.Compare(a.ComparisonMS(), b.ComparisonMS())
+	case "rows":
+		return cmp.Compare(a.RowCount, b.RowCount)
+	case "spid":
+		return cmp.Compare(a.SPID, b.SPID)
+	case "clientpid":
+		return cmp.Compare(a.ClientPID, b.ClientPID)
+	case "sid":
+		if a.SPID != 0 || b.SPID != 0 {
+			return cmp.Compare(a.SPID, b.SPID)
+		}
+		if a.SessionID < b.SessionID {
+			return -1
+		}
+		if a.SessionID > b.SessionID {
+			return 1
+		}
+		return 0
+	}
+	return 0
 }
 
 // A nil destination borrows the capped read-only cache. Explicit buffers own their copy.

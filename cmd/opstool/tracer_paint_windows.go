@@ -840,10 +840,10 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		}
 		txt := tracerCellRect(x, r.Top, w, headerH, cols, i, px)
 		label := c.label
-		if (i == 0 && s.sortCol == 0) || (i == 2 && s.sortCol == 1) {
+		if c.key == tracerActiveSortKey(s) {
 			if s.sortDir < 0 {
 				label += " ↓"
-			} else if c.key == "time" || c.key == "dur" {
+			} else {
 				label += " ↑"
 			}
 		}
@@ -852,7 +852,7 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else {
 			p.textLeft(dc, txt, p.tableHead, d.painter.col().Muted, label)
 		}
-		if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) {
+		if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) && tracerSortableKey(c.key) {
 			d.hits.add(hit, act("tracer-sort", c.key, i), "按 "+c.label+" 排序")
 		}
 		x += w

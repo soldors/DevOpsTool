@@ -21,8 +21,61 @@ func CSVHeader() []string {
 
 // WriteCSV 以 UTF-8 BOM + CRLF 写出事件列表，避免 Excel 打开中文乱码。
 func WriteCSV(w io.Writer, events []TraceEvent) error {
+	return WriteCSVWithOptions(w, events, ExportOptions{})
+}
+
+// ExportOptions 控制导出时是否对 SQL 字面量/绑定参数做脱敏。
+type ExportOptions struct {
+	RedactSQL bool
+}
+
+// sanitizeCSVCell 防止电子表格公式注入：文本首字节为 = + - @ Tab CR 时前置单引号。
+func sanitizeCSVCell(s string) string {
+	if s == "" {
+		return s
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + s
+	}
+	return s
+}
+
+// RedactEventsForExport 返回不修改原切片/映射的脱敏副本：SQL 归一化、清空参数与消息。
+func RedactEventsForExport(events []TraceEvent) []TraceEvent {
+	out := make([]TraceEvent, len(events))
+	for i, ev := range events {
+		red := ev
+		red.SQL = Normalize(ev.SQL)
+		red.Params = nil
+		if ev.Raw != nil {
+			m := make(map[string]string, len(ev.Raw))
+			for k, v := range ev.Raw {
+				m[k] = v
+			}
+			if _, ok := m["message"]; ok {
+				// 保留错误码等结构字段，但不再外泄可能回显的明文消息。
+				m["message"] = ""
+			}
+			for _, k := range []string{"sql_text", "batch_text", "statement"} {
+				if _, ok := m[k]; ok {
+					m[k] = red.SQL
+				}
+			}
+			red.Raw = m
+		}
+		out[i] = red
+	}
+	return out
+}
+
+// WriteCSVWithOptions 与 WriteCSV 相同，但可按 opts 对 SQL/参数脱敏后再写出。
+func WriteCSVWithOptions(w io.Writer, events []TraceEvent, opts ExportOptions) error {
 	if w == nil {
 		return fmt.Errorf("tracer: nil writer")
+	}
+	if opts.RedactSQL {
+		events = RedactEventsForExport(events)
 	}
 	if _, err := w.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
 		return err
@@ -48,7 +101,7 @@ func WriteCSV(w io.Writer, events []TraceEvent) error {
 			if ev.ClientPID > 0 {
 				pid = strconv.Itoa(ev.ClientPID)
 			}
-			row = append(row, pid, ev.Raw["result"], ev.Raw["message"])
+			row = append(row, pid, sanitizeCSVCell(ev.Raw["result"]), sanitizeCSVCell(ev.Raw["message"]))
 		}
 		if err := cw.Write(row); err != nil {
 			return err
@@ -101,15 +154,15 @@ func csvRow(ev TraceEvent) []string {
 		strconv.FormatInt(physical, 10),
 		strconv.FormatInt(ev.Writes, 10),
 		strconv.FormatInt(ev.RowCount, 10),
-		ev.Database,
-		ev.Schema,
+		sanitizeCSVCell(ev.Database),
+		sanitizeCSVCell(ev.Schema),
 		session,
-		ev.ClientHost,
-		app,
-		ev.Login,
-		ev.SQLID,
-		ev.WaitType,
-		abnormal, ev.OracleSample, inst, exec, avg, ev.Blocker, ev.SQL,
+		sanitizeCSVCell(ev.ClientHost),
+		sanitizeCSVCell(app),
+		sanitizeCSVCell(ev.Login),
+		sanitizeCSVCell(ev.SQLID),
+		sanitizeCSVCell(ev.WaitType),
+		abnormal, ev.OracleSample, inst, exec, avg, sanitizeCSVCell(ev.Blocker), sanitizeCSVCell(ev.SQL),
 	}
 }
 

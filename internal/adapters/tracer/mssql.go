@@ -35,6 +35,8 @@ type MSSQLConfig struct {
 	RingMaxMemoryKB int
 	// RingMaxEvents 是 ring_buffer 事件数上限。
 	RingMaxEvents int
+	// MaxEventSizeKB 是单事件最大字节数（>0 时写入 MAX_EVENT_SIZE）。
+	MaxEventSizeKB int
 	// SlowMS 是慢查询阈值（解析期打标）。
 	SlowMS float64
 }
@@ -82,7 +84,7 @@ func mssqlSelfAppPredicate(app string) string {
 //
 // 幂等：先 STOP（若在跑）再 DROP（若存在），随后 CREATE 并 START。
 // 事件：rpc_completed / sql_batch_completed / attention / blocked_process_report /
-// xml_deadlock_report，全部带 client_app_name 防回环谓词。
+// error_reported / xml_deadlock_report，全部带 client_app_name 防回环谓词。
 func BuildMSSQLSessionDDL(cfg MSSQLConfig) string {
 	cfg = cfg.withDefaults()
 	name := quoteXEventName(cfg.SessionName)
@@ -93,7 +95,11 @@ func BuildMSSQLSessionDDL(cfg MSSQLConfig) string {
 		latency = int(cfg.Interval / time.Second)
 	}
 	actions := "ACTION (sqlserver.client_app_name, sqlserver.client_hostname, sqlserver.database_name, " +
-		"sqlserver.session_id, sqlserver.username, sqlserver.sql_text)"
+		"sqlserver.session_id, sqlserver.username, sqlserver.sql_text, package0.event_sequence)"
+	extraWith := ""
+	if cfg.MaxEventSizeKB > 0 {
+		extraWith = fmt.Sprintf(", MAX_EVENT_SIZE = %d KB", cfg.MaxEventSizeKB)
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, `IF EXISTS (SELECT 1 FROM sys.server_event_sessions WHERE name = N'%s')
 BEGIN
@@ -106,15 +112,16 @@ ADD EVENT sqlserver.sql_batch_completed(SET collect_batch_text = (1) %s WHERE %s
 ADD EVENT sqlserver.rpc_completed(SET collect_statement = (1) %s WHERE %s),
 ADD EVENT sqlserver.attention(%s WHERE %s),
 ADD EVENT sqlserver.blocked_process_report(%s WHERE %s),
+ADD EVENT sqlserver.error_reported(%s WHERE %s AND [severity] >= 11),
 ADD EVENT sqlserver.xml_deadlock_report
 ADD TARGET package0.ring_buffer(SET max_memory = %d, max_events_limit = %d)
-WITH (MAX_MEMORY = %d KB, EVENT_RETENTION_MODE = ALLOW_SINGLE_EVENT_LOSS,
+WITH (MAX_MEMORY = %d KB%s, EVENT_RETENTION_MODE = ALLOW_SINGLE_EVENT_LOSS,
       MAX_DISPATCH_LATENCY = %d SECONDS, TRACK_CAUSALITY = ON, STARTUP_STATE = OFF);
 ALTER EVENT SESSION %s ON SERVER STATE = START;
 `,
 		rawName, rawName, name, name, name,
-		actions, pred, actions, pred, actions, pred, actions, pred,
-		cfg.RingMaxMemoryKB, cfg.RingMaxEvents, cfg.RingMaxMemoryKB, latency, name)
+		actions, pred, actions, pred, actions, pred, actions, pred, actions, pred,
+		cfg.RingMaxMemoryKB, cfg.RingMaxEvents, cfg.RingMaxMemoryKB, extraWith, latency, name)
 	return b.String()
 }
 
@@ -176,16 +183,36 @@ type xeEvent struct {
 	Actions   []xeField `xml:"action"`
 }
 
+func xeEventSequence(item xeEvent) int64 {
+	for _, f := range item.Actions {
+		if f.Name == "event_sequence" || strings.EqualFold(f.Name, "package0.event_sequence") {
+			return parseI(xeFieldText(f))
+		}
+	}
+	for _, f := range item.Data {
+		if f.Name == "event_sequence" || strings.EqualFold(f.Name, "package0.event_sequence") {
+			return parseI(xeFieldText(f))
+		}
+	}
+	return 0
+}
+
 // ParseRingBuffer 流式解析 ring_buffer XML 为统一事件：只逐个解码 <event>，
 // 不再整包复制 []byte 或构造包含全部事件的巨型 XML 结构树。
 func ParseRingBuffer(raw string, cfg MSSQLConfig) []TraceEvent {
+	events, _ := parseRingBufferAfter(raw, cfg, 0)
+	return events
+}
+
+// parseRingBufferAfter 只解析 event_sequence 大于 minSeq 的事件，并返回本批最大序号。
+// minSeq=0 等价于全量 ParseRingBuffer；无 event_sequence 的旧 XML 仍全部解析。
+func parseRingBufferAfter(raw string, cfg MSSQLConfig, minSeq int64) (events []TraceEvent, maxSeq int64) {
 	cfg = cfg.withDefaults()
 	idx := strings.Index(raw, "<RingBufferTarget")
 	if idx < 0 {
-		return nil
+		return nil, 0
 	}
 	dec := xml.NewDecoder(strings.NewReader(raw[idx:]))
-	var out []TraceEvent
 	for {
 		tok, err := dec.Token()
 		if err != nil {
@@ -199,11 +226,18 @@ func ParseRingBuffer(raw string, cfg MSSQLConfig) []TraceEvent {
 		if err := dec.DecodeElement(&item, &start); err != nil {
 			break
 		}
+		seq := xeEventSequence(item)
+		if seq > maxSeq {
+			maxSeq = seq
+		}
+		if minSeq > 0 && seq > 0 && seq <= minSeq {
+			continue
+		}
 		if ev, ok := parseXEvent(item, cfg); ok {
-			out = append(out, ev)
+			events = append(events, ev)
 		}
 	}
-	return out
+	return events, maxSeq
 }
 
 func parseXEvent(item xeEvent, cfg MSSQLConfig) (TraceEvent, bool) {
@@ -213,6 +247,9 @@ func parseXEvent(item xeEvent, cfg MSSQLConfig) (TraceEvent, bool) {
 	}
 	for _, f := range item.Actions {
 		fields[f.Name] = xeFieldText(f)
+	}
+	if seq := xeEventSequence(item); seq > 0 && fields["event_sequence"] == "" {
+		fields["event_sequence"] = strconv.FormatInt(seq, 10)
 	}
 	at, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(item.Timestamp))
 	if err != nil {
@@ -520,15 +557,16 @@ type MSSQLEngine struct {
 	secrets core.Secrets
 	cfg     MSSQLConfig
 
-	mu        sync.Mutex
-	running   bool
-	mode      Mode
-	notice    string
-	lastErr   error
-	seen      map[string]struct{}
-	seenSeq   []string
-	seq       int64
-	firstPoll bool
+	mu           sync.Mutex
+	running      bool
+	mode         Mode
+	notice       string
+	lastErr      error
+	seen         map[string]struct{}
+	seenSeq      []string
+	seq          int64
+	firstPoll    bool
+	lastEventSeq int64
 
 	// SQL Server 客户端 IP 补全状态（避免每次轮询重复探测/查询）。
 	dmvClientIPDisabledUntil    time.Time
@@ -577,6 +615,7 @@ func (e *MSSQLEngine) Start(ctx context.Context) error {
 		e.mu.Lock()
 		e.running = true
 		e.firstPoll = true
+		e.lastEventSeq = 0
 		e.mu.Unlock()
 		return nil
 	}
@@ -598,6 +637,7 @@ func (e *MSSQLEngine) Start(ctx context.Context) error {
 	e.mu.Lock()
 	e.running = true
 	e.firstPoll = true
+	e.lastEventSeq = 0
 	e.mu.Unlock()
 	return nil
 }
@@ -709,7 +749,25 @@ func (e *MSSQLEngine) pollXEvents(ctx context.Context) ([]TraceEvent, error) {
 	}
 	// XEvents 模式的自建会话已订阅 sqlserver.xml_deadlock_report；空闲轮询
 	// 不再拉取 system_health 的整份 ring_buffer，避免多标签并发时内存暴涨。
-	return ParseRingBuffer(raw, e.cfg), nil
+	e.mu.Lock()
+	minSeq := e.lastEventSeq
+	e.mu.Unlock()
+	events, maxSeq := parseRingBufferAfter(raw, e.cfg, minSeq)
+	if maxSeq > 0 {
+		e.mu.Lock()
+		if maxSeq < e.lastEventSeq {
+			// 服务端会话疑似被重建：序号回退，清空游标后全量重扫一次。
+			e.lastEventSeq = 0
+			e.mu.Unlock()
+			events, _ = parseRingBufferAfter(raw, e.cfg, 0)
+			e.mu.Lock()
+			e.lastEventSeq = maxSeq
+		} else if maxSeq > e.lastEventSeq {
+			e.lastEventSeq = maxSeq
+		}
+		e.mu.Unlock()
+	}
+	return events, nil
 }
 
 func (e *MSSQLEngine) pollDMV(ctx context.Context) ([]TraceEvent, error) {
@@ -725,7 +783,8 @@ func parseMSSQLTime(v string, fallback time.Time) time.Time {
 	return fallback
 }
 
-// dedup 用「时间戳+事件名+SPID+语句+消息」复合键去重，FIFO 淘汰防无限增长。
+// dedup 优先用 package0.event_sequence 去重；无序号时退回时间戳+事件名+SPID+
+// 耗时+语句+等待类型的复合键，FIFO 淘汰防无限增长。
 func (e *MSSQLEngine) dedup(events []TraceEvent) []TraceEvent {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -734,8 +793,14 @@ func (e *MSSQLEngine) dedup(events []TraceEvent) []TraceEvent {
 		if strings.EqualFold(ev.AppName, e.cfg.AppName) {
 			continue // 自身回环
 		}
-		key := ev.At.UTC().Format(time.RFC3339Nano) + "|" + string(ev.Kind) + "|" +
-			strconv.FormatInt(ev.SPID, 10) + "|" + ev.SQL + "|" + ev.WaitType
+		key := ""
+		if seq := strings.TrimSpace(ev.Raw["event_sequence"]); seq != "" {
+			key = "seq:" + seq + "|" + string(ev.Kind) + "|" + strconv.FormatInt(ev.SPID, 10)
+		} else {
+			key = ev.At.UTC().Format(time.RFC3339Nano) + "|" + string(ev.Kind) + "|" +
+				strconv.FormatInt(ev.SPID, 10) + "|" + strconv.FormatFloat(ev.DurationMS, 'f', -1, 64) + "|" +
+				ev.SQL + "|" + ev.WaitType
+		}
 		if _, ok := e.seen[key]; ok {
 			continue
 		}
@@ -745,7 +810,9 @@ func (e *MSSQLEngine) dedup(events []TraceEvent) []TraceEvent {
 			for _, old := range e.seenSeq[:20000] {
 				delete(e.seen, old)
 			}
-			e.seenSeq = append([]string(nil), e.seenSeq[20000:]...)
+			copy(e.seenSeq, e.seenSeq[20000:])
+			clear(e.seenSeq[len(e.seenSeq)-20000:])
+			e.seenSeq = e.seenSeq[:len(e.seenSeq)-20000]
 		}
 		e.seq++
 		ev.ID = "ms:" + itoa(e.seq)

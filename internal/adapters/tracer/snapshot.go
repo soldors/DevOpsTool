@@ -23,6 +23,7 @@ type SnapshotMeta struct {
 	SavedAt  time.Time  `json:"savedAt"`
 	Events   int        `json:"events"`
 	Filter   FilterSpec `json:"filter,omitempty"`
+	Redacted bool       `json:"redacted,omitempty"`
 }
 
 // Snapshot 是完整快照文件。
@@ -52,8 +53,17 @@ func snapshotFileBase(name string) string {
 
 // SaveSnapshot 把事件写入 dir 下的 JSON 文件，返回完整路径。
 func SaveSnapshot(dir string, meta SnapshotMeta, events []TraceEvent) (string, error) {
+	return SaveSnapshotWithOptions(dir, meta, events, ExportOptions{})
+}
+
+// SaveSnapshotWithOptions 在 SaveSnapshot 基础上支持 RedactSQL 脱敏导出。
+func SaveSnapshotWithOptions(dir string, meta SnapshotMeta, events []TraceEvent, opts ExportOptions) (string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return "", fmt.Errorf("tracer: empty snapshot dir")
+	}
+	if opts.RedactSQL {
+		events = RedactEventsForExport(events)
+		meta.Redacted = true
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err

@@ -332,6 +332,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-export":
 		d.tracerExportCSV()
 		return true
+	case "tracer-snapshot-redacted":
+		d.tracerSaveSnapshotWithOptions(tracer.ExportOptions{RedactSQL: true})
+		return true
+	case "tracer-export-redacted":
+		d.tracerExportCSVWithOptions(tracer.ExportOptions{RedactSQL: true})
+		return true
 	case "tracer-advanced":
 		if !s.advancedOpen {
 			s.advancedDraft = s.filter
@@ -507,6 +513,10 @@ func (d *nativeWindow) tracerSelectTarget(assetID string, index int) {
 
 // tracerSaveSnapshot 保存当前事件为 JSON 快照。
 func (d *nativeWindow) tracerSaveSnapshot() {
+	d.tracerSaveSnapshotWithOptions(tracer.ExportOptions{})
+}
+
+func (d *nativeWindow) tracerSaveSnapshotWithOptions(opts tracer.ExportOptions) {
 	sess := d.app.tracer.activeSession()
 	if sess == nil {
 		return
@@ -524,18 +534,26 @@ func (d *nativeWindow) tracerSaveSnapshot() {
 		Host: sess.host + ":" + sess.port, Database: sess.database,
 		Filter: d.app.tracer.filter,
 	}
-	path, err := tracer.SaveSnapshot(d.tracerSnapshotDirOrDefault(), meta, events)
+	path, err := tracer.SaveSnapshotWithOptions(d.tracerSnapshotDirOrDefault(), meta, events, opts)
 	if err != nil {
 		d.setToast("保存快照失败：" + err.Error())
 		return
 	}
 	d.tracerReloadRecords()
-	d.setToast("已保存快照：" + path)
+	if opts.RedactSQL {
+		d.setToast("已脱敏导出快照：" + path)
+	} else {
+		d.setToast("已保存快照：" + path)
+	}
 	d.invalidate()
 }
 
 // tracerExportCSV 导出当前（含筛选后）事件为 UTF-8 BOM CSV。
 func (d *nativeWindow) tracerExportCSV() {
+	d.tracerExportCSVWithOptions(tracer.ExportOptions{})
+}
+
+func (d *nativeWindow) tracerExportCSVWithOptions(opts tracer.ExportOptions) {
 	sess := d.app.tracer.activeSession()
 	if sess == nil {
 		return
@@ -545,7 +563,11 @@ func (d *nativeWindow) tracerExportCSV() {
 		d.setToast("没有可导出的事件")
 		return
 	}
-	path := d.saveFileDialog("导出追踪事件", sess.connName+"-trace.csv")
+	title, name := "导出追踪事件", sess.connName+"-trace.csv"
+	if opts.RedactSQL {
+		title, name = "导出脱敏追踪事件", sess.connName+"-trace-redacted.csv"
+	}
+	path := d.saveFileDialog(title, name)
 	if path == "" {
 		return
 	}
@@ -555,11 +577,15 @@ func (d *nativeWindow) tracerExportCSV() {
 		return
 	}
 	defer f.Close()
-	if err := tracer.WriteCSV(f, events); err != nil {
+	if err := tracer.WriteCSVWithOptions(f, events, opts); err != nil {
 		d.setToast("导出失败：" + err.Error())
 		return
 	}
-	d.setToast("已导出 " + itoa(len(events)) + " 条事件到 " + path)
+	if opts.RedactSQL {
+		d.setToast("已脱敏导出 " + itoa(len(events)) + " 条事件到 " + path)
+	} else {
+		d.setToast("已导出 " + itoa(len(events)) + " 条事件到 " + path)
+	}
 }
 
 // tracerCopySQL 复制选中事件的 SQL 到剪贴板。
@@ -919,6 +945,9 @@ func (s *tracerState) activeIndexOr(fallback int) int {
 // tracerSortBy 点击表头排序。
 func (d *nativeWindow) tracerSortBy(key string) {
 	s := &d.app.tracer
+	if !tracerSortableKey(key) {
+		return
+	}
 	switch key {
 	case "time":
 		if s.sortCol == 0 {
@@ -929,14 +958,20 @@ func (d *nativeWindow) tracerSortBy(key string) {
 		} else {
 			s.sortCol, s.sortDir = 0, 1
 		}
+		s.sortKey = "time"
 	case "dur":
 		if s.sortCol == 1 {
 			s.sortDir = -s.sortDir
 		} else {
 			s.sortCol, s.sortDir = 1, -1
 		}
+		s.sortKey = "dur"
 	default:
-		return
+		if s.sortKey == key && s.sortCol == tracerSortColForKey(key) {
+			s.sortDir = -s.sortDir
+		} else {
+			s.sortKey, s.sortCol, s.sortDir = key, tracerSortColForKey(key), -1
+		}
 	}
 	s.follow = false
 	d.tracerFilterChanged()
