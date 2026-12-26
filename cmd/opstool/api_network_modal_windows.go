@@ -530,6 +530,8 @@ func (d *nativeWindow) apiNetworkModalSave() {
 	d.invalidate()
 }
 
+var apiNetworkPickFile = pickLocalUploadFile
+
 func (d *nativeWindow) apiNetworkModalClick(x, y int32) bool {
 	ui := d.modal.networkUI
 	f := d.modal.network
@@ -568,15 +570,22 @@ func (d *nativeWindow) apiNetworkModalClick(x, y int32) bool {
 		}
 		if inside(l.certBrowse, x, y) || inside(l.keyBrowse, x, y) {
 			d.apiNetworkSyncDraftFromEdits()
-			title := "选择客户端证书文件"
-			if inside(l.keyBrowse, x, y) {
-				title = "选择客户端私钥文件"
+			isCert := inside(l.certBrowse, x, y)
+			title := "选择客户端私钥文件"
+			if isCert {
+				title = "选择客户端证书文件"
 			}
-			if path, ok := pickLocalUploadFile(d.fileDialogOwner(), title); ok {
-				if inside(l.certBrowse, x, y) {
+			if path, ok := apiNetworkPickFile(d.fileDialogOwner(), title); ok {
+				if isCert {
 					f.clientCertPath = path
+					if ui.certEdit != 0 {
+						wapi.SendMessageW(ui.certEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(path))))
+					}
 				} else {
 					f.clientKeyPath = path
+					if ui.keyEdit != 0 {
+						wapi.SendMessageW(ui.keyEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(path))))
+					}
 				}
 				f.err = ""
 				d.invalidateAPINetworkModal()

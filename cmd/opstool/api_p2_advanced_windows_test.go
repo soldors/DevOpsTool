@@ -308,6 +308,83 @@ func TestAPINetworkModalShortHeightScrollClipsEdits(t *testing.T) {
 	t.Logf("network modal 150%%/short-height scroll GDI before=%d after=%d", gdiBefore, gdiAfter)
 }
 
+func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := polishModalWindow(t)
+	defer d.closeModal()
+	defer func() {
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+		}
+	}()
+	d.app.module = moduleAPI
+	d.app.api = newAPIState()
+
+	certPath, keyPath := `C:\tmp\client.pem`, `C:\tmp\client.key`
+	origPick := apiNetworkPickFile
+	defer func() { apiNetworkPickFile = origPick }()
+	apiNetworkPickFile = func(_ uintptr, title string) (string, bool) {
+		if title == "选择客户端证书文件" {
+			return certPath, true
+		}
+		return keyPath, true
+	}
+
+	wapi.SetWindowPos(d.hwnd, 0, 0, 0, 1200, 900, 0x0002|0x0004)
+	d.openAPINetworkModal()
+	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil {
+		t.Fatal("network modal did not open")
+	}
+	ui := d.modal.networkUI
+	l := d.apiNetworkModalLayout()
+
+	// 预热一次离屏绘制，避免首绘惰性资源影响 GDI 净增长读数。
+	surf := testOffscreenSurface(t, max(l.certBrowse.Right, l.keyBrowse.Bottom+d.px(80)))
+	d.paintAPINetworkModal(surf.dc, box(0, 0, l.certBrowse.Right+d.px(80), l.keyBrowse.Bottom+d.px(80)))
+	flushIconGDI.Call()
+	gdiBefore := gdiHandleCount()
+
+	clickBrowse := func(get func() wapi.RECT, name string) {
+		for i := 0; i < 20; i++ {
+			r := get()
+			if inside(l.bodyViewport, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
+				if !d.apiNetworkModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
+					t.Fatalf("%s click not handled at %+v (viewport=%+v)", name, r, l.bodyViewport)
+				}
+				return
+			}
+			d.apiNetworkModalWheel(-120)
+			l = d.apiNetworkModalLayout()
+		}
+		t.Fatalf("%s never scrolled into bodyViewport: %+v view=%+v", name, get(), l.bodyViewport)
+	}
+	// 分别点击证书与私钥「浏览…」按钮选中文件。
+	clickBrowse(func() wapi.RECT { return l.certBrowse }, "certBrowse")
+	clickBrowse(func() wapi.RECT { return l.keyBrowse }, "keyBrowse")
+	if got := nativeEditText(ui.certEdit); got != certPath {
+		t.Fatalf("certEdit not synced after browse: got %q want %q", got, certPath)
+	}
+	if got := nativeEditText(ui.keyEdit); got != keyPath {
+		t.Fatalf("keyEdit not synced after browse: got %q want %q", got, keyPath)
+	}
+
+	// 点击应用（内部先 apiNetworkSyncDraftFromEdits）：路径不得被空输入框覆盖。
+	d.apiNetworkModalSave()
+	if d.modal.open {
+		t.Fatalf("network modal failed to save/close: err=%q", d.modal.network.err)
+	}
+	if d.app.api.clientCertPath != certPath || d.app.api.clientKeyPath != keyPath {
+		t.Fatalf("saved paths lost after sync: cert=%q key=%q", d.app.api.clientCertPath, d.app.api.clientKeyPath)
+	}
+	flushIconGDI.Call()
+	gdiAfter := gdiHandleCount()
+	if gdiAfter > gdiBefore {
+		t.Fatalf("network browse/save GDI leak: before=%d after=%d", gdiBefore, gdiAfter)
+	}
+	t.Logf("network browse/save GDI before=%d after=%d", gdiBefore, gdiAfter)
+}
+
 func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
