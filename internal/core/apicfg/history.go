@@ -41,18 +41,15 @@ func RedactURLForHistory(raw string) string {
 	if raw == "" {
 		return ""
 	}
+	raw = stripURLUserinfoForHistory(raw)
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" {
-		// 退化：去 userinfo 与查询串
-		if i := strings.Index(raw, "://"); i >= 0 {
-			rest := raw[i+3:]
-			if at := strings.IndexByte(rest, '@'); at >= 0 {
-				rest = rest[at+1:]
-			}
-			raw = raw[:i+3] + rest
-		}
+		// 退化路径：userinfo 已在上方预剥离，这里只需截断查询值与 #fragment。
 		if q := strings.IndexByte(raw, '?'); q >= 0 {
 			raw = raw[:q] + "?…"
+		}
+		if h := strings.IndexByte(raw, '#'); h >= 0 {
+			raw = raw[:h]
 		}
 		return raw
 	}
@@ -73,6 +70,33 @@ func RedactURLForHistory(raw string) string {
 	}
 	u.Fragment = ""
 	return u.String()
+}
+
+// stripURLUserinfoForHistory 在 URL 解析前直接按文本剥离 userinfo：
+// 兼容 scheme://authority、无 // 的 scheme:opaque（url.Parse 会把它当 scheme:opaque 而不填 u.User）
+// 以及非法端口导致的 url.Parse 失败场景；密码含 @ 时按 authority 内最后一个 @ 剥离。
+func stripURLUserinfoForHistory(raw string) string {
+	if i := strings.Index(raw, "://"); i >= 0 {
+		rest := raw[i+3:]
+		end := len(rest)
+		if j := strings.IndexAny(rest, "/?#"); j >= 0 {
+			end = j
+		}
+		auth := rest[:end]
+		if at := strings.LastIndexByte(auth, '@'); at >= 0 {
+			return raw[:i+3] + auth[at+1:] + rest[end:]
+		}
+		return raw
+	}
+	// 无 :// 形式（如 scheme:user:pass@host 或裸 authority）：仅在首个 /?# 之前取最后 @。
+	end := len(raw)
+	if j := strings.IndexAny(raw, "/?#"); j >= 0 {
+		end = j
+	}
+	if at := strings.LastIndexByte(raw[:end], '@'); at >= 0 {
+		return raw[at+1:]
+	}
+	return raw
 }
 
 func sortStrings(s []string) {

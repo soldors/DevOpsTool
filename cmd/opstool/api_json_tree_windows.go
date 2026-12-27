@@ -157,9 +157,7 @@ func (d *nativeWindow) apiTreeAction(id int, copyValue bool) {
 		} else if value == "{" {
 			value = "{}"
 		}
-		if clipboardWriter(d.hwnd, value) {
-			d.setToast("已复制 JSON 值")
-		}
+		d.copyClipboardNotice(value, "已复制 JSON 值")
 	} else {
 		node.folded = !node.folded
 		d.invalidate()

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("EXEC sp_executesql N'SELECT \x00 -- ''unterminated, N'@p int', @p=1")

@@ -357,7 +357,7 @@ func (d *nativeWindow) openSFTPContextMenu(x, y int32) bool {
 	target, name := "blank", ""
 	if ok {
 		switch hit.action.kind {
-		case "sftp-up", "sftp-refresh", "sftp-follow", "sftp-cancel", "ssh-sftp-resize":
+		case "sftp-up", "sftp-refresh", "sftp-follow", "sftp-cancel", "sftp-trans-dismiss", "ssh-sftp-resize":
 			return false
 		case "sftp-dir":
 			target, name = "dir", hit.action.a
@@ -913,7 +913,18 @@ func (b *sshLive) withSFTP(ctx context.Context, host *sshHost, fn func(context.C
 		return err
 	}
 	defer sc.Close()
-	stop := context.AfterFunc(ctx, func() { sc.Close() })
+	// Allow cooperative cancellation to unlink a pending upload before interrupting blocked I/O.
+	done := make(chan struct{})
+	defer close(done)
+	stop := context.AfterFunc(ctx, func() {
+		timer := time.NewTimer(2 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-done:
+		case <-timer.C:
+			sc.Close()
+		}
+	})
 	defer stop()
 	sc.SetAuditHook(b.sftpManageAudit(*host))
 	return fn(ctx, sc)

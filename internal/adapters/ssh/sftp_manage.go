@@ -45,13 +45,16 @@ func (sc *SFTPClient) auditOp(op, p string, err error) {
 
 func validateSFTPName(name string) error {
 	if strings.TrimSpace(name) == "" || name == "." || name == ".." ||
-		strings.ContainsAny(name, `/\`) {
-		return core.NewError(core.ErrInvalid, "sftp.mkdir", "目录名无效：不能为空、包含路径分隔符或为 . / ..", nil)
+		strings.ContainsAny(name, `/\`+"\x00") {
+		return core.NewError(core.ErrInvalid, "sftp.mkdir", "目录名无效：不能为空、包含路径分隔符、NUL 或为 . / ..", nil)
 	}
 	return nil
 }
 
 func dangerousRemotePath(p string) bool {
+	if strings.IndexByte(p, 0) >= 0 {
+		return true // NUL 载荷可能在底层 C 接口截断路径，一律拒绝危险操作。
+	}
 	p = strings.TrimSpace(p)
 	if p == "" {
 		return true

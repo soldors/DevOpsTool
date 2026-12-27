@@ -200,9 +200,7 @@ func (d *nativeWindow) oracleDiagnosticMenu() {
 				st.capture.cancel()
 			}
 		case "path":
-			if setClipboardText(d.hwnd, s.tracePath) {
-				d.setToast("已复制服务器上的文件路径")
-			}
+			d.copyClipboardNotice(s.tracePath, "已复制服务器上的文件路径")
 		default:
 			d.oracleRank(s, kind)
 		}
@@ -352,7 +350,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 		return
 	}
 	target := fmt.Sprintf("%s · 实例 %d · SID %d,%s · %s", s.connName, ev.InstanceID, ev.SPID, ev.Raw["SERIAL#"], ev.Login+" "+ev.ClientHost)
-	d.showConfirmWith("开启指定会话 SQL Trace", target+"\n服务器将记录 SQL 和等待事件，可能包含敏感文本。不开启绑定值转储。60 秒后自动停止，异常断线需 DBA 核查。", "开启跟踪", func() {
+	d.showConfirmWith("开启指定会话 SQL Trace", target+"\n服务器将记录 SQL 和等待事件，可能包含敏感文本。不开启绑定值转储。客户端将在 60 秒后尝试停采。断网或强制退出可能继续录制，请 DBA 核查。", "开启跟踪", func() {
 		st := &d.app.tracer
 		if st.activeSession() != s || st.capture != nil || s.impl != engine || s.runCtx == nil {
 			return
@@ -388,8 +386,10 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 				}
 				st.capture = nil
 				if err != nil {
-					d.setToast(err.Error())
-					d.showOracleDiagnostic(s, "SQL Trace 提示", []string{target, err.Error()})
+					s.tracePath = ""
+					s.notice = err.Error()
+					d.setToast(s.notice)
+					d.showOracleDiagnostic(s, "SQL Trace 提示", []string{target, err.Error(), "如停止未确认，请 DBA 在目标实例核对 SID、SERIAL# 和 SQL_TRACE，确认归属后调用 DBMS_MONITOR.SESSION_TRACE_DISABLE 并复查。"})
 				} else {
 					d.setToast("SQL Trace 已停止，文件位于数据库服务器")
 					d.showOracleDiagnostic(s, "SQL Trace 已停止", []string{target, s.tracePath, "可按需从数据库服务器取回跟踪文件留档。"})

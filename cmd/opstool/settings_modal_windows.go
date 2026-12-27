@@ -663,11 +663,11 @@ func (d *nativeWindow) settingsModalCopyPath(path string) {
 	if path == "" {
 		return
 	}
-	if clipboardWriter(d.settingsDlg.hwnd, path) {
-		d.settingsModalToast("已复制路径")
-	} else {
-		d.settingsModalToast("无法写入剪贴板")
-	}
+	d.copyForInput(path, func() {
+		if d.settingsDlg.open {
+			d.settingsModalToast("已复制路径")
+		}
+	})
 }
 
 func (d *nativeWindow) settingsModalScrollTo(pos int64) {

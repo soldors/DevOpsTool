@@ -627,9 +627,7 @@ func (d *nativeWindow) copyTracerNetListenAddr() {
 		d.setToast("代理尚未监听")
 		return
 	}
-	if setClipboardText(d.hwnd, addr) {
-		d.setToast("已复制 TNS 代理监听地址 " + addr)
-	}
+	d.copyClipboardNotice(addr, "已复制 TNS 代理监听地址 "+addr)
 }
 
 // tracerNetTNSNamesSnippet 按当前代理监听端口与服务名生成 tnsnames.ora 片段。
@@ -663,11 +661,7 @@ func (d *nativeWindow) copyTracerNetTNSNames() {
 		d.setToast("代理尚未监听")
 		return
 	}
-	if setClipboardText(d.hwnd, snippet) {
-		d.setToast("已复制 tnsnames 片段")
-	} else {
-		d.setToast("复制 tnsnames 片段失败，请检查剪贴板后重试")
-	}
+	d.copyClipboardNotice(snippet, "已复制 tnsnames 片段")
 }
 
 func (d *nativeWindow) tracerNetProxyConnCount(sess *tracerSession) int {

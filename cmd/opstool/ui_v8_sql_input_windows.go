@@ -1,5 +1,7 @@
 package main
 
+import "unicode/utf16"
+
 // composeTarget identifies a self-drawn input independently of its focus index.
 type composeTarget struct {
 	module               module
@@ -12,6 +14,10 @@ type composeTarget struct {
 func (d *nativeWindow) inputTarget() composeTarget {
 	m := d.app.module
 	switch m {
+	case moduleSQL:
+		if d.find.open && (d.focusAfterPaint.kind == "sql-find-input" || d.findBarFocused()) {
+			return composeTarget{module: m, field: act("sql-find-input", "", 0), sqlID: d.sessionID()}
+		}
 	case moduleSSH:
 		if d.sshTermFocused() {
 			s := d.sshFocusedPaneSession()
@@ -59,10 +65,16 @@ func (d *nativeWindow) beginInputComposition() bool {
 }
 
 func (d *nativeWindow) applyIMECommit(text string) bool {
-	if !d.ime.active || d.ime.target != d.inputTarget() {
+	if text == "" || !d.ime.active || d.ime.target != d.inputTarget() {
 		return false
 	}
 	// Consume the target before invoking input code, which can change focus.
 	d.ime.active, d.ime.comp = false, ""
-	return d.applyTextToFocus(text)
+	units := utf16.Encode([]rune(text))
+	d.ime.echo, d.ime.charEcho = units, units
+	d.ime.high = 0
+	if d.ime.target.field.kind == "ssh-term-focus" {
+		return d.applyTextToFocus(text)
+	}
+	return d.applyTextToField(text)
 }

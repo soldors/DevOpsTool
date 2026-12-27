@@ -117,11 +117,7 @@ func sshTermPastePreviewLine(ln string, maxRunes int) string {
 
 // sshTermPasteClipboard 读取剪贴板并经统一安全管线粘贴。
 func (d *nativeWindow) sshTermPasteClipboard() bool {
-	text := clipboardTextReader(d.hwnd)
-	if text == "" {
-		return false
-	}
-	return d.sshTermPasteText(text)
+	return d.readClipboardForInput(d.sshTermPasteText)
 }
 
 // sshTermPasteText 统一粘贴入口（单行直接发送，多行走确认框）。

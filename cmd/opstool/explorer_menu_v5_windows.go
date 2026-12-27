@@ -1467,11 +1467,7 @@ func (d *nativeWindow) insertIntoEditor(text string) {
 }
 
 func (d *nativeWindow) copyText(text string) {
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制：" + text)
-	} else {
-		d.setToast("无法写入剪贴板")
-	}
+	d.copyClipboardNotice(text, "已复制：" + text)
 }
 
 func explorerDialectQualified(a *asset, e browse.ExplorerEntry) string {
@@ -1528,11 +1524,7 @@ func (d *nativeWindow) copyWithToast(text, message string) {
 		d.setToast("没有可复制的内容")
 		return
 	}
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast(message)
-		return
-	}
-	d.setToast("复制失败：剪贴板被占用")
+	d.copyClipboardNotice(text,message)
 }
 
 // menuMaxRowWidth 返回单行菜单项允许的最大宽度（放宽到 scale(420)，

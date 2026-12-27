@@ -118,6 +118,11 @@ func (d *nativeWindow) paintFindBarOverlay(dc uintptr, w, h int32) {
 	// 复用既有绘制例程：命中暂存到本地 registry，并临时安装子窗本地 hover 状态
 	//（绝不能使用主窗坐标 d.windowHover，否则按钮悬停偏移）。
 	hover := findBarHoverFor(d.findBarHwnd)
+	// The overlay has its own hit list. Preserve the main window input
+	// target before temporarily replacing that list.
+	savedFocus := d.paintFocusAction
+	d.paintFocusAction = d.inputTarget().field
+	defer func() { d.paintFocusAction = savedFocus }()
 	savedHits := d.hits
 	savedHover := d.paintHover
 	d.hits = *hit
@@ -148,6 +153,15 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return hitRegion{}, false
 	}
 	switch msg {
+	case wmImeStartComposition, wmImeComposition, wmImeChar, wmImeEndComposition, wmImeSetContext:
+		if d != nil && d.find.open && d.handleIMEWindow(hwnd, msg, wParam, lParam) {
+			return 0
+		}
+	case 0x0008:
+		if d != nil && d.ime.source == hwnd {
+			d.cancelInputComposition()
+		}
+
 	case 0x000F: // WM_PAINT
 		if d == nil {
 			return 0
@@ -200,6 +214,14 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0100: // WM_KEYDOWN
 		if d != nil && d.find.open {
+			d.imeKeyBoundary()
+			if d.ime.active {
+				if wParam == vkEscape {
+					d.cancelInputComposition()
+					return 0
+				}
+				break
+			}
 			switch wParam {
 			case 0x1B: // Esc
 				d.sqlFindClose()
@@ -230,14 +252,15 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					d.invalidate()
 					return 0
 				case 'V':
-					text := strings.TrimRight(clipboardTextReader(d.hwnd), "\r\n")
-					if i := strings.IndexAny(text, "\r\n"); i >= 0 {
-						text = text[:i]
-					}
-					if text != "" {
-						d.sqlFindAppend(text)
-					}
-					d.focusSQLFindInputNow()
+					d.readClipboardForInput(func(text string) bool {
+						if i := strings.IndexAny(text, "\r\n"); i >= 0 {
+							text = text[:i]
+						}
+						if text != "" {
+							d.sqlFindAppend(text)
+						}
+						return true
+					})
 					return 0
 				}
 			}
@@ -245,15 +268,8 @@ func findBarProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0102: // WM_CHAR（此前误写为 0x0300 WM_CUT 导致按键无反应）
 		if d != nil && d.find.open {
-			if wParam >= 0x20 {
-				d.sqlFindAppend(string(rune(wParam)))
-				d.focusSQLFindInputNow()
-				return 0
-			}
-			if wParam == 0x08 {
-				d.sqlFindBackspace()
-				d.focusSQLFindInputNow()
-				return 0
+			if wParam >= 0x20 || wParam == vkBack {
+				d.onChar(wParam)
 			}
 		}
 		return 0
@@ -292,7 +308,7 @@ func (d *nativeWindow) isSQLFindInputFocused() bool {
 	if d == nil || !d.find.open {
 		return false
 	}
-	targetOK := d.focusAfterPaint.kind == "sql-find-input" || d.inputTarget().field.kind == "sql-find-input"
+	targetOK := d.paintFocusAction.kind == "sql-find-input" || d.focusAfterPaint.kind == "sql-find-input" || d.inputTarget().field.kind == "sql-find-input"
 	if !targetOK {
 		return false
 	}
@@ -324,4 +340,12 @@ func (d *nativeWindow) dispatchFindBarAction(a action) {
 	case "sql-find-close":
 		d.sqlFindClose()
 	}
+}
+
+func (d *nativeWindow) findBarFocused() bool {
+	if d.findBarHwnd == 0 {
+		return false
+	}
+	h, _, _ := settingsGetFocus.Call()
+	return h == d.findBarHwnd
 }

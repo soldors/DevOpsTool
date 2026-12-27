@@ -710,6 +710,7 @@ type apiState struct {
 	openTabs            []apiRequestTab
 	activeTabIndex      int
 	apiTabScroll        int // 标签溢出时的首个可见标签索引
+	apiMaxTabScroll     int // 右滚上限（末尾标签完整可见时的首个可见索引）
 	apiTabsAllAnchor    wapi.RECT
 	curlAnchor          wapi.RECT
 	apiSplitRatio       float64

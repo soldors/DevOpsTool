@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -414,22 +413,24 @@ func readTrustHosts(dir string) ([]string, error) {
 	return out, nil
 }
 
-// urlUserInfoPattern 匹配 URL 中的认证信息段（含模板变量）。
-var urlUserInfoPattern = regexp.MustCompile(`(?i)^(https?|ssh)://[^/@\s]+@`)
-
-// SanitizeURLTemplate 清除 URL 模板中的认证信息与查询串：
-//   - scheme://user:pass@host → scheme://host（模板变量 {{}} 不受影响）；
-//   - 查询串整体省略（可能携带已解析秘密的参数），返回省略标记。
+// SanitizeURLTemplate 清除 URL 模板中的认证信息与查询串/片段：
+//   - scheme://user:pass@host → scheme://host（模板变量 {{}} 不受影响；密码含 @ 时按 authority 最后一个 @ 剥离）；
+//   - 查询串整体省略（可能携带已解析秘密的参数），返回省略标记；#fragment 同样不进入快照。
 //
 // 返回 (清洗后 URL, 是否省略了查询串, 是否移除了认证信息)。
 func SanitizeURLTemplate(raw string) (string, bool, bool) {
 	out := raw
 	userinfoRemoved := false
-	if loc := urlUserInfoPattern.FindStringIndex(out); loc != nil {
-		schemeEnd := strings.Index(out, "://") + 3
-		at := strings.Index(out[schemeEnd:], "@")
-		if at >= 0 {
-			out = out[:schemeEnd] + out[schemeEnd+at+1:]
+	if schemeIdx := strings.Index(out, "://"); schemeIdx > 0 {
+		rest := out[schemeIdx+3:]
+		authEnd := strings.IndexAny(rest, "/?#")
+		if authEnd < 0 {
+			authEnd = len(rest)
+		}
+		auth := rest[:authEnd]
+		// 只在 authority 段内找最后一个 @：密码含 @ 时不残留密码后半段，路径里的 @ 不误删。
+		if at := strings.LastIndexByte(auth, '@'); at >= 0 {
+			out = out[:schemeIdx+3] + auth[at+1:] + rest[authEnd:]
 			userinfoRemoved = true
 		}
 	}
@@ -437,6 +438,9 @@ func SanitizeURLTemplate(raw string) (string, bool, bool) {
 	if qi := strings.Index(out, "?"); qi >= 0 {
 		out = out[:qi]
 		queryDropped = true
+	}
+	if hi := strings.Index(out, "#"); hi >= 0 {
+		out = out[:hi]
 	}
 	return out, queryDropped, userinfoRemoved
 }

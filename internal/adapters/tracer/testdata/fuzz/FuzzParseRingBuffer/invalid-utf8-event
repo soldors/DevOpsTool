@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<RingBufferTarget><event name='rpc_completed'><data name='statement'><value>\xff\xfeSELECT</value></data></event></RingBufferTarget>")

@@ -24,8 +24,8 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	if d.hoverIn(closeR) {
 		p.roundRect(dc, closeR, px(4), c.Hover)
 	}
-	p.stroke(dc, closeR.Left+px(7), closeR.Top+px(7), closeR.Right-px(7), closeR.Bottom-px(7), c.Muted)
-	p.stroke(dc, closeR.Left+px(7), closeR.Bottom-px(7), closeR.Right-px(7), closeR.Top+px(7), c.Muted)
+	aaLine(dc, closeR.Left+px(7), closeR.Top+px(7), closeR.Right-px(7), closeR.Bottom-px(7), c.Muted, IconStrokeWidth)
+	aaLine(dc, closeR.Left+px(7), closeR.Bottom-px(7), closeR.Right-px(7), closeR.Top+px(7), c.Muted, IconStrokeWidth)
 	d.hits.addFocus(closeR, act("inspector", "", 0), "隐藏详情")
 	p.hLine(dc, r.Left, r.Top+titleH, r.Right-r.Left, c.Border)
 

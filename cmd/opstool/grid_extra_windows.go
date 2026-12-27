@@ -78,9 +78,7 @@ func (d *nativeWindow) openCellValue(text string) {
 	pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	d.openToolPopupAt("cell-view", wapi.RECT{Left: pt.X, Top: pt.Y, Right: pt.X + d.px(220), Bottom: pt.Y + d.px(26)})
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制完整内容")
-	}
+	d.copyClipboardNotice(text, "已复制完整内容")
 }
 
 // selectedCellText 返回当前选区左上单元格完整文本。

@@ -457,11 +457,7 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 		if command == "qualified" {
 			value = d.explorerQualifiedFor(n.asset, e)
 		}
-		if clipboardWriter(d.hwnd, value) {
-			d.setToast("已复制")
-		} else {
-			d.setToast("无法写入剪贴板，请重试")
-		}
+		d.copyClipboardNotice(value, "已复制")
 	case "details":
 		// 不再弹模态框：写入右侧详情栏，避免阻塞主线程与焦点。
 		// 详情栏只读浏览节点，不修改执行上下文与状态栏。

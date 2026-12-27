@@ -97,10 +97,10 @@ func BuildMSSQLSessionDDL(cfg MSSQLConfig) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `IF EXISTS (SELECT 1 FROM sys.server_event_sessions WHERE name = N'%s')
 BEGIN
-    IF EXISTS (SELECT 1 FROM sys.dm_xe_sessions WHERE name = N'%s')
-        ALTER EVENT SESSION %s ON SERVER STATE = STOP;
-    DROP EVENT SESSION %s ON SERVER;
+    RAISERROR ('OpsTool session already exists',16,1);
+    RETURN;
 END;
+BEGIN TRY
 CREATE EVENT SESSION %s ON SERVER
 ADD EVENT sqlserver.sql_batch_completed(SET collect_batch_text = (1) %s WHERE %s),
 ADD EVENT sqlserver.rpc_completed(SET collect_statement = (1) %s WHERE %s),
@@ -110,11 +110,24 @@ ADD EVENT sqlserver.xml_deadlock_report
 ADD TARGET package0.ring_buffer(SET max_memory = %d, max_events_limit = %d)
 WITH (MAX_MEMORY = %d KB, EVENT_RETENTION_MODE = ALLOW_SINGLE_EVENT_LOSS,
       MAX_DISPATCH_LATENCY = %d SECONDS, TRACK_CAUSALITY = ON, STARTUP_STATE = OFF);
-ALTER EVENT SESSION %s ON SERVER STATE = START;
+END TRY
+BEGIN CATCH
+    DECLARE @creationError nvarchar(2048) = ERROR_MESSAGE();
+    RAISERROR (N'%%s',16,1,@creationError);
+    RETURN;
+END CATCH;
+BEGIN TRY
+    ALTER EVENT SESSION %s ON SERVER STATE = START;
+END TRY
+BEGIN CATCH
+    DECLARE @startError nvarchar(2048) = ERROR_MESSAGE();
+    DROP EVENT SESSION %s ON SERVER;
+    RAISERROR (N'%%s',16,1,@startError);
+END CATCH;
 `,
-		rawName, rawName, name, name, name,
+		rawName, name,
 		actions, pred, actions, pred, actions, pred, actions, pred,
-		cfg.RingMaxMemoryKB, cfg.RingMaxEvents, cfg.RingMaxMemoryKB, latency, name)
+		cfg.RingMaxMemoryKB, cfg.RingMaxEvents, cfg.RingMaxMemoryKB, latency, name, name)
 	return b.String()
 }
 
@@ -141,7 +154,8 @@ func BuildMSSQLRingQuery(session string) string {
 // BuildMSSQLPermissionProbe 构造权限预检语句（任何登录都能执行）。
 const BuildMSSQLPermissionProbe = `SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY EVENT SESSION') AS can_session,
        HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') AS can_view,
-       IS_SRVROLEMEMBER('sysadmin') AS is_sa`
+       IS_SRVROLEMEMBER('sysadmin') AS is_sa,
+       (SELECT COUNT(*) FROM sys.server_event_sessions WHERE name LIKE N'OpsTool[_]Trace[_]%') AS existing_ops`
 
 // BuildMSSQLDMVQuery 构造降级模式（活跃会话）查询。
 func BuildMSSQLDMVQuery(cfg MSSQLConfig) string {
@@ -158,6 +172,14 @@ CROSS APPLY rb.data.nodes('/RingBufferTarget/event[@name="xml_deadlock_report"]'
 WHERE s.name = N'system_health' AND t.target_name = N'ring_buffer'`
 
 // ---------- XEvent XML 解析 ----------
+
+const (
+	maxRingBufferSegmentBytes = 32 << 20 // 单次解析 XML 段上限（32 MiB）
+	maxRingBufferEvents       = 100000   // 单批最多解析事件数，防微型事件海量堆积 OOM
+	maxNestedReportBytes      = 8 << 20  // 内嵌死锁/阻塞 XML 字段上限（8 MiB）
+	maxDeadlockEntities       = 1024     // 死锁进程/持有者/等待者列表上限
+	maxDeadlockLinks          = 8192     // 死锁关系链边数上限（消除 owners×waiters 笛卡尔积放大）
+)
 
 type xeValue struct {
 	Text  string `xml:",chardata"`
@@ -184,9 +206,17 @@ func ParseRingBuffer(raw string, cfg MSSQLConfig) []TraceEvent {
 	if idx < 0 {
 		return nil
 	}
-	dec := xml.NewDecoder(strings.NewReader(raw[idx:]))
+	segment := raw[idx:]
+	// 畸形载荷边界：截断超长段并限制单批事件数，XML 解码器在截断处安全返回已解析前缀。
+	if len(segment) > maxRingBufferSegmentBytes {
+		segment = segment[:maxRingBufferSegmentBytes]
+	}
+	dec := xml.NewDecoder(strings.NewReader(segment))
 	var out []TraceEvent
 	for {
+		if len(out) >= maxRingBufferEvents {
+			break
+		}
 		tok, err := dec.Token()
 		if err != nil {
 			break
@@ -371,16 +401,23 @@ func parseDeadlockReport(report string) *DeadlockChain {
 	if start < 0 {
 		return nil
 	}
-	var dx deadlockXML
-	if err := xml.Unmarshal([]byte(report[start:]), &dx); err != nil {
+	if len(report) > maxNestedReportBytes {
 		return nil
+	}
+	var dx deadlockXML
+	if err := xml.NewDecoder(strings.NewReader(report[start:])).Decode(&dx); err != nil {
+		return nil
+	}
+	processes := dx.ProcessList.Processes
+	if len(processes) > maxDeadlockEntities {
+		processes = processes[:maxDeadlockEntities]
 	}
 	victims := make(map[string]bool, len(dx.VictimList.Victims))
 	for _, v := range dx.VictimList.Victims {
 		victims[v.ID] = true
 	}
-	byID := make(map[string]DeadlockVictim, len(dx.ProcessList.Processes))
-	for _, p := range dx.ProcessList.Processes {
+	byID := make(map[string]DeadlockVictim, len(processes))
+	for _, p := range processes {
 		byID[p.ID] = DeadlockVictim{
 			SessionID: strconv.FormatInt(p.SPID, 10),
 			SPID:      p.SPID,
@@ -399,6 +436,7 @@ func parseDeadlockReport(report string) *DeadlockChain {
 			break
 		}
 	}
+resourcesLoop:
 	for _, res := range dx.ResourceList.Resources {
 		if res.ObjectName != "" && chain.Resource == "" {
 			chain.Resource = res.ObjectName
@@ -406,8 +444,18 @@ func parseDeadlockReport(report string) *DeadlockChain {
 				chain.Resource += " (" + res.IndexName + ")"
 			}
 		}
-		for _, owner := range res.OwnerList.Owners {
-			for _, waiter := range res.WaiterList.Waiters {
+		owners, waiters := res.OwnerList.Owners, res.WaiterList.Waiters
+		if len(owners) > maxDeadlockEntities {
+			owners = owners[:maxDeadlockEntities]
+		}
+		if len(waiters) > maxDeadlockEntities {
+			waiters = waiters[:maxDeadlockEntities]
+		}
+		for _, owner := range owners {
+			for _, waiter := range waiters {
+				if len(chain.Cycle) >= maxDeadlockLinks {
+					break resourcesLoop
+				}
 				if owner.ID == "" || waiter.ID == "" || owner.ID == waiter.ID {
 					continue
 				}
@@ -423,8 +471,8 @@ func parseDeadlockReport(report string) *DeadlockChain {
 			}
 		}
 	}
-	if len(chain.Cycle) == 0 && len(dx.ProcessList.Processes) > 0 {
-		for _, p := range dx.ProcessList.Processes {
+	if len(chain.Cycle) == 0 && len(processes) > 0 {
+		for _, p := range processes {
 			if p.ID == chain.Victim.SessionID {
 				continue
 			}
@@ -482,8 +530,11 @@ func parseBlockedProcess(report string) (string, string) {
 	if start < 0 {
 		return "", ""
 	}
+	if len(report) > maxNestedReportBytes {
+		return "", ""
+	}
 	var bx blockedProcessXML
-	if err := xml.Unmarshal([]byte(report[start:]), &bx); err != nil {
+	if err := xml.NewDecoder(strings.NewReader(report[start:])).Decode(&bx); err != nil {
 		return "", ""
 	}
 	b := bx.Report.Blocking.Process
@@ -520,15 +571,17 @@ type MSSQLEngine struct {
 	secrets core.Secrets
 	cfg     MSSQLConfig
 
-	mu        sync.Mutex
-	running   bool
-	mode      Mode
-	notice    string
-	lastErr   error
-	seen      map[string]struct{}
-	seenSeq   []string
-	seq       int64
-	firstPoll bool
+	mu             sync.Mutex
+	running        bool
+	cleanupPending bool
+	stopMu         sync.Mutex
+	mode           Mode
+	notice         string
+	lastErr        error
+	seen           map[string]struct{}
+	seenSeq        []string
+	seq            int64
+	firstPoll      bool
 
 	// SQL Server 客户端 IP 补全状态（避免每次轮询重复探测/查询）。
 	dmvClientIPDisabledUntil    time.Time
@@ -539,7 +592,7 @@ type MSSQLEngine struct {
 func NewMSSQLEngine(runner Runner, target core.Target, secrets core.Secrets, cfg MSSQLConfig) *MSSQLEngine {
 	cfg = cfg.withDefaults()
 	if cfg.SessionName == "" {
-		cfg.SessionName = fmt.Sprintf("OpsTool_Trace_%d", time.Now().UnixNano()%1000000)
+		cfg.SessionName = core.NewID("OpsTool_Trace_")
 	}
 	cfg.SessionName = sanitizeSessionName(cfg.SessionName)
 	return &MSSQLEngine{
@@ -582,8 +635,7 @@ func (e *MSSQLEngine) Start(ctx context.Context) error {
 	}
 	if err := e.runner.Exec(ctx, e.target, e.secrets, BuildMSSQLSessionDDL(e.cfg)); err != nil {
 		if isPermissionError(err) {
-			// 建会话缺权限：立即降级，并尽力清理可能残留的半成品会话。
-			e.cleanupBestEffort(ctx)
+			// 仅 DDL 内部清理本次已成功创建的会话，避免误删其他实例。
 			e.mu.Lock()
 			e.mode = ModeDMV
 			e.notice = "无权创建 Extended Events 会话（需要 ALTER ANY EVENT SESSION），已降级为活跃会话(DMV)模式。"
@@ -592,23 +644,32 @@ func (e *MSSQLEngine) Start(ctx context.Context) error {
 			e.mu.Unlock()
 			return nil
 		}
-		e.cleanupBestEffort(ctx)
-		return err
+		return fmt.Errorf("XEvents %s 启动失败，请核对服务端会话状态：%w", e.cfg.SessionName, err)
 	}
 	e.mu.Lock()
 	e.running = true
 	e.firstPoll = true
 	e.mu.Unlock()
+	if ctx.Err() != nil {
+		if err := e.Stop(context.Background()); err != nil {
+			return err
+		}
+		return ctx.Err()
+	}
 	return nil
 }
 
 // precheck 读取权限并决定模式。
 func (e *MSSQLEngine) precheck(ctx context.Context) error {
 	var canSession, canView string
+	var existing int64
 	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, BuildMSSQLPermissionProbe,
 		func(cols []string, row []string) error {
 			if len(row) >= 3 {
 				canSession, canView = row[0], row[1]
+				if len(row) > 3 {
+					existing = parseI(row[3])
+				}
 			}
 			return nil
 		})
@@ -618,6 +679,9 @@ func (e *MSSQLEngine) precheck(ctx context.Context) error {
 		// 预检失败不阻断：留给实际 DDL 报错再降级。
 		e.lastErr = err
 		return nil
+	}
+	if existing > 0 {
+		e.notice = fmt.Sprintf("发现 %d 个已有 OpsTool_Trace_ 会话，可能仍在使用。异常退出后请 DBA 核对 sys.server_event_sessions，仅停止并删除已确认的残留。", existing)
 	}
 	if strings.TrimSpace(canSession) == "0" && strings.TrimSpace(canView) == "0" {
 		e.mode = ModeXEvents
@@ -631,35 +695,33 @@ func (e *MSSQLEngine) precheck(ctx context.Context) error {
 	return nil
 }
 
-// cleanupBestEffort 尽力清理服务端 XEvent 会话（失败不改变主错误）。
-func (e *MSSQLEngine) cleanupBestEffort(ctx context.Context) {
-	if e.cfg.SessionName == "" {
-		return
-	}
-	// 用独立超时上下文，避免主 ctx 已取消导致清理被跳过。
-	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = e.runner.Exec(c, e.target, e.secrets, BuildMSSQLDropDDL(e.cfg.SessionName))
-}
-
 // Stop 停止采集并清理服务端会话（幂等）。
 func (e *MSSQLEngine) Stop(ctx context.Context) error {
+	e.stopMu.Lock()
+	defer e.stopMu.Unlock()
 	e.mu.Lock()
-	wasRunning, mode := e.running, e.mode
+	needDrop := e.mode != ModeDMV && (e.running || e.cleanupPending)
 	e.running = false
 	e.mu.Unlock()
-	if mode == ModeDMV || !wasRunning {
-		// DMV 无服务端对象；非运行态也做一次兜底清理，防止上次异常残留。
-		e.cleanupBestEffort(ctx)
+	if !needDrop {
 		return nil
 	}
-	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	if ctx.Err() != nil {
+		ctx = context.Background()
+	}
+	c, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	if err := e.runner.Exec(c, e.target, e.secrets, BuildMSSQLDropDDL(e.cfg.SessionName)); err != nil {
-		e.mu.Lock()
+	err := e.runner.Exec(c, e.target, e.secrets, BuildMSSQLDropDDL(e.cfg.SessionName))
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.cleanupPending = err != nil
+	if err != nil {
 		e.lastErr = err
-		e.mu.Unlock()
-		return err
+		e.notice = fmt.Sprintf("XEvents %s 停止未确认，请 DBA 核对 sys.server_event_sessions，确认归属后停止并删除", e.cfg.SessionName)
+		return fmt.Errorf("%s：%w", e.notice, err)
+	}
+	if strings.Contains(e.notice, "停止未确认") {
+		e.notice = ""
 	}
 	return nil
 }

@@ -183,9 +183,9 @@ func TestTimeoutVsDisconnectVsCancelDistinct(t *testing.T) {
 	var muD sync.Mutex
 	var gotD []core.Event
 	events.Subscribe(func(ev core.Event) {
-		mu.Lock()
+		muD.Lock()
 		gotD = append(gotD, ev)
-		mu.Unlock()
+		muD.Unlock()
 	})
 	idD, err := m.Download(context.Background(), ftpTarget(srv), secrets, "dist.bin", localD, nil)
 	if err != nil {
@@ -217,9 +217,9 @@ func TestTimeoutVsDisconnectVsCancelDistinct(t *testing.T) {
 	var muC sync.Mutex
 	var gotC []core.Event
 	events.Subscribe(func(ev core.Event) {
-		mu.Lock()
+		muC.Lock()
 		gotC = append(gotC, ev)
-		mu.Unlock()
+		muC.Unlock()
 	})
 	idC, err := m.Download(context.Background(), ftpTarget(srv), secrets, "dist.bin", localC, nil)
 	if err != nil {

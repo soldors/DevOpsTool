@@ -166,9 +166,13 @@ func (d *nativeWindow) sshHandleTermKey(vk uintptr, ctrl, shift, alt bool) bool 
 	}
 	if ctrl && !shift && vk == 'C' { // 有选区复制，否则发送 SIGINT
 		if sel := d.sshTermSelectedText(); sel != "" {
-			clipboardWriter(d.hwnd, sel)
-			d.sshTermClearSelection()
-			d.setToast("已复制选区")
+			target := d.inputTarget()
+			d.copyForInput(sel, func() {
+				if d.inputTarget() == target && d.sshTermSelectedText() == sel {
+					d.sshTermClearSelection()
+				}
+				d.setToast("已复制选区")
+			})
 			return true
 		}
 	}
@@ -211,7 +215,7 @@ func (d *nativeWindow) sshTermCaretsAnchor() {
 }
 
 // clipboardTextReader 读取系统剪贴板文本（可注入，便于测试）。
-var clipboardTextReader = func(owner uintptr) string { return getClipboardText(owner) }
+var clipboardTextReader func(owner uintptr) string
 
 // getClipboardText 读取剪贴板中的 Unicode 文本。
 // 先取 GlobalSize 确定长度，再用 RtlMoveMemory 拷入 Go 缓冲（避免 uintptr→Pointer 转换）。
@@ -220,6 +224,9 @@ func getClipboardText(owner uintptr) string {
 		return ""
 	}
 	defer procCloseClipboard.Call()
+	return readOpenClipboard()
+}
+func readOpenClipboard() string {
 	h, _, _ := procGetClipboardData.Call(cfUnicodeText)
 	if h == 0 {
 		return ""

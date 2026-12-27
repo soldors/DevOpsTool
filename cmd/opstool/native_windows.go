@@ -129,6 +129,7 @@ type nativeWindow struct {
 	hwnd        uintptr
 	dpi         int32
 	baseDPI     int32
+	applyingDPI bool
 	settingsDlg settingsModalState
 	// 新建表设计器：当前页几何与正在编辑的单元格（供输入命中与原生 EDIT 覆盖使用）。
 	ctPage               ctPageLayout
@@ -214,6 +215,8 @@ type nativeWindow struct {
 	popupFocus         int
 	conn               *connDialogState
 	startSize          string
+	clipPending        bool
+	sftpComposing      bool
 	ime                imeState       // D52 IME 组合态
 	authProv           authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
 	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
@@ -282,6 +285,15 @@ type nativeWindow struct {
 	gdiFontCount int64
 	// invalidateCount 供回归测试观察「仅状态提示变化也会触发重绘」。
 	invalidateCount int64
+
+	// 全站 Tooltip 脏区跟踪与共享非激活提示浮窗。
+	paintedTipRect    wapi.RECT // 上一帧已上屏提示框（含阴影外扩）
+	frameTipRect      wapi.RECT // 本帧提示框（含阴影外扩）
+	tipPopupHwnd      uintptr
+	tipPopupRect      wapi.RECT // 屏幕坐标卡片矩形
+	tipPopupLabel     string
+	tipPopupWanted    bool
+	tooltipFrameShown bool
 }
 
 func runNative(opts startOptions) error {
@@ -611,64 +623,69 @@ func (d *nativeWindow) syncWindowDPI() {
 	if d == nil || d.hwnd == 0 {
 		return
 	}
-	actual := windowDPI(d.hwnd)
-	if actual <= 0 {
-		return
+	d.onDpiChanged(uintptr(windowDPI(d.hwnd)), 0)
+}
+
+// Copy the message-owned RECT before any synchronous window callbacks.
+func (d *nativeWindow) onDpiChanged(wParam, lParam uintptr) {
+	var target wapi.RECT
+	if r := messagePointer[wapi.RECT](lParam); r != nil {
+		target = *r
 	}
-	d.baseDPI = max(96, actual)
+	raw := int32(uint16(wParam))
+	if raw == 0 {
+		raw = windowDPI(d.hwnd)
+	}
+	d.baseDPI = max(96, raw)
 	scale := 100
-	if d.app != nil {
+	if d.app != nil && d.app.settings.UIScale > 0 {
 		scale = d.app.settings.UIScale
 	}
-	next := max(96, (d.baseDPI*int32(scale)+50)/100)
+	old := d.dpi
+	d.updateViewDPI(max(96, (d.baseDPI*int32(scale)+50)/100))
+	if d.hwnd != 0 && target.Right > target.Left && target.Bottom > target.Top {
+		d.applyingDPI = true
+		wapi.MoveWindow(d.hwnd, target.Left, target.Top, target.Right-target.Left, target.Bottom-target.Top, false)
+		d.applyingDPI = false
+	}
+	d.relayout()
+	d.syncOwnedGeometry(old)
+	if d.hwnd != 0 {
+		procRedrawWindow.Call(d.hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwAllChildren)
+	}
+}
+
+// Preserve the logical keyboard target while discarding stale pixel coordinates.
+// Minimize and restore may both arrive before the next paint.
+func (d *nativeWindow) resetGeometryHits() {
+	if d.keyboardFocus && d.focusAfterPaint.kind == "" {
+		if hit, ok := d.hits.focusRect(d.focusIndex); ok {
+			d.focusAfterPaint = hit.action
+		}
+	}
+	d.hits.reset()
+}
+
+func (d *nativeWindow) updateViewDPI(next int32) {
+	d.hideTooltipPopup()
+	d.windowHover.active = false
+	d.resetGeometryHits()
 	if next == d.dpi {
 		return
 	}
-	d.dpi = next
-	gDPI = next
-	d.painter.rebuildFonts(next)
+	d.dpi, gDPI = next, next
+	if d.painter.text != 0 {
+		d.painter.rebuildFonts(next)
+		d.refreshFlatEditFonts()
+	}
 	d.releaseSSHPreferenceFont()
-	d.refreshSidebarFilterFonts()
 	for pane := range d.sqlEditorPanes {
 		pane.ApplyTheme(d.app.theme.dark, next)
 		d.applyPaneAccent(pane)
 	}
-	d.relayout()
-}
-
-// onDpiChanged 处理 WM_DPICHANGED：优先采纳 wParam 下发的目标显示器 DPI，
-// 按 UIScale 计算生效 DPI，重建字体并重排布局。
-func (d *nativeWindow) onDpiChanged(wParam, lParam uintptr) {
-	// 建议的新窗口矩形位于 lParam。
-	if suggested := messagePointer[wapi.RECT](lParam); suggested != nil {
-		wapi.MoveWindow(d.hwnd, suggested.Left, suggested.Top,
-			suggested.Right-suggested.Left, suggested.Bottom-suggested.Top, true)
+	if ed := d.sftpEditor; ed != nil && ed.pane != nil {
+		ed.refreshScale()
 	}
-	rawDPI := int32(uint16(wParam & 0xFFFF))
-	if rawDPI <= 0 {
-		rawDPI = windowDPI(d.hwnd)
-	}
-	rawDPI = max(96, rawDPI)
-	d.baseDPI = rawDPI
-	scale := 100
-	if d.app != nil {
-		scale = d.app.settings.UIScale
-	}
-	newDPI := max(96, (rawDPI*int32(scale)+50)/100)
-	if newDPI != d.dpi {
-		d.dpi = newDPI
-		gDPI = newDPI
-		d.releaseSSHPreferenceFont()
-		d.painter.rebuildFonts(newDPI)
-		d.refreshSidebarFilterFonts()
-		if d.editorLib != nil {
-			for pane := range d.sqlEditorPanes {
-				pane.ApplyTheme(d.app.theme.dark, newDPI)
-				d.applyPaneAccent(pane)
-			}
-		}
-	}
-	d.relayout()
 }
 
 func (d *nativeWindow) configureEditorPreferences(pane *editor.Pane) {
@@ -900,6 +917,9 @@ func (d *nativeWindow) relayout() {
 		return
 	}
 	l := d.layoutNow(rect)
+	if d.app.ssh.sftpPathHwnd != 0 {
+		d.syncSSHSFTPPathEdit(!d.explorerCollapsed && !d.app.ssh.downloadsOpen && !d.app.api.authModal)
+	}
 	if d.app.module == moduleSQL && d.ctActive() {
 		// 设计页占用编辑器区域：隐藏所有 Scintilla 面板，避免盖住自绘内容。
 		for _, pane := range d.panes {
@@ -917,10 +937,12 @@ func (d *nativeWindow) relayout() {
 				pane.Hide()
 			}
 		} else if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
-			pane.Show()
-			inner := d.editorPaneInner(l)
-			if inner.Bottom > inner.Top && inner.Right > inner.Left {
+			inner := intersectRect(d.editorPaneInner(l), rect)
+			if inner.Bottom-inner.Top > d.px(10) && inner.Right-inner.Left > d.px(10) {
+				pane.Show()
 				d.resizeEditorWithBars(pane, inner)
+			} else {
+				pane.Hide()
 			}
 		} else if ok {
 			pane.Hide()
@@ -1326,6 +1348,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmDWMCompositionChanged:
 		d.updateWindowShadow()
 	case wapi.WM_MOVE:
+		if !d.home.minimized {
+			d.syncOwnedGeometry(d.dpi)
+		}
+		d.hideTooltipPopup()
+		d.windowHover.active = false
 		d.refreshUIA()
 	case wapi.WM_SETFOCUS:
 		if d.app.module == moduleSSH {
@@ -1336,6 +1363,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
+		d.hideTooltipPopup()
 		if d.sshCursorTimer != nil {
 			d.stopSSHCursorBlink()
 			d.invalidate()
@@ -1364,6 +1392,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.home.hidden = wParam == 0
 		d.syncHome()
 	case wapi.WM_SIZE:
+		d.resetGeometryHits()
+		d.windowHover.active = false
+		d.hideTooltipPopup()
 		d.home.minimized = wParam == wapi.SIZE_MINIMIZED
 		if d.home.minimized {
 			d.scheduleMinimizeReclaim()
@@ -1380,6 +1411,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				d.updateWindowShadow()
 			}
 			d.relayout()
+			d.syncOwnedGeometry(d.dpi)
 			if wasVisible {
 				d.ensureTabVisible(d.app.active)
 			}
@@ -1574,6 +1606,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
 		d.clearExplorerTooltip()
+		d.hideTooltipPopup()
 		if d.app.module == moduleSSH && d.sshTermClearURLHover() {
 			d.invalidate()
 		}
@@ -1746,6 +1779,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.destroyTooltipPopup()
 		d.stopWorkspaceActivationListener()
 		d.tracerStopAllOnExit()
 		d.home.ready = false

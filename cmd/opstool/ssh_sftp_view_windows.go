@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -165,26 +166,56 @@ func sftpTooltipRect(panel, anchor wapi.RECT, w, h int32, px func(int32) int32) 
 	return box(x, max(panel.Top+px(4), y), w, h)
 }
 
+// sftpRowHeight 返回列表单行高度：宽面板显示双行元信息时用 40px，窄面板保持 32px。
+func (d *nativeWindow) sftpRowHeight(rowWidth int32) int32 {
+	if d.sftpMetaVisible(rowWidth) {
+		return d.px(40)
+	}
+	return d.px(32)
+}
+
+// sftpNameMetaRects 返回名称与元信息的绘制矩形：双行态严格不重叠，其余态名称整行垂直居中。
+func sftpNameMetaRects(rowR wapi.RECT, nameLeft, nameW, rowH int32, showMeta, isParent bool, px func(int32) int32) (nameRect, metaRect wapi.RECT) {
+	if showMeta && !isParent {
+		return box(nameLeft, rowR.Top+px(3), nameW, px(18)), box(nameLeft, rowR.Top+px(22), nameW, px(14))
+	}
+	return box(nameLeft, rowR.Top, nameW, rowH), wapi.RECT{}
+}
+
 // sftpChromeLayout 计算 SFTP 面板内路径栏/列表/底部传输条矩形（绘制与命中共用）。
 func (d *nativeWindow) sftpChromeLayout(r wapi.RECT) (title, pathR, list, footer wapi.RECT, rowH int32) {
+	return d.sftpChromeLayoutFor(r, d.app.ssh.activeSession())
+}
+
+// sftpChromeLayoutFor 按会话底部实际显示元素（传输卡片 / 多选计数）动态预留底部空间。
+func (d *nativeWindow) sftpChromeLayoutFor(r wapi.RECT, sess *sshSession) (title, pathR, list, footer wapi.RECT, rowH int32) {
 	px := d.px
 	title = box(r.Left+px(14), r.Top+px(8), px(56), px(22))
 	// 路径框右侧预留 56px 给「上级目录 / 刷新」图标按钮。
 	pathR = box(r.Left+px(14), r.Top+px(38), max(0, r.Right-r.Left-px(28)-px(56)), px(26))
-	rowH = px(32)
+	listW := max(0, r.Right-r.Left-px(30))
+	rowH = d.sftpRowHeight(listW)
 	top := pathR.Bottom + px(40)
-	bottom := r.Bottom - px(80)
-	if bottom < top {
-		bottom = top
+	hasTrans := sess != nil && sess.sftpTrans != nil
+	hasMultiSel := sess != nil && len(sess.sftpSelectedSet) > 1
+	bottomPad := px(10)
+	switch {
+	case hasTrans && hasMultiSel:
+		bottomPad = px(84)
+	case hasTrans:
+		bottomPad = px(66)
+	case hasMultiSel:
+		bottomPad = px(28)
 	}
-	list = box(r.Left+px(10), top, max(0, r.Right-r.Left-px(30)), bottom-top)
+	bottom := max(top, r.Bottom-bottomPad)
+	list = box(r.Left+px(10), top, listW, bottom-top)
 	footer = box(r.Left+px(12), r.Bottom-px(60), max(0, r.Right-r.Left-px(24)), px(50))
 	return
 }
 
 // sftpListRows 返回列表可视行数（至少 1）。
 func (d *nativeWindow) sftpListRows(list wapi.RECT) int {
-	rowH := d.px(32)
+	rowH := d.sftpRowHeight(list.Right - list.Left)
 	if rowH <= 0 {
 		return 1
 	}
@@ -243,6 +274,7 @@ func (d *nativeWindow) destroySFTPPathEdit() {
 	if s.sftpPathHwnd != 0 {
 		hwnd := s.sftpPathHwnd
 		s.sftpPathHwnd = 0
+		d.sftpComposing = false
 		sftpPathOwners.Delete(hwnd)
 		procDestroyWindow.Call(hwnd)
 	}
@@ -327,9 +359,8 @@ func (d *nativeWindow) syncSSHSFTPPathEdit(allow bool) {
 	if sess.sftpFiltering {
 		pathR = d.sftpFilterRect(pathR)
 	}
-	if blockedRect(pathR) {
-		sess.sftpPathEditing = false
-		d.destroySFTPPathEdit()
+	if blockedRect(pathR) || intersectRect(pathR, intersectRect(sftpRect, term)) != pathR {
+		showWindowNative.Call(hwnd, 0)
 		return
 	}
 	d.layoutFlatSingleLineEdit(hwnd, pathR, flatEditUI, 0)
@@ -423,7 +454,24 @@ func sftpPathEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 		return ret
 	}
 	switch msg {
-	case 0x0100: // WM_KEYDOWN
+	case 0x0300, 0x0301, 0x0302: // WM_CUT, WM_COPY, WM_PASTE
+		if !d.sftpComposing {
+			d.sftpEditClipboard(hwnd, msg)
+			return 0
+		}
+	case wmImeStartComposition:
+		d.sftpComposing = true
+	case wmImeEndComposition, 0x0082:
+		d.sftpComposing = false
+	case 0x0100:
+		if d.sftpComposing {
+			if wParam == vkEscape {
+				d.sftpComposing = false
+				cancelNativeIME(hwnd)
+				return 0
+			}
+			break
+		}
 		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpFiltering && (wParam == vkEscape || wParam == vkReturn) {
 			if wParam == vkEscape {
 				sess.sftpFilter = ""
@@ -440,11 +488,28 @@ func sftpPathEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 			d.applySFTPPathSubmit(d.app.ssh.activeSession(), nativeEditText(hwnd))
 			return 0
 		}
-	case 0x0102: // WM_CHAR: 吞掉 Tab 与回车换行
+	case 0x0102: // WM_CHAR: Ctrl+X/C/V are translated by the EDIT itself.
+		if !d.sftpComposing {
+			switch wParam {
+			case 24:
+				d.sftpEditClipboard(hwnd, 0x0300)
+				return 0
+			case 3:
+				d.sftpEditClipboard(hwnd, 0x0301)
+				return 0
+			case 22:
+				d.sftpEditClipboard(hwnd, 0x0302)
+				return 0
+			}
+		}
 		if wParam == '\t' || wParam == '\r' || wParam == '\n' {
 			return 0
 		}
-	case 0x0008: // WM_KILLFOCUS：失焦退出编辑态（路径不改变）
+	case 0x0008:
+		if d.sftpComposing {
+			d.sftpComposing = false
+			cancelNativeIME(hwnd)
+		} // WM_KILLFOCUS：失焦退出编辑态（路径不改变）
 		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpPathEditing {
 			sess.sftpPathEditing = false
 			showWindowNative.Call(hwnd, 0)
@@ -453,4 +518,50 @@ func sftpPathEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	}
 	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 	return ret
+}
+
+// EDIT selection offsets are UTF-16 code units. Keep native undo and EN_CHANGE.
+func (d *nativeWindow) sftpEditClipboard(hwnd, msg uintptr) {
+	selection := func() (uint32, uint32) {
+		var lo, hi uint32
+		wapi.SendMessageW(hwnd, 0x00B0, uintptr(unsafe.Pointer(&lo)), uintptr(unsafe.Pointer(&hi)))
+		return lo, hi
+	}
+	sess := d.app.ssh.activeSession()
+	if sess == nil {
+		return
+	}
+	filtering, gen := sess.sftpFiltering, sess.gen
+	before := nativeEditText(hwnd)
+	lo, hi := selection()
+	replace := func(text string) bool {
+		focus, _, _ := settingsGetFocus.Call()
+		if focus != hwnd || d.app.ssh.sftpPathHwnd != hwnd || d.sftpComposing || d.app.ssh.activeSession() != sess ||
+			sess.gen != gen || sess.sftpFiltering != filtering || !sess.sftpPathEditing || nativeEditText(hwnd) != before {
+			return false
+		}
+		if l, h := selection(); l != lo || h != hi {
+			return false
+		}
+		wapi.SendMessageW(hwnd, 0x00C2, 1, uintptr(unsafe.Pointer(mustUTF16(text))))
+		return true
+	}
+	if msg == 0x0302 {
+		d.readClipboardForInput(func(text string) bool {
+			if i := strings.IndexAny(text, "\r\n"); i >= 0 {
+				text = text[:i]
+			}
+			return text != "" && replace(text)
+		})
+		return
+	}
+	units := utf16.Encode([]rune(before))
+	if lo >= hi || int(hi) > len(units) {
+		return
+	}
+	d.copyForInput(string(utf16.Decode(units[lo:hi])), func() {
+		if msg == 0x0300 && !replace("") {
+			d.setToast("选区已变化，仅复制")
+		}
+	})
 }

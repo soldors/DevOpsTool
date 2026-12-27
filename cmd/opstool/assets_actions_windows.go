@@ -48,11 +48,7 @@ func (d *nativeWindow) copyAssetAddress(id string) {
 	if text == "" {
 		text = a.name + " · " + assetCardMeta(*a)
 	}
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制：" + text)
-	} else {
-		d.setToast("无法写入剪贴板")
-	}
+	d.copyClipboardNotice(text, "已复制：" + text)
 	d.invalidate()
 }
 

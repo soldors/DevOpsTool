@@ -293,10 +293,7 @@ func (d *nativeWindow) useSSHSnippet(id string) {
 }
 
 func (d *nativeWindow) sshCopy(text, message string) {
-	if !clipboardWriter(d.hwnd, text) {
-		message = "无法写入剪贴板"
-	}
-	d.setToast(message)
+	d.copyClipboardNotice(text, message)
 }
 
 func (d *nativeWindow) sshOpenRecent(hostID string) {

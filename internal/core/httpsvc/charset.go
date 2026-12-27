@@ -25,7 +25,9 @@ func contentTypeCharset(contentType string) string {
 	// Tolerate a malformed Content-Type that still carries a plain charset token.
 	lower := strings.ToLower(contentType)
 	if i := strings.Index(lower, "charset="); i >= 0 {
-		v := strings.TrimSpace(contentType[i+len("charset="):])
+		// 必须在 lower 上切片：非法 UTF-8 字节经 ToLower 变为 3 字节 U+FFFD 后，
+		// lower 字节下标与原始 contentType 不再一一对应（直接切原串会 slice 越界 panic）。
+		v := strings.TrimSpace(lower[i+len("charset="):])
 		if j := strings.IndexAny(v, ";,"); j >= 0 {
 			v = v[:j]
 		}

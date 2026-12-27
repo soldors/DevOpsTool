@@ -42,9 +42,10 @@ func fileEntryFromInfo(info os.FileInfo) FileEntry {
 
 // SFTPClient 是一条 SFTP 会话（基于独立 SSH 连接）。
 type SFTPClient struct {
-	conn   *Conn
-	client *sftp.Client
-	audit  SFTPAuditHook
+	closeOnce sync.Once
+	conn      *Conn
+	client    *sftp.Client
+	audit     SFTPAuditHook
 }
 
 // OpenSFTP 建立连接并打开 SFTP 子系统。
@@ -53,7 +54,15 @@ func (c *Client) OpenSFTP(ctx context.Context, t core.Target, s core.Secrets) (*
 	if err != nil {
 		return nil, err
 	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	client, err := sftp.NewClient(conn.Client)
+	if !stop() || ctx.Err() != nil {
+		_ = conn.Close()
+		if client != nil {
+			_ = client.Close()
+		}
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		conn.Close()
 		return nil, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err)
@@ -76,12 +85,14 @@ func (sc *SFTPClient) ListDir(path string) ([]FileEntry, error) {
 
 // Close 释放 SFTP 会话与底层连接。
 func (sc *SFTPClient) Close() {
-	if sc.client != nil {
-		sc.client.Close()
-	}
-	if sc.conn != nil {
-		sc.conn.Close()
-	}
+	sc.closeOnce.Do(func() {
+		if sc.conn != nil {
+			_ = sc.conn.Close()
+		}
+		if sc.client != nil {
+			_ = sc.client.Close()
+		}
+	})
 }
 
 // StatFile 返回远端路径的修改时间与权限，供编辑器写回后刷新冲突基线。
@@ -148,7 +159,7 @@ func sftpNotExist(err error) bool {
 // 尽力删除临时文件，不破坏远端已有文件。默认 Overwrite=false 时若目标
 // 已存在立即返回 IsUploadTargetExists 可识别错误，界面确认后再传 true。
 // ctx 取消会让当前读写退出并清理临时文件。进度通过 onProgress 回调。
-func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, opts UploadOpts, onProgress func(UploadProgress)) (int64, error) {
+func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, opts UploadOpts, onProgress func(UploadProgress)) (bytesSent int64, result error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -191,10 +202,21 @@ func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, 
 	if err != nil {
 		return 0, classifySFTP("sftp.upload", err, nil)
 	}
-	cleanup := func() {
-		_ = remote.Close()
-		_ = sc.client.Remove(temp)
-	}
+	// Only remove a temp we successfully created. A broken transport can leave
+	// the remote object behind, so preserve both the error kind and its identity.
+	closed := false
+	defer func() {
+		if !closed {
+			_ = remote.Close()
+		}
+		if result == nil {
+			return
+		}
+		if err := sc.client.Remove(temp); err != nil && !sftpNotExist(err) {
+			ce := classifySFTP("sftp.upload", result, nil)
+			result = core.NewError(ce.Kind, ce.Op, ce.Message+"；远端临时文件清理未确认，请核对 "+path.Base(temp), result)
+		}
+	}()
 	total := info.Size()
 	var written int64
 	if onProgress != nil {
@@ -203,23 +225,19 @@ func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, 
 	buf := make([]byte, 32*1024)
 	for {
 		if cerr := ctx.Err(); cerr != nil {
-			cleanup()
 			return written, classifySFTP("sftp.upload", context.Canceled, nil)
 		}
 		n, rerr := local.Read(buf)
 		if n > 0 {
 			if cerr := ctx.Err(); cerr != nil {
-				cleanup()
 				return written, classifySFTP("sftp.upload", context.Canceled, nil)
 			}
 			wn, werr := remote.Write(buf[:n])
 			written += int64(wn)
 			if werr != nil {
-				cleanup()
 				return written, classifySFTP("sftp.write", werr, nil)
 			}
 			if wn != n {
-				cleanup()
 				return written, core.NewError(core.ErrStorage, "sftp.upload", "远端写入不完整", io.ErrShortWrite)
 			}
 			if onProgress != nil {
@@ -230,31 +248,26 @@ func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, 
 			break
 		}
 		if rerr != nil {
-			cleanup()
 			return written, core.NewError(core.ErrStorage, "sftp.upload", "读取本地文件失败", rerr)
 		}
 	}
 	if cerr := ctx.Err(); cerr != nil {
-		cleanup()
 		return written, classifySFTP("sftp.upload", context.Canceled, nil)
 	}
+	closed = true
 	if err := remote.Close(); err != nil {
-		_ = sc.client.Remove(temp)
 		return written, classifySFTP("sftp.upload", err, nil)
 	}
 	// 提交：非覆盖模式下先复核目标仍不存在，避免临时文件覆盖他人文件。
 	if !opts.Overwrite {
 		if _, lerr := sc.client.Lstat(remotePath); lerr == nil {
-			_ = sc.client.Remove(temp)
 			return written, core.NewError(core.ErrState, opUploadTargetExists, "远端目标已存在", nil)
 		} else if !sftpNotExist(lerr) {
-			_ = sc.client.Remove(temp)
 			return written, classifySFTP("sftp.upload", lerr, nil)
 		}
 	}
 	// SFTP v3 Rename 拒绝已存在目标。只有明确授权时才允许原子替换。
 	if ctx.Err() != nil {
-		_ = sc.client.Remove(temp)
 		return written, classifySFTP("sftp.upload", context.Canceled, nil)
 	}
 	if opts.Overwrite {
@@ -263,7 +276,6 @@ func (sc *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, 
 		err = sc.client.Rename(temp, remotePath)
 	}
 	if err != nil {
-		_ = sc.client.Remove(temp)
 		if !opts.Overwrite {
 			if _, statErr := sc.client.Lstat(remotePath); statErr == nil {
 				return written, core.NewError(core.ErrState, opUploadTargetExists, "远端目标已存在", nil)
@@ -458,12 +470,20 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 		// 尝试为真实失败终态（进程中断）；目标保持原样；
 		// 清理本尝试可证明归属的临时文件。
 		rec.State = TaskFailed
-		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
-			"进程中断，下载未完成（可显式重试从头下载）", nil))
-		if len(rec.Attempts) > 0 {
-			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
-			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
-			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
+		message := "进程中断，下载未完成（可显式重试从头下载）"
+		if rec.TempPath != "" && rec.TempSHA256 == "" {
+			// A crash before the commit digest cannot prove ownership after restart.
+			message += "；临时文件未经校验，不自动删除，请核对下载目录：" + filepath.Base(rec.TempPath)
+		}
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task", message, nil))
+		if n := len(rec.Attempts); n > 0 {
+			last := &rec.Attempts[n-1]
+			last.State = TaskFailed
+			last.ErrKind = "storage"
+			last.ErrMessage = message
+			if last.FinishedAt.IsZero() {
+				last.FinishedAt = time.Now()
+			}
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
 			return syncErr
@@ -721,9 +741,15 @@ func (m *TransferManager) executeUpload(ctx context.Context, id core.TransferID,
 	var written int64
 	terminalErr := func(err *core.Error) {
 		state := "failed"
-		if ctx.Err() != nil || core.IsKind(err, core.ErrCanceled) {
+		warning := ""
+		if i := strings.Index(err.Message, "；远端临时文件清理未确认"); i >= 0 {
+			warning = err.Message[i:]
+		}
+		if ctx.Err() == context.DeadlineExceeded {
+			err = core.NewError(core.ErrTimeout, "sftp.upload", "上传超时"+warning, ctx.Err())
+		} else if ctx.Err() != nil || core.IsKind(err, core.ErrCanceled) {
 			state = "canceled"
-			err = core.NewError(core.ErrCanceled, "sftp.upload", "上传已取消", ctx.Err())
+			err = core.NewError(core.ErrCanceled, "sftp.upload", "上传已取消"+warning, ctx.Err())
 		}
 		out := &TransferOutcome{TransferID: id, RemotePath: remotePath, LocalPath: localPath,
 			Bytes: written, Upload: true, Elapsed: time.Since(started), CompletedAt: time.Now()}

@@ -988,6 +988,14 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	d.imeKeyBoundary()
+	if d.ime.active {
+		if wParam == vkEscape {
+			d.cancelInputComposition()
+			return true
+		}
+		return false
+	}
 	if d.ctActive() && !d.modal.open && d.popup == 0 {
 		if d.ctHandleKey(wParam) {
 			return true
@@ -1030,14 +1038,6 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		return true
 	}
 	if d.sshTermFocused() {
-		d.ime.echo = nil
-		if d.ime.active {
-			if wParam == vkEscape {
-				d.cancelInputComposition()
-				return true
-			}
-			return false
-		}
 		return d.sshHandleTermKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) // VK_MENU
 	}
 	if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open && !d.app.ssh.downloadsOpen && !ctrlDown() && !shiftDown() {
@@ -1167,16 +1167,6 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				d.invalidate()
 				return true
 			}
-		}
-	}
-	d.ime.echo = nil
-	if d.ime.active {
-		switch wParam {
-		case vkEscape:
-			d.cancelInputComposition()
-			return true
-		case vkReturn, vkUp, vkDown, vkLeft, vkRight, vkHome, vkEnd, vkBack, vkDelete:
-			return false
 		}
 	}
 	if wParam == vkInsert && shiftDown() && !ctrlDown() && d.pasteToFocus() {
@@ -1437,7 +1427,24 @@ func (d *nativeWindow) currentRatio() float64 {
 	return 0.4
 }
 
+func (d *nativeWindow) imeKeyBoundary() {
+	d.ime.echo, d.ime.charEcho = nil, nil
+	if !d.ime.active {
+		d.ime.target = composeTarget{}
+		d.ime.source = 0
+		d.ime.canceled = false
+	}
+}
 func (d *nativeWindow) onChar(wParam uintptr) bool {
+	if consumeIMEEcho(&d.ime.charEcho, wParam) {
+		return true
+	}
+	if d.ime.active || d.ime.canceled {
+		return false
+	}
+	return d.dispatchChar(wParam)
+}
+func (d *nativeWindow) dispatchChar(wParam uintptr) bool {
 	t := d.inputTarget()
 	high := d.ime.high
 	d.ime.high = 0
@@ -1497,24 +1504,25 @@ func (d *nativeWindow) pasteToFocus() bool {
 	default:
 		return false
 	}
-	text := clipboardTextReader(d.hwnd)
-	if kind != "api-body" {
-		text = strings.TrimRight(text, "\r\n")
-		if strings.ContainsAny(text, "\r\n") {
-			d.setToast("此输入框仅支持单行文本")
-			return true
+	return d.readClipboardForInput(func(text string) bool {
+		if kind != "api-body" {
+			text = strings.TrimRight(text, "\r\n")
+			if strings.ContainsAny(text, "\r\n") {
+				d.setToast("此输入框仅支持单行文本")
+				return true
+			}
+			if kind == "api-url" {
+				text = strings.TrimSpace(text)
+			}
+		} else {
+			text = strings.ReplaceAll(text, "\r\n", "\n")
 		}
-		if kind == "api-url" {
-			text = strings.TrimSpace(text)
+		if text != "" {
+			// A previous sidebar search must not intercept the currently focused field.
+			d.applyTextToField(text)
 		}
-	} else {
-		text = strings.ReplaceAll(text, "\r\n", "\n")
-	}
-	if text != "" {
-		// A previous sidebar search must not intercept the currently focused field.
-		d.applyTextToField(text)
-	}
-	return true
+		return true
+	})
 }
 
 // applyTextToFocus 把一段已提交文本追加到当前聚焦的文本框（D52 起同时服务 WM_CHAR
@@ -1557,6 +1565,10 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 }
 
 func (d *nativeWindow) applyTextToField(text string) bool {
+	if d.find.open && d.inputTarget().field.kind == "sql-find-input" {
+		d.sqlFindAppend(text)
+		return true
+	}
 	if d.app.module == moduleAPI && d.app.api.authModal {
 		d.appendAuthDraft(text)
 		return true
@@ -1605,6 +1617,10 @@ func (d *nativeWindow) applyTextToField(text string) bool {
 
 // applyBackspaceToFocus 删除当前聚焦文本框末尾一个字符（D52 起与 IME 共用）。
 func (d *nativeWindow) applyBackspaceToFocus() bool {
+	if d.find.open && d.inputTarget().field.kind == "sql-find-input" {
+		d.sqlFindBackspace()
+		return true
+	}
 	// D57：认证弹窗打开时，退格作用于遮蔽草稿字段。
 	if d.app.module == moduleAPI && d.app.api.authModal {
 		d.backspaceAuthDraft()
@@ -2246,7 +2262,11 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "api-tabs-scroll-right":
-		d.app.api.apiTabScroll++
+		a := &d.app.api
+		maxStart := max(0, min(a.apiMaxTabScroll, len(a.openTabs)-1))
+		if a.apiTabScroll < maxStart {
+			a.apiTabScroll++
+		}
 		d.invalidate()
 	case "api-tabs-all":
 		an := d.app.api.apiTabsAllAnchor
@@ -2406,12 +2426,15 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-pkey", "api-pval":
 		d.apiParamEditBegin(strings.TrimPrefix(a.kind, "api-"), a.n)
 	case "api-param-paste":
-		if !d.app.api.appendParams(clipboardTextReader(d.hwnd)) {
-			d.setToast("请粘贴每行一组的 键=值 或制表符分隔的两列，最多 1000 行")
-		} else {
-			d.setToast("参数已追加到 URL")
-			d.invalidate()
-		}
+		d.readClipboardForInput(func(text string) bool {
+			if !d.app.api.appendParams(text) {
+				d.setToast("请粘贴每行一组的 键=值 或制表符分隔的两列，最多 1000 行")
+			} else {
+				d.setToast("参数已追加到 URL")
+				d.invalidate()
+			}
+			return true
+		})
 	case "api-ptoggle":
 		api := &d.app.api
 		api.toggleParam(a.n)
@@ -2823,6 +2846,11 @@ func (d *nativeWindow) dispatch(a action) {
 			}
 		}
 		d.invalidate()
+	case "sftp-trans-dismiss":
+		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil && !sess.sftpTrans.pending {
+			sess.sftpTrans = nil
+		}
+		d.invalidate()
 	case "hostkey-confirm":
 		d.confirmHostKey()
 	case "hostkey-reject":
@@ -2853,6 +2881,7 @@ func condStr(b bool, x, y string) string {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	d.hideTooltipPopup()
 	d.endExplorerScrollDrag(true)
 	d.endHomeScrollbarDrag(true)
 	d.closeModal()

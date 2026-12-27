@@ -141,10 +141,7 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	// 绝不改变 l.editor 的 Top/Height。
 	if d.find.open {
 		w := min(p(360), l.editor.Right-l.editor.Left-p(32))
-		if w < p(160) {
-			w = l.editor.Right - l.editor.Left - p(32)
-		}
-		if w > 0 {
+		if w >= p(160) && l.editor.Bottom-l.editor.Top >= p(42) {
 			l.findBar = box(l.editor.Right-w-p(16), l.editor.Top+p(8), w, p(34))
 		}
 	}
@@ -152,7 +149,12 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 
 func (d *nativeWindow) layoutSQLSplit(l *layout, inner wapi.RECT, editTable *editTableState, splitH, resMin, edMin int32) {
 	p := d.px
-	avail := inner.Bottom - inner.Top
+	avail := max(0, inner.Bottom-inner.Top)
+	// Keep the editor, find bar and native child in the same client bounds
+	// when a DPI transition temporarily leaves less space than the minima.
+	splitH = min(splitH, avail)
+	edMin = min(edMin, avail-splitH)
+	resMin = min(resMin, avail-splitH-edMin)
 	// 结果区目标高度：默认 350 逻辑，短屏 295；比例拖动优先。
 	resH := p(resultsDefaultH)
 	if avail < p(560) {

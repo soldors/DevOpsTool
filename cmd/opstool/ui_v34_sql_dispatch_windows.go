@@ -10,9 +10,7 @@ func (d *nativeWindow) dispatchV34SQL(a action) bool {
 		d.invalidate()
 		return true
 	case "insp-preview-copy":
-		if d.v34CopyPreview() {
-			d.setToast("已复制只读预览 SQL")
-		} else {
+		if !d.v34CopyPreview() {
 			d.setToast("当前对象暂无可用预览 SQL")
 		}
 		d.invalidate()

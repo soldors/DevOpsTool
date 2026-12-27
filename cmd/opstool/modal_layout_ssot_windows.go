@@ -81,45 +81,36 @@ func (d *nativeWindow) deferRelayoutEdits(view wapi.RECT, places []editPlacement
 		return
 	}
 	hdwp, _, _ := procBeginDeferWindowPos.Call(uintptr(len(places)))
-	deferred := false
+	// A failed DeferWindowPos invalidates the entire batch, including previous entries.
 	for _, p := range places {
+		if hdwp == 0 {
+			break
+		}
 		if p.hwnd == 0 {
 			continue
 		}
-		if hdwp == 0 {
-			// BeginDeferWindowPos 失败：退化为直接 SetWindowPos（仍然一次性重绘）。
-			if p.visible {
-				moveWindow.Call(p.hwnd, uintptr(p.rect.Left), uintptr(p.rect.Top),
-					uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top), 1)
-			} else {
-				showWindowNative.Call(p.hwnd, 0)
-			}
-			continue
-		}
+		flags := uintptr(swpNoZOrder | swpNoActivate | swpShowWindow)
 		if !p.visible {
-			next, _, _ := procDeferWindowPos.Call(hdwp, p.hwnd, 0, 0, 0, 0, 0,
-				swpNoZOrder|swpNoActivate|swpHideWindow)
-			if next != 0 {
-				hdwp = next
+			flags = swpNoZOrder | swpNoActivate | swpHideWindow | swpNoMove | swpNoSize
+		}
+		hdwp, _, _ = procDeferWindowPos.Call(hdwp, p.hwnd, 0, uintptr(p.rect.Left), uintptr(p.rect.Top), uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top), flags)
+	}
+	var committed uintptr
+	if hdwp != 0 {
+		committed, _, _ = procEndDeferWindowPos.Call(hdwp)
+	}
+	if committed == 0 {
+		for _, p := range places {
+			if p.hwnd == 0 {
+				continue
 			}
-			continue
+			if !p.visible {
+				showWindowNative.Call(p.hwnd, 0)
+				continue
+			}
+			procSetWindowPos.Call(p.hwnd, 0, uintptr(p.rect.Left), uintptr(p.rect.Top), uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top), swpNoZOrder|swpNoActivate|swpShowWindow)
 		}
-		next, _, _ := procDeferWindowPos.Call(hdwp, p.hwnd, 0,
-			uintptr(p.rect.Left), uintptr(p.rect.Top),
-			uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top),
-			swpNoZOrder|swpNoActivate|swpShowWindow)
-		if next == 0 {
-			moveWindow.Call(p.hwnd, uintptr(p.rect.Left), uintptr(p.rect.Top),
-				uintptr(p.rect.Right-p.rect.Left), uintptr(p.rect.Bottom-p.rect.Top), 1)
-			continue
-		}
-		hdwp = next
-		deferred = true
 	}
-	if deferred && hdwp != 0 {
-		procEndDeferWindowPos.Call(hdwp)
-	}
-	// 位置提交后按视口精裁（跨边界时不再靠"压缩高度"制造假象）。
 	for _, p := range places {
 		if p.hwnd == 0 || !p.visible {
 			continue

@@ -6,6 +6,9 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"strings"
 	"time"
 
 	"opstool/internal/core"
@@ -74,7 +77,12 @@ func runSessionTrace(ctx, setup context.Context, state func(context.Context) (st
 	finish()
 	if err != nil {
 		// A lost acknowledgement is ambiguous. Check this exact target before cleanup.
-		if !timedOut && !errors.Is(err, sql.ErrConnDone) && !errors.Is(err, driver.ErrBadConn) {
+		var network net.Error
+		lost := timedOut || errors.As(err, &network) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrConnDone) || errors.Is(err, driver.ErrBadConn)
+		for _, code := range []string{"ORA-03113", "ORA-03114", "ORA-03135", "ORA-12170", "ORA-12537", "ORA-12547"} {
+			lost = lost || strings.Contains(err.Error(), code)
+		}
+		if !lost {
 			return err
 		}
 		result = err
@@ -109,7 +117,7 @@ func runSessionTrace(ctx, setup context.Context, state func(context.Context) (st
 				break
 			}
 		}
-		result = fmt.Errorf("无法确认 SQL Trace 已停止，请 DBA 立即核对并关闭: %v", last)
+		result = fmt.Errorf("无法确认 SQL Trace 已停止，请 DBA 立即核对并关闭（在目标实例核对 V$SESSION 的 SID、SERIAL# 和 SQL_TRACE，确认后使用 DBMS_MONITOR.SESSION_TRACE_DISABLE 并复查）: %v", last)
 	}()
 	if result != nil {
 		return result

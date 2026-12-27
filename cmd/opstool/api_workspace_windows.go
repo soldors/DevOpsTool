@@ -685,7 +685,24 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 			a.apiTabScroll++
 		}
 	}
+	maxStart := 0
+	if needOverflow {
+		// 末段标签刚好全部装入视口时的首个可见索引，即为右滚最大索引。
+		tailW := int32(0)
+		maxStart = max(0, len(a.openTabs)-1)
+		for i := len(a.openTabs) - 1; i >= 0; i-- {
+			tailW += tabW(i) + px(2)
+			if tailW <= tabRegionRight-(r.Left+pad) {
+				maxStart = i
+			} else {
+				break
+			}
+		}
+	}
+	a.apiMaxTabScroll = maxStart
+
 	x := r.Left + pad
+	lastDrawn := a.apiTabScroll - 1
 	for i := a.apiTabScroll; i < len(a.openTabs); i++ {
 		tab := a.openTabs[i]
 		title := d.apiTabTitle(tab)
@@ -694,6 +711,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		if x+tw > tabRegionRight {
 			break
 		}
+		lastDrawn = i
 		tr := d.workspaceTabRect(r, x, tw)
 		active := i == a.activeTabIndex
 		font, ink := d.paintWorkspaceTab(dc, tr, active)
@@ -725,8 +743,11 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		if drawOk {
 			d.hits.addFocus(leftR, act("api-tabs-scroll-left", "", 0), "向左滚动标签")
 		}
-		d.drawAPIGhostButton(dc, rightR, ">", apiGhostButtonStyle{hover: d.hoverIn(rightR)})
-		d.hits.addFocus(rightR, act("api-tabs-scroll-right", "", 0), "向右滚动标签")
+		canScrollRight := needOverflow && lastDrawn < len(a.openTabs)-1
+		d.drawAPIGhostButton(dc, rightR, ">", apiGhostButtonStyle{hover: canScrollRight && d.hoverIn(rightR), disabled: !canScrollRight})
+		if canScrollRight {
+			d.hits.addFocus(rightR, act("api-tabs-scroll-right", "", 0), "向右滚动标签")
+		}
 		d.drawAPIGhostButton(dc, allR, "⋯", apiGhostButtonStyle{hover: d.hoverIn(allR)})
 		d.hits.addFocus(allR, act("api-tabs-all", "", 0), "全部标签")
 		a.apiTabsAllAnchor = allR

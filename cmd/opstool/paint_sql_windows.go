@@ -818,7 +818,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL (Ctrl+Shift+F)")
 	findR := ghost("查找", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4SearchIcon(dc, rr, fg) })
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找 (Ctrl+F)")
-	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
+	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { drawSQLExplainPlanGlyph(dc, d.painter, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
 	toolsIconSz := px(14)
 	toolsR := box(x, btnY, px(6)+toolsIconSz+px(5)+textWidth(dc, p.table, "工具")+px(26), btnH)
@@ -942,8 +942,18 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	aaLine(dc, timeoutR.Right-px(12), timeoutR.Top+px(11), timeoutR.Right-px(8), timeoutR.Top+px(15), pal.Text3, 1.2)
 	aaLine(dc, timeoutR.Right-px(8), timeoutR.Top+px(15), timeoutR.Right-px(4), timeoutR.Top+px(11), pal.Text3, 1.2)
 	d.hits.addFocus(timeoutR, act("timeout-open", "", 0), "执行超时")
-	// 5. 悬停提示：为本次工具带绘制的每个按钮提供可见 Tooltip（含快捷键）。
-	d.paintToolbarTooltip(dc, r, firstToolbarHit, pal, px)
+	// 5. 悬停提示：离屏无真实主窗时直接画在 DC（像素测试）；有真实主窗时由非激活浮窗承接，
+	// 覆盖在 WS_CHILD Scintilla 之上而不被主窗 WS_CLIPCHILDREN 裁掉。
+	if d.hwnd == 0 {
+		d.paintToolbarTooltip(dc, r, firstToolbarHit, pal, px)
+	} else {
+		tipRect, label := d.toolbarTooltipGeometry(dc, r, firstToolbarHit, px)
+		if label != "" {
+			d.syncTooltipPopup(tipRect, label)
+		} else {
+			d.hideTooltipPopup()
+		}
+	}
 	d.toolbarRects[0], d.toolbarRects[1], d.toolbarRects[2] = connR, dbR, timeoutR
 }
 func (d *nativeWindow) connectionLabel(s *session) string {
@@ -952,6 +962,21 @@ func (d *nativeWindow) connectionLabel(s *session) string {
 		return ast.name
 	}
 	return "选择连接"
+}
+
+// drawSQLExplainPlanGlyph 执行计划专属节点树图标：根节点连接左右/上下两个子节点（纯 SDF）。
+func drawSQLExplainPlanGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	i := newIcon(p, r)
+	sz := max(int32(3), i.size*5/24)
+	stroke := float32(i.strokeWidth())
+	rootX, rootY := i.x(5), i.y(12)
+	c1X, c1Y := i.x(19), i.y(6)
+	c2X, c2Y := i.x(19), i.y(18)
+	aaLine(dc, rootX+sz/3, rootY, c1X-sz/3, c1Y, color, stroke)
+	aaLine(dc, rootX+sz/3, rootY, c2X-sz/3, c2Y, color, stroke)
+	for _, c := range [][2]int32{{rootX, rootY}, {c1X, c1Y}, {c2X, c2Y}} {
+		aaFillRoundRect(dc, p, box(c[0]-sz/2, c[1]-sz/2, sz, sz), max(int32(1), sz/3), color)
+	}
 }
 
 func (d *nativeWindow) toolbarAction(dc uintptr, r wapi.RECT, label string, enabled, hover bool) {
@@ -1109,8 +1134,8 @@ func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 	if d.hoverIn(clr) {
 		p.roundRect(dc, clr, px(4), c.Hover)
 	}
-	p.stroke(dc, clr.Left+px(6), clr.Top+px(6), clr.Right-px(6), clr.Bottom-px(6), c.Muted)
-	p.stroke(dc, clr.Left+px(6), clr.Bottom-px(6), clr.Right-px(6), clr.Top+px(6), c.Muted)
+	aaLine(dc, clr.Left+px(6), clr.Top+px(6), clr.Right-px(6), clr.Bottom-px(6), c.Muted, IconStrokeWidth)
+	aaLine(dc, clr.Left+px(6), clr.Bottom-px(6), clr.Right-px(6), clr.Top+px(6), c.Muted, IconStrokeWidth)
 	d.hits.addFocus(clr, act("sql-find-close", "", 0), "关闭查找")
 }
 
@@ -1248,24 +1273,34 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	if compactActions && exportLabel == "导出 CSV" {
 		exportCaption = "CSV"
 	}
-	d.toolbarAction(dc, exportR, exportCaption, canExport, d.hoverIn(exportR))
+	showExportIcon := !compactActions && !d.exportUI.busy() && !streaming
+	if showExportIcon {
+		// 非紧凑态由图标 + 左对齐文字单独排版，避免 textCenter 压到左侧导出图标。
+		d.toolbarAction(dc, exportR, "", canExport, d.hoverIn(exportR))
+	} else {
+		d.toolbarAction(dc, exportR, exportCaption, canExport, d.hoverIn(exportR))
+	}
 	d.toolbarAction(dc, copyR, "复制", canExport && !streaming, d.hoverIn(copyR))
 	if canExport && !streaming {
 		d.hits.addFocus(copyR, act("copy-result", "", 0), "复制结果")
 	}
-	if !compactActions && !d.exportUI.busy() && !streaming {
+	if showExportIcon {
 		ecol := c.Text
 		if !canExport {
 			ecol = c.DisabledText
 		}
 		iconExport(dc, p, box(exportR.Left+px(10), exportR.Top+(exportR.Bottom-exportR.Top-px(14))/2, px(14), px(14)), ecol)
+		textLeft := exportR.Left + px(28)
+		textRight := exportR.Right - px(8)
 		// 截断时展示下拉箭头，提示可选「流式全量」。
 		if truncatedResult {
 			mx := exportR.Right - px(14)
 			my := exportR.Top + (exportR.Bottom-exportR.Top)/2
 			aaLine(dc, mx-px(3), my-px(1), mx, my+px(2), ecol, 1.2)
 			aaLine(dc, mx, my+px(2), mx+px(3), my-px(1), ecol, 1.2)
+			textRight = mx - px(6)
 		}
+		p.textLeft(dc, box(textLeft, exportR.Top, max(0, textRight-textLeft), exportR.Bottom-exportR.Top), p.body, ecol, exportCaption)
 	}
 	if canExport {
 		d.hits.addFocus(exportR, act("export", "", 0), exportLabel)
@@ -1560,9 +1595,20 @@ func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, titl
 // paintToolbarTooltip 为工具带按钮绘制可见悬停提示（不在按钮内的命中点不提示）。
 // 使用命中区已登记的 label（与 UIA 同源）显示中文名称和快捷键。
 func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit int, pal wsPalette, px func(int32) int32) {
+	box, label := d.toolbarTooltipGeometry(dc, bar, firstHit, px)
+	if label == "" {
+		return
+	}
+	d.paintTooltipCard(dc, box, label, pal)
+	d.recordTooltipRect(box)
+	d.tooltipFrameShown = true
+}
+
+// toolbarTooltipGeometry 计算工具栏悬停提示的矩形与文案（绘制与 tipPopup 共用真源）。
+func (d *nativeWindow) toolbarTooltipGeometry(dc uintptr, bar wapi.RECT, firstHit int, px func(int32) int32) (wapi.RECT, string) {
 	hover := d.paintHover
 	if hover == nil || !hover.active {
-		return
+		return wapi.RECT{}, ""
 	}
 	label := ""
 	for i := len(d.hits.regions) - 1; i >= firstHit; i-- {
@@ -1576,10 +1622,9 @@ func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit i
 		}
 	}
 	if label == "" {
-		return
+		return wapi.RECT{}, ""
 	}
-	p := d.painter
-	w := textWidth(dc, p.status, label) + px(16)
+	w := textWidth(dc, d.painter.status, label) + px(16)
 	h := px(22)
 	x := hover.x + px(12)
 	if x+w > bar.Right-px(6) {
@@ -1589,9 +1634,5 @@ func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit i
 		x = bar.Left + px(4)
 	}
 	y := bar.Bottom + px(4)
-	box := wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
-	d.paintFloatingShadow(dc, box, px(RadiusControl))
-	aaFillRoundRect(dc, p, box, px(6), pal.Surface2)
-	aaStrokeRoundRect(dc, p, box, px(6), pal.BorderStrong, 1)
-	p.textCenter(dc, box, p.status, pal.Text, label)
+	return wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}, label
 }

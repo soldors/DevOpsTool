@@ -744,9 +744,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 
 	case "cell-view":
-		if clipboardWriter(d.hwnd, d.cellViewText) {
-			d.setToast("已复制完整内容")
-		}
+		d.copyClipboardNotice(d.cellViewText, "已复制完整内容")
 	case "gridmenu":
 		if sess := d.app.currentSession(); sess != nil {
 			switch item.value {

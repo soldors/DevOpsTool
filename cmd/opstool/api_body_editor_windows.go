@@ -428,6 +428,11 @@ func (d *nativeWindow) paintBodyEditor(dc uintptr, r wapi.RECT) {
 	if a.editField == "body" && !sel && !hasBodySel && row >= e.top && row-e.top < len(e.rows) {
 		line := e.rows[row-e.top]
 		x := e.area.Left + textWidth(dc, p.code, a.body[line.start:e.pos])
+		if comp := d.compositionText("api-body"); comp != "" && x < r.Right {
+			preview := box(x, r.Top+int32(row-e.top)*px(18), min(r.Right-x, textWidth(dc, p.code, comp)+px(2)), px(18))
+			p.fillRect(dc, preview, p.col().Panel)
+			p.textLeft(dc, preview, p.code, p.col().Accent, comp)
+		}
 		p.fillRect(dc, box(x, r.Top+int32(row-e.top)*px(18), px(1), px(17)), p.col().Accent)
 	}
 }

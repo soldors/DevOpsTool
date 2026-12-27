@@ -275,7 +275,9 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-stop":
 		if sess := s.activeSession(); sess != nil {
 			d.tracerStop(sess)
-			d.setToast("已停止追踪")
+			if sess.lastErr == "" {
+				d.setToast("已停止追踪")
+			}
 		}
 		return true
 	case "tracer-clear":
@@ -569,9 +571,7 @@ func (d *nativeWindow) tracerCopySQL() {
 		d.setToast("请先选择一条事件")
 		return
 	}
-	if clipboardWriter(d.hwnd, ev.SQL) {
-		d.setToast("已复制 SQL")
-	}
+	d.copyClipboardNotice(ev.SQL, "已复制 SQL")
 }
 
 // tracerCopySQLWithParams 复制把绑定占位符展开为 Oracle 字面量后的 SQL。
@@ -587,9 +587,7 @@ func (d *nativeWindow) tracerCopySQLWithParams() {
 		sql = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 		toast = "已复制带参 SQL"
 	}
-	if clipboardWriter(d.hwnd, sql) {
-		d.setToast(toast)
-	}
+	d.copyClipboardNotice(sql, toast)
 }
 
 // tracerToggleSQLPreview 在 SQL 详情中切换原始 SQL 与带参预览。

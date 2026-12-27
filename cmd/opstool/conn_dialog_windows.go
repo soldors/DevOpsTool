@@ -201,8 +201,8 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	if d.hoverIn(closeR) {
 		p.roundRect(dc, closeR, 4, c.Hover)
 	}
-	p.stroke(dc, closeR.Left+px(6), closeR.Top+px(6), closeR.Right-px(6), closeR.Bottom-px(6), c.Muted)
-	p.stroke(dc, closeR.Left+px(6), closeR.Bottom-px(6), closeR.Right-px(6), closeR.Top+px(6), c.Muted)
+	aaLine(dc, closeR.Left+px(6), closeR.Top+px(6), closeR.Right-px(6), closeR.Bottom-px(6), c.Muted, IconStrokeWidth)
+	aaLine(dc, closeR.Left+px(6), closeR.Bottom-px(6), closeR.Right-px(6), closeR.Top+px(6), c.Muted, IconStrokeWidth)
 	d.popupHits.add(closeR, act("popup-cancel", "", 0), "关闭")
 	p.hLine(dc, 0, px(52), rect.Right, c.Border)
 

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("EXEC sp_executesql N'SELECT @p', N'@p int', @p=N'*/ DROP TABLE t --'")

@@ -329,7 +329,23 @@ func (m *TunnelManager) Start(ctx context.Context, id string) error {
 }
 
 func (m *TunnelManager) acceptLoop(ctx context.Context, rt *tunnelRuntime, ln net.Listener, client *Conn, spec TunnelSpec) {
-	defer rt.wg.Done()
+	// A local listener does not observe SSH transport EOF. Wake Accept on disconnect.
+	if client.Client != nil {
+		rt.wg.Add(1)
+		go func() {
+			defer rt.wg.Done()
+			_ = client.Wait()
+			if ctx.Err() == nil {
+				_ = ln.Close()
+			}
+		}()
+	}
+	defer func() {
+		rt.wg.Done()
+		if ctx.Err() == nil {
+			m.stopRuntime(rt)
+		}
+	}()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -339,7 +355,8 @@ func (m *TunnelManager) acceptLoop(ctx context.Context, rt *tunnelRuntime, ln ne
 			default:
 			}
 			m.mu.Lock()
-			if rt.status == TunnelRunning {
+			if ctx.Err() == nil {
+				rt.listen = ""
 				rt.status = TunnelError
 				rt.lastErr = core.Scrub(err.Error(), nil)
 			}
@@ -377,7 +394,7 @@ func (m *TunnelManager) handleTunnelConn(ctx context.Context, rt *tunnelRuntime,
 	case TunnelLocal:
 		remote, err = client.Dial("tcp", net.JoinHostPort(spec.RemoteHost, strconv.Itoa(spec.RemotePort)))
 	case TunnelRemote:
-		remote, err = net.DialTimeout("tcp", net.JoinHostPort(firstNonEmpty(spec.LocalHost, "127.0.0.1"), strconv.Itoa(spec.LocalPort)), 10*time.Second)
+		remote, err = (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(firstNonEmpty(spec.LocalHost, "127.0.0.1"), strconv.Itoa(spec.LocalPort)))
 	case TunnelDynamic:
 		remote, err = acceptSOCKS5(ctx, local, client)
 	}
@@ -389,6 +406,10 @@ func (m *TunnelManager) handleTunnelConn(ctx context.Context, rt *tunnelRuntime,
 	}
 	defer remote.Close()
 	rt.mu.Lock()
+	if ctx.Err() != nil {
+		rt.mu.Unlock()
+		return
+	}
 	rt.conns[remote] = struct{}{}
 	rt.mu.Unlock()
 	defer func() {
@@ -407,12 +428,17 @@ func (m *TunnelManager) handleTunnelConn(ctx context.Context, rt *tunnelRuntime,
 		atomic.AddInt64(&rt.bytesOut, n)
 		done <- struct{}{}
 	}()
+	remaining := 2
 	select {
 	case <-done:
+		remaining--
 	case <-ctx.Done():
 	}
-	_ = local.SetDeadline(time.Now())
-	_ = remote.SetDeadline(time.Now())
+	_ = local.Close()
+	_ = remote.Close()
+	for ; remaining > 0; remaining-- {
+		<-done
+	}
 }
 
 // Stop 停止单条隧道并等待活动连接退出。
@@ -507,6 +533,10 @@ func (m *TunnelManager) EnsureEphemeralLocal(ctx context.Context, sshHostID, hos
 		m.ephemeral = map[string]*ephemeralTunnel{}
 	}
 	if e := m.ephemeral[key]; e != nil && e.port > 0 {
+		if e.rt.status == TunnelError {
+			m.mu.Unlock()
+			return 0, core.NewError(core.ErrState, "tunnel.ephemeral", "SSH 已断开，请释放旧连接后重试", nil)
+		}
 		e.refs++
 		m.mu.Unlock()
 		return e.port, nil
@@ -532,6 +562,12 @@ func (m *TunnelManager) EnsureEphemeralLocal(ctx context.Context, sshHostID, hos
 		return 0, context.Canceled
 	}
 	if other := m.ephemeral[key]; other != nil {
+		if other.rt.status == TunnelError {
+			m.mu.Unlock()
+			ln.Close()
+			client.Close()
+			return 0, context.Canceled
+		}
 		other.refs++
 		m.mu.Unlock()
 		ln.Close()

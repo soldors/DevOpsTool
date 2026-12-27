@@ -17,7 +17,6 @@ package main
 
 import (
 	"syscall"
-	"unicode/utf16"
 	"unsafe"
 )
 
@@ -44,6 +43,8 @@ var (
 // imeState 保存当前组合态（仅 UI 线程访问）。
 type imeState struct {
 	active     bool
+	source     uintptr
+	charEcho   []uint16
 	ended      bool
 	canceled   bool
 	comp       string // 组合中的临时串（GCS_COMPSTR）
@@ -76,50 +77,110 @@ func imeCompose(cur, next, kind string) (newComp, committed string) {
 
 // handleIME 处理 IME 消息。返回 true 表示消息已消费（不再交给 DefWindowProc 前的默认处理）。
 func (d *nativeWindow) handleIME(msg uint32, wParam, lParam uintptr) bool {
+	return d.handleIMEWindow(d.hwnd, msg, wParam, lParam)
+}
+
+func (d *nativeWindow) handleIMEWindow(hwnd uintptr, msg uint32, wParam, lParam uintptr) bool {
+	im := &d.ime
+	if msg != wmImeStartComposition && im.source != 0 && hwnd != im.source {
+		return false
+	}
 	switch msg {
+	case wmImeSetContext:
+		if wParam == 0 {
+			d.cancelInputComposition()
+		}
 	case wmImeStartComposition:
-		if d.beginInputComposition() {
-			d.positionCompositionWindow()
-			d.invalidate()
+		if !d.beginInputComposition() {
+			return false
+		}
+		im.source = hwnd
+		d.positionCompositionWindow()
+	case wmImeComposition:
+		if im.target.field.kind == "" {
+			if !d.beginInputComposition() {
+				return false
+			}
+			im.source = hwnd
+		}
+		if im.canceled || im.target != d.inputTarget() {
+			d.cancelInputComposition()
 			return true
 		}
-	case wmImeComposition:
-		if !d.ime.active && d.ime.target.field.kind == "" {
-			return false
+		if lParam == 0 {
+			d.cancelInputComposition()
+			return true
 		}
 		if lParam&gcsResultStr != 0 {
 			result := d.imeReadString(gcsResultStr)
-			d.applyIMECommit(result)
-			d.ime.echo = utf16.Encode([]rune(result))
+			if result != "" {
+				d.applyIMECommit(result)
+			}
 		}
-		if lParam&gcsCompStr != 0 && !d.ime.ended && d.ime.target == d.inputTarget() {
-			d.ime.active = true
-			d.ime.comp, _ = imeCompose(d.ime.comp, d.imeReadString(gcsCompStr), "update")
+		if lParam&gcsCompStr != 0 && !im.ended && im.target == d.inputTarget() {
+			im.comp = d.imeReadString(gcsCompStr)
+			im.active = im.comp != "" || lParam&gcsResultStr == 0
+		}
+		if im.active {
 			d.positionCompositionWindow()
-		} else {
-			d.ime.comp = ""
 		}
-		d.invalidate()
-		return true
 	case wmImeChar:
-		// Consume only the explicitly forwarded IME result. Normal WM_CHAR may
-		// legitimately repeat the same character.
-		if len(d.ime.echo) > 0 && d.ime.echo[0] == uint16(wParam) {
-			d.ime.echo = d.ime.echo[1:]
+		if consumeIMEEcho(&im.echo, wParam) {
 			return true
 		}
-		d.ime.echo = nil
-		if d.ime.target.field.kind != "" && (d.ime.canceled || d.ime.target != d.inputTarget()) {
+		if im.target.field.kind != "" && (im.canceled || im.target != d.inputTarget()) {
+			d.cancelInputComposition()
 			return true
 		}
-		return d.onChar(wParam)
+		// Some IMEs send only WM_IME_CHAR. Consume it here so DefWindowProc
+		// cannot translate the same UTF-16 unit a second time.
+		if d.inputTarget().field.kind == "" {
+			return false
+		}
+		im.active = false
+		im.comp = ""
+		if len(im.charEcho) >= 256 {
+			im.charEcho = nil
+		}
+		im.charEcho = append(im.charEcho, uint16(wParam))
+		d.dispatchChar(wParam)
+		return true
 	case wmImeEndComposition:
-		handled := d.ime.target.field.kind != ""
-		d.ime.active, d.ime.comp, d.ime.ended = false, "", true
-		d.invalidate()
-		return handled
+		if im.target.field.kind == "" {
+			return false
+		}
+		im.active, im.comp, im.ended = false, "", true
+	default:
+		return false
 	}
+	d.invalidate()
+	return msg != wmImeSetContext
+}
+
+func consumeIMEEcho(queue *[]uint16, key uintptr) bool {
+	if len(*queue) > 0 && (*queue)[0] == uint16(key) {
+		*queue = (*queue)[1:]
+		return true
+	}
+	*queue = nil
 	return false
+}
+
+func (d *nativeWindow) imeWindow() uintptr {
+	if d.ime.source != 0 {
+		return d.ime.source
+	}
+	return d.hwnd
+}
+
+func cancelNativeIME(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	if himc, _, _ := procImmGetContext.Call(hwnd); himc != 0 {
+		procImmNotifyIME.Call(himc, 0x15, 4, 0)
+		procImmReleaseContext.Call(hwnd, himc)
+	}
 }
 
 func (d *nativeWindow) cancelInputComposition() {
@@ -127,23 +188,18 @@ func (d *nativeWindow) cancelInputComposition() {
 	d.ime.active, d.ime.comp, d.ime.high, d.ime.ended = false, "", 0, true
 	if active {
 		d.ime.canceled = true
-		if d.hwnd != 0 {
-			if himc, _, _ := procImmGetContext.Call(d.hwnd); himc != 0 {
-				procImmNotifyIME.Call(himc, 0x15, 4, 0) // NI_COMPOSITIONSTR, CPS_CANCEL
-				procImmReleaseContext.Call(d.hwnd, himc)
-			}
-		}
+		cancelNativeIME(d.imeWindow())
 		d.invalidate()
 	}
 }
 
 // imeReadString 读取当前 IME 上下文的指定串（GCS_COMPSTR/GCS_RESULTSTR）。
 func (d *nativeWindow) imeReadString(gcs uintptr) string {
-	himc, _, _ := procImmGetContext.Call(d.hwnd)
+	himc, _, _ := procImmGetContext.Call(d.imeWindow())
 	if himc == 0 {
 		return ""
 	}
-	defer procImmReleaseContext.Call(d.hwnd, himc)
+	defer procImmReleaseContext.Call(d.imeWindow(), himc)
 	n, _, _ := procImmGetCompositionStringW.Call(himc, gcs, 0, 0)
 	if int32(n) <= 0 {
 		return ""
@@ -169,11 +225,11 @@ func (d *nativeWindow) positionCompositionWindow() {
 	if !ok {
 		return
 	}
-	himc, _, _ := procImmGetContext.Call(d.hwnd)
+	himc, _, _ := procImmGetContext.Call(d.imeWindow())
 	if himc == 0 {
 		return
 	}
-	defer procImmReleaseContext.Call(d.hwnd, himc)
+	defer procImmReleaseContext.Call(d.imeWindow(), himc)
 	type point struct{ X, Y int32 }
 	type compositionForm struct {
 		dwStyle      uint32
@@ -183,11 +239,19 @@ func (d *nativeWindow) positionCompositionWindow() {
 	var cf compositionForm
 	// CFS_POINT = 0x0002
 	cf.dwStyle = 0x0002
-	x := r.rect.Left + d.px(8)
+	x, y := r.rect.Left+d.px(8), r.rect.Bottom
 	dc, _, _ := procGetDC.Call(d.hwnd)
 	if dc != 0 {
 		defer procReleaseDC.Call(d.hwnd, dc)
 		switch r.action.kind {
+		case "api-body":
+			e := d.app.api.editor()
+			for i, line := range e.rows {
+				if e.pos >= line.start && e.pos <= line.start+len(line.text) {
+					x = e.area.Left + textWidth(dc, d.painter.code, line.text[:e.pos-line.start])
+					y = e.area.Top + int32(i+1)*d.px(18)
+				}
+			}
 		case "api-url":
 			g := d.apiURL
 			if g.url == d.app.api.url {
@@ -200,7 +264,8 @@ func (d *nativeWindow) positionCompositionWindow() {
 				x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.table, d.app.sidebarFilter)
 			}
 		case "sql-find-input":
-			x = r.rect.Left + d.px(2) + textWidth(dc, d.painter.body, d.find.query)
+			x = r.rect.Left + d.px(6) + textWidth(dc, d.painter.body, d.find.query+d.ime.comp) + d.px(1)
+			x = min(x, r.rect.Right-d.px(4))
 		case "api-resp-find":
 			x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.status, d.app.api.respFindQuery)
 		case "filter":
@@ -209,13 +274,36 @@ func (d *nativeWindow) positionCompositionWindow() {
 			}
 		}
 	}
-	cf.ptCurrentPos = point{X: min(x, r.rect.Right-1), Y: r.rect.Bottom}
+	cf.ptCurrentPos = point{X: min(x, r.rect.Right-1), Y: min(y, r.rect.Bottom)}
+	if d.imeWindow() == d.findBarHwnd && d.findBarHwnd != 0 {
+		cf.ptCurrentPos.X -= d.layout.findBar.Left
+		cf.ptCurrentPos.Y -= d.layout.findBar.Top
+	}
 	procImmSetCompositionWindow.Call(himc, uintptr(unsafe.Pointer(&cf)))
 }
 
 // compositionText returns the uncommitted display text for its original field.
 func (d *nativeWindow) compositionText(kind string) string {
-	if d.ime.active && d.ime.target.field.kind == kind && d.ime.target == d.inputTarget() {
+	if !d.ime.active || d.ime.target.field.kind != kind {
+		return ""
+	}
+	// During painting the hit registry may still be empty or belong to a child.
+	t := d.ime.target
+	if t.field == d.paintFocusAction && t.module == d.app.module {
+		switch kind {
+		case "api-body", "api-url":
+			if t.apiView == d.app.api.viewID {
+				return d.ime.comp
+			}
+			return ""
+		case "sql-find-input":
+			if d.find.open && t.sqlID == d.sessionID() {
+				return d.ime.comp
+			}
+			return ""
+		}
+	}
+	if t == d.inputTarget() {
 		return d.ime.comp
 	}
 	return ""

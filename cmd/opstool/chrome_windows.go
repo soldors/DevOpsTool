@@ -376,8 +376,13 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	if dc == 0 {
 		return
 	}
-	defer func() { procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
 	var rect wapi.RECT
+	if !popup {
+		// 先登记补刷 defer、后登记 EndPaint defer：LIFO 保证 procEndPaint.Call 先执行，
+		// 随后的 invalidateRegion 不会被 EndPaint 清除。
+		defer func() { d.presentTooltipDamage(hwnd, rect, paint.paint) }()
+	}
+	defer func() { procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
 	if !wapi.GetClientRect(hwnd, &rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top ||
 		paint.paint.Right <= paint.paint.Left || paint.paint.Bottom <= paint.paint.Top {
 		return
@@ -416,6 +421,9 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 		return
 	}
+	d.frameTipRect = wapi.RECT{}
+	d.tipPopupWanted = false
+	d.tooltipFrameShown = false
 	target := d.focusTargetForPaint()
 	d.paintFocusAction = target
 	d.hits.reset()
@@ -438,7 +446,11 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	if l.inspectorOn && d.app.module == moduleAssets {
 		d.paintAssetInspector(dc, l.inspector)
 	}
+	d.paintGlobalIconTooltip(dc, rect)
 	d.paintToast(dc, l)
+	if d.tipPopupHwnd != 0 && !d.tipPopupWanted {
+		d.hideTooltipPopup()
+	}
 	d.restorePaintedFocus(target)
 	d.paintFocusAction = action{}
 	d.clampFocusIndex()

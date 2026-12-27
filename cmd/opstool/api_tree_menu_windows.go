@@ -300,12 +300,7 @@ func (d *nativeWindow) apiCopyRequestCurl(collID, reqID string) {
 		d.setToast("该请求无法生成 cURL")
 		return
 	}
-	if clipboardWriter(d.hwnd, cmd) {
-		d.setToast("已复制 cURL：" + spec.name)
-		d.invalidate()
-		return
-	}
-	d.setToast("无法写入剪贴板")
+	d.copyClipboardNotice(cmd, "已复制 cURL：" + spec.name)
 }
 
 // apiDuplicateRequestNode 深拷贝请求（方法/URL/参数/请求头/请求体/认证/断言）到同集合。

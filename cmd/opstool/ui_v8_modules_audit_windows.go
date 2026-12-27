@@ -24,14 +24,7 @@ func (d *nativeWindow) copyAuditSummary(h historyEntry) bool {
 		auditCopyField(h.time), auditCopyField(h.module), auditCopyField(title),
 		auditCopyField(h.target), h.status.label(), h.elapsed.Milliseconds(),
 	)
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制审计摘要")
-		d.invalidate()
-		return true
-	}
-	d.setToast("复制失败：无法写入系统剪贴板")
-	d.invalidate()
-	return false
+	return d.copyClipboardNotice(text, "已复制审计摘要")
 }
 
 func auditCopyField(s string) string {

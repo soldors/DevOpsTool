@@ -193,9 +193,7 @@ func (d *nativeWindow) snippetManagerClick(action snippetManagerAction) {
 			}
 			switch action.kind {
 			case "copy":
-				if clipboardWriter(d.hwnd, item.SQL) {
-					d.setToast("已复制短语 SQL：" + firstNonEmpty(item.Trigger, item.Title))
-				}
+				d.copyClipboardNotice(item.SQL, "已复制短语 SQL："+firstNonEmpty(item.Trigger, item.Title))
 			case "del":
 				d.openSnippetConfirm(firstNonEmpty(item.Trigger, item.Title), item.ID)
 			case "edit":

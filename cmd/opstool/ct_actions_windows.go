@@ -340,11 +340,7 @@ func (d *nativeWindow) ctHandleAction(s *session, hit hitRegion) {
 			d.setToast("暂无可复制的 SQL")
 			return
 		}
-		if clipboardWriter(d.hwnd, text) {
-			d.setToast(fmt.Sprintf("已复制 %d 条语句", len(plan.Statements)))
-		} else {
-			d.setToast("无法写入剪贴板，请重试")
-		}
+		d.copyClipboardNotice(text, fmt.Sprintf("已复制 %d 条语句", len(plan.Statements)))
 	case kind == "ct-open-sql":
 		d.ctCommitEdit(true)
 		d.ctOpenPlanInSQLTab(s, false)

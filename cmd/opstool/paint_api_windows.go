@@ -829,8 +829,8 @@ func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) 
 			p.roundFrame(dc, cb, px(3), c.Border, 1)
 			if !a.headers[i].disabled {
 				p.roundRect(dc, cb, px(3), c.Accent)
-				p.stroke(dc, cb.Left+px(3), cb.Top+px(8), cb.Left+px(6), cb.Bottom-px(4), c.PrimaryText)
-				p.stroke(dc, cb.Left+px(6), cb.Bottom-px(4), cb.Right-px(3), cb.Top+px(4), c.PrimaryText)
+				aaLine(dc, cb.Left+px(3), cb.Top+px(8), cb.Left+px(6), cb.Bottom-px(4), c.PrimaryText, IconStrokeWidth)
+				aaLine(dc, cb.Left+px(6), cb.Bottom-px(4), cb.Right-px(3), cb.Top+px(4), c.PrimaryText, IconStrokeWidth)
 			}
 			toggleLabel := "停用请求头"
 			if a.headers[i].disabled {
@@ -854,7 +854,7 @@ func (d *nativeWindow) paintAPIKeyValues(dc uintptr, r wapi.RECT, headers bool) 
 	if hover := d.paintHover; hover != nil && hover.active {
 		for _, hit := range d.hits.regions[firstHit:] {
 			switch hit.action.kind {
-			case "api-ptoggle", "api-pdel", "api-hdel":
+			case "api-ptoggle", "api-htoggle", "api-pdel", "api-hdel":
 				if inside(hit.rect, hover.x, hover.y) {
 					bar := r
 					bar.Bottom = hit.rect.Bottom

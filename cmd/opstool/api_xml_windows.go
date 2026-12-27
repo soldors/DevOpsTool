@@ -479,6 +479,9 @@ func xmlPathStep(part string) (name string, index int, attr bool, ok bool) {
 // xmlPathLookup 按简化 XML 路径取值（忽略命名空间前缀）。
 // 支持 Envelope.Body.Resp.Code、//Code、//Item[0].Name、//Result/@status。
 func xmlPathLookup(raw string, expr string) (string, bool) {
+	if len(expr) > 1<<20 || strings.IndexByte(expr, 0) >= 0 {
+		return "", false // 畸形/超长路径表达式直接拒绝
+	}
 	roots, err := decodeAPIXML(raw)
 	if err != nil {
 		return "", false

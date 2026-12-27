@@ -267,9 +267,7 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 		}
 		switch kind {
 		case "col-name":
-			if clipboardWriter(d.hwnd, label) {
-				d.setToast("已复制列名 " + label)
-			}
+			d.copyClipboardNotice(label, "已复制列名 "+label)
 		case "col-sort-asc", "col-sort-desc":
 			next := s.view
 			next.sortKey = key
@@ -283,9 +281,7 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 				b.WriteString(d.resultCellText(s.result.active(), idx, key))
 				b.WriteString("\r\n")
 			}
-			if clipboardWriter(d.hwnd, b.String()) {
-				d.setToast(fmt.Sprintf("已复制 %d 行整列", len(order)))
-			}
+			d.copyClipboardNotice(b.String(), fmt.Sprintf("已复制 %d 行整列", len(order)))
 		}
 	})
 	d.explorerMenu.resultBound, d.explorerMenu.result, d.explorerMenu.resultTab = true, snapshot, resultTab

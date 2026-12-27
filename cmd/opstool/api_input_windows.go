@@ -130,14 +130,18 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 	case 3, 24:
 		if t.field.kind == "api-body" {
 			if lo, hi, has := a.bodySelection(); has {
-				if !clipboardWriter(d.hwnd, a.body[lo:hi]) {
-					d.setToast("复制失败")
-					return true
-				}
-				if key == 24 {
-					a.replaceBody(lo, hi, "")
-				}
-				d.invalidate()
+				body := a.body
+				d.copyForInput(body[lo:hi], func() {
+					if key == 24 {
+						x, y, ok := a.bodySelection()
+						if !ok || x != lo || y != hi || a.body != body || t != d.apiEditTarget() || d.ime.active {
+							d.setToast("选区已变化，仅复制")
+							return
+						}
+						a.replaceBody(lo, hi, "")
+						d.invalidate()
+					}
+				})
 				return true
 			}
 		}
@@ -157,13 +161,17 @@ func (d *nativeWindow) apiFieldControl(key uintptr) bool {
 				text = rows[i].value
 			}
 		}
-		if !clipboardWriter(d.hwnd, text) {
-			d.setToast("复制失败")
-			return true
-		}
-		if key == 24 {
-			return d.apiFieldEdit("", true)
-		}
+		original := *v
+		d.copyForInput(text, func() {
+			if key == 24 {
+				cur, _ := a.inputValue(t)
+				if e.target != t || t != d.apiEditTarget() || cur == nil || *cur != original || !e.selected || d.ime.active {
+					d.setToast("选区已变化，仅复制")
+					return
+				}
+				d.apiFieldEdit("", true)
+			}
+		})
 	case 26:
 		if e.undo {
 			if (t.field.kind == "api-hkey" || t.field.kind == "api-hval") && len(a.headers) == 0 {

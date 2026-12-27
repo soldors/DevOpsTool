@@ -256,8 +256,13 @@ func TestC3766ProgressEvents(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "progress.csv")
 	events := core.NewDispatcher()
+	var mu sync.Mutex
 	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	events.Subscribe(func(ev core.Event) {
+		mu.Lock()
+		got = append(got, ev)
+		mu.Unlock()
+	})
 	svc := NewService(events)
 	defer svc.Close()
 	id, err := svc.Start(context.Background(), req(path, prepSnap([][]string{{"1", "2"}, {"3", "4"}}), nil))
@@ -266,7 +271,10 @@ func TestC3766ProgressEvents(t *testing.T) {
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		for _, ev := range got {
+		mu.Lock()
+		snapshot := append([]core.Event(nil), got...)
+		mu.Unlock()
+		for _, ev := range snapshot {
 			if ev.ID == string(id) && ev.State == "succeeded" {
 				data, rerr := os.ReadFile(path)
 				if rerr != nil {
@@ -280,7 +288,10 @@ func TestC3766ProgressEvents(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("export did not finish: %d events", len(got))
+	mu.Lock()
+	n := len(got)
+	mu.Unlock()
+	t.Fatalf("export did not finish: %d events", n)
 }
 
 // C3767: 写入阶段：进度事件含已写行数与字节数。

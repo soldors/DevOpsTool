@@ -671,16 +671,11 @@ func (d *nativeWindow) copyAPIResponseBody() bool {
 		d.setToast("暂无可复制的响应正文")
 		return false
 	}
-	if clipboardWriter(d.hwnd, a.response.body) {
-		if a.response.truncate {
-			d.setToast("仅复制了截断预览")
-		} else {
-			d.setToast("已复制响应正文")
-		}
-		return true
+	message := "已复制响应正文"
+	if a.response.truncate {
+		message = "仅复制了截断预览"
 	}
-	d.setToast("无法写入剪贴板，请重试")
-	return false
+	return d.copyClipboardNotice(a.response.body, message)
 }
 
 // apiWriteBodyAtomic 原子写响应正文（同目录临时文件 + rename）。

@@ -277,7 +277,8 @@ func (d *nativeWindow) v34CopyPreview() bool {
 	if strings.TrimSpace(sqlText) == "" {
 		return false
 	}
-	return clipboardWriter(d.hwnd, sqlText)
+	d.copyClipboardNotice(sqlText, "已复制只读预览 SQL")
+	return true
 }
 
 // v34PreviewPanel 绘制"只读预览"区块并注册控件命中。

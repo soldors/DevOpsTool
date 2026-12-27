@@ -517,6 +517,7 @@ func (p *Pane) ClearFindRanges() {
 // ApplyTheme 按浅/深主题重新配置编辑器配色、字体与行号（D06）。
 // 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
 func (p *Pane) ApplyTheme(dark bool, dpi int32) {
+	p.dpi = dpi
 	// 整个换肤过程禁止 Scintilla 自绘，最后一次性恢复并重着色。
 	p.send(sciSetRedraw, 0, 0)
 	defer p.send(sciSetRedraw, 1, 0)

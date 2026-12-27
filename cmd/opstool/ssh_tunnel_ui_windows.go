@@ -193,9 +193,7 @@ func (d *nativeWindow) handleSSHTunnelMenuChoice(kind string) {
 		id := strings.TrimPrefix(kind, "tunnel-copy:")
 		for _, st := range d.sshLive.tunnels.Status() {
 			if st.Spec.ID == id {
-				if clipboardWriter(d.hwnd, tunnelListenLabel(st)) {
-					d.setToast("已复制监听地址")
-				}
+				d.copyClipboardNotice(tunnelListenLabel(st), "已复制监听地址")
 				return
 			}
 		}

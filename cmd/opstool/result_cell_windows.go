@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
+
 	"unicode/utf16"
 	"unsafe"
 )
@@ -101,21 +101,14 @@ const cfUnicodeText = 13
 // setClipboardText 把文本写入 Windows 剪贴板（UTF-16）。失败返回 false。
 // 内存所有权：任一失败分支释放临时 HGLOBAL；SetClipboardData 成功后归系统所有。
 func setClipboardText(owner uintptr, text string) bool {
-	opened := false
-	for attempt := 0; attempt < 5; attempt++ {
-		if r, _, _ := procOpenClipboard.Call(owner); r != 0 {
-			opened = true
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !opened {
+	if r, _, _ := procOpenClipboard.Call(owner); r == 0 {
 		return false
 	}
 	defer procCloseClipboard.Call()
-	if r, _, _ := procEmptyClipboard.Call(); r == 0 {
-		return false
-	}
+	return writeOpenClipboard(text)
+}
+
+func writeOpenClipboard(text string) bool {
 	utf16 := append(utf16.Encode([]rune(text)), 0)
 	n := len(utf16) * 2
 	h, _, _ := procGlobalAlloc.Call(0x0042 /*GMEM_MOVEABLE|GMEM_ZEROINIT*/, uintptr(n))
@@ -130,6 +123,10 @@ func setClipboardText(owner uintptr, text string) bool {
 	procRtlMoveMemory.Call(ptr, uintptr(unsafe.Pointer(&utf16[0])), uintptr(n))
 	// 规范要求 SetClipboardData 之前解锁。
 	procGlobalUnlock.Call(h)
+	if r, _, _ := procEmptyClipboard.Call(); r == 0 {
+		procGlobalFree.Call(h)
+		return false
+	}
 	if r, _, _ := procSetClipboardData.Call(cfUnicodeText, h); r == 0 {
 		procGlobalFree.Call(h) // 移交失败：释放临时块
 		return false

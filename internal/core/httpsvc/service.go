@@ -308,6 +308,9 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		s.publish(id, "failed", nil, cerr, f.RequestID, attempt)
 		return nil, cerr
 	}
+	if client != s.client {
+		defer client.CloseIdleConnections()
+	}
 	httpResp, doErr := client.Do(req)
 	if doErr != nil {
 		ce := classify("http.send", doErr, redact)
@@ -802,9 +805,32 @@ func withStageTrace(ctx context.Context, c *stageCollector) context.Context {
 	return httptrace.WithClientTrace(ctx, trace)
 }
 
+// scrubSecretSet 展开秘密集合：同时包含原文与 JSON 字符串内层转义形式，
+// 防止密码含引号/反斜杠/换行时在 JSON 预览里以 \" 等转义形态漏脱敏。
+func scrubSecretSet(secrets map[string]string) map[string]string {
+	if len(secrets) == 0 {
+		return secrets
+	}
+	out := make(map[string]string, len(secrets)*2)
+	for _, v := range secrets {
+		if len(v) < 3 {
+			continue
+		}
+		out[v] = v
+		if b, err := json.Marshal(v); err == nil && len(b) >= 2 {
+			inner := string(b[1 : len(b)-1])
+			if inner != v {
+				out[inner] = inner
+			}
+		}
+	}
+	return out
+}
+
 // 保持数字和布尔值脱敏后的 JSON 可解析，保留原有顺序和空白。
 func scrubAPIPreview(text string, secrets map[string]string) string {
-	masked := core.Scrub(text, secrets)
+	scrubSet := scrubSecretSet(secrets)
+	masked := core.Scrub(text, scrubSet)
 	if masked == text || json.Valid([]byte(masked)) || !json.Valid([]byte(text)) {
 		return masked
 	}
@@ -822,7 +848,7 @@ func scrubAPIPreview(text string, secrets map[string]string) string {
 		}
 		end := int(dec.InputOffset())
 		raw := text[last:end]
-		v := core.Scrub(raw, secrets)
+		v := core.Scrub(raw, scrubSet)
 		if v != raw {
 			switch token.(type) {
 			case json.Number, bool:
@@ -833,8 +859,10 @@ func scrubAPIPreview(text string, secrets map[string]string) string {
 		last = end
 	}
 	out.WriteString(text[last:])
-	if json.Valid([]byte(out.String())) {
-		return out.String()
+	cand := out.String()
+	// 分块替换可能漏掉跨 JSON token 边界的秘密片段；用整串幂等校验兜底，绝不以泄露秘密换取 JSON 格式。
+	if json.Valid([]byte(cand)) && core.Scrub(cand, scrubSet) == cand {
+		return cand
 	}
 	return masked
 }

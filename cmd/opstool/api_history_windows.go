@@ -171,12 +171,7 @@ func (d *nativeWindow) copyAPICurl() bool {
 		d.setToast("当前请求无法生成 cURL")
 		return false
 	}
-	if clipboardWriter(d.hwnd, cmd) {
-		d.setToast("已复制为 cURL（不含受保护头与凭据）")
-		return true
-	}
-	d.setToast("无法写入剪贴板，请重试")
-	return false
+	return d.copyClipboardNotice(cmd, "已复制为 cURL（不含受保护头与凭据）")
 }
 
 // appendHistoryEntry 追加一条内存历史视图（与持久化对齐；已存在同身份同时间则跳过）。

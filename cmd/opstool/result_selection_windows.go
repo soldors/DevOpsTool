@@ -166,11 +166,7 @@ func (d *nativeWindow) copySelection(s *session) {
 		if res.isNull(row, col.key) {
 			text = ""
 		}
-		if clipboardWriter(d.hwnd, text) {
-			d.setToast("已复制单元格值")
-		} else {
-			d.setToast("复制失败：剪贴板被占用")
-		}
+		d.copyClipboardNotice(text, "已复制单元格值")
 		return
 	}
 	var b strings.Builder
@@ -196,18 +192,13 @@ func (d *nativeWindow) copySelection(s *session) {
 		b.WriteString(strings.Join(fields, "\t"))
 		b.WriteString("\r\n")
 	}
-	if clipboardWriter(d.hwnd, b.String()) {
-		switch {
-		case headerCopy:
-			d.setToast(fmt.Sprintf("已复制 %d 行 × %d 列（含表头）", r1-r0+1, c1-c0+1))
-		case s.view.selMode == selRange && (r1 > r0 || c1 > c0):
-			d.setToast(fmt.Sprintf("已复制 %d 行 × %d 列", r1-r0+1, c1-c0+1))
-		default:
-			d.setToast(fmt.Sprintf("已复制 %d 行", r1-r0+1))
-		}
-	} else {
-		d.setToast("复制失败：剪贴板被占用")
+	message := fmt.Sprintf("已复制 %d 行", r1-r0+1)
+	if headerCopy {
+		message = fmt.Sprintf("已复制 %d 行 × %d 列（含表头）", r1-r0+1, c1-c0+1)
+	} else if s.view.selMode == selRange && (r1 > r0 || c1 > c0) {
+		message = fmt.Sprintf("已复制 %d 行 × %d 列", r1-r0+1, c1-c0+1)
 	}
+	d.copyClipboardNotice(b.String(), message)
 }
 
 // copyRowWithHeader 复制当前行（含表头）。
@@ -235,9 +226,7 @@ func (d *nativeWindow) copyRowWithHeader(s *session) {
 		}
 		b.WriteString(strings.Join(fields, "\t") + "\r\n")
 	}
-	if clipboardWriter(d.hwnd, b.String()) {
-		d.setToast("已复制（含表头）")
-	}
+	d.copyClipboardNotice(b.String(), "已复制（含表头）")
 }
 
 // copyAsSQLIn 把选中列的值拼成 SQL IN 列表。
@@ -269,7 +258,5 @@ func (d *nativeWindow) copyAsSQLIn(s *session) {
 		}
 	}
 	text := "(" + strings.Join(vals, ", ") + ")"
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制 SQL IN 列表")
-	}
+	d.copyClipboardNotice(text, "已复制 SQL IN 列表")
 }

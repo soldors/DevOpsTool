@@ -366,7 +366,7 @@ func (d *nativeWindow) sshToolbarActions(sess *sshSession) []sshToolbarAction {
 	if n := d.sshTunnelRunningCount(); n > 0 {
 		tunnel += " " + itoaSmall(n)
 	}
-	add("ssh-tunnel-menu", tunnel, drawFileGlyph, true, false)
+	add("ssh-tunnel-menu", tunnel, drawSSHTunnelGlyph, true, false)
 	rec, on := sshRecordingStatusText(sess)
 	if on {
 		rec = "停止录制 " + rec
@@ -419,9 +419,33 @@ func drawSSHMonitorGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32)
 }
 
 func drawSSHClearIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.stroke(dc, r.Left+px3(r), r.Top+px3(r), r.Right-px3(r), r.Top+px3(r), color)
-	p.stroke(dc, r.Left+px3(r), r.Top+px3(r)+4, r.Right-px3(r), r.Top+px3(r)+4, color)
-	p.stroke(dc, r.Left+px3(r), r.Bottom-px3(r), r.Right-px3(r), r.Bottom-px3(r), color)
+	_ = p
+	inset := px3(r)
+	top := r.Top + inset
+	bottom := r.Bottom - inset
+	if bottom < top {
+		bottom = top
+	}
+	// 三条水平线按可用高度三等分等距分布，线宽随 DPI 走 IconStrokeWidth 抗锯齿。
+	step := (bottom - top) / 2
+	for i := int32(0); i < 3; i++ {
+		y := top + i*step
+		aaLine(dc, r.Left+inset, y, r.Right-inset, y, color, IconStrokeWidth)
+	}
+}
+
+// drawSSHTunnelGlyph 「隧道」专属矢量图标：两端节点圆 + 中间双壁通道（24 网格抗锯齿）。
+func drawSSHTunnelGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	i := newIcon(p, r)
+	rad := max(int32(1), i.size/8)
+	cx1, cx2, cy := i.x(5), i.x(19), i.y(12)
+	stroke := float32(i.strokeWidth())
+	// 透视通道上下壁（连接左右端点圆内侧）与中线双向导向。
+	aaLine(dc, cx1+rad, i.y(9), cx2-rad, i.y(8), color, stroke)
+	aaLine(dc, cx1+rad, i.y(15), cx2-rad, i.y(16), color, stroke)
+	aaLine(dc, cx1+rad, cy, cx2-rad, cy, color, stroke)
+	aaCircleStroke(dc, cx1, cy, rad, color, stroke)
+	aaCircleStroke(dc, cx2, cy, rad, color, stroke)
 }
 
 func px3(r wapi.RECT) int32 { return max(2, (r.Right-r.Left)/6) }
@@ -692,7 +716,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		return
 	}
 	p.fillRect(dc, r, c.Panel)
-	titleR, pathR, list, footer, rowH := d.sftpChromeLayout(r)
+	titleR, pathR, list, footer, rowH := d.sftpChromeLayoutFor(r, sess)
 	p.textLeft(dc, titleR, p.panelTitle, c.Text, "文件传输")
 
 	// 标题行：标题右侧为跟随开关；右端依次为上传、显示/隐藏隐藏文件。
@@ -799,19 +823,17 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 			iconSymlink(dc, p, badge, c.Accent)
 		}
 		showMeta := d.sftpMetaVisible(rowR.Right - rowR.Left)
-		nameH := rowH
-		if showMeta {
-			nameH = px(18)
-		}
-		nameTop := rowR.Top + (rowH-nameH)/2
 		nameW := max(0, cols.name.Right-cols.name.Left)
 		if e.isParent {
 			nameW = min(nameW, textWidth(dc, p.code, e.name))
-			p.textLeft(dc, box(cols.name.Left, nameTop, nameW, nameH), p.code, c.Text, e.name)
+		}
+		nameRect, metaRect := sftpNameMetaRects(rowR, cols.name.Left, nameW, rowH, showMeta, e.isParent, px)
+		if e.isParent {
+			p.textLeft(dc, nameRect, p.code, c.Text, e.name)
 			// 空间足够时在名称右侧附浅灰辅助字。
 			const aux = "上级目录"
-			if auxLeft := cols.name.Left + nameW + px(8); auxLeft+textWidth(dc, p.status, aux) <= cols.name.Right {
-				p.textLeft(dc, box(auxLeft, nameTop, cols.name.Right-auxLeft, nameH), p.status, c.Muted, aux)
+			if auxLeft := nameRect.Right + px(8); auxLeft+textWidth(dc, p.status, aux) <= cols.name.Right {
+				p.textLeft(dc, box(auxLeft, nameRect.Top, cols.name.Right-auxLeft, nameRect.Bottom-nameRect.Top), p.status, c.Muted, aux)
 			}
 			d.hits.addFocus(rowR, act("sftp-parent", sftpParentName, 0), "打开上级目录")
 		} else {
@@ -819,10 +841,10 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 			if e.isDir {
 				name += "/"
 			}
-			p.textLeft(dc, box(cols.name.Left, nameTop, nameW, nameH), p.code, c.Text, name)
-			if showMeta {
+			p.textLeft(dc, nameRect, p.code, c.Text, name)
+			if metaRect.Bottom > metaRect.Top {
 				if meta := sftpEntryMetaText(e); meta != "" {
-					p.textLeft(dc, box(cols.name.Left, rowR.Top+px(17), nameW, px(14)), p.status, c.Muted, meta)
+					p.textLeft(dc, metaRect, p.status, c.Muted, meta)
 				}
 			}
 			if e.isDir {
@@ -865,7 +887,11 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	}
 
 	if n := len(sess.sftpSelectedSet); n > 1 {
-		p.textLeft(dc, box(footer.Left, footer.Top-px(18), footer.Right-footer.Left, px(18)), p.status, c.AccentText, fmt.Sprintf("已选 %d 项", n))
+		selR := box(footer.Left, r.Bottom-px(24), footer.Right-footer.Left, px(18))
+		if sess.sftpTrans != nil {
+			selR = box(footer.Left, footer.Top-px(18), footer.Right-footer.Left, px(18))
+		}
+		p.textLeft(dc, selR, p.status, c.AccentText, fmt.Sprintf("已选 %d 项", n))
 	}
 	if sess.sftpTrans != nil {
 		d.paintSFTPTransfer(dc, footer, sess.sftpTrans)
@@ -911,7 +937,7 @@ func (d *nativeWindow) sftpTooltipAnchor() (hitRegion, bool) {
 		return hitRegion{}, false
 	}
 	switch h.action.kind {
-	case "sftp-follow", "sftp-upload", "sftp-hidden", "sftp-up", "sftp-refresh", "sftp-download":
+	case "sftp-follow", "sftp-upload", "sftp-hidden", "sftp-up", "sftp-refresh", "sftp-download", "sftp-trans-dismiss":
 		return h, true
 	}
 	return hitRegion{}, false
@@ -930,13 +956,11 @@ func (d *nativeWindow) paintSFTPTooltip(dc uintptr, panel wapi.RECT) {
 	if !ok || anchor.label == "" {
 		return
 	}
-	p, px := d.painter, d.px
 	pal := d.ws()
 	tip := d.sftpTooltipRectFor(dc, panel, anchor.rect, anchor.label)
-	d.paintFloatingShadow(dc, tip, px(RadiusControl))
-	aaFillRoundRect(dc, p, tip, px(6), pal.Surface2)
-	aaStrokeRoundRect(dc, p, tip, px(6), pal.BorderStrong, 1)
-	p.textCenter(dc, tip, p.status, pal.Text, anchor.label)
+	d.paintTooltipCard(dc, tip, anchor.label, pal)
+	d.recordTooltipRect(tip)
+	d.tooltipFrameShown = true
 }
 
 // paintSFTPTransfer 绘制底部传输进度卡（下载/上传方向与结果文案区分）。
@@ -970,7 +994,20 @@ func (d *nativeWindow) paintSFTPTransfer(dc uintptr, pr wapi.RECT, t *sftpTransf
 	case t.canceled || t.canceling:
 		ink = c.Muted
 	}
-	p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), max(0, pr.Right-pr.Left-px(20)), px(20)), p.table, ink, status)
+	p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), max(0, pr.Right-pr.Left-px(38)), px(20)), p.table, ink, status)
+	if !t.pending || t.canceled || t.err != "" {
+		dismiss := box(pr.Right-px(26), pr.Top+px(6), px(20), px(20))
+		if d.hoverIn(dismiss) {
+			aaFillRoundRect(dc, p, dismiss, px(4), c.Hover)
+		}
+		inkX := c.Muted
+		if d.hoverIn(dismiss) {
+			inkX = c.Text
+		}
+		p.stroke(dc, dismiss.Left+px(6), dismiss.Top+px(6), dismiss.Right-px(6), dismiss.Bottom-px(6), inkX)
+		p.stroke(dc, dismiss.Right-px(6), dismiss.Top+px(6), dismiss.Left+px(6), dismiss.Bottom-px(6), inkX)
+		d.hits.addFocus(dismiss, act("sftp-trans-dismiss", "", 0), "关闭提示")
+	}
 }
 func drawRefreshGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.paintIcon(dc, r, shapeRefresh, color, func(dc uintptr, r wapi.RECT, ink uint32) {

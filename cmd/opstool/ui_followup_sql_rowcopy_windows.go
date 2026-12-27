@@ -30,7 +30,7 @@ func selectedResultRow(s *session) resultRowHit {
 }
 
 // clipboardWriter 为可注入的剪贴板写入（默认 setClipboardText），供失败路径单测替换。
-var clipboardWriter = func(owner uintptr, text string) bool { return setClipboardText(owner, text) }
+var clipboardWriter func(owner uintptr, text string) bool
 
 func (d *nativeWindow) copyResultRowShortcut() bool {
 	s := d.app.currentSession()
@@ -63,12 +63,5 @@ func (d *nativeWindow) copyResultRowAction() bool {
 		d.invalidate()
 		return false
 	}
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制本行原值（NULL 记为 NULL，空串保留为空）")
-		d.invalidate()
-		return true
-	}
-	d.setToast("复制失败：无法写入系统剪贴板")
-	d.invalidate()
-	return false
+	return d.copyClipboardNotice(text, "已复制本行原值（NULL 记为 NULL，空串保留为空）")
 }

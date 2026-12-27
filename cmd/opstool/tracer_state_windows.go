@@ -539,7 +539,11 @@ func (d *nativeWindow) tracerStarted(sess *tracerSession, ctx context.Context, i
 func (d *nativeWindow) tracerFailure(sess *tracerSession, err error) {
 	d.tracerStop(sess)
 	sess.status = tracerFailed
-	sess.lastErr = err.Error()
+	if sess.lastErr != "" && sess.lastErr == sess.notice && sess.lastErr != err.Error() {
+		sess.lastErr = err.Error() + " · " + sess.lastErr
+	} else {
+		sess.lastErr = err.Error()
+	}
 	d.setToast(sess.connName + " 采集失败：" + sess.lastErr)
 	d.invalidate()
 }
@@ -749,9 +753,17 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 	sess.impl = nil
 	sess.cancel = nil
 	sess.runCtx = nil
+	if cancel != nil {
+		cancel()
+	}
 	if impl != nil {
 		ctx, done := context.WithTimeout(context.Background(), 8*time.Second)
-		_ = impl.Stop(ctx)
+		if err := impl.Stop(ctx); err != nil {
+			sess.lastErr = err.Error()
+			sess.notice = sess.lastErr
+			log.Printf("追踪清理未确认: %v", err)
+			d.setToast(sess.lastErr)
+		}
 		done()
 	}
 	if (sess.mode == tracer.ModeLocalOCI || isTracerNetMode(sess.mode)) && sess.status != tracerReplay {
@@ -761,9 +773,6 @@ func (d *nativeWindow) tracerStop(sess *tracerSession) {
 		} else if prev == "" {
 			sess.notice = "已停止"
 		}
-	}
-	if cancel != nil {
-		cancel()
 	}
 	if sess.status != tracerReplay {
 		sess.status = tracerStopped

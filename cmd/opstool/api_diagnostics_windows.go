@@ -159,11 +159,7 @@ func (d *nativeWindow) apiDiagnosticAction(kind, v string) {
 		return
 	case "markdown-copy":
 		r := a.lastReport
-		if clipboardWriter(d.hwnd, r.markdown()) {
-			d.setToast("已复制 Markdown 报告")
-		} else {
-			d.setToast("无法写入剪贴板，请重试")
-		}
+		d.copyClipboardNotice(r.markdown(), "已复制 Markdown 报告")
 		return
 	case "markdown-export":
 		r := a.lastReport

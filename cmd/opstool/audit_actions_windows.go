@@ -132,11 +132,7 @@ func (d *nativeWindow) auditCopy(h historyEntry, kind string) {
 	if kind == "json" {
 		text = audit.EvidenceJSON(auditEvidenceRecord(h))
 	}
-	if clipboardWriter(d.hwnd, text) {
-		d.setToast("已复制到剪贴板")
-	} else {
-		d.setToast("复制失败")
-	}
+	d.copyClipboardNotice(text, "已复制到剪贴板")
 	d.invalidate()
 }
 

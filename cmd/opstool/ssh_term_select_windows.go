@@ -226,15 +226,13 @@ func (d *nativeWindow) sshTermRightClick(x, y int32) bool {
 		return false
 	}
 	if sel := d.sshTermSelectedText(); sel != "" {
-		clipboardWriter(d.hwnd, sel)
-		d.setToast("已复制选区")
+		d.copyForInput(sel, func() { d.setToast("已复制选区") })
 		return true
 	}
-	if text := clipboardTextReader(d.hwnd); text != "" {
-		d.sshTermFocusViewport(sess)
-		return d.sshTermPasteText(text)
+	if !d.sshTermFocusViewport(sess) {
+		return false
 	}
-	return false
+	return d.sshTermPasteClipboard()
 }
 
 // sshTermSelectionSpans 返回某缓冲行的选区列区间（无交集返回 false）。

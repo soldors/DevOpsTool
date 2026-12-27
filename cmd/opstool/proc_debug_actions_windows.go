@@ -337,11 +337,7 @@ func (d *nativeWindow) procDebugCopy(st *procDebugState) {
 	if st.preview == "" {
 		return
 	}
-	if clipboardWriter(d.hwnd, st.preview) {
-		d.setToast("已复制调用脚本")
-	} else {
-		d.setToast("无法写入剪贴板")
-	}
+	d.copyClipboardNotice(st.preview, "已复制调用脚本")
 }
 
 // procDebugClose 在 closeModal 中对 modalProcDebug 清理（由 closeModal 调用）。

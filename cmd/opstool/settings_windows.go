@@ -555,7 +555,10 @@ func (d *nativeWindow) applyFontRendering(mode FontRenderingMode) {
 	}
 	d.painter.rebuildFontQuality(d.dpi, quality)
 	d.releaseSSHPreferenceFont()
-	d.refreshSidebarFilterFonts()
+	d.refreshFlatEditFonts()
+	if ed := d.sftpEditor; ed != nil && ed.pane != nil {
+		ed.refreshScale()
+	}
 	d.relayout()
 }
 
@@ -643,16 +646,9 @@ func (d *nativeWindow) applyUIScale(percent int) {
 	if next == d.dpi {
 		return
 	}
-	d.dpi = next
-	gDPI = next
-	if d.painter.text != 0 {
-		d.painter.rebuildFonts(next)
-	}
-	d.releaseSSHPreferenceFont()
-	for pane := range d.sqlEditorPanes {
-		pane.ApplyTheme(d.app.theme.dark, next)
-		d.applyPaneAccent(pane)
-	}
+	old := d.dpi
+	d.updateViewDPI(next)
+	d.syncOwnedGeometry(old)
 	d.applyEditorSettings(d.app.settings)
 	d.relayout()
 }

@@ -182,11 +182,6 @@ func (d *nativeWindow) copyAPICode(lang string) bool {
 		d.setToast("当前请求无法生成代码")
 		return false
 	}
-	if clipboardWriter(d.hwnd, code) {
-		name := map[string]string{"go": "Go (net/http)", "python": "Python (requests)", "powershell": "PowerShell", "curl": "cURL"}[strings.ToLower(lang)]
-		d.setToast("已复制为 " + name + " 代码（已忽略禁用请求头并剔除受保护头与凭据）")
-		return true
-	}
-	d.setToast("无法写入剪贴板，请重试")
-	return false
+	name := map[string]string{"go": "Go (net/http)", "python": "Python (requests)", "powershell": "PowerShell", "curl": "cURL"}[strings.ToLower(lang)]
+return d.copyClipboardNotice(code, "已复制为 " + name + " 代码（已忽略禁用请求头并剔除受保护头与凭据）")
 }

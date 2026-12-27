@@ -81,6 +81,9 @@ func encodeRemoteText(text, encoding string, bom bool) ([]byte, error) {
 }
 
 type sftpEditorWindow struct {
+	monitorDPI   int32
+	localPainter *nativePainter
+	localDPI     int32
 	encoding     string
 	hasBOM       bool
 	hwnd         uintptr
@@ -295,7 +298,7 @@ func (d *nativeWindow) openSFTPEditorWindow(sessionID int, hostID, hostName, rem
 }
 
 func (ed *sftpEditorWindow) contentRect() wapi.RECT {
-	px := ed.d.px
+	px := ed.px
 	return box(0, px(38), ed.width, max(1, ed.height-px(38)-px(26)))
 }
 
@@ -304,7 +307,12 @@ func (d *nativeWindow) sftpEditorLayoutPane(ed *sftpEditorWindow) {
 		return
 	}
 	r := ed.contentRect()
+	if r.Bottom > ed.height || r.Right <= r.Left {
+		ed.pane.Hide()
+		return
+	}
 	ed.pane.Resize(r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top)
+	ed.pane.Show()
 }
 
 func (ed *sftpEditorWindow) focus() {
@@ -330,7 +338,10 @@ func (d *nativeWindow) paintSFTPEditor(dc uintptr) {
 	if ed == nil {
 		return
 	}
-	p, pal, px := d.painter, d.ws(), d.px
+	p, pal, px := d.painter, d.ws(), ed.px
+	if ed.localPainter != nil {
+		p = *ed.localPainter
+	}
 	r := box(0, 0, ed.width, ed.height)
 	p.fillRect(dc, r, pal.Surface)
 	titleH := px(38)
@@ -518,6 +529,7 @@ func (d *nativeWindow) closeSFTPEditor() {
 		ed.pane.Destroy()
 		ed.pane = nil
 	}
+	ed.releaseLocalPainter()
 	d.sftpEditor = nil
 	sftpEditorOwners.Delete(ed.hwnd)
 	if wapi.IsWindow(ed.hwnd) {
@@ -582,6 +594,21 @@ func sftpEditorProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
+	case wmDpiChanged:
+		if d != nil && d.sftpEditor != nil && d.sftpEditor.hwnd == hwnd {
+			ed := d.sftpEditor
+			ed.monitorDPI = int32(uint16(wParam))
+			ed.refreshScale()
+			if ptr := messagePointer[wapi.RECT](lParam); ptr != nil {
+				r := *ptr
+				if r.Right > r.Left && r.Bottom > r.Top {
+					wapi.MoveWindow(hwnd, r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, false)
+				}
+			}
+			applyPopupRegion(hwnd, ed.width, ed.height, ed.px(8))
+			invalidate(hwnd)
+		}
+		return 0
 	case 0x0005: // WM_SIZE
 		if d != nil && d.sftpEditor != nil {
 			var rc wapi.RECT
@@ -637,6 +664,7 @@ func sftpEditorProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		releasePopupBuffer(hwnd)
 		sftpEditorOwners.Delete(hwnd)
 		if d != nil && d.sftpEditor != nil && d.sftpEditor.hwnd == hwnd {
+			d.sftpEditor.releaseLocalPainter()
 			if d.sftpEditor.pane != nil {
 				sftpEditorPanes.Delete(d.sftpEditor.pane.Hwnd())
 				d.sftpEditor.pane.Destroy()
@@ -677,4 +705,43 @@ func sftpEditorSciProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	}
 	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 	return ret
+}
+
+// A separately moved editor must never change the owner's DPI or font handles.
+func (ed *sftpEditorWindow) px(v int32) int32 {
+	if ed.localDPI > 0 {
+		return (v*ed.localDPI + 48) / 96
+	}
+	return ed.d.px(v)
+}
+func (ed *sftpEditorWindow) releaseLocalPainter() {
+	if ed.localPainter != nil {
+		ed.localPainter.release()
+		ed.localPainter = nil
+	}
+	ed.localDPI = 0
+}
+func (ed *sftpEditorWindow) refreshScale() {
+	d := ed.d
+	dpi := d.dpi
+	if ed.monitorDPI > 0 {
+		scale := d.app.settings.UIScale
+		if scale <= 0 {
+			scale = 100
+		}
+		dpi = max(96, (ed.monitorDPI*int32(scale)+50)/100)
+	}
+	ed.releaseLocalPainter()
+	if dpi != d.dpi {
+		p := newNativePainterWithQuality(dpi, d.app.theme, d.painter.fontQuality)
+		ed.localPainter = &p
+		ed.localDPI = dpi
+	}
+	if ed.pane != nil {
+		ed.pane.ApplyTheme(d.app.theme.dark, dpi)
+		d.applyPaneAccent(ed.pane)
+		d.sftpEditorLayoutPane(ed)
+	}
+	ed.closeRect = box(ed.width-ed.px(36), ed.px(7), ed.px(24), ed.px(24))
+	invalidate(ed.hwnd)
 }

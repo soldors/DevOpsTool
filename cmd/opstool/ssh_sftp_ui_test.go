@@ -1082,7 +1082,7 @@ func TestSFTPRowColumnsNeverOverlap(t *testing.T) {
 					if row.rect == (wapi.RECT{}) || dl.rect == (wapi.RECT{}) {
 						t.Fatalf("%ddpi/%d 缺少 %q 的行/下载命中", dpi, width, name)
 					}
-					cols := sftpRowLayout(row.rect, d.px(32), false, d.px)
+					cols := sftpRowLayout(row.rect, d.sftpRowHeight(row.rect.Right-row.rect.Left), false, d.px)
 					if cols.download != dl.rect {
 						t.Fatalf("%ddpi/%d 下载图标命中与几何不符: %+v vs %+v", dpi, width, dl.rect, cols.download)
 					}
@@ -1094,7 +1094,7 @@ func TestSFTPRowColumnsNeverOverlap(t *testing.T) {
 				if len(dirs) != 1 {
 					t.Fatalf("%ddpi/%d 目录行命中 %d", dpi, width, len(dirs))
 				}
-				if cols := sftpRowLayout(dirs[0].rect, d.px(32), true, d.px); cols.size != (wapi.RECT{}) || cols.download != (wapi.RECT{}) {
+				if cols := sftpRowLayout(dirs[0].rect, d.sftpRowHeight(dirs[0].rect.Right-dirs[0].rect.Left), true, d.px); cols.size != (wapi.RECT{}) || cols.download != (wapi.RECT{}) {
 					t.Fatalf("%ddpi/%d 目录行不应有大小/下载列: %+v", dpi, width, cols)
 				}
 			}
@@ -1226,7 +1226,8 @@ func TestSFTPDrawerPaintStates(t *testing.T) {
 				// 最窄抽屉：长名称/大小/下载图标两两之间的间隙无墨迹。
 				s.sftpEntries = []sftpEntry{{name: long, size: 1 << 40}}
 				paintTo(nil)
-				cols := sftpRowLayout(hit("sftp-file", long).rect, d.px(32), false, d.px)
+				fileRect := hit("sftp-file", long).rect
+				cols := sftpRowLayout(fileRect, d.sftpRowHeight(fileRect.Right-fileRect.Left), false, d.px)
 				for _, gap := range []wapi.RECT{
 					box(cols.name.Right+d.px(2), cols.name.Top+d.px(2), cols.size.Left-d.px(2)-cols.name.Right-d.px(2), cols.size.Bottom-cols.name.Top-d.px(4)),
 					box(cols.size.Right+d.px(2), cols.size.Top+d.px(2), cols.download.Left-d.px(2)-cols.size.Right-d.px(2), cols.size.Bottom-cols.size.Top-d.px(4)),

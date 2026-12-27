@@ -38,6 +38,7 @@ const (
 )
 
 type flatEditState struct {
+	kind            flatEditKind
 	owner           *nativeWindow
 	cue             string
 	password        bool
@@ -118,7 +119,7 @@ func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind
 		return 0
 	}
 	d.applyFlatEditFont(edit, kind)
-	flatEdits.Store(edit, flatEditState{owner: d, password: style&editPassword != 0, multiline: style&editMultiline != 0})
+	flatEdits.Store(edit, flatEditState{owner: d, kind: kind, password: style&editPassword != 0, multiline: style&editMultiline != 0})
 	if style&editPassword != 0 {
 		setEditPasswordVisible(edit, false)
 	}
@@ -292,4 +293,15 @@ func (d *nativeWindow) layoutFlatMultiLineEdit(edit uintptr, shell wapi.RECT) wa
 	}
 	moveWindow.Call(edit, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 1)
 	return r
+}
+
+// Rebind every live EDIT, including code fields in owned windows.
+func (d *nativeWindow) refreshFlatEditFonts() {
+	flatEdits.Range(func(k, v any) bool {
+		st := v.(flatEditState)
+		if st.owner == d {
+			d.applyFlatEditFont(k.(uintptr), st.kind)
+		}
+		return true
+	})
 }
