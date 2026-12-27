@@ -155,3 +155,59 @@ func TestDynamicDPIOpenNetworkModal(t *testing.T) {
 		}
 	}
 }
+
+func TestDynamicDPIOpenEnvBulkModal(t *testing.T) {
+	old := gDPI
+	t.Cleanup(func() { gDPI = old })
+	d, _ := polishModalWindow(t)
+	d.app.module = moduleAPI
+	d.app.settings.UIScale = 100
+	d.app.api = newAPIState()
+	d.app.api.environments = []apiEnvironment{{id: "env-bulk", name: "批量环境"}}
+	d.app.api.activeEnv = 0
+	if !d.openAPIEnvBulkEditor() {
+		t.Fatal("openAPIEnvBulkEditor failed")
+	}
+	defer d.closeModal()
+	st := d.modal.apiEnvBulk
+	if st == nil || st.edit == 0 {
+		t.Fatal("missing bulk environment edit")
+	}
+	const draft = "BASE_URL=https://a.test\r\nKEY=1"
+	setNativeEditText(st.edit, draft)
+	cycle := func() {
+		for _, dpi := range []int32{144, 192, 96} {
+			d.onDpiChanged(uintptr(dpi), 0)
+			editR, cancelR, saveR := d.apiEnvBulkLayout()
+			var r wapi.RECT
+			var origin wapi.POINT
+			if !wapi.GetWindowRect(st.edit, &r) || !wapi.ClientToScreen(d.modal.hwnd, &origin) {
+				t.Fatalf("dpi %d: cannot read edit bounds or modal origin", dpi)
+			}
+			got := box(r.Left-origin.X, r.Top-origin.Y, r.Right-r.Left, r.Bottom-r.Top)
+			if want := insetRect(editR, d.px(6), d.px(6)); got != want {
+				t.Fatalf("dpi %d: edit bounds %v, want %v", dpi, got, want)
+			}
+			if d.dpi != dpi || st.editR != editR || st.cancelR != cancelR || st.saveR != saveR {
+				t.Fatalf("dpi %d: stale bulk editor layout", dpi)
+			}
+			if !wapi.IsWindowVisible(st.edit) || nativeEditText(st.edit) != draft {
+				t.Fatalf("dpi %d: edit hidden or unsaved text changed", dpi)
+			}
+			if font := flatEditBoundFont(st.edit); font == 0 || font != d.painter.code {
+				t.Fatalf("dpi %d: edit font %v, want %v", dpi, font, d.painter.code)
+			}
+		}
+		flushIconGDI.Call()
+	}
+	cycle()
+	before := gdiHandleCount()
+	for i := 0; i < 5; i++ {
+		cycle()
+	}
+	after := gdiHandleCount()
+	t.Logf("bulk environment DPI GDI %d -> %d", before, after)
+	if before <= 0 || after <= 0 || after > before {
+		t.Fatal("invalid or growing GDI handle count")
+	}
+}
