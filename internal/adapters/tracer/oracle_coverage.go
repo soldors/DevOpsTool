@@ -58,6 +58,10 @@ func (e *OracleEngine) TakeSQLText() map[string]string {
 }
 
 func (r *sqlCoverageRun) process(ctx context.Context, e *OracleEngine, local bool, events []TraceEvent, start time.Time, count int, baseline bool, lookback int) {
+	// Poll normally calls process from one goroutine, but manual FetchSQLTextNow
+	// (UI async) shares queue/pending/cache with this path. Serialize all state.
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.polls++
 	r.scanned += int64(count)
 	if !r.last.IsZero() && start.Sub(r.last) >= time.Duration(lookback)*time.Second {
@@ -117,8 +121,6 @@ func (r *sqlCoverageRun) process(ctx context.Context, e *OracleEngine, local boo
 		fmt.Sprintf("正文待补 %d 个 · 补取查询失败 %d 次 · 重试耗尽或队列溢出 %d 次", len(r.pending), r.errors, r.pendingLost),
 		"统计仅含本次录制。超窗、游标淘汰或权限降级可能漏采，覆盖率需对照已知执行记录。",
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.report = report
 	r.patches = recovered
 }
@@ -189,10 +191,125 @@ func (r *Ring) FillOracleText(prefix string, texts map[string]string) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for i := range r.items {
-		ev := &r.items[i]
+	filled := false
+	for i := 0; i < r.count; i++ {
+		ev := &r.items[(r.start+i)%len(r.items)]
 		if ev.SQL == "" && strings.HasPrefix(ev.ID, prefix) {
-			ev.SQL = texts[ev.SQLID]
+			if sql := texts[ev.SQLID]; sql != "" {
+				ev.SQL = sql
+				r.sqlBytes += uint64(len(sql))
+				filled = true
+			}
 		}
 	}
+	if filled {
+		r.enforceSQLByteLimitLocked()
+	}
+}
+
+func (e *OracleEngine) oracleSQLTextQuery(sqlID string, childNumber, instID int64, useV bool, strict bool) string {
+	view := "gv$sql"
+	if useV {
+		view = "v$sql"
+	}
+	where := "q.sql_id = '" + escapeLiteral(sqlID) + "' AND q.sql_fulltext IS NOT NULL"
+	order := "q.child_number"
+	if strict {
+		if childNumber >= 0 {
+			where += fmt.Sprintf(" AND q.child_number = %d", childNumber)
+		}
+		if !useV && instID > 0 {
+			where += fmt.Sprintf(" AND q.inst_id = %d", instID)
+		}
+	}
+	if !useV && instID > 0 {
+		order = fmt.Sprintf("CASE WHEN q.inst_id = %d THEN 0 ELSE 1 END, q.child_number", instID)
+	}
+	return oracleMarkerComment(e.cfg.Marker) + fmt.Sprintf(`SELECT sql_id, sql_fulltext FROM (
+ SELECT q.sql_id, q.sql_fulltext, ROW_NUMBER() OVER (ORDER BY %s) AS rn
+ FROM %s q WHERE %s) WHERE rn = 1`, order, view, where)
+}
+
+func (e *OracleEngine) fetchSQLTextQuery(ctx context.Context, sqlID string, childNumber, instID int64, useV, strict bool) (string, error) {
+	q := e.oracleSQLTextQuery(sqlID, childNumber, instID, useV, strict)
+	var got string
+	_, err := e.runner.StreamQuery(ctx, e.target, e.secrets, q, func(_ []string, row []string) error {
+		if len(row) < 2 {
+			return nil
+		}
+		if s := strings.TrimSpace(row[1]); s != "" && s != "NULL" && s != "(null)" {
+			got = s
+		}
+		return nil
+	})
+	return got, err
+}
+
+// FetchSQLTextNow 按 sql_id 手动立即补取完整 SQL，并写入当前录制的 sqlCoverageRun 缓存。
+// gv$sql 权限不足/不可用时自动降级到 v$sql；单次查询限时 3 秒，缓存总预算 8 MiB。
+func (e *OracleEngine) FetchSQLTextNow(ctx context.Context, sqlID string, childNumber, instID int64) (string, error) {
+	if e == nil || e.runner == nil {
+		return "", fmt.Errorf("oracle: 追踪引擎未就绪")
+	}
+	sqlID = strings.TrimSpace(sqlID)
+	if sqlID == "" {
+		return "", fmt.Errorf("oracle: 缺少 SQL_ID")
+	}
+	e.mu.Lock()
+	run, useV := e.sqlRun, e.useV
+	e.mu.Unlock()
+	if run == nil {
+		run = newSQLCoverageRun()
+		e.mu.Lock()
+		e.sqlRun = run
+		e.mu.Unlock()
+	}
+	run.mu.Lock()
+	if s := run.cache[sqlID]; s != "" {
+		run.mu.Unlock()
+		return s, nil
+	}
+	run.mu.Unlock()
+	qctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	got, err := e.fetchSQLTextQuery(qctx, sqlID, childNumber, instID, useV, true)
+	if err == nil && got == "" && childNumber >= 0 {
+		got, err = e.fetchSQLTextQuery(qctx, sqlID, childNumber, instID, useV, false)
+	}
+	if err != nil && !useV && shouldFallbackToV(err) && qctx.Err() == nil {
+		got2, err2 := e.fetchSQLTextQuery(qctx, sqlID, childNumber, instID, true, true)
+		if err2 == nil && got2 == "" && childNumber >= 0 {
+			got2, err2 = e.fetchSQLTextQuery(qctx, sqlID, childNumber, instID, true, false)
+		}
+		if err2 == nil {
+			got, err = got2, nil
+			e.mu.Lock()
+			e.useV = true
+			e.notice = "GV$ 不可用，当前仅采集本实例 V$ 视图"
+			e.mu.Unlock()
+		} else {
+			err = err2
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	if got == "" {
+		return "", fmt.Errorf("oracle: 未找到 SQL 正文（该游标可能已老化出共享池或权限不足）")
+	}
+	run.mu.Lock()
+	if run.cache == nil {
+		run.cache = map[string]string{}
+	}
+	if run.bytes+len(got) > 8<<20 {
+		clear(run.cache)
+		run.bytes = 0
+	}
+	if len(got) <= 8<<20 {
+		run.cache[sqlID] = got
+		run.bytes += len(got)
+	}
+	delete(run.pending, sqlID)
+	run.mu.Unlock()
+	return got, nil
 }

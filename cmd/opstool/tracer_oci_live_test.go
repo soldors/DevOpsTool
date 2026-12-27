@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -258,7 +259,7 @@ func startOCITestMock(t *testing.T, extra ...string) ociClient {
 	t.Helper()
 	dir := t.TempDir()
 	for _, name := range []string{"oci.dll", "mock_client.exe"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "internal", "adapters", "tracer", "ocihook", "testdata", "amd64", name))
+		data, err := os.ReadFile(filepath.Join("..", "..", "internal", "adapters", "tracer", "ocihook", "testdata", runtime.GOARCH, name))
 		if err != nil {
 			t.Fatalf("ocihook mock testdata/%s missing (run scripts/build-ocihook.ps1): %v", name, err)
 		}
@@ -287,7 +288,7 @@ func startOCITestMock(t *testing.T, extra ...string) ociClient {
 	if err := windows.GetProcessTimes(h, &created, &exit, &kernel, &user); err != nil {
 		t.Fatal(err)
 	}
-	return ociClient{name: "mock_client.exe", pid: pid, created: created, arch: "amd64"}
+	return ociClient{name: "mock_client.exe", pid: pid, created: created, arch: runtime.GOARCH}
 }
 
 func TestOCILocalConfirmReuseMenuAndLiveTracking(t *testing.T) {

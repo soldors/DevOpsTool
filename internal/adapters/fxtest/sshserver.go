@@ -50,6 +50,7 @@ type SSHServer struct {
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
+	setupMu sync.Mutex // guards config/sftpRoot/sftpGate against setter vs accept goroutine
 }
 
 // NewSSHServer 启动受控服务。allowedUser/allowedPass 为空时拒绝一切密码认证。
@@ -127,7 +128,9 @@ func (s *SSHServer) handleConn(conn net.Conn) {
 		delete(s.conns, conn)
 		s.connsMu.Unlock()
 	}()
+	s.setupMu.Lock()
 	sconn, chans, reqs, err := gossh.NewServerConn(conn, s.config)
+	s.setupMu.Unlock()
 	if err != nil {
 		return // 认证或握手失败
 	}
@@ -149,6 +152,8 @@ func (s *SSHServer) handleConn(conn net.Conn) {
 // SetKeyboardInteractive 启用 keyboard-interactive 认证（必须在连接前调用）。
 // 服务端按给定问题/回显标记发起挑战，接受任意应答（测试自动密码回落/UI 回调）。
 func (s *SSHServer) SetKeyboardInteractive(questions []string, echos []bool) {
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
 	s.config.KeyboardInteractiveCallback = func(conn gossh.ConnMetadata, client gossh.KeyboardInteractiveChallenge) (*gossh.Permissions, error) {
 		if _, err := client(conn.User(), "", questions, echos); err != nil {
 			return nil, err
@@ -304,15 +309,18 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 
 // serveSFTP 在指定根目录上运行真实 SFTP 服务端。
 func (s *SSHServer) serveSFTP(channel gossh.Channel) {
-	if s.sftpRoot == "" {
+	s.setupMu.Lock()
+	root, gate := s.sftpRoot, s.sftpGate
+	s.setupMu.Unlock()
+	if root == "" {
 		channel.Close()
 		return
 	}
 	var transport io.ReadWriteCloser = channel
-	if s.sftpGate != nil {
-		transport = &gatedSFTPChannel{ReadWriteCloser: channel, remaining: s.sftpGate.bytes, release: s.sftpGate.release}
+	if gate != nil {
+		transport = &gatedSFTPChannel{ReadWriteCloser: channel, remaining: gate.bytes, release: gate.release}
 	}
-	server, err := sftp.NewServer(transport, sftp.WithServerWorkingDirectory(s.sftpRoot))
+	server, err := sftp.NewServer(transport, sftp.WithServerWorkingDirectory(root))
 	if err != nil {
 		channel.Close()
 		return
@@ -349,6 +357,8 @@ func (c *gatedSFTPChannel) Write(p []byte) (int, error) {
 // GateSFTPOutput pauses writes after a byte budget. Configure it before connecting
 // and close release during test cleanup.
 func (s *SSHServer) GateSFTPOutput(bytes int, release <-chan struct{}) {
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
 	s.sftpGate = &sftpOutputGate{bytes: bytes, release: release}
 }
 
@@ -369,7 +379,11 @@ func (s *SSHServer) SFTPRequests() int32 { return s.sftpRequests.Load() }
 
 // SetSFTPRoot 启用 SFTP 子系统并设定根目录（连接建立前调用）。
 // 服务端把请求路径拼接在该目录下；客户端使用相对路径访问。
-func (s *SSHServer) SetSFTPRoot(dir string) { s.sftpRoot = dir }
+func (s *SSHServer) SetSFTPRoot(dir string) {
+	s.setupMu.Lock()
+	s.sftpRoot = dir
+	s.setupMu.Unlock()
+}
 
 // ActiveSessions 返回当前活跃会话数（资源回收验证）。
 func (s *SSHServer) PTYSize(initial bool) (cols, rows int) {

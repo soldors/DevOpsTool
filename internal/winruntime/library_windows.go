@@ -26,7 +26,16 @@ func LoadEmbedded(name string, data []byte) (windows.Handle, string, error) {
 	}
 	module, err := windows.LoadLibraryEx(path, 0, windows.LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
 	if err != nil {
-		return 0, "", fmt.Errorf("加载 %s: %w", name, err)
+		// LOAD_LIBRARY_SEARCH_* needs Windows 8 or Windows 7 SP1 with
+		// KB2533623. Fall back to the legacy absolute-path load before giving up.
+		var err2 error
+		module, err2 = windows.LoadLibraryEx(path, 0, 0x00000008) // LOAD_WITH_ALTERED_SEARCH_PATH
+		if err2 != nil {
+			module, err2 = windows.LoadLibrary(path)
+		}
+		if err2 != nil {
+			return 0, "", fmt.Errorf("加载 %s 失败（Windows 7 SP1 需安装 KB2533623）: %w", name, err)
+		}
 	}
 	return module, path, nil
 }

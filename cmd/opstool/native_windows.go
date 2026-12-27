@@ -144,6 +144,8 @@ type nativeWindow struct {
 	sshMoreAnchor        wapi.RECT
 	sshToolsShown        int
 	sftpEditor           *sftpEditorWindow
+	sftpEditorReadSeq    int
+	wizardRunSeq         int
 	thread               uint32
 	instance             uintptr
 	painter              nativePainter

@@ -334,6 +334,12 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 	case "tracer-export":
 		d.tracerExportCSV()
 		return true
+	case "tracer-snapshot-redacted":
+		d.tracerSaveSnapshotWithOptions(tracer.ExportOptions{RedactSQL: true})
+		return true
+	case "tracer-export-redacted":
+		d.tracerExportCSVWithOptions(tracer.ExportOptions{RedactSQL: true})
+		return true
 	case "tracer-advanced":
 		if !s.advancedOpen {
 			s.advancedDraft = s.filter
@@ -455,12 +461,18 @@ func (d *nativeWindow) tracerDispatch(a action) bool {
 		return true
 	case "tracer-top-row":
 		// 单击 Top SQL 行：切到 SQL 详情并在当前可见事件中选中该指纹的最新一条。
-		if top := d.tracerTopSQL(); a.n >= 0 && a.n < len(top) {
+		if top := d.tracerTopSQLSorted(); a.n >= 0 && a.n < len(top) {
 			d.tracerSelectTopSQLRow(top[a.n])
 		}
 		return true
+	case "tracer-top-sort":
+		d.tracerTopSortBy(a.a)
+		return true
 	case "tracer-oracle-binds":
 		d.readOracleBindings()
+		return true
+	case "tracer-oracle-fetch-sql":
+		d.tracerOracleFetchSQLNow(a.a)
 		return true
 	case "tracer-detail-tab":
 		if sess := s.activeSession(); sess != nil {
@@ -509,6 +521,10 @@ func (d *nativeWindow) tracerSelectTarget(assetID string, index int) {
 
 // tracerSaveSnapshot 保存当前事件为 JSON 快照。
 func (d *nativeWindow) tracerSaveSnapshot() {
+	d.tracerSaveSnapshotWithOptions(tracer.ExportOptions{})
+}
+
+func (d *nativeWindow) tracerSaveSnapshotWithOptions(opts tracer.ExportOptions) {
 	sess := d.app.tracer.activeSession()
 	if sess == nil {
 		return
@@ -526,18 +542,26 @@ func (d *nativeWindow) tracerSaveSnapshot() {
 		Host: sess.host + ":" + sess.port, Database: sess.database,
 		Filter: d.app.tracer.filter,
 	}
-	path, err := tracer.SaveSnapshot(d.tracerSnapshotDirOrDefault(), meta, events)
+	path, err := tracer.SaveSnapshotWithOptions(d.tracerSnapshotDirOrDefault(), meta, events, opts)
 	if err != nil {
 		d.setToast("保存快照失败：" + err.Error())
 		return
 	}
 	d.tracerReloadRecords()
-	d.setToast("已保存快照：" + path)
+	if opts.RedactSQL {
+		d.setToast("已脱敏导出快照：" + path)
+	} else {
+		d.setToast("已保存快照：" + path)
+	}
 	d.invalidate()
 }
 
 // tracerExportCSV 导出当前（含筛选后）事件为 UTF-8 BOM CSV。
 func (d *nativeWindow) tracerExportCSV() {
+	d.tracerExportCSVWithOptions(tracer.ExportOptions{})
+}
+
+func (d *nativeWindow) tracerExportCSVWithOptions(opts tracer.ExportOptions) {
 	sess := d.app.tracer.activeSession()
 	if sess == nil {
 		return
@@ -547,7 +571,11 @@ func (d *nativeWindow) tracerExportCSV() {
 		d.setToast("没有可导出的事件")
 		return
 	}
-	path := d.saveFileDialog("导出追踪事件", sess.connName+"-trace.csv")
+	title, name := "导出追踪事件", sess.connName+"-trace.csv"
+	if opts.RedactSQL {
+		title, name = "导出脱敏追踪事件", sess.connName+"-trace-redacted.csv"
+	}
+	path := d.saveFileDialog(title, name)
 	if path == "" {
 		return
 	}
@@ -557,11 +585,15 @@ func (d *nativeWindow) tracerExportCSV() {
 		return
 	}
 	defer f.Close()
-	if err := tracer.WriteCSV(f, events); err != nil {
+	if err := tracer.WriteCSVWithOptions(f, events, opts); err != nil {
 		d.setToast("导出失败：" + err.Error())
 		return
 	}
-	d.setToast("已导出 " + itoa(len(events)) + " 条事件到 " + path)
+	if opts.RedactSQL {
+		d.setToast("已脱敏导出 " + itoa(len(events)) + " 条事件到 " + path)
+	} else {
+		d.setToast("已导出 " + itoa(len(events)) + " 条事件到 " + path)
+	}
 }
 
 // tracerCopySQL 复制选中事件的 SQL 到剪贴板。
@@ -584,10 +616,17 @@ func (d *nativeWindow) tracerCopySQLWithParams() {
 	sql := ev.SQL
 	toast := "该事件没有绑定参数，已复制 SQL"
 	if len(ev.Params) > 0 {
-		sql = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		sql = tracerFormatSQLWithParams(ev)
 		toast = "已复制带参 SQL"
 	}
 	d.copyClipboardNotice(sql, toast)
+}
+
+func tracerFormatSQLWithParams(ev tracer.TraceEvent) string {
+	if ev.Engine == tracer.EngineMSSQL {
+		return tracer.FormatMSSQLWithParams(ev.SQL, ev.Params)
+	}
+	return tracer.FormatSQLWithParams(ev.SQL, ev.Params)
 }
 
 // tracerToggleSQLPreview 在 SQL 详情中切换原始 SQL 与带参预览。
@@ -605,6 +644,57 @@ func (d *nativeWindow) tracerToggleSQLPreview() {
 	s.sqlPreview = !s.sqlPreview
 	s.view.sql.Pos = 0
 	d.invalidate()
+}
+
+// tracerOracleFetchSQLNow 手动立即补取截断/缺失的 Oracle SQL 正文。
+func (d *nativeWindow) tracerOracleFetchSQLNow(sqlID string) {
+	s := &d.app.tracer
+	sess := s.activeSession()
+	if sess == nil || sess.engine != tracer.EngineOracle || strings.TrimSpace(sqlID) == "" {
+		return
+	}
+	eng, ok := sess.impl.(*tracer.OracleEngine)
+	if !ok || eng == nil {
+		d.setToast("当前没有可用的 Oracle 追踪引擎")
+		return
+	}
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok || ev.SQLID != sqlID {
+		ev = tracer.TraceEvent{SQLID: sqlID}
+		for _, e := range d.tracerVisibleEvents() {
+			if e.SQLID == sqlID {
+				ev = e
+				break
+			}
+		}
+	}
+	run := sess.runCtx
+	if run == nil || run.Err() != nil || d.app.tracer.activeSession() != sess {
+		return
+	}
+	ctx := run
+	prefix := itoa64(sess.started.UnixNano()) + "/"
+	if i := strings.LastIndex(ev.ID, "/"); i >= 0 {
+		prefix = ev.ID[:i+1]
+	}
+	child, inst := ev.ChildNumber, ev.InstanceID
+	go func() {
+		text, err := eng.FetchSQLTextNow(ctx, sqlID, child, inst)
+		d.postToUI(func() {
+			if sess.runCtx != run || sess.impl != eng || ctx.Err() != nil || d.app.tracer.activeSession() != sess {
+				return
+			}
+			if err != nil || text == "" {
+				d.setToast("补取失败：该游标可能已老化出共享池或权限不足")
+				d.invalidate()
+				return
+			}
+			sess.ring.FillOracleText(prefix, map[string]string{sqlID: text})
+			d.app.tracer.viewCache = nil
+			d.setToast("已补取完整 SQL")
+			d.invalidate()
+		})
+	}()
 }
 
 // tracerFormatSQL 复用 SQL 模块的格式化函数美化 SQL。
@@ -669,7 +759,7 @@ func (d *nativeWindow) tracerOpenInSQLEditor() {
 	// 带参数事件优先直接带入展开后的可执行 SQL，而不是把绑定值只放在注释里。
 	body := ev.SQL
 	if len(ev.Params) > 0 {
-		body = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		body = tracerFormatSQLWithParams(ev)
 	}
 	d.switchModule(moduleSQL)
 	// 绑定连接上下文：新建查询标签并写入 SQL。
@@ -917,6 +1007,9 @@ func (s *tracerState) activeIndexOr(fallback int) int {
 // tracerSortBy 点击表头排序。
 func (d *nativeWindow) tracerSortBy(key string) {
 	s := &d.app.tracer
+	if !tracerSortableKey(key) {
+		return
+	}
 	switch key {
 	case "time":
 		if s.sortCol == 0 {
@@ -927,17 +1020,38 @@ func (d *nativeWindow) tracerSortBy(key string) {
 		} else {
 			s.sortCol, s.sortDir = 0, 1
 		}
+		s.sortKey = "time"
 	case "dur":
 		if s.sortCol == 1 {
 			s.sortDir = -s.sortDir
 		} else {
 			s.sortCol, s.sortDir = 1, -1
 		}
+		s.sortKey = "dur"
 	default:
-		return
+		if s.sortKey == key && s.sortCol == tracerSortColForKey(key) {
+			s.sortDir = -s.sortDir
+		} else {
+			s.sortKey, s.sortCol, s.sortDir = key, tracerSortColForKey(key), -1
+		}
 	}
 	s.follow = false
 	d.tracerFilterChanged()
+}
+
+func (d *nativeWindow) tracerTopSortBy(key string) {
+	if !tracerTopSortableKey(key) {
+		return
+	}
+	s := &d.app.tracer
+	cur, _ := tracerTopSortState(s)
+	if cur == key {
+		s.topSortDesc = !s.topSortDesc
+	} else {
+		s.topSortKey, s.topSortDesc = key, true
+	}
+	s.view.topBar.Pos = 0
+	d.invalidate()
 }
 
 // openTracerContextMenu 使用右键事件坐标，键盘和行末入口共享菜单。
@@ -976,6 +1090,14 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 	if !ok {
 		return false
 	}
+	if h.action.kind == "tracer-top-row" {
+		top := d.tracerTopSQLSorted()
+		if h.action.n < 0 || h.action.n >= len(top) {
+			return false
+		}
+		d.openTracerTopSQLMenu(top[h.action.n], x, y)
+		return true
+	}
 	if h.action.kind == "tracer-client" {
 		st := &d.app.tracer
 		if h.action.a == "self" || h.action.n < 0 || h.action.n >= len(st.oci.rows) ||
@@ -997,6 +1119,37 @@ func (d *nativeWindow) openTracerContextMenu(x, y int32) bool {
 	}
 	d.openTracerTargetMenu(h.action, x, y)
 	return true
+}
+
+func (d *nativeWindow) openTracerTopSQLMenu(row tracer.TopSQL, x, y int32) {
+	items := []explorerMenuEntry{
+		{label: "在 SQL 编辑器中打开", kind: "open-sql"},
+		{label: "复制示例 SQL", kind: "copy-sql"},
+		{label: "按此指纹筛选", kind: "filter-fp"},
+	}
+	pt := wapi.POINT{X: x, Y: y}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	d.openTitledContextMenu("Top SQL", items, pt.X, pt.Y, func(choice string) {
+		switch choice {
+		case "open-sql":
+			d.tracerSelectTopSQLRow(row)
+			d.tracerDispatch(act("tracer-open-sql", "", 0))
+		case "copy-sql":
+			if clipboardWriter(d.hwnd, row.Sample) {
+				d.setToast("已复制示例 SQL")
+			}
+		case "filter-fp":
+			s := &d.app.tracer
+			s.filter.Fingerprint = row.Fingerprint
+			s.filter.SQLID = ""
+			s.viewCache = nil
+			s.follow = false
+			d.setToast("已按此指纹筛选")
+			d.invalidate()
+		}
+	})
 }
 
 func (d *nativeWindow) openTracerTargetMenu(a action, x, y int32) {

@@ -128,8 +128,8 @@ func TestTracerSidebarTabsAndFilter(t *testing.T) {
 		t.Fatalf("OR 快筛结果=%v", got)
 	}
 	d.tracerDispatch(act("tracer-engine-filter", "", 0))
-	if got := d.tracerFilteredTargets(); len(got) != 2 {
-		t.Fatalf("全部快筛结果=%d want 2（PostgreSQL 应被排除）", len(got))
+	if got := d.tracerFilteredTargets(); len(got) != 3 {
+		t.Fatalf("全部快筛结果=%d want 3（MySQL/PostgreSQL 已支持）", len(got))
 	}
 	// 页签切换不 panic 且占位词随页签变化。
 	for i := 0; i < 3; i++ {
@@ -181,7 +181,7 @@ func TestTracerMultiEngineTabsAndColumns(t *testing.T) {
 	d.hits.reset()
 	d.paintTracer(0, v5WorkArea(1200, 800))
 	hits := tracerHits(d)
-	if hits["tracer-tab"] != 2 || hits["tracer-tab-close"] < 2 {
+	if hits["tracer-tab"] != 2 || hits["tracer-tab-close"] != 1 {
 		t.Fatalf("标签栏命中异常: %v", hits)
 	}
 }

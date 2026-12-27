@@ -329,12 +329,13 @@ func (d *nativeWindow) pickOracleSession(s *tracerSession) {
 				d.setToast("未找到可跟踪的独立服务器会话")
 				return
 			}
-			var items []explorerMenuEntry
+			d.setToast("仅列当前实例 DEDICATED 独立会话；RAC 或连接池请直连目标实例")
+			items := []explorerMenuEntry{{label: "仅列当前实例 DEDICATED 独立会话；RAC 或连接池请直连目标实例", disabled: true}}
 			for i, t := range targets {
-				items = append(items, explorerMenuEntry{kind: strconv.Itoa(i), label: fmt.Sprintf("%d,%s · %s · %s · %s · %s", t.SPID, t.Raw["SERIAL#"], t.Login, t.ClientHost, t.AppName, t.Raw["status"])})
+				items = append(items, explorerMenuEntry{kind: strconv.Itoa(i), label: fmt.Sprintf("INST #%d · SID %d,%s · %s · %s · %s · %s", t.InstanceID, t.SPID, t.Raw["SERIAL#"], t.Login, t.ClientHost, t.AppName, t.Raw["status"])})
 			}
 			x, y := d.tracerToolbarAnchor("tracer-oracle-menu")
-			d.openTitledContextMenu("选择本实例会话 · SID,序列号", items, x, y, func(k string) {
+			d.openTitledContextMenu("选择本实例会话 · INST_ID / SID / 序列号", items, x, y, func(k string) {
 				i, err := strconv.Atoi(k)
 				if err == nil && i >= 0 && i < len(targets) && s.runCtx == run {
 					d.confirmOracleCapture(s, targets[i])
@@ -349,6 +350,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 	if !ok || s.runCtx == nil {
 		return
 	}
+	run := s.runCtx
 	target := fmt.Sprintf("%s · 实例 %d · SID %d,%s · %s", s.connName, ev.InstanceID, ev.SPID, ev.Raw["SERIAL#"], ev.Login+" "+ev.ClientHost)
 	d.showConfirmWith("开启指定会话 SQL Trace", target+"\n服务器将记录 SQL 和等待事件，可能包含敏感文本。不开启绑定值转储。客户端将在 60 秒后尝试停采。断网或强制退出可能继续录制，请 DBA 核查。", "开启跟踪", func() {
 		st := &d.app.tracer
@@ -370,7 +372,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 			defer cancel()
 			err := engine.CaptureSession(ctx, ev, func(path string) {
 				d.postToUI(func() {
-					if st.capture == c {
+					if st.capture == c && s.runCtx == run && ctx.Err() == nil {
 						s.tracePath = path
 						c.status = "SQL Trace 录制中（最长 60 秒）"
 						d.invalidate()
@@ -381,7 +383,7 @@ func (d *nativeWindow) confirmOracleCapture(s *tracerSession, ev tracer.TraceEve
 				log.Printf("Oracle SQL Trace SID %d: %v", ev.SPID, err)
 			}
 			d.postToUI(func() {
-				if st.capture != c {
+				if st.capture != c || s.runCtx != run || ctx.Err() != nil {
 					return
 				}
 				st.capture = nil

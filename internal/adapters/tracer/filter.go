@@ -46,6 +46,9 @@ func (f FilterSpec) Match(ev TraceEvent) bool {
 	if f.SQLID != "" && !strings.EqualFold(ev.SQLID, f.SQLID) {
 		return false
 	}
+	if f.Fingerprint != "" && Fingerprint(ev) != f.Fingerprint {
+		return false
+	}
 	if kw := strings.TrimSpace(f.Keyword); kw != "" && !matchKeyword(ev, kw) {
 		return false
 	}
@@ -64,6 +67,12 @@ func isTransactionProbeNoise(ev TraceEvent) bool {
 	if sql == "COMMIT" || sql == "COMMIT WORK" || sql == "ROLLBACK" || sql == "ROLLBACK WORK" {
 		return true
 	}
+	if strings.Contains(sql, "SP_RESET_CONNECTION") {
+		return true
+	}
+	if strings.HasPrefix(sql, "SET TRANSACTION ISOLATION LEVEL ") && !strings.Contains(sql, ";") {
+		return true
+	}
 	return strings.Contains(sql, "DBMS_TRANSACTION") ||
 		strings.Contains(sql, "SELECT SYSDATE FROM DUAL") ||
 		strings.Contains(sql, "SELECT 1 FROM DUAL")
@@ -72,16 +81,71 @@ func isTransactionProbeNoise(ev TraceEvent) bool {
 // matchKeyword 在 SQL/库/Schema/会话/应用/主机/登录名里做大小写不敏感子串匹配。
 func matchKeyword(ev TraceEvent, kw string) bool {
 	needle := strings.ToLower(kw)
-	for _, field := range []string{
+	for _, field := range [...]string{
 		ev.SQL, ev.Database, ev.Schema, ev.SessionID, ev.AppName, ev.Module,
 		ev.Raw["XID"], ev.Raw["PROGRAM_NAME"], ev.Raw["CURRENT_NAME"], ev.Raw["ENTRY_NAME"], ev.Raw["CLIENT_IDENTIFIER"], ev.ClientHost, ev.ClientIP, ev.Login, ev.SQLID, ev.WaitType, ev.Blocker,
 		strconv.FormatInt(ev.SPID, 10),
 	} {
-		if field != "" && strings.Contains(strings.ToLower(field), needle) {
+		if field != "" && containsFoldASCII(field, needle) {
 			return true
 		}
 	}
 	return false
+}
+
+// containsFoldASCII 对纯 ASCII 文本做零分配的大小写无关子串匹配；
+// 含非 ASCII UTF-8 时安全回退 strings.ToLower。lowerNeedle 应为小写关键字。
+func containsFoldASCII(haystack, lowerNeedle string) bool {
+	if lowerNeedle == "" {
+		return true
+	}
+	ascii := true
+	for i := 0; i < len(haystack); i++ {
+		if haystack[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		for i := 0; i < len(lowerNeedle); i++ {
+			if lowerNeedle[i] >= 0x80 {
+				ascii = false
+				break
+			}
+		}
+	}
+	if !ascii {
+		return strings.Contains(strings.ToLower(haystack), strings.ToLower(lowerNeedle))
+	}
+	n := len(lowerNeedle)
+	if n > len(haystack) {
+		return false
+	}
+	for i := 0; i+n <= len(haystack); i++ {
+		ok := true
+		for j := 0; j < n; j++ {
+			a, b := haystack[i+j], lowerNeedle[j]
+			if a >= 'A' && a <= 'Z' {
+				a += 'a' - 'A'
+			}
+			if b >= 'A' && b <= 'Z' {
+				b += 'a' - 'A'
+			}
+			if a != b {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// ContainsFoldASCII 导出给 UI 层复用同一条零分配快筛热路径。
+func ContainsFoldASCII(haystack, lowerNeedle string) bool {
+	return containsFoldASCII(haystack, lowerNeedle)
 }
 
 // isSystemNoise 识别系统噪音（系统库 / 系统应用名 / 内部会话）。
@@ -98,11 +162,8 @@ func isSystemNoise(ev TraceEvent) bool {
 	if strings.Contains(app, "opstool") || strings.Contains(app, "dbopsstudio") {
 		return true
 	}
-	if strings.EqualFold(ev.Schema, "sys") || strings.EqualFold(ev.Login, "sa") && ev.AppName == "" {
-		// 仅把明显的系统 schema 当作噪音；sa 的空应用名不单独判噪音。
-		if strings.EqualFold(ev.Schema, "sys") {
-			return true
-		}
+	if strings.EqualFold(ev.Schema, "sys") {
+		return true
 	}
 	mod := strings.ToLower(ev.Module)
 	if mod == "dbms_scheduler" || mod == "dbms_job" {

@@ -281,7 +281,14 @@ func sqlDropSize(res *resultSnapshot) uint64 {
 		if set == nil || set.raw == nil {
 			continue
 		}
-		total += uint64(len(set.raw.Rows)) * (uint64(unsafe.Sizeof(core.Row{})) + uint64(len(set.columns))*uint64(unsafe.Sizeof(core.Cell{})))
+		cellSize := uint64(unsafe.Sizeof(core.Cell{}))
+		if cellSize < 24 {
+			// 386 interface+string headers are 16 B but each Cell still owns
+			// interface/backing data; keep a conservative 24 B floor so the
+			// reclaim signal does not fall below the same logical budget.
+			cellSize = 24
+		}
+		total += uint64(len(set.raw.Rows)) * (uint64(unsafe.Sizeof(core.Row{})) + uint64(len(set.columns))*cellSize)
 	}
 	return total
 }

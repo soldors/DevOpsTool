@@ -35,36 +35,38 @@ var (
 )
 
 type tracerNetConfigState struct {
-	open           bool
-	kind           string // "sniff" / "proxy"
-	hwnd           uintptr
-	backdrop       uintptr
-	width          int32
-	height         int32
-	openedAt       time.Time
-	hover          int
-	err            string
-	labels         []string
-	labelRects     []wapi.RECT
-	edits          []wapi.RECT
-	editHwnds      []uintptr
-	values         []string
-	addresses      []string
-	nicLabels      []string
-	nicRects       []wapi.RECT
-	nicIndex       int
-	assets         []tracerTarget
-	assetRects     []wapi.RECT
-	assetTop       int32
-	assetLabelRect wapi.RECT
-	nicLabelRect   wapi.RECT
-	noteTop        int32
-	noteText       string
-	buttonsTop     int32
-	okLabel        string
-	closeRect      wapi.RECT
-	okRect         wapi.RECT
-	noRect         wapi.RECT
+	open            bool
+	kind            string // "sniff" / "proxy"
+	assetID         string
+	hwnd            uintptr
+	backdrop        uintptr
+	width           int32
+	height          int32
+	openedAt        time.Time
+	hover           int
+	err             string
+	labels          []string
+	labelRects      []wapi.RECT
+	edits           []wapi.RECT
+	editHwnds       []uintptr
+	values          []string
+	addresses       []string
+	nicLabels       []string
+	nicRects        []wapi.RECT
+	nicIndex        int
+	assets          []tracerTarget
+	assetRects      []wapi.RECT
+	assetTop        int32
+	assetLabelRect  wapi.RECT
+	nicLabelRect    wapi.RECT
+	noteTop         int32
+	noteText        string
+	buttonsTop      int32
+	okLabel         string
+	closeRect       wapi.RECT
+	okRect          wapi.RECT
+	noRect          wapi.RECT
+	switchProxyRect wapi.RECT
 }
 
 func ensureTracerNetConfigClass(instance uintptr) bool {
@@ -109,6 +111,7 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 	px := d.px
 	st := &d.netCfg
 	*st = tracerNetConfigState{open: true, kind: kind, openedAt: time.Now(), nicIndex: 0}
+	st.assetID = assetID
 	st.addresses = tnsnet.LocalIPv4Addresses()
 	for _, t := range d.tracerTargets() {
 		if t.engine == tracer.EngineOracle {
@@ -138,7 +141,7 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 			st.nicRects[i] = box(px(24), top+int32(i)*px(30), inner, px(28))
 		}
 		y = top + int32(len(st.nicLabels))*px(30) + px(8)
-		st.noteText = "仅捕获非回环明文 TNS 流量，需要管理员权限；TCPS 加密或本机 127.0.0.1 连接请使用 TNS 代理或本机 OCI。"
+		st.noteText = "仅捕获非回环 IPv4 明文 TNS 流量，需要管理员权限；IPv6、TCPS 加密或本机 127.0.0.1 请改用 TNS 代理或本机 OCI。"
 		st.okLabel = "开始嗅探"
 	} else {
 		initHost, initPort, initService := "", "1521", ""
@@ -173,6 +176,9 @@ func (d *nativeWindow) openTracerNetConfig(kind, assetID string) bool {
 	st.closeRect = box(width-px(38), px(14), px(28), px(28))
 	st.okRect = box(width-px(24)-px(120), st.buttonsTop, px(120), px(30))
 	st.noRect = box(st.okRect.Left-px(8)-px(80), st.buttonsTop, px(80), px(30))
+	if kind == "sniff" {
+		st.switchProxyRect = box(px(24), st.buttonsTop, px(126), px(30))
+	}
 
 	var client wapi.RECT
 	wapi.GetClientRect(d.hwnd, &client)
@@ -279,6 +285,9 @@ func (d *nativeWindow) tracerNetHit(x, y int32) int {
 	if inside(st.noRect, x, y) {
 		return 2
 	}
+	if st.kind == "sniff" && inside(st.switchProxyRect, x, y) {
+		return 4
+	}
 	if inside(st.closeRect, x, y) {
 		return 3
 	}
@@ -352,6 +361,10 @@ func tracerNetConfigProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintp
 			d.tracerNetConfigSave()
 		case h == 2 || h == 3:
 			d.closeTracerNetConfig()
+		case h == 4:
+			assetID := st.assetID
+			d.closeTracerNetConfig()
+			d.openTracerNetConfig("proxy", assetID)
 		case h >= 100 && h-100 < len(st.nicRects):
 			st.nicIndex = h - 100
 			invalidatePopup(hwnd, nil)
@@ -407,7 +420,7 @@ func (d *nativeWindow) paintTracerNetConfig(dc uintptr) {
 	aaFillRoundRect(dc, p, r, px(RadiusModal), pal.Surface)
 	aaStrokeRoundRect(dc, p, r, px(RadiusModal), pal.Border, 1)
 	title := "Oracle 网络嗅探"
-	subtitle := "仅捕获非回环明文 TNS 流量；需要管理员权限。TCPS 加密或本机 127.0.0.1 连接请使用 TNS 代理或本机 OCI。"
+	subtitle := "仅捕获非回环 IPv4 明文 TNS 流量；需要管理员权限。IPv6、TCPS 加密或本机 127.0.0.1 请改用 TNS 代理或本机 OCI。"
 	if st.kind == "proxy" {
 		title = "Oracle TNS 代理"
 		subtitle = "将本机监听端口转发到真实数据库；客户端改连监听地址即可抓包。免管理员权限，无需注入或修改 HIS6。"
@@ -470,6 +483,13 @@ func (d *nativeWindow) paintTracerNetConfig(dc uintptr) {
 	}
 	if st.err != "" {
 		p.textLeft(dc, box(px(24), st.noteTop+px(56), st.width-px(48), px(22)), p.status, p.col().Danger, st.err)
+	}
+	if st.kind == "sniff" {
+		if st.hover == 4 {
+			aaFillRoundRect(dc, p, st.switchProxyRect, px(7), p.col().Hover)
+		}
+		aaStrokeRoundRect(dc, p, st.switchProxyRect, px(7), pal.Border, 1)
+		p.textCenter(dc, st.switchProxyRect, p.body, pal.Text2, "改用 TNS 代理")
 	}
 	if st.hover == 2 {
 		aaFillRoundRect(dc, p, st.noRect, px(7), p.col().Hover)
@@ -677,7 +697,7 @@ func (d *nativeWindow) tracerNetProxyConnCount(sess *tracerSession) int {
 
 func (d *nativeWindow) paintTracerNetEntry(dc uintptr, row wapi.RECT, i int) {
 	p, pal, px := d.painter, d.ws(), d.px
-	name, sub, badgeText := "Oracle 网络嗅探", "网卡抓包 · 默认 1521 · 需管理员", "SN"
+	name, sub, badgeText := "Oracle 网络嗅探", "仅 IPv4 网卡抓包 · 默认 1521 · 需管理员", "SN"
 	kind := "sniff"
 	if i == 1 {
 		name, sub, badgeText, kind = "Oracle TNS 代理", "127.0.0.1 转发 · 免管理员免注入", "PX", "proxy"

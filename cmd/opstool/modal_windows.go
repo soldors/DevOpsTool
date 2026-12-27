@@ -103,6 +103,7 @@ type modalDialog struct {
 	searchHits               []searchHit
 	searchSel                int
 	searchBusy               bool
+	searchSeq                int
 	searchNode               *explorerNode
 	searchTimer              *time.Timer
 	searchRects              []wapi.RECT
@@ -617,6 +618,11 @@ func (d *nativeWindow) closeModal() {
 	if d.modal.challengeCancel != nil {
 		cancel := d.modal.challengeCancel
 		d.modal.challengeCancel = nil
+		cancel()
+	}
+	if d.modal.onCancel != nil {
+		cancel := d.modal.onCancel
+		d.modal.onCancel = nil
 		cancel()
 	}
 	if d.modal.hwnd != 0 {

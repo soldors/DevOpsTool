@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -61,8 +62,8 @@ func (d *nativeWindow) paintStreamBadge(dc uintptr, r wapi.RECT, s *session) boo
 	st := s.streamExport
 	_, pal, px := d.painter, d.ws(), d.px
 	p := d.painter
-	mb := float64(st.bytes) / 1024.0 / 1024.0
-	label := fmt.Sprintf("流式导出中 · 已写 %s 行 · %.1f MB", commaInt(st.rows), mb)
+	mb := float64(atomic.LoadInt64(&st.bytes)) / 1024.0 / 1024.0
+	label := fmt.Sprintf("流式导出中 · 已写 %s 行 · %.1f MB", commaInt(atomic.LoadInt64(&st.rows)), mb)
 	labW := textWidth(dc, p.status, label)
 	const cancelW = 52
 	totalW := labW + px(cancelW) + px(28)

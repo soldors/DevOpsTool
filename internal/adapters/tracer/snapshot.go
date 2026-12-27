@@ -12,6 +12,10 @@ import (
 // SnapshotVersion 是快照格式版本（向前兼容用）。
 const SnapshotVersion = 1
 
+// MaxSnapshotBytes caps a single snapshot load; snapshots hold whole event
+// slices and json.Unmarshal keeps the file bytes alive during decode.
+const MaxSnapshotBytes int64 = 64 << 20
+
 // SnapshotMeta 是快照的连接元信息。
 type SnapshotMeta struct {
 	Name     string     `json:"name"`
@@ -23,6 +27,7 @@ type SnapshotMeta struct {
 	SavedAt  time.Time  `json:"savedAt"`
 	Events   int        `json:"events"`
 	Filter   FilterSpec `json:"filter,omitempty"`
+	Redacted bool       `json:"redacted,omitempty"`
 }
 
 // Snapshot 是完整快照文件。
@@ -52,8 +57,17 @@ func snapshotFileBase(name string) string {
 
 // SaveSnapshot 把事件写入 dir 下的 JSON 文件，返回完整路径。
 func SaveSnapshot(dir string, meta SnapshotMeta, events []TraceEvent) (string, error) {
+	return SaveSnapshotWithOptions(dir, meta, events, ExportOptions{})
+}
+
+// SaveSnapshotWithOptions 在 SaveSnapshot 基础上支持 RedactSQL 脱敏导出。
+func SaveSnapshotWithOptions(dir string, meta SnapshotMeta, events []TraceEvent, opts ExportOptions) (string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return "", fmt.Errorf("tracer: empty snapshot dir")
+	}
+	if opts.RedactSQL {
+		events = RedactEventsForExport(events)
+		meta.Redacted = true
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -89,6 +103,13 @@ func SaveSnapshot(dir string, meta SnapshotMeta, events []TraceEvent) (string, e
 
 // LoadSnapshot 读取快照文件。
 func LoadSnapshot(path string) (*Snapshot, error) {
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		return nil, statErr
+	}
+	if info.Size() > MaxSnapshotBytes {
+		return nil, fmt.Errorf("tracer: 快照文件过大（%d MB，上限 %d MB）；请拆分或导出为 CSV", info.Size()>>20, MaxSnapshotBytes>>20)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

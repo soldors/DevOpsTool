@@ -399,6 +399,7 @@ type browseOwner struct {
 
 type transferOwner struct {
 	uiID    int
+	gen     int
 	host    sshHost
 	started time.Time
 	taskID  string // G-TC-M1：持久任务身份（空 = legacy DownloadOpts 直发）
@@ -496,7 +497,7 @@ func (b *sshLive) route(ev core.Event) {
 		}
 		outcome, _ := ev.Payload.(*ssh.TransferOutcome)
 		progress, _ := ev.Payload.(*ssh.TransferProgress)
-		b.d.postToUI(func() { b.d.onLiveTransferState(owner.uiID, id, ev.State, outcome, progress, ev.Err) })
+		b.d.postToUI(func() { b.d.onLiveTransferState(owner.uiID, id, ev.State, outcome, progress, ev.Err, owner.gen) })
 	}
 }
 
@@ -514,7 +515,7 @@ func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPat
 		return "", err
 	}
 	sess.sftpTrans.id = id
-	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now()}
+	b.transfers[id] = transferOwner{uiID: sess.id, gen: sess.gen, host: *host, started: time.Now()}
 	return id, nil
 }
 
@@ -535,7 +536,7 @@ func (b *sshLive) upload(sess *sshSession, host *sshHost, localPath, remotePath 
 	if err != nil {
 		return "", err
 	}
-	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now()}
+	b.transfers[id] = transferOwner{uiID: sess.id, gen: sess.gen, host: *host, started: time.Now()}
 	return id, nil
 }
 
@@ -572,7 +573,7 @@ func (b *sshLive) downloadTaskWithFingerprint(sess *sshSession, host *sshHost, r
 		return "", spec.TaskID, err
 	}
 	b.mu.Lock()
-	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now(), taskID: spec.TaskID}
+	b.transfers[id] = transferOwner{uiID: sess.id, gen: sess.gen, host: *host, started: time.Now(), taskID: spec.TaskID}
 	b.taskHosts[spec.TaskID] = *host
 	b.mu.Unlock()
 	return id, spec.TaskID, nil

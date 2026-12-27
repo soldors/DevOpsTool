@@ -170,9 +170,12 @@ func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListi
 }
 
 // onLiveTransferState 应用下载终态（成功/失败/取消），保留原文件语义由服务处理。
-func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state string, out *ssh.TransferOutcome, prog *ssh.TransferProgress, err *core.Error) {
+func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state string, out *ssh.TransferOutcome, prog *ssh.TransferProgress, err *core.Error, gen ...int) {
 	sess := d.sshSessionByID(uiID)
 	if sess == nil || sess.sftpTrans == nil || sess.sftpTrans.id != tid || !sess.sftpTrans.pending {
+		return
+	}
+	if len(gen) > 0 && sess.gen != gen[0] {
 		return
 	}
 	if out != nil && sess.sftpTrans != nil && out.Upload {

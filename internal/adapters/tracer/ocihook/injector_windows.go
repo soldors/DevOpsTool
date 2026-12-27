@@ -50,19 +50,30 @@ func detectTargetArch(pid uint32) (targetArch, error) {
 	if err != nil {
 		return archAMD64, fmt.Errorf("无法读取目标进程架构（PID %d，权限不足或进程已退出）: %w", pid, err)
 	}
-	if runtime.GOARCH == "386" {
-		// A 32-bit OpsTool cannot inspect or inject a native 64-bit target.
-		// On a 32-bit Windows (wow=false) every process is 32-bit.
-		if !wow {
-			// Could be 32-bit native OS, which is fine; OpsTool itself is 386.
-			return arch386, nil
+	return targetArchFor(runtime.GOARCH, wow, selfIsWow64()), nil
+}
+
+func selfIsWow64() bool {
+	var wow bool
+	return windows.IsWow64Process(windows.CurrentProcess(), &wow) == nil && wow
+}
+
+// targetArchFor separates the two meanings of IsWow64Process=false on a 386
+// build: on 32-bit Windows every process is native 386, while on 64-bit
+// Windows a non-WOW64 target is a native amd64 process that a 386 OpsTool
+// cannot inject. Returning archAMD64 lets injectHook surface its explicit
+// "please use 64-bit OpsTool" error instead of attempting a wrong-arch hook.
+func targetArchFor(goarch string, targetWow, hostWow64 bool) targetArch {
+	if goarch == "386" {
+		if targetWow || !hostWow64 {
+			return arch386
 		}
-		return arch386, nil
+		return archAMD64
 	}
-	if wow {
-		return arch386, nil
+	if targetWow {
+		return arch386
 	}
-	return archAMD64, nil
+	return archAMD64
 }
 
 func hookBaseName(a targetArch) string {

@@ -10,7 +10,7 @@ import (
 
 const (
 	windowTitle     = "OpsTool"
-	appVersion      = "0.9.0"
+	appVersion      = "0.10.0"
 	appVersionLabel = windowTitle + " v" + appVersion
 )
 
@@ -101,6 +101,9 @@ func (opts startOptions) verificationMode() bool {
 }
 
 func run(opts startOptions) error {
+	if err := checkWindowsStartupGate(); err != nil {
+		return err
+	}
 	if opts.verificationMode() {
 		cleanup, err := useTemporaryUserProfile()
 		if err != nil {

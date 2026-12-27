@@ -12,6 +12,17 @@ if ($Win7 -and -not $PSBoundParameters.ContainsKey('GoExe')) {
     throw 'Pass the Windows 7 patched Go executable with -GoExe.'
 }
 $GoExe = (Get-Command -Name $GoExe -CommandType Application -ErrorAction Stop).Source
+if ($Win7) {
+    $win7Root = (& $GoExe env GOROOT | Select-Object -First 1)
+    $win7Exec = if ($win7Root) { Join-Path $win7Root 'src\syscall\exec_windows.go' } else { '' }
+    $win7Marker = $false
+    if ($win7Exec -and (Test-Path -LiteralPath $win7Exec)) {
+        $win7Marker = (Get-Content -Raw -LiteralPath $win7Exec -ErrorAction SilentlyContinue) -match 'isLegacyWin7ConsoleHandle'
+    }
+    if (-not $win7Marker) {
+        throw 'Win7 build requires the XTLS/go-win7 patched Go toolchain; the supplied -GoExe is a standard Go without the Win7 console patch.'
+    }
+}
 $project = Split-Path -Parent $PSScriptRoot
 $targets = if ($Arch -eq 'all') { 'amd64', '386' } else { $Arch }
 $outputRoot = $project
@@ -100,6 +111,20 @@ try {
         $gate | Write-Output
         if ($gateExitCode -ne 0 -or -not ($gate -match '^=== RUN\s+TestUISpecGate\s*$')) {
             throw 'The UI specification gate did not pass.'
+        }
+        # 32-bit gate: syntax-compiles and exercises the 386-only atomic /
+        # struct-layout paths on the host; builds alone cannot catch those.
+        $env:GOARCH = '386'
+        $gate386 = & $GoExe test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool
+        $gate386ExitCode = $LASTEXITCODE
+        $gate386 | Write-Output
+        if ($gate386ExitCode -ne 0 -or -not ($gate386 -match '^=== RUN\s+TestUISpecGate\s*$')) {
+            throw 'The 386 UI specification gate did not pass.'
+        }
+        $env:GOARCH = $null
+        & $GoExe vet ./... | Out-Host
+        if ($LASTEXITCODE -ne 0) {
+            throw 'go vet failed.'
         }
     }
 

@@ -367,7 +367,7 @@ func tracerActionEnabled(kind string, sess *tracerSession, ev tracer.TraceEvent,
 	sql := strings.TrimSpace(ev.SQL) != ""
 	switch kind {
 	case "tracer-copy-sql-params", "tracer-sql-preview-toggle":
-		return sql && sess.engine == tracer.EngineOracle && len(ev.Params) > 0
+		return sql && (sess.engine == tracer.EngineOracle || sess.engine == tracer.EngineMSSQL || ev.Engine == tracer.EngineMSSQL) && len(ev.Params) > 0
 	case "tracer-explain":
 		if sess.engine == tracer.EngineOracle {
 			_, live := sess.impl.(*tracer.OracleEngine)
@@ -545,6 +545,8 @@ func (d *nativeWindow) openTracerToolbarMoreMenu() {
 		{label: "滚底", kind: "tracer-follow", checked: s.follow},
 		{label: "保存快照", kind: "tracer-snapshot", disabled: !hasData},
 		{label: "导出 CSV", kind: "tracer-export", disabled: !hasData},
+		{label: "保存脱敏快照", kind: "tracer-snapshot-redacted", disabled: !hasData},
+		{label: "导出脱敏 CSV", kind: "tracer-export-redacted", disabled: !hasData},
 		{sep: true},
 		sshMenuSection("筛选"),
 		{label: "耗时筛选 · " + tracerThresholdText(s.filter.MinDurationMS), kind: "tracer-threshold2"},

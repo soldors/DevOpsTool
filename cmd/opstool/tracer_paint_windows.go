@@ -90,15 +90,37 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 	d.paintTracerSearch(dc, search, traceTargetEdit)
 
 	y := search.Bottom + px(8)
-	// 目标页签：类型快筛胶囊（全部 / MS / OR / 本机）。
+	// 目标页签：类型快筛胶囊（全部 / MS / OR / MY / PG / 本机）。
 	if s.sidebarTab == 0 {
-		pills := []struct{ key, label string }{{"", "全部"}, {"ms", "MS"}, {"or", "OR"}, {"local", "本机"}}
+		pills := []struct{ key, label string }{{"", "全部"}, {"ms", "MS"}, {"or", "OR"}}
+		hasMy, hasPG := false, false
+		for _, t := range d.tracerTargets() {
+			hasMy = hasMy || t.engine == tracer.EngineMySQL
+			hasPG = hasPG || t.engine == tracer.EnginePostgres
+		}
+		if (hasMy && hasPG) || s.engineFilter == "my" {
+			pills = append(pills, struct{ key, label string }{"my", "MY"})
+		}
+		if (hasMy && hasPG) || s.engineFilter == "pg" {
+			pills = append(pills, struct{ key, label string }{"pg", "PG"})
+		}
 		if d.app.settings.LocalOracle.Disabled {
-			pills = pills[:3]
+			// 本机入口关闭时不追加。
+		} else {
+			pills = append(pills, struct{ key, label string }{"local", "本机"})
+		}
+		gap := px(6)
+		n := int32(len(pills))
+		w := min(px(52), (search.Right-search.Left-gap*(n-1))/max(1, n))
+		if w < px(24) {
+			w = px(24)
 		}
 		x := search.Left
 		for _, it := range pills {
-			w := min(px(52), (search.Right-search.Left-3*px(6))/4)
+			if x+w > search.Right && x > search.Left {
+				x = search.Left
+				y += px(tracerPillH) + px(4)
+			}
 			rect := box(x, y, w, px(tracerPillH))
 			active := s.engineFilter == it.key
 			fill, fg, border := pal.Surface2, pal.Text2, pal.Border
@@ -109,7 +131,7 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 			aaStrokeRoundRect(dc, p, rect, px(6), border, 1)
 			p.textCenter(dc, rect, p.status, fg, it.label)
 			d.hits.addFocus(rect, act("tracer-engine-filter", it.key, 0), "按类型筛选")
-			x = rect.Right + px(6)
+			x = rect.Right + gap
 		}
 		y += px(tracerPillH) + px(8)
 	}
@@ -259,8 +281,13 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 			aaFillRoundRect(dc, p, row, px(8), rowFill)
 		}
 		badgeFill := pal.Accent
-		if t.engine == tracer.EngineOracle {
+		switch t.engine {
+		case tracer.EngineOracle:
 			badgeFill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
+		case tracer.EngineMySQL:
+			badgeFill = blendColor(pal.Accent, d.painter.col().Success, 0.55)
+		case tracer.EnginePostgres:
+			badgeFill = blendColor(pal.Accent, d.painter.col().Warning, 0.55)
 		}
 		// 徽标与在线/暂停状态点走公共入口（与 SSH / SQL 同源同尺寸）。
 		dotColor, dotOn := uint32(0), false
@@ -570,8 +597,13 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 		p.dot(dc, tr.Left+px(11), (tr.Top+tr.Bottom)/2, px(3), dot)
 		badge := box(tr.Left+px(17), tr.Top+(tr.Bottom-tr.Top-px(16))/2, badgeW, px(16))
 		fill := pal.Accent
-		if sess.engine == tracer.EngineOracle {
+		switch sess.engine {
+		case tracer.EngineOracle:
 			fill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
+		case tracer.EngineMySQL:
+			fill = blendColor(pal.Accent, d.painter.col().Success, 0.55)
+		case tracer.EnginePostgres:
+			fill = blendColor(pal.Accent, d.painter.col().Warning, 0.55)
 		}
 		aaFillRoundRect(dc, p, badge, px(3), fill)
 		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, sess.engine.Badge())
@@ -588,8 +620,8 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 				ink = pal.RedHard
 			}
 			drawCloseCross(dc, p, insetRect(cl, px(5), px(5)), ink)
+			d.hits.add(cl, act("tracer-tab-close", "", i), "关闭追踪标签")
 		}
-		d.hits.add(cl, act("tracer-tab-close", "", i), "关闭追踪标签")
 		x = tr.Right + px(4)
 	}
 }
@@ -688,6 +720,7 @@ func (d *nativeWindow) paintTracerSplit(dc uintptr, area wapi.RECT) {
 		d.paintTracerTable(dc, top, events)
 	}
 	v.sql.Visible = false
+	v.topBar.Visible = false
 	if !blockedRect(bottom) {
 		clip := clipToRect(dc, bottom)
 		d.paintTracerDetails(dc, bottom, events)
@@ -711,6 +744,17 @@ func (d *nativeWindow) tracerColumns(engine tracer.Engine) []tracerColumn {
 		{key: "time", label: "时间", w: px(96)},
 		{key: "kind", label: "类型", w: px(74)},
 		{key: "dur", label: "耗时(ms)", w: px(84), right: true},
+	}
+	if engine == tracer.EngineMySQL || engine == tracer.EnginePostgres {
+		base = append(base,
+			tracerColumn{key: "sid", label: "会话 ID", w: px(70), right: true},
+			tracerColumn{key: "db", label: "库", w: px(96)},
+			tracerColumn{key: "machine", label: "客户端", w: px(132)},
+			tracerColumn{key: "state", label: "状态/等待", w: px(110)},
+			tracerColumn{key: "blocker", label: "阻塞者", w: px(70), right: true},
+			tracerColumn{key: "sql", label: "SQL 摘要", w: 0},
+		)
+		return base
 	}
 	if s := d.app.tracer.activeSession(); s != nil && s.mode == tracer.ModeLocalOracle {
 		base = append(base, tracerColumn{key: "clientpid", label: "PID", w: px(70)}, tracerColumn{key: "db", label: "数据库", w: px(106)}, tracerColumn{key: "clientstate", label: "结果", w: px(84)})
@@ -840,10 +884,10 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		}
 		txt := tracerCellRect(x, r.Top, w, headerH, cols, i, px)
 		label := c.label
-		if (i == 0 && s.sortCol == 0) || (i == 2 && s.sortCol == 1) {
+		if c.key == tracerActiveSortKey(s) {
 			if s.sortDir < 0 {
 				label += " ↓"
-			} else if c.key == "time" || c.key == "dur" {
+			} else {
 				label += " ↑"
 			}
 		}
@@ -852,7 +896,7 @@ func (d *nativeWindow) paintTracerTable(dc uintptr, r wapi.RECT, events []tracer
 		} else {
 			p.textLeft(dc, txt, p.tableHead, d.painter.col().Muted, label)
 		}
-		if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) {
+		if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) && tracerSortableKey(c.key) {
 			d.hits.add(hit, act("tracer-sort", c.key, i), "按 "+c.label+" 排序")
 		}
 		x += w
@@ -1041,7 +1085,7 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		text = ev.Schema
 		ink = c.Muted
 	case "spid":
-		text = itoa64(constrainInt(ev.SPID))
+		text = itoa64(ev.SPID)
 		ink = c.Muted
 	case "sid":
 		text = ev.SessionID
@@ -1075,6 +1119,15 @@ func tracerDrawCell(dc uintptr, p nativePainter, c colorToken, rect wapi.RECT, c
 		if ev.Error {
 			ink = c.Danger
 		}
+	case "state":
+		text = ev.WaitType
+		if text == "" {
+			text = ev.Raw["state"]
+		}
+		ink = c.Muted
+	case "blocker":
+		text = ev.Blocker
+		ink = c.Muted
 	}
 	if text == "" {
 		return
@@ -1112,8 +1165,6 @@ func itoa64(v int64) string {
 	}
 	return strconv.FormatInt(v, 10)
 }
-
-func constrainInt(v int64) int64 { return v }
 
 // paintTracerDetails 绘制下半区详情（4 子页签 + 右侧动作按钮）。
 func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT, events []tracer.TraceEvent) {
@@ -1198,7 +1249,7 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 		textKind = 4
 	}
 	if preview {
-		text = tracer.FormatSQLWithParams(ev.SQL, ev.Params)
+		text = tracerFormatSQLWithParams(ev)
 	}
 	lines := make([]sqlDetailLine, 0, 8)
 	add := func(v string, kind uint8) {
@@ -1221,6 +1272,13 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	if ev.Error && ev.Raw["message"] != "" {
 		add("错误："+ev.Raw["message"], 3)
 	}
+	if ev.Engine == tracer.EngineOracle && ev.SQL == "" && ev.SQLID != "" {
+		if sess := d.app.tracer.activeSession(); sess != nil {
+			if _, ok := sess.impl.(*tracer.OracleEngine); ok {
+				lines = append(lines, sqlDetailLine{text: "立即补取完整 SQL", kind: 5})
+			}
+		}
+	}
 	count := int((r.Bottom - y - px(4)) / lineH)
 	if count <= 0 {
 		return
@@ -1235,6 +1293,14 @@ func (d *nativeWindow) paintTracerSQLDetail(dc uintptr, r wapi.RECT, events []tr
 	}
 	for i := int(bar.Pos); i < min(len(lines), int(bar.Pos)+count); i++ {
 		ln := lines[i]
+		if ln.kind == 5 {
+			bw := textWidth(dc, p.status, ln.text) + px(22)
+			br := box(r.Left+pad, y, bw, px(22))
+			d.drawAPIGhostButton(dc, br, ln.text, apiGhostButtonStyle{hover: d.hoverIn(br)})
+			d.hits.addFocus(br, act("tracer-oracle-fetch-sql", ev.SQLID, 0), "立即补取完整 SQL")
+			y += lineH
+			continue
+		}
 		font, ink := p.code, pal.Text
 		switch ln.kind {
 		case 1:
@@ -1318,11 +1384,13 @@ func (d *nativeWindow) paintTracerParams(dc uintptr, r wapi.RECT, events []trace
 	}
 }
 
-// paintTracerTopSQL 展示按指纹聚合的 Top SQL。
+// paintTracerTopSQL 展示按指纹聚合的 Top SQL（稳定排序副本 + 可视窗口 + 滚动条）。
 func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
-	top := d.tracerTopSQL()
-	if sess := d.app.tracer.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
+	s := &d.app.tracer
+	v := &s.view
+	top := d.tracerTopSQLSorted()
+	if sess := s.activeSession(); sess != nil && sess.engine == tracer.EngineOracle {
 		if sess.mode == tracer.ModeSessionV && len(top) == 0 {
 			p.textCenter(dc, r, p.table, pal.Text3, "活跃会话为即时采样。请使用 V$SQL 增量模式统计执行次数和平均耗时。")
 			return
@@ -1331,43 +1399,73 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 	headerH := px(28)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), pal.Surface2)
 	type topCol struct {
-		label string
-		w     int32
-		right bool
+		key, label string
+		w          int32
+		right      bool
 	}
-	sess := d.app.tracer.activeSession()
+	sess := s.activeSession()
 	hideLogical := sess != nil && (sess.mode == tracer.ModeLocalOCI || sess.mode == tracer.ModeLocalOracle || isTracerNetMode(sess.mode))
 	cols := []topCol{
-		{"执行次数", px(80), true},
-		{"总耗时(ms)", px(96), true},
-		{"平均(ms)", px(88), true},
-		{"最大(ms)", px(88), true},
+		{"calls", "执行次数", px(80), true},
+		{"total", "总耗时(ms)", px(96), true},
+		{"avg", "平均(ms)", px(88), true},
+		{"max", "最大(ms)", px(88), true},
 	}
 	if !hideLogical {
-		cols = append(cols, topCol{"总逻辑读", px(96), true})
+		cols = append(cols, topCol{"logical", "总逻辑读", px(96), true})
 	}
-	cols = append(cols, topCol{"异常", px(56), true}, topCol{"SQL 摘要", 0, false})
+	cols = append(cols, topCol{"errors", "异常", px(56), true}, topCol{"", "SQL 摘要", 0, false})
 	if sess != nil && sess.engine == tracer.EngineOracle {
 		cols[3].label = "峰值均耗"
+	}
+	rowH := px(tracerRowH)
+	bodyTop := r.Top + headerH
+	bodyH := max(0, r.Bottom-bodyTop)
+	visible := 0
+	if rowH > 0 {
+		visible = max(0, int(bodyH/rowH))
+	}
+	v.topBar.Vertical = true
+	v.topBar.SetDPI(d.dpi)
+	v.topBar.SetMetrics(int64(visible), int64(len(top)), v.topBar.Pos)
+	contentRight := r.Right
+	if v.topBar.Visible {
+		rail := px(10)
+		v.topBar.SetTrack(box(r.Right-rail, bodyTop, rail, bodyH))
+		contentRight -= rail
 	}
 	fixed := int32(0)
 	for _, c := range cols {
 		fixed += c.w
 	}
-	flex := (r.Right - r.Left) - fixed - px(24)
+	flex := contentRight - r.Left - fixed - px(24)
 	if flex < px(160) {
 		flex = px(160)
 	}
+	sortKey, sortDesc := tracerTopSortState(s)
 	x := r.Left + px(12)
 	for _, c := range cols {
 		w := c.w
 		if w == 0 {
 			w = flex
 		}
+		label := c.label
+		if c.key != "" && c.key == sortKey {
+			if sortDesc {
+				label += " ↓"
+			} else {
+				label += " ↑"
+			}
+		}
 		if c.right {
-			p.textRight(dc, box(x, r.Top, w-px(8), headerH), p.tableHead, d.painter.col().Muted, c.label)
+			p.textRight(dc, box(x, r.Top, w-px(8), headerH), p.tableHead, d.painter.col().Muted, label)
 		} else {
-			p.textLeft(dc, box(x, r.Top, w-px(8), headerH), p.tableHead, d.painter.col().Muted, c.label)
+			p.textLeft(dc, box(x, r.Top, w-px(8), headerH), p.tableHead, d.painter.col().Muted, label)
+		}
+		if c.key != "" {
+			if hit := intersectRect(r, box(x, r.Top, w, headerH)); !blockedRect(hit) {
+				d.hits.add(hit, act("tracer-top-sort", c.key, 0), "按 "+c.label+" 排序")
+			}
 		}
 		x += w
 	}
@@ -1376,13 +1474,18 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 		p.textCenter(dc, box(r.Left, r.Top+px(50), r.Right-r.Left, px(20)), p.table, pal.Text3, "暂无聚合数据")
 		return
 	}
-	rowH := px(tracerRowH)
-	y := r.Top + headerH
-	for i, t := range top {
-		if y+rowH > r.Bottom {
-			break
-		}
-		row := box(r.Left, y, r.Right-r.Left, rowH)
+	start := int(v.topBar.Pos)
+	if start < 0 {
+		start = 0
+	}
+	if start > len(top) {
+		start = len(top)
+	}
+	clip := clipToRect(dc, box(r.Left, bodyTop, contentRight-r.Left, bodyH))
+	y := bodyTop
+	for i := start; i < len(top) && i < start+visible; i++ {
+		t := top[i]
+		row := box(r.Left, y, contentRight-r.Left, rowH)
 		if i%2 == 1 {
 			p.fillRect(dc, row, blendColor(pal.Surface, pal.Surface2, 0.5))
 		}
@@ -1421,8 +1524,11 @@ func (d *nativeWindow) paintTracerTopSQL(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(row, act("tracer-top-row", "", i), "Top SQL 行")
 		y += rowH
 	}
+	restoreClip(dc, clip)
+	if v.topBar.Visible {
+		d.drawTraceBars(dc, &v.topBar)
+	}
 }
-
 func tracerSlowInk(c colorToken, ms float64) uint32 {
 	switch {
 	case ms >= 2000:

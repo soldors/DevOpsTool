@@ -133,7 +133,7 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 		}
 		canceled := ctx.Err() == context.Canceled
 		d.postToUI(func() {
-			if d.exportEpoch != epoch {
+			if d.exportEpoch != epoch || !d.modal.open || d.modal.kind != modalExport {
 				return
 			}
 			if active() {
