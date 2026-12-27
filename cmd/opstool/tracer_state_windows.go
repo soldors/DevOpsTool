@@ -1021,8 +1021,7 @@ func (d *nativeWindow) tracerStopAllOnExit() {
 type tracerViewKey struct {
 	session                        *tracerSession
 	ring                           *tracer.Ring
-	total                          int64
-	size                           int
+	cursor                         tracer.RingCursor
 	replay                         bool
 	data                           *tracer.TraceEvent
 	count                          int
@@ -1061,7 +1060,7 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 		s.viewCache = nil
 		return nil
 	}
-	k := tracerViewKey{session: sess, ring: sess.ring, total: sess.ring.Total(), size: sess.ring.Len(),
+	k := tracerViewKey{session: sess, ring: sess.ring, cursor: sess.ring.Cursor(),
 		replay: sess.status == tracerReplay, window: sess.apiWindow, host: s.machine.host,
 		sortKey: tracerActiveSortKey(s), sortCol: s.sortCol, sortDir: s.sortDir}
 	if k.replay && len(sess.replay) > 0 {
@@ -1076,8 +1075,8 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	activeSort := tracerActiveSortKey(s)
 	if c := s.viewCache; c != nil && !k.replay && !c.key.replay && (activeSort == "" || activeSort == "time") && s.sortCol == 0 &&
 		tracerViewBaseKeyEqual(c.key, k) && sameTracerFilter(c.filter, s.filter) && slices.Equal(c.ips, s.machine.ips) {
-		if tail, total, reset := sess.ring.AppendSince(c.key.total, nil); !reset && total == k.total {
-			newSize := k.size
+		if tail, cursor, reset := sess.ring.AppendSinceCursor(c.key.cursor, nil); !reset && cursor == k.cursor {
+			newSize := cursor.Size
 			drop := c.total + len(tail) - newSize
 			fastOK := drop == 0 || (drop > 0 && s.sortDir >= 0 && drop <= len(c.events) && c.total == len(c.events))
 			if fastOK {
@@ -1127,7 +1126,7 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 	if k.count > 0 {
 		events = slices.Clone(sess.replay)
 	} else {
-		events = sess.ring.Snapshot()
+		events, c.key.cursor = sess.ring.AppendSnapshotWithCursor(nil)
 	}
 	// Status counts cover the unfiltered source, including when no rows match.
 	if !k.replay || k.count > 0 {
@@ -1168,8 +1167,9 @@ func (d *nativeWindow) tracerView() *tracerViewCache {
 }
 
 func tracerViewBaseKeyEqual(a, b tracerViewKey) bool {
-	a.total, a.size = 0, 0
-	b.total, b.size = 0, 0
+	// 只忽略同一代内追加产生的计数变化，清屏后必须重建。
+	a.cursor.Total, a.cursor.Size = 0, 0
+	b.cursor.Total, b.cursor.Size = 0, 0
 	return a == b
 }
 

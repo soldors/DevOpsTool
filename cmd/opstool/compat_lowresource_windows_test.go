@@ -31,3 +31,30 @@ func TestCompatTracerViewStaysIncrementalAfterRingWrap(t *testing.T) {
 		t.Fatalf("wrapped window ids=%d..%d want 2..5", c2.events[0].SPID, c2.events[2].SPID)
 	}
 }
+
+func TestTracerViewClearAndRefillBeforeRepaint(t *testing.T) {
+	for _, n := range []int{2, 3} {
+		d := &nativeWindow{app: &appState{}}
+		r := tracer.NewRing(4)
+		d.app.tracer.sessions = []*tracerSession{{ring: r, status: tracerRecording}}
+		r.Append(tracer.TraceEvent{ID: "old-a", SQL: "SELECT old", DurationMS: 900},
+			tracer.TraceEvent{ID: "old-b", SQL: "SELECT old"})
+		_ = d.tracerTopSQL()
+
+		// No intermediate paint or manual cache invalidation between Clear and refill.
+		r.Clear()
+		fresh := []tracer.TraceEvent{{ID: "a", SQL: "SELECT fresh"}, {ID: "b", SQL: "SELECT fresh"}, {ID: "c", SQL: "SELECT fresh"}}
+		r.Append(fresh[:n]...)
+		view := d.tracerView()
+		if len(view.events) != n || view.events[0].ID != "a" || view.events[n-1].ID != fresh[n-1].ID || view.slow != 0 {
+			t.Errorf("refill %d: stale events or stats, rows=%d slow=%d", n, len(view.events), view.slow)
+		}
+		if top := d.tracerTopSQL(); len(top) != 1 || top[0].Sample != "SELECT fresh" {
+			t.Errorf("refill %d: stale Top SQL: %+v", n, top)
+		}
+		r.Append(tracer.TraceEvent{ID: "next", SQL: "SELECT next"})
+		if next := d.tracerView(); next != view || len(next.events) != n+1 || next.events[n].ID != "next" {
+			t.Errorf("refill %d: incremental updates did not resume", n)
+		}
+	}
+}

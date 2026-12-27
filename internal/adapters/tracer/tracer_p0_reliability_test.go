@@ -160,7 +160,8 @@ func TestWriteCSVFormulaInjectionSanitizedAndNumericUntouched(t *testing.T) {
 }
 
 func TestWriteCSVWithOptionsRedactsSQLWithoutMutatingSource(t *testing.T) {
-	ev := TraceEvent{ID: "e1", At: time.Now(), Engine: EngineMSSQL, Kind: KindBatch,
+	// 整份 CSV 都要检查字面量 "42"，避免当前时间的秒或毫秒碰巧命中。
+	ev := TraceEvent{ID: "e1", At: time.Date(2026, 12, 12, 2, 30, 0, 0, time.UTC), Engine: EngineMSSQL, Kind: KindBatch,
 		SQL: "SELECT * FROM Users WHERE id=42 AND name='alice'", Params: []Param{{Name: "id", Value: "42"}},
 		Raw: map[string]string{"message": "echo alice", "sql_text": "SELECT * FROM Users WHERE id=42 AND name='alice'", "error_number": "208"}}
 	origSQL := ev.SQL

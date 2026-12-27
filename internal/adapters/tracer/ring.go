@@ -19,10 +19,32 @@ type Ring struct {
 	count          int // 有效事件数（0..len(items)）
 	items          []TraceEvent
 	cap            int
-	total          int64 // 累计写入数（含已淘汰），用于状态栏「已捕获 N 条」
+	generation     uint64 // 每次 Clear 递增，防止新旧累计数相同导致误命中
+	total          int64  // 累计写入数（含已淘汰），用于状态栏「已捕获 N 条」
 	maxBytes       uint64
 	sqlBytes       uint64
 	evictedByBytes int64
+}
+
+// RingCursor 记录同一个 Ring 的读取位置。累计数和保留条数均属于同一代。
+type RingCursor struct {
+	generation uint64
+	Total      int64
+	Size       int
+}
+
+func (r *Ring) cursorLocked() RingCursor {
+	return RingCursor{generation: r.generation, Total: r.total, Size: r.count}
+}
+
+// Cursor 在同一把读锁下取得视图缓存键，无需复制事件。
+func (r *Ring) Cursor() RingCursor {
+	if r == nil {
+		return RingCursor{}
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.cursorLocked()
 }
 
 // NewRing 创建容量为 capacity 的环形缓冲（<=0 时使用默认值）。
@@ -146,41 +168,46 @@ func (r *Ring) Snapshot() []TraceEvent { return r.AppendSnapshot(nil) }
 
 // AppendSnapshot 允许绘制线程复用自己的切片，不暴露写入端的数组。
 func (r *Ring) AppendSnapshot(dst []TraceEvent) []TraceEvent {
-	if r == nil {
-		return dst
-	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	if r.count == 0 {
-		return dst
-	}
-	first := min(r.count, len(r.items)-r.start)
-	dst = append(dst, r.items[r.start:r.start+first]...)
-	return append(dst, r.items[:r.count-first]...)
+	out, _ := r.AppendSnapshotWithCursor(dst)
+	return out
 }
 
-// AppendSince 仅拷贝累计写入数 seenTotal 之后的新尾部事件。若期间发生容量
-// 覆盖、字节上限裁剪掉未读事件（或计数回退/Clear），返回 reset=true 由
-// 调用方走全量 Snapshot 重建。
-func (r *Ring) AppendSince(seenTotal int64, dst []TraceEvent) (out []TraceEvent, newTotal int64, reset bool) {
+// AppendSnapshotWithCursor 同时返回快照和对应的游标，避免两次读取间发生写入或清空。
+func (r *Ring) AppendSnapshotWithCursor(dst []TraceEvent) ([]TraceEvent, RingCursor) {
 	if r == nil {
-		return dst, 0, true
+		return dst, RingCursor{}
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	total := r.total
-	if seenTotal <= 0 || total < seenTotal || total-seenTotal > int64(r.count) {
-		return dst, total, true
+	first := min(r.count, len(r.items)-r.start)
+	dst = append(dst, r.items[r.start:r.start+first]...)
+	return append(dst, r.items[:r.count-first]...), r.cursorLocked()
+}
+
+// AppendSince 兼容仅保存累计数的调用方。首次 Clear 后仅凭条数无法辨别代次，
+// 保守返回 reset=true。跨清屏持续增量读取应使用 AppendSinceCursor。
+func (r *Ring) AppendSince(seenTotal int64, dst []TraceEvent) (out []TraceEvent, newTotal int64, reset bool) {
+	out, cursor, reset := r.AppendSinceCursor(RingCursor{Total: seenTotal}, dst)
+	return out, cursor.Total, reset
+}
+
+// AppendSinceCursor 仅追加同代未读事件。跨代或未读事件已淘汰时保留 dst，
+// 返回 reset=true，调用方需用 AppendSnapshotWithCursor 重建视图。
+func (r *Ring) AppendSinceCursor(seen RingCursor, dst []TraceEvent) ([]TraceEvent, RingCursor, bool) {
+	if r == nil {
+		return dst, RingCursor{}, true
 	}
-	delta := int(total - seenTotal)
-	if delta <= 0 {
-		return dst, total, false
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	now := r.cursorLocked()
+	if seen.generation != now.generation || seen.Total <= 0 || seen.Total > now.Total || now.Total-seen.Total > int64(now.Size) {
+		return dst, now, true
 	}
-	from := r.count - delta
+	from := r.count - int(now.Total-seen.Total)
 	for i := from; i < r.count; i++ {
 		dst = append(dst, r.items[(r.start+i)%len(r.items)])
 	}
-	return dst, total, false
+	return dst, now, false
 }
 
 // SQLBytes estimates retained SQL text without allocating an event snapshot.
@@ -220,6 +247,7 @@ func (r *Ring) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	clear(r.items)
+	r.generation++
 	r.start = 0
 	r.count = 0
 	r.total = 0
