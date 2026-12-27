@@ -192,17 +192,17 @@ func (r *Ring) FillOracleText(prefix string, texts map[string]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	filled := false
-	for i := range r.items {
-		ev := &r.items[i]
+	for i := 0; i < r.count; i++ {
+		ev := &r.items[(r.start+i)%len(r.items)]
 		if ev.SQL == "" && strings.HasPrefix(ev.ID, prefix) {
 			if sql := texts[ev.SQLID]; sql != "" {
 				ev.SQL = sql
+				r.sqlBytes += uint64(len(sql))
 				filled = true
 			}
 		}
 	}
 	if filled {
-		r.recountSQLBytesLocked()
 		r.enforceSQLByteLimitLocked()
 	}
 }

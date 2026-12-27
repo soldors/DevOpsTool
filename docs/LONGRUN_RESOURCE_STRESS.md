@@ -59,7 +59,7 @@
 - 内存看 **GC 后 HeapAlloc** 和 goroutine；`TotalAlloc` 大只是分配速率/GC压力，不等于泄漏（见第 6 节）。
 - 自动判定失败时：看报告逐项 `checks.*`、`t.Log` 的 `LONGRUN CHECK ...`，保留 `cpu.pprof`/`heap.pprof`/`log`。
 
-### 短窗校准实测（Windows 11 amd64，i7-12700H，`-Seconds 1`）
+### 短窗校准实测（修复前，Windows 11 amd64，i7-12700H，`-Seconds 1`）
 
 ```text
 baseline: GDI=112 USER=37 HeapAlloc=3,690,936 B WS=44,056,576 B gor=4
@@ -70,13 +70,32 @@ final:    GDI=112 USER=39 HeapAlloc=3,638,752 B WS=39,120,896 B gor=4   VERDICT=
 ring:     cap=10000 len=1638 total=5824 sqlBytes=4193280 max=4194304 evictedByBytes=4186
 ```
 
-`len=1638<cap` 是 `SQLBytes` 达到 4 MiB 软上限后**字节裁剪**（`evictedByBytes=3418`）的预期结果，不是容量没填满。
+`len=1638<cap` 是 `SQLBytes` 达到 4 MiB 软上限后**字节裁剪**（`evictedByBytes=4186`）的预期结果，不是容量没填满。
 这组短窗数据只作可复现参考；正式长跑用 `-Seconds 5` 或更大、同机对比。
 
 > 当前短窗已暴露一个**分配热点（不是泄漏）**：`event-ring` 达到字节软上限后 `enforceSQLByteLimitLocked`
 > 每次 `Append` 都重新 make 保留切片（约 1.2 MB/op、6 GB/s 分配、吞吐 ~5k/s），是后续优化项。
 > 压测把它如实计到 `bytesPerOp`，用 `-alloc_space` pprof 可直接定位到 `Ring.Append`。
 > 处理建议是单独评审字节裁剪的批量腾挪策略，不建议在压测里降低 ringBytes 掩盖。
+
+### 修复后复验：`Ring` 字节上限 O(1) 原地弹出
+
+`internal/adapters/tracer/ring.go` 已改为 `items/start/count` 三字段环形槽：
+字节淘汰只清零最旧槽位并推进 `start`，不重建切片。
+
+```text
+BenchmarkRingAppendByteLimitSteady（同机、maxBytes=4MiB、payload=2560B）
+  修复前: 555462 ns/op   1777680 B/op   2 allocs/op
+  修复后:      86.56 ns/op         0 B/op   0 allocs/op
+
+stress-longrun.ps1 -Seconds 5 -WarmupMs 2000
+  event-ring: 46,157,056 ops / 5.008s = 9,216,789 ops/s，alloc 1,033,488 B（0.022 B/op）
+  （修复前: 5,545 ops/s，1,277,825 B/op）
+  final GDI 112→112，USER 33→37，Heap 3,652,112→3,617,160，goroutine 4→4，VERDICT=PASS
+  ring: len=1638 cap=10000 sqlBytes=4193280 maxBytes=4194304 evictedByBytes=46155418
+```
+
+事件环稳态吞吐提升约 1600×、单条分配从 1.28MB/op 降到接近 0；其余 `switch-tabs`/`modal-editor` 的分配与句柄水位不变。
 
 ## 4. PowerShell 系统计数（不依赖 Go 进程内统计）
 

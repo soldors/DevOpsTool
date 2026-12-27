@@ -246,3 +246,97 @@ func BenchmarkMSSQLDedupDuplicateSteady(b *testing.B) {
 		_ = e.dedup(evs)
 	}
 }
+
+func TestRingByteLimitEvictionOrderAndAppendSince(t *testing.T) {
+	ev := func(id string, n int) TraceEvent {
+		return TraceEvent{ID: id, SQL: strings.Repeat("x", n)}
+	}
+	r := NewRingWithLimits(1000, 1024)
+
+	r.Append(ev("1", 400), ev("2", 400))
+	if r.Len() != 2 || r.SQLBytes() != 800 || r.EvictedByBytes() != 0 {
+		t.Fatalf("after first batch: len=%d sql=%d evicted=%d", r.Len(), r.SQLBytes(), r.EvictedByBytes())
+	}
+	out, total, reset := r.AppendSince(1, nil)
+	if reset || total != 2 || len(out) != 1 || out[0].ID != "2" {
+		t.Fatalf("AppendSince below limit: out=%+v total=%d reset=%v", out, total, reset)
+	}
+
+	r.Append(ev("3", 400)) // 1200 > 1024 → byte trim evicts "1", leaves [2,3]
+	snap := r.Snapshot()
+	if len(snap) != 2 || snap[0].ID != "2" || snap[1].ID != "3" || r.SQLBytes() != 800 {
+		t.Fatalf("after evict 1: snap=%+v sql=%d", snap, r.SQLBytes())
+	}
+	out, total, reset = r.AppendSince(1, nil)
+	if reset || total != 3 || len(out) != 2 || out[0].ID != "2" || out[1].ID != "3" {
+		t.Fatalf("AppendSince still within retained window: out=%+v total=%d reset=%v", out, total, reset)
+	}
+
+	r.Append(ev("4", 400)) // evicts "2", leaves [3,4]
+	if _, _, reset := r.AppendSince(1, nil); !reset {
+		t.Fatal("AppendSince must reset after byte eviction of an unseen event")
+	}
+
+	// More appends than slots: start must wrap the physical slot array many
+	// times while logical FIFO order remains consecutive.
+	for i := 5; i <= 1200; i++ {
+		r.Append(ev(strconv.Itoa(i), 400))
+	}
+	snap = r.Snapshot()
+	if len(snap) != 2 || snap[0].ID != "1199" || snap[1].ID != "1200" {
+		t.Fatalf("after wrap: snap ids=%q,%q", snap[0].ID, snap[1].ID)
+	}
+	var sum uint64
+	for _, x := range snap {
+		sum += uint64(len(x.SQL))
+	}
+	if sum != r.SQLBytes() || sum != 800 || r.SQLBytes() > 1024 {
+		t.Fatalf("sqlBytes mismatch: computed=%d reported=%d max=%d", sum, r.SQLBytes(), 1024)
+	}
+	if r.Len() != 2 || r.Total() != 1200 || r.EvictedByBytes() != 1198 {
+		t.Fatalf("accounting after wrap: len=%d total=%d evicted=%d", r.Len(), r.Total(), r.EvictedByBytes())
+	}
+	// At the edge: the last two are still addressable, the one before was evicted.
+	out, total, reset = r.AppendSince(1200-2, nil)
+	if reset || total != 1200 || len(out) != 2 || out[0].ID != "1199" || out[1].ID != "1200" {
+		t.Fatalf("AppendSince boundary retained: out=%+v total=%d reset=%v", out, total, reset)
+	}
+	if _, _, reset := r.AppendSince(1200-3, nil); !reset {
+		t.Fatal("AppendSince boundary evicted must reset")
+	}
+
+	// A single event larger than maxBytes must still retain the newest one.
+	big := NewRingWithLimits(1000, 1024)
+	big.Append(ev("huge", 2048))
+	got := big.Snapshot()
+	if len(got) != 1 || got[0].ID != "huge" || big.SQLBytes() != 2048 || big.Len() != 1 {
+		t.Fatalf("oversized newest event: got=%+v sql=%d len=%d", got, big.SQLBytes(), big.Len())
+	}
+}
+
+func TestRingAppendByteLimitSteadyZeroAllocs(t *testing.T) {
+	r := NewRingWithLimits(1000, 1024)
+	ev := TraceEvent{ID: "steady", SQL: strings.Repeat("x", 128)}
+	for i := 0; i < 200; i++ {
+		r.Append(ev)
+	}
+	if r.SQLBytes() == 0 || r.SQLBytes() > 1024 || r.EvictedByBytes() == 0 {
+		t.Fatalf("precondition: sql=%d evicted=%d", r.SQLBytes(), r.EvictedByBytes())
+	}
+	if got := testing.AllocsPerRun(500, func() { r.Append(ev) }); got != 0 {
+		t.Fatalf("steady byte-limit Append allocs=%v want 0", got)
+	}
+}
+
+func BenchmarkRingAppendByteLimitSteady(b *testing.B) {
+	r := NewRingWithLimits(DefaultRingCapacity, 4<<20)
+	ev := TraceEvent{ID: "steady", SQL: strings.Repeat("SELECT order_id, customer_name FROM orders WHERE status='pending' /* longrun */ ", 32)}
+	for i := 0; i < 3000; i++ {
+		r.Append(ev)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		r.Append(ev)
+	}
+}
