@@ -439,6 +439,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		}
 	case wmWheel:
 		if w.overlay.view != nil {
+			w.overlayWheel(int(int16(wp >> 16)))
 			return 0
 		}
 		if v, ok := w.view.(WheelView); ok {

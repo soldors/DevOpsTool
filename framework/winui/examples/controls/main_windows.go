@@ -29,9 +29,20 @@ const (
 	source
 	small
 	large
+	splitPanels
+	backTab
+	nextTab
+	queue
+	openItem
+	more
+	reset
 )
 
 type desk struct {
+	tabs                                widget.TabBar
+	tools                               widget.Toolbar
+	panes                               widget.Split
+	boxes                               []gfx.Rect
 	list                                widget.Table
 	tree                                widget.Tree
 	cols                                []widget.Column
@@ -44,6 +55,9 @@ type desk struct {
 
 func newDesk() *desk {
 	d := &desk{info: "右键复制编号，拖动表头分隔线调整列宽"}
+	d.tabs.Pages = []widget.PageTab{{Command: queue, Label: "工单列表"}}
+	d.tabs.Active = queue
+	d.panes = widget.Split{Fraction: 0.18, MinFirst: 136, MinSecond: 428}
 	d.cols = []widget.Column{{Key: 1, Label: "工单编号", Width: 145, Sort: 1}, {Key: 2, Label: "所属团队", Width: 120}, {Key: 3, Label: "状态", Width: 112}, {Key: 4, Label: "任务名称", MinWidth: 120}}
 	nodes := []widget.TreeNode{{Key: 1, Label: "全部团队", Expanded: true}}
 	for i, label := range teams {
@@ -92,7 +106,9 @@ func (d *desk) RowKey(i int) uint64 {
 	return uint64(base + step*i)
 }
 func (d *desk) CellText(i int, col uint64) string {
-	k := d.RowKey(i)
+	return record(d.RowKey(i), col)
+}
+func record(k, col uint64) string {
 	switch col {
 	case 1:
 		return fmt.Sprintf("#%07d", k)
@@ -112,26 +128,36 @@ func (d *desk) Draw(f *host.Frame) {
 	b, px, c := f.Bounds, f.Px, f.Theme
 	f.Fill(b, c.WorkspaceSurface)
 	x, y, r, z := b.Left+px(16), b.Top+px(14), b.Right-px(16), b.Bottom-px(12)
-	f.Text(box(x, y, r-px(380), y+px(32)), gfx.FontModalTitle, c.Text, "工单浏览器", gfx.AlignLeft)
-	widget.Switch(f, f.ID(9), theme, box(r-px(349), y, r-px(260), y+px(32)), "深色", d.dark, false)
-	widget.Button(f, f.ID(10), choose, box(r-px(240), y, r-px(130), y+px(32)), "选择文件", 0)
-	widget.Button(f, f.ID(11), locate, box(r-px(118), y, r, y+px(32)), "粘贴并定位", widget.Primary)
+	d.boxes = widget.Layout(d.boxes, f, box(x, y, r, y+px(32)), widget.Horizontal, 12, widget.Track{Min: 142}, widget.Track{Min: 85}, widget.Track{Grow: 1})
+	f.Text(d.boxes[0], gfx.FontModalTitle, c.Text, "工单浏览器", gfx.AlignLeft)
+	widget.Switch(f, f.ID(9), theme, d.boxes[1], "深色", d.dark, false)
+	style := widget.Style(0)
+	if d.selected() == 0 {
+		style = widget.Disabled
+	}
+	d.tools.Draw(f, f.ID(10), d.boxes[2], more, []widget.Tool{
+		{Command: openItem, Label: "查看详情", Style: style | widget.Primary},
+		{Command: copyRow, Label: "复制编号", Style: style},
+		{Command: locate, Label: "粘贴并定位"}, {Command: choose, Label: "选择文件"}, {Command: reset, Label: "重置视图"},
+	})
 	y += px(46)
+	d.tabs.Draw(f, f.ID(11), box(x, y, r, y+px(32)), backTab, nextTab)
+	y += px(46)
+	if d.tabs.Active != queue {
+		d.drawDetail(f, box(x, y, r, z))
+		d.feedback.Draw(f)
+		return
+	}
 	widget.Select(f, f.ID(12), source, box(x, y, x+px(128), y+px(32)), d.choices(), "数据量", false)
 	widget.CheckBox(f, f.ID(13), pending, box(x+px(148), y, x+px(267), y+px(32)), "仅待处理", d.onlyPending, false)
 	widget.Radio(f, f.ID(14), asc, box(x+px(277), y, x+px(365), y+px(32)), "升序", !d.reverse, false)
 	widget.Radio(f, f.ID(15), desc, box(x+px(370), y, x+px(459), y+px(32)), "降序", d.reverse, false)
-	copyBox := box(r-px(118), y, r, y+px(32))
-	style := widget.Style(0)
-	if d.list.Selected == 0 {
-		style = widget.Disabled
-	}
-	widget.Button(f, f.ID(16), copyRow, copyBox, "复制编号", style)
-	d.feedback.Tooltip(f, f.ID(16), copyBox, "先选中一条工单，再复制编号")
+	d.feedback.Tooltip(f, f.ID(12), box(x, y, x+px(128), y+px(32)), "切换模拟工单数量，按需绘制可见行")
 	y += px(46)
-	left := x + px(168)
-	widget.Panel(f, box(x, y, left-px(12), z-px(42)), px(8), c.Border, c.CardSurface)
-	d.tree.Draw(f, f.ID(3), groups, box(x+px(5), y+px(8), left-px(17), z-px(48)))
+	side, main := d.panes.Draw(f, f.ID(16), splitPanels, box(x, y, r, z-px(42)), widget.Horizontal)
+	left := main.Left
+	widget.Panel(f, side, px(8), c.Border, c.CardSurface)
+	d.tree.Draw(f, f.ID(3), groups, box(x+px(5), y+px(8), side.Right-px(5), z-px(48)))
 	total := d.total()
 	d.list.Draw(f, f.ID(4), table, box(left, y, r-px(14), z-px(42)), d.cols, total, d)
 	d.bar.Draw(f, f.ID(5), scroll, box(r-px(14), y+px(32), r, z-px(42)), total, d.list.Visible, d.list.Offset)
@@ -142,6 +168,9 @@ func (d *desk) Draw(f *host.Frame) {
 	d.feedback.Draw(f)
 }
 func (d *desk) Drag(id host.WidgetID, c host.CommandID, p gfx.Point, start bool) bool {
+	if c == splitPanels {
+		return d.panes.Drag(p, start)
+	}
 	if c == scroll {
 		d.list.Offset = d.bar.Drag(p.Y, start)
 		return true
@@ -149,6 +178,9 @@ func (d *desk) Drag(id host.WidgetID, c host.CommandID, p gfx.Point, start bool)
 	return c == table && d.list.Resize(d.cols, id, p.X, start)
 }
 func (d *desk) Wheel(_ gfx.Point, delta int) {
+	if d.tabs.Active != queue {
+		return
+	}
 	d.wheel += delta
 	d.list.Offset = max(0, min(d.list.Offset-3*(d.wheel/120), d.total()-d.list.Visible))
 	d.wheel %= 120
@@ -156,7 +188,7 @@ func (d *desk) Wheel(_ gfx.Point, delta int) {
 func (d *desk) Context(w *host.Window, id host.WidgetID, c host.CommandID, p gfx.Point) {
 	if k := d.list.Row(id); c == table && k != 0 {
 		d.list.Selected = k
-		widget.OpenContextMenu(w, id, p, []widget.MenuItem{{Command: copyRow, Label: "复制编号"}, {Command: locate, Label: "粘贴并定位"}})
+		widget.OpenContextMenu(w, id, p, []widget.MenuItem{{Command: openItem, Label: "查看详情"}, {Command: copyRow, Label: "复制编号"}, {Command: locate, Label: "粘贴并定位"}})
 	}
 }
 func (d *desk) find(s string) bool {
@@ -187,7 +219,28 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 			d.feedback.Toast(w, e.Error(), true)
 		}
 	}
+	if d.tabs.Handle(c) {
+		return
+	}
 	switch c {
+	case splitPanels:
+		d.panes.Fraction = 0.18
+		return
+	case more:
+		d.tools.OpenMore(w)
+		return
+	case openItem:
+		d.detail()
+		return
+	case reset:
+		d.tabs.Active = queue
+		d.tree.Selected = 1
+		d.reverse = false
+		d.onlyPending = false
+		d.panes.Fraction = 0.18
+		d.cols[0].Width = 145
+		d.cols[1].Width = 120
+		d.cols[2].Width = 112
 	case table:
 		if key := d.list.Row(id); key != 0 {
 			d.list.Selected = key
@@ -225,8 +278,8 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		report(err)
 		return
 	case copyRow:
-		if d.list.Selected != 0 {
-			report(w.CopyText(fmt.Sprintf("#%07d", d.list.Selected), func(e error) {
+		if d.selected() != 0 {
+			report(w.CopyText(fmt.Sprintf("#%07d", d.selected()), func(e error) {
 				if e == nil {
 					d.feedback.Toast(w, "已复制编号", false)
 				} else {
@@ -242,6 +295,7 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 			} else if !d.find(s) {
 				d.feedback.Toast(w, "当前范围内未找到该编号", true)
 			} else {
+				d.tabs.Active = queue
 				w.Invalidate()
 			}
 		}))
@@ -253,6 +307,36 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 	d.cols[0].Sort = 1
 	if d.reverse {
 		d.cols[0].Sort = -1
+	}
+}
+func (d *desk) selected() uint64 {
+	if d.tabs.Active >= 100 {
+		return uint64((d.tabs.Active - 100) / 2)
+	}
+	return d.list.Selected
+}
+func (d *desk) detail() {
+	k := d.selected()
+	if k == 0 {
+		return
+	}
+	c := host.CommandID(100 + 2*k)
+	if !d.tabs.Handle(c) {
+		d.tabs.Pages = append(d.tabs.Pages, widget.PageTab{Command: c, Close: c + 1, Label: fmt.Sprintf("#%07d", k)})
+		d.tabs.Active = c
+	}
+}
+func (d *desk) drawDetail(f *host.Frame, b gfx.Rect) {
+	px, c := f.Px, f.Theme
+	k := d.selected()
+	widget.Panel(f, b, px(9), c.Border, c.CardSurface)
+	d.boxes = widget.Layout(d.boxes, f, box(b.Left+px(24), b.Top+px(12), b.Right-px(24), b.Bottom-px(12)), widget.Vertical, 6, widget.Track{Min: 50}, widget.Track{Min: 36}, widget.Track{Min: 36}, widget.Track{Min: 36})
+	f.Text(d.boxes[0], gfx.FontModalTitle, c.Text, fmt.Sprintf("工单 #%07d", k), gfx.AlignLeft)
+	for i, label := range []string{"任务名称", "所属团队", "工单状态"} {
+		row := d.boxes[i+1]
+		f.Text(row, gfx.FontBody, c.Muted, label, gfx.AlignLeft)
+		row.Left += px(106)
+		f.Text(row, gfx.FontBodyBold, c.AccentText, record(k, []uint64{4, 2, 3}[i]), gfx.AlignLeft)
 	}
 }
 func run(smoke bool) error {

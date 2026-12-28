@@ -18,11 +18,19 @@ type OverlayFocus interface {
 	InitialCommand() CommandID
 }
 
+// OverlayNavigator lets a long overlay reveal commands outside the current
+// frame. Direction is -1 or +1. From an edge (Home/End), current is zero.
+// Return zero to use the usual navigation over this frame's hit regions.
+type OverlayNavigator interface {
+	Navigate(current CommandID, direction int) CommandID
+}
+
 type overlayState struct {
 	view    Overlay
 	anchor  target
 	bounds  gfx.Rect
 	initial CommandID
+	wheel   int
 }
 
 // OpenOverlay binds the popup to a visible command in the last frame.
@@ -96,6 +104,21 @@ func (w *Window) overlayKey(key, flags uintptr) {
 	case 9, 27: // Tab, Escape
 		w.CloseOverlay()
 	case 38, 40, 36, 35: // Up, Down, Home, End
+		if nav, ok := w.overlay.view.(OverlayNavigator); ok {
+			current, dir := s.focus.command, 1
+			if key == 36 || key == 35 {
+				current = 0
+			}
+			if key == 38 || key == 35 {
+				dir = -1
+			}
+			if cmd := nav.Navigate(current, dir); cmd != 0 {
+				s.focus = target{}
+				w.overlay.initial = cmd
+				w.Invalidate()
+				return
+			}
+		}
 		if key == 36 || key == 35 {
 			s.focus = target{}
 		}
@@ -105,5 +128,40 @@ func (w *Window) overlayKey(key, flags uintptr) {
 		if flags&(1<<30) == 0 && s.focus.command != 0 {
 			w.activate(s.focus)
 		}
+	}
+}
+
+// Coalesce wheel steps into a single redraw. Consecutive wheel messages
+// may arrive before the first invalidation has been painted.
+func (w *Window) overlayWheel(delta int) {
+	o := &w.overlay
+	nav, ok := o.view.(OverlayNavigator)
+	if !ok {
+		return
+	}
+	o.wheel += delta
+	steps := o.wheel / 120
+	o.wheel %= 120
+	dir := 1
+	if steps > 0 {
+		dir = -1
+	} else {
+		steps = -steps
+	}
+	current := w.input.focus.command
+	if current == 0 {
+		current = o.initial
+	}
+	for range steps {
+		next := nav.Navigate(current, dir)
+		if next == 0 {
+			break
+		}
+		current = next
+		w.input.focus = target{}
+		o.initial = next
+	}
+	if steps != 0 {
+		w.Invalidate()
 	}
 }

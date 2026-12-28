@@ -37,34 +37,83 @@ func OpenContextMenu(w *host.Window, anchor host.WidgetID, at gfx.Point, items [
 	return openMenu(w, anchor, items, &at)
 }
 
-type contextMenu struct {
+// scrollingMenu keeps only the visible slice in the hit registry.
+type scrollingMenu struct {
 	menu
-	at gfx.Point
+	point       *gfx.Point
+	first, rows int
 }
 
-func (m contextMenu) DrawOverlay(f *host.Frame, _ gfx.Rect) gfx.Rect {
-	return m.menu.draw(f, gfx.Rect{Left: m.at.X, Right: m.at.X, Top: m.at.Y, Bottom: m.at.Y}, true)
+func (m *scrollingMenu) reveal(i int) {
+	m.first = max(0, min(len(m.menu)-m.rows, max(i-m.rows+1, min(m.first, i))))
+}
+func (m *scrollingMenu) Navigate(current host.CommandID, dir int) host.CommandID {
+	if m.rows <= 0 || m.rows >= len(m.menu) {
+		return 0
+	}
+	i := -1
+	if dir < 0 {
+		i = 0
+	}
+	for j, item := range m.menu {
+		if item.Command == current {
+			i = j
+			break
+		}
+	}
+	for range m.menu {
+		i = (i + dir + len(m.menu)) % len(m.menu)
+		if !m.menu[i].Disabled {
+			m.reveal(i)
+			return m.menu[i].Command
+		}
+	}
+	return 0
+}
+func (m *scrollingMenu) DrawOverlay(f *host.Frame, anchor gfx.Rect) gfx.Rect {
+	rows := min(len(m.menu), int((f.Bounds.Bottom-f.Bounds.Top-2*f.Px(4)-2*f.Px(5))/max(1, f.Px(32))))
+	if rows < 1 {
+		return gfx.Rect{}
+	}
+	if rows != m.rows {
+		m.rows = rows
+		m.first = 0
+		if cmd := m.InitialCommand(); cmd != 0 {
+			for i, item := range m.menu {
+				if item.Command == cmd {
+					m.reveal(i)
+					break
+				}
+			}
+		}
+	}
+	if m.point != nil {
+		p := *m.point
+		anchor = rect(p.X, p.Y, p.X, p.Y)
+	}
+	b := m.menu[m.first:m.first+rows].draw(f, anchor, m.point != nil)
+	if rows < len(m.menu) && b.Right-b.Left >= f.Px(8) {
+		h := int64(b.Bottom - b.Top - 2*f.Px(5))
+		length := min(h, max(int64(f.Px(9)), h*int64(rows)/int64(len(m.menu))))
+		y := b.Top + f.Px(5) + int32((h-length)*int64(m.first)/int64(len(m.menu)-rows))
+		f.Fill(rect(b.Right-f.Px(5), y, b.Right-f.Px(2), y+int32(length)), f.Theme.BorderStrong)
+	}
+	return b
 }
 
 func openMenu(w *host.Window, anchor host.WidgetID, items []MenuItem, point *gfx.Point) bool {
 	if len(items) == 0 {
 		return false
 	}
-	for i, item := range items {
-		if item.Command == 0 {
+	seen := make(map[host.CommandID]struct{}, len(items))
+	for _, item := range items {
+		if _, duplicate := seen[item.Command]; duplicate || item.Command == 0 {
 			return false
 		}
-		for _, prior := range items[:i] {
-			if prior.Command == item.Command {
-				return false
-			}
-		}
+		seen[item.Command] = struct{}{}
 	}
 	snapshot := menu(slices.Clone(items))
-	if point != nil {
-		return w.OpenOverlay(anchor, contextMenu{snapshot, *point})
-	}
-	return w.OpenOverlay(anchor, snapshot)
+	return w.OpenOverlay(anchor, &scrollingMenu{menu: snapshot, point: point})
 }
 
 func menuRect(b, a gfx.Rect, width, height, gap int32) gfx.Rect {
@@ -79,10 +128,6 @@ func menuRect(b, a gfx.Rect, width, height, gap int32) gfx.Rect {
 	}
 	y = max(b.Top, min(y, b.Bottom-height))
 	return rect(x, y, x+width, y+height)
-}
-
-func (items menu) DrawOverlay(f *host.Frame, anchor gfx.Rect) gfx.Rect {
-	return items.draw(f, anchor, false)
 }
 
 func (items menu) draw(f *host.Frame, anchor gfx.Rect, context bool) gfx.Rect {
