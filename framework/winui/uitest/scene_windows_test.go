@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 )
@@ -42,10 +43,26 @@ func drawScene(t *testing.T, target uintptr, dpi int32, dark bool) {
 	if full == 0 || edge == 0 || s.Pixels()[to.Y*w+to.X]&0xffffff != ink {
 		t.Fatalf("dpi=%d dark=%t solid=%d AA=%d", dpi, dark, full, edge)
 	}
+	// An inactive desktop can give a real HWND an empty visible region.
+	// In that case test the blit into a second compatible surface and check
+	// its contents, without ever displaying or activating the window.
+	var clip gfx.Rect
+	var dst *gfx.Surface
+	if region, _, _ := gdi.NewProc("GetClipBox").Call(target, uintptr(unsafe.Pointer(&clip))); region == 1 {
+		dst = gfx.NewDIB(target, w, h)
+		if dst == nil {
+			t.Fatal("create presentation surface")
+		}
+		defer dst.Close()
+		target = dst.DC()
+	}
 	if !s.Present(target, gfx.Rect{Right: w, Bottom: h}) {
 		t.Fatal("BitBlt")
 	}
 	gfx.Flush()
+	if dst != nil && !slices.Equal(s.Pixels(), dst.Pixels()) {
+		t.Fatal("incorrect presentation pixels")
+	}
 }
 
 func TestWinUIDualWindowRaster(t *testing.T) {

@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/soldors/winui/host"
 )
 
 const (
@@ -55,25 +58,31 @@ func main() {
 		return
 	}
 	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, open: *open, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), apiTab: *apiTab, apiRespTab: *apiRespTab, keyboardProbe: *keyboardProbe, uiaExperimental: *uiaExperimental}
-	if !*live && !opts.verificationMode() {
+	if opts.verificationMode() {
+		os.Exit(host.RunChecks(5*time.Minute, func() int {
+			useCheckClipboard()
+			if err := run(opts); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			return 0
+		}))
+	}
+	if !*live {
 		fmt.Fprintln(os.Stderr, "工作台已切换为真实配置，请移除 -live=false")
 		os.Exit(2)
 	}
 	if err := run(opts); err != nil {
-		if !*smoke {
-			var inUse *workspaceInUseError
-			if errors.As(err, &inUse) {
-				if wakeExistingWorkspaceInstance(inUse.dir) {
-					return
-				}
-				fmt.Fprintln(os.Stderr, err)
-				showWorkspaceInUse(inUse, opts)
-			} else {
-				fmt.Fprintln(os.Stderr, err)
-				showStartupNotice(windowTitle, err.Error(), opts)
+		var inUse *workspaceInUseError
+		if errors.As(err, &inUse) {
+			if wakeExistingWorkspaceInstance(inUse.dir) {
+				return
 			}
+			fmt.Fprintln(os.Stderr, err)
+			showWorkspaceInUse(inUse, opts)
 		} else {
 			fmt.Fprintln(os.Stderr, err)
+			showStartupNotice(windowTitle, err.Error(), opts)
 		}
 		os.Exit(1)
 	}

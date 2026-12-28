@@ -13,6 +13,9 @@ import (
 var isClipboardFormatAvailable = user32.NewProc("IsClipboardFormatAvailable")
 
 func clipboardHasText() bool {
+	if isolatedClipboard != nil {
+		return getClipboardText(0) != ""
+	}
 	r, _, _ := isClipboardFormatAvailable.Call(13) // CF_UNICODETEXT
 	return r != 0
 }

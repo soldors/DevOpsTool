@@ -75,11 +75,17 @@ func TestV17NoSelectionCopiesHeader(t *testing.T) {
 func TestV17ClipboardRoundTrip(t *testing.T) {
 	const want = "OpsTool 剪贴板 roundtrip"
 	if !setClipboardText(0, want) {
-		t.Skip("剪贴板不可用")
+		t.Fatal("剪贴板不可用")
+	}
+	if got := getClipboardText(0); got != want {
+		t.Fatalf("剪贴板回读=%q want %q", got, want)
+	}
+	if isolatedClipboard != nil {
+		return
 	}
 	getData := user32.NewProc("GetClipboardData")
 	if r, _, _ := procOpenClipboard.Call(0); r == 0 {
-		t.Skip("无法打开剪贴板")
+		t.Fatal("无法打开剪贴板")
 	}
 	defer procCloseClipboard.Call()
 	h, _, _ := getData.Call(cfUnicodeText)
@@ -92,7 +98,8 @@ func TestV17ClipboardRoundTrip(t *testing.T) {
 	}
 	defer procGlobalUnlock.Call(h)
 	var u16 [128]uint16
-	procRtlMoveMemory.Call(uintptr(unsafe.Pointer(&u16[0])), ptr, uintptr(len(u16))*2)
+	size, _, _ := procGlobalSize.Call(h)
+	procRtlMoveMemory.Call(uintptr(unsafe.Pointer(&u16[0])), ptr, min(size, unsafe.Sizeof(u16)))
 	var sb strings.Builder
 	for _, v := range u16 {
 		if v == 0 {

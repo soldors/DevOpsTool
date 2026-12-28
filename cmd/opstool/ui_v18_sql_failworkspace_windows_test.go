@@ -13,6 +13,9 @@ import (
 
 func TestD18FailLeavesUsableWorkspace(t *testing.T) {
 	d := &nativeWindow{app: newAppState(), mock: newMockService()}
+	// Match the real UI dispatch order. The mock worker must not change
+	// statusConnecting to statusRunning while this UI turn is asserting it.
+	d.mock.emitToUI = d.postToUI
 	s := d.app.currentSession()
 	s.assetID = "orders-prod"
 	s.text = "SELECT * FROM secret" // 将失败但草稿须保留
@@ -36,6 +39,7 @@ func TestD18FailLeavesUsableWorkspace(t *testing.T) {
 	// 编辑草稿→重跑进入运行态。
 	s.text = "SELECT 1;"
 	d.runCurrent()
+	defer d.mock.Cancel(s.runID)
 	if d.app.runningSession != s.id || s.status != statusConnecting {
 		t.Fatalf("rerun after failure did not re-enter running: running=%d status=%d", d.app.runningSession, s.status)
 	}

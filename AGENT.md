@@ -4,6 +4,8 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 ## 先读哪些文件
 
+Windows 界面回归按 [自动化隔离约定](AGENTS.md#不打扰工作桌面) 执行。日常入口为 `.\scripts\run-test-hidden.ps1`。直接跑包测试和无人值守自检同样强制进入独立桌面。隔离失败时禁止退回工作桌面运行。
+
 | 文件 | 用途 |
 | --- | --- |
 | [v34 三线后续开发](tasks/long-run-v34/README.md) | v33 联审后启用，每线新增 5 包 × 50 轮 |

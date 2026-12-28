@@ -34,15 +34,23 @@
 
 ### 验收命令
 
+#### 不打扰工作桌面
+
+日常 Windows 界面测试使用 `.\scripts\run-test-hidden.ps1`，定向用例可追加 `-run '^TestUIIsolation$'`。脚本调用包级 `go test`，保留 Go 的日志、筛选和退出码。IDE、构建脚本和推送门禁直接跑包测试时也由 `TestMain` 强制隔离。不得用单文件测试、直接启动正常工作台或切换桌面的方式代替自动化自检。
+
+- 测试和 `-smoke`、`-paintprobe`、`-keyboardprobe` 在独立桌面运行。无法创建桌面、加入 Job 或验证非输入桌面时停止。不要设置内部变量 `WINUI_CHECK_DESKTOP`。
+- 常规测试只使用进程内文本剪贴板。单独运行 `.\scripts\run-test-hidden.ps1 -NativeClipboard` 检查非交互窗口站的 Win32 剪贴板。不要为全量测试全局设置 `OPSTOOL_TEST_SYSTEM_CLIPBOARD`。原生测试遇到系统拒绝访问时保留错误，不使用工作桌面的剪贴板。
+- 后台测试可验证控件、消息处理和输入法状态机。真实前台归属、交互式候选窗、远程剪贴板重定向需在专用交互会话手工复核。记录跳过项，不计为实机通过。
+
 先运行定向门禁，再运行全量验收一次。根模块的 Go 命令不会进入 [WinUI 独立模块](framework/winui/README.md)，需单独运行框架脚本。
 
 ```powershell
 $env:CGO_ENABLED = '0'
-go test -v -count=1 -run TestUISpecGate ./cmd/opstool
+.\scripts\run-test-hidden.ps1 -run '^(TestUIIsolation|TestUISpecGate)$'
 .\scripts\test-winui.ps1
 go vet ./...
 go test -count=1 ./internal/...
-go test -count=1 ./cmd/opstool
+.\scripts\run-test-hidden.ps1
 .\scripts\build.ps1 -Arch all -Release
 ```
 

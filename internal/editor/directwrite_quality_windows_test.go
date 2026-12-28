@@ -8,6 +8,11 @@ import (
 )
 
 func TestEditorDirectWriteAndFontQualityApplied(t *testing.T) {
+	// Reject SCI_COPYALLOWLINE before instantiating a control. It writes to
+	// the window station clipboard even if the HWND is never shown.
+	if sciSetCaretLineVisibleAlways != 2655 {
+		t.Fatalf("unexpected SCI_SETCARETLINEVISIBLEALWAYS=%d", sciSetCaretLineVisibleAlways)
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	lib, err := Load()
@@ -54,6 +59,9 @@ func TestEditorDirectWriteAndFontQualityApplied(t *testing.T) {
 		{true, rgb(0xC7, 0x92, 0xEA), rgb(0x89, 0xDD, 0xFF)},
 	} {
 		pane.ApplyTheme(tc.dark, 96)
+		if got := pane.send(2654 /* SCI_GETCARETLINEVISIBLEALWAYS */, 0, 0); got != 1 {
+			t.Fatalf("dark=%v caret line always visible=%d", tc.dark, got)
+		}
 		pane.SetText("")
 		pane.SetText("select * from t where a = 1")
 		if got := int(pane.send(sciGetStyleAt, 0, 0)); got != 5 {

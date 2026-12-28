@@ -72,6 +72,38 @@ func TestClipboardBackoff(t *testing.T) {
 	}
 }
 
+func TestClipboardIsolatedScintilla(t *testing.T) {
+	if isolatedClipboard == nil {
+		t.Skip("requires the default in-memory clipboard")
+	}
+	const want = "测试 SQL"
+	d, _, pane := completionTestWindow(t)
+	pane.SetText(want + " text")
+	pane.SetSelection(0, len(want))
+	pane.Copy()
+	if got := getClipboardText(d.hwnd); got != want {
+		t.Fatalf("copy got %q", got)
+	}
+	pane.Cut()
+	if got := pane.GetText(); got != " text" {
+		t.Fatalf("cut got %q", got)
+	}
+	pane.Paste()
+	if got := pane.GetText(); got != want+" text" {
+		t.Fatalf("paste got %q", got)
+	}
+	const marker = "retained"
+	if !setClipboardText(0, marker) {
+		t.Fatal("set clipboard")
+	}
+	for _, dark := range []bool{true, false} {
+		pane.ApplyTheme(dark, 144)
+	}
+	if got := getClipboardText(0); got != marker {
+		t.Fatalf("theme change replaced clipboard with %q", got)
+	}
+}
+
 func TestClipboardBusyWorkerDoesNotBlockUI(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -80,10 +112,10 @@ func TestClipboardBusyWorkerDoesNotBlockUI(t *testing.T) {
 		t.Fatal("no test window")
 	}
 	defer procDestroyWindow.Call(owner)
-	if r, _, _ := procOpenClipboard.Call(owner); r == 0 {
-		t.Skip("clipboard already occupied")
+	if !openTextClipboard(owner) {
+		t.Fatal("clipboard already occupied")
 	}
-	defer procCloseClipboard.Call()
+	defer closeTextClipboard()
 	d := &nativeWindow{app: newAppState()}
 	d.clipboardJob(func() bool { return true }, func() { t.Error("worker opened occupied clipboard") })
 	if !d.clipPending {

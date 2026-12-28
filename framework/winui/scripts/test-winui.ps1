@@ -38,7 +38,10 @@ try {
         $status = $LASTEXITCODE
         $tests | Write-Output
         if ($status -ne 0) { throw "WinUI tests failed ($arch)" }
-        foreach ($name in 'TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer') {
+        $required = @('TestPrivateDesktop','TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer')
+        # This one regression test itself starts an additional nested job.
+        if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
+        foreach ($name in $required) {
             if (!($tests -match "^--- PASS: $name ")) { throw "Missing WinUI check ($arch) $name" }
         }
     }

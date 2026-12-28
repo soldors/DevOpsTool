@@ -220,13 +220,16 @@ var clipboardTextReader func(owner uintptr) string
 // getClipboardText 读取剪贴板中的 Unicode 文本。
 // 先取 GlobalSize 确定长度，再用 RtlMoveMemory 拷入 Go 缓冲（避免 uintptr→Pointer 转换）。
 func getClipboardText(owner uintptr) string {
-	if opened, _, _ := procOpenClipboard.Call(owner); opened == 0 {
+	if !openTextClipboard(owner) {
 		return ""
 	}
-	defer procCloseClipboard.Call()
+	defer closeTextClipboard()
 	return readOpenClipboard()
 }
 func readOpenClipboard() string {
+	if isolatedClipboard != nil {
+		return isolatedClipboard.text
+	}
 	h, _, _ := procGetClipboardData.Call(cfUnicodeText)
 	if h == 0 {
 		return ""

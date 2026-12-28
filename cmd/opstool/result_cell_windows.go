@@ -103,15 +103,19 @@ const cfUnicodeText = 13
 // 内存所有权：任一失败分支释放临时 HGLOBAL；SetClipboardData 成功后归系统所有。
 func setClipboardText(owner uintptr, text string) bool {
 	// 与异步路径一致只重试获取：外部剪贴板监听/RDP 短暂占用不应导致同步复制立即失败。
-	opened := retryClipboard(func() bool { r, _, _ := procOpenClipboard.Call(owner); return r != 0 }, time.Sleep)
+	opened := retryClipboard(func() bool { return openTextClipboard(owner) }, time.Sleep)
 	if !opened {
 		return false
 	}
-	defer procCloseClipboard.Call()
+	defer closeTextClipboard()
 	return writeOpenClipboard(text)
 }
 
 func writeOpenClipboard(text string) bool {
+	if isolatedClipboard != nil {
+		isolatedClipboard.text = text
+		return true
+	}
 	utf16 := append(utf16.Encode([]rune(text)), 0)
 	n := len(utf16) * 2
 	h, _, _ := procGlobalAlloc.Call(0x0042 /*GMEM_MOVEABLE|GMEM_ZEROINIT*/, uintptr(n))

@@ -88,7 +88,7 @@ const (
 	sciTextHeightForLine             = 2279
 	sciSetMarginBackN                = 2252
 	sciSetCaretWidth                 = 2188
-	sciSetCaretLineVisibleAlways     = 2519
+	sciSetCaretLineVisibleAlways     = 2655 // SCI_SETCARETLINEVISIBLEALWAYS. 2519 copies the current line.
 	sciSetVScrollbar                 = 2280
 	sciSetHScrollbar                 = 2130
 	sciSetScrollWidth                = 2274
@@ -1055,6 +1055,9 @@ func dismissesNativeMenu(message uintptr) bool {
 
 func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 	pane := panes[hwnd]
+	if pane != nil && checkClipboard != nil && pane.checkClipboardMessage(message, wParam) {
+		return 0
+	}
 	// 原生 Scintilla 子窗口不经过主窗口 WndProc：任何鼠标按下、滚轮或焦点
 	// 移入都先关闭主窗口当前右键菜单，再透传给 Scintilla 保持正常落点。
 	if pane != nil && pane.nativeDismiss != nil && dismissesNativeMenu(message) {

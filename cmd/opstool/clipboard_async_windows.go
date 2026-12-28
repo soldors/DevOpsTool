@@ -2,8 +2,44 @@ package main
 
 import (
 	"runtime"
+	"sync"
 	"time"
+
+	"opstool/internal/editor"
 )
+
+// Set once at the start of automated checks. A separate desktop in the
+// interactive window station still shares the user's Windows clipboard.
+// Keep acquisition separate so contention tests exercise the real retry loop.
+var isolatedClipboard *memoryClipboard
+
+func useCheckClipboard() {
+	isolatedClipboard = &memoryClipboard{}
+	editor.UseCheckClipboard(func() string { return getClipboardText(0) }, func(text string) bool {
+		return setClipboardText(0, text)
+	})
+}
+
+type memoryClipboard struct {
+	sync.Mutex
+	text string
+}
+
+func openTextClipboard(owner uintptr) bool {
+	if isolatedClipboard != nil {
+		return isolatedClipboard.TryLock()
+	}
+	ok, _, _ := procOpenClipboard.Call(owner)
+	return ok != 0
+}
+
+func closeTextClipboard() {
+	if isolatedClipboard != nil {
+		isolatedClipboard.Unlock()
+		return
+	}
+	procCloseClipboard.Call()
+}
 
 // Retry only acquisition. Never repeat EmptyClipboard or a partially completed write.
 func retryClipboard(open func() bool, wait func(time.Duration)) bool {
@@ -30,11 +66,11 @@ func (d *nativeWindow) clipboardJob(work func() bool, finish func()) bool {
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
-		opened := retryClipboard(func() bool { r, _, _ := procOpenClipboard.Call(owner); return r != 0 }, time.Sleep)
+		opened := retryClipboard(func() bool { return openTextClipboard(owner) }, time.Sleep)
 		ok := false
 		if opened {
 			ok = work()
-			procCloseClipboard.Call()
+			closeTextClipboard()
 		}
 		d.postToUI(func() {
 			d.clipPending = false

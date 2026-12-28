@@ -6,9 +6,10 @@ for arch in amd64 386; do
     (cd framework/winui && GOARCH="$arch" go test -mod=readonly -count=1 ./...)
 done
 GOARCH=386 go test -count=1 -run '^TestCompat386AtomicFieldAlignment$' ./cmd/opstool
-gate=$(go test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool) || {
+gate=$(go test -count=1 -v -run '^(TestUIIsolation|TestUISpecGate)$' ./cmd/opstool) || {
     printf '%s\n' "$gate"
     exit 1
 }
 printf '%s\n' "$gate"
-printf '%s\n' "$gate" | grep -Eq '^=== RUN[[:space:]]+TestUISpecGate[[:space:]]*$'
+printf '%s\n' "$gate" | grep -Eq '^--- PASS: TestUIIsolation '
+printf '%s\n' "$gate" | grep -Eq '^--- PASS: TestUISpecGate '

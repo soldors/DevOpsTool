@@ -2,8 +2,7 @@ package main
 
 // ui_v18_sql_clipboard_windows_test.go · day-v18 D4: 系统剪贴板真实读回（合成值）。
 //
-// 用既有 setClipboardText(CF_UNICODETEXT) 写入合成测试值（含中文/换行），随后由另一独立 PowerShell
-// 进程 Get-Clipboard 读回核对。真实剪贴板由系统拥有，测试进程退出后仍可被独立进程读取。
+// 原生剪贴板测试只在非交互窗口站读回合成值，外部交互桌面无法读取该窗口站的剪贴板。
 // 真实 IME 组合输入需交互前台（本机 IME=微软拼音），见 RESULT 的 IME 链 PARTIAL。
 
 import (
@@ -14,7 +13,10 @@ import (
 func requireSystemClipboardTest(t *testing.T) {
 	t.Helper()
 	if os.Getenv("OPSTOOL_TEST_SYSTEM_CLIPBOARD") != "1" {
-		t.Skip("requires an isolated desktop and OPSTOOL_TEST_SYSTEM_CLIPBOARD=1")
+		t.Skip("use scripts/run-test-hidden.ps1 -NativeClipboard for the isolated Win32 clipboard")
+	}
+	if isolatedClipboard != nil {
+		t.Fatal("native test unexpectedly using memory clipboard")
 	}
 }
 
@@ -25,7 +27,9 @@ func TestD4SetClipboardSynthetic(t *testing.T) {
 	if !setClipboardText(0, val) {
 		t.Fatalf("setClipboardText failed")
 	}
-	t.Logf("clipboard set: %q", val)
+	if got := getClipboardText(0); got != val {
+		t.Fatalf("clipboard readback: %q", got)
+	}
 }
 
 // 复制结果行路径：选中行→copyResultRowAction 走 setClipboardText（真实剪贴板写）。

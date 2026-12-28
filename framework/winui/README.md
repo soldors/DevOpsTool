@@ -15,6 +15,29 @@ go run ./examples/hello -out "$env:TEMP/winui-light.png"
 go run ./examples/hello -dark -out "$env:TEMP/winui-dark.png"
 ```
 
+## 自动化桌面测试
+
+把下面的入口放在消费方包的 `isolation_windows_test.go`，替换包名。已有 `TestMain` 的项目把初始化、测试和清理都放在回调中。普通应用启动不经过该入口。
+
+```go
+package example
+
+import (
+    "os"
+    "testing"
+
+    "github.com/soldors/winui/host"
+)
+
+func TestMain(m *testing.M) { os.Exit(host.RunChecks(0, m.Run)) }
+```
+
+`RunChecks` 在新建的非输入桌面重启本程序，以 Job Object 管理进程树并透传退出码。测试子进程会验证桌面名称、输入状态和 Job 归属。超时设为 0 时由 Go 测试框架处理，应用自检可传入正的超时时间。若 Windows 不支持外层 Job 嵌套、权限不足或环境校验失败，入口直接报错。
+
+独立桌面仍共享原窗口站的剪贴板。常规回调应注入内存剪贴板，并避免调用原生剪切、复制和粘贴。只有专门的原生剪贴板检查使用 `host.RunClipboardChecks`，它会另选非交互窗口站。该窗口站不适合窗口可见性和屏幕绘制测试，系统也可能限制剪贴板访问。
+
+普通测试子进程会请求关闭本进程的系统输入法，以免后台激活窗口时等待交互服务。测试可发送合成输入消息。真实输入法和系统前台切换需另行在专用交互会话验证。
+
 ## 接入其他项目
 
 在已有 Go 项目的根目录执行以下命令，把路径替换为本目录的实际位置。
