@@ -67,4 +67,21 @@ replace github.com/soldors/winui => %q
 	check(0, 0, theme.CardSurface)
 	check(48, 79, theme.Accent)
 	check(300, 20, theme.Success)
+	for _, region := range []struct {
+		name        string
+		left, right int
+	}{{"icon", 16, 32}, {"label", 40, 108}} {
+		drawn := false
+		for y := 10; y < 34; y++ {
+			for x := region.left; x < region.right; x++ {
+				if img.At(x, y) != img.At(0, 0) {
+					drawn = true
+					break
+				}
+			}
+		}
+		if !drawn {
+			t.Errorf("external example did not render %s", region.name)
+		}
+	}
 }

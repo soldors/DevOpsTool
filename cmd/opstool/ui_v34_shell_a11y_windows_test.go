@@ -220,13 +220,13 @@ func TestV34RepaintStable(t *testing.T) {
 func TestV34ThemeSwitchCache(t *testing.T) {
 	d, dc := v34shell(t, 96)
 	d.paintFrame(dc, d.layout.client, false)
-	light := len(d.painter.iconBitmaps)
+	light := d.painter.iconBitmaps.Len()
 	d.setNativeTheme(true)
-	if len(d.painter.iconBitmaps) != 0 {
+	if d.painter.iconBitmaps.Len() != 0 {
 		t.Fatalf("theme switch kept cache")
 	}
 	d.paintFrame(dc, d.layout.client, false)
-	if light == 0 || len(d.painter.iconBitmaps) == 0 {
+	if light == 0 || d.painter.iconBitmaps.Len() == 0 {
 		t.Fatalf("dark icons missing")
 	}
 }

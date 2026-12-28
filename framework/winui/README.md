@@ -1,12 +1,12 @@
 # WinUI
 
-面向 Windows 桌面程序的纯 Go 绘图模块。当前提供离屏位图、抗锯齿线段与圆、渐变面积、语义主题和 UI 测试。窗口宿主、字体排版和交互控件尚未开放。
+面向 Windows 桌面程序的纯 Go 绘图模块。当前提供离屏位图、抗锯齿线段与圆、渐变面积、字体与中英混排、图标和主题。窗口宿主和交互控件尚未开放。
 
 模块路径为 `github.com/soldors/winui`，目前随源码分发，使用本地 `replace`，尚未发布远端版本。复制本目录即可使用。需要 Go 1.26.0 或更高版本、Windows amd64 或 386，唯一外部模块为 `golang.org/x/sys`。首次构建需获取该依赖或使用已有模块缓存。
 
 ## 运行示例
 
-在本目录执行以下命令。示例通过内存 DIB 生成折线图，无需数据库、窗口或额外的 UI DLL。输出文件已存在时会退出，换一个文件名即可。
+在本目录执行以下命令。示例通过内存 DIB 生成带中文标题和箭头图标的折线图，无需数据库、窗口或额外的 UI DLL。输出文件已存在时会退出，换一个文件名即可。
 
 ```powershell
 $env:CGO_ENABLED = '0'
@@ -36,6 +36,37 @@ func draw(dc uintptr, raster *gfx.Raster, dark bool) {
 ```
 
 每个窗口持有一个 `gfx.Raster`，零值可用，在该窗口销毁时调用 `Close()`。完整的线程绑定、资源释放与 PNG 写出见 [hello](examples/hello/main_windows.go)。本地路径只对本机有效，团队项目宜使用仓内相对路径。独立仓库发布后再改用真实版本并移除 `replace`。
+
+## 字体、测量和图标
+
+下面的例子演示一次完整的资源生命周期。在实际窗口中，将字体集、光栅器和图标缓存保留到窗口关闭，避免每帧创建。在锁定的 UI 线程调用。
+
+```go
+func drawLabel(dc uintptr, dpi int32, dark bool) {
+    theme := gfx.NewTheme(dark, gfx.Green)
+    fonts := gfx.NewFontSet(dpi, gfx.QualityStandard)
+    defer fonts.Close()
+    var icons gfx.IconCache
+    defer icons.Close()
+    var raster gfx.Raster
+    defer raster.Close()
+
+    px := func(v int32) int32 { return (v*dpi + 48) / 96 }
+    label := fonts.Font(gfx.FontMono)
+    width, height := label.MeasureText(0, "内存 32 MB")
+    box := gfx.Rect{Left: px(24), Right: px(24)+width, Bottom: height}
+    label.DrawText(dc, box, theme.Text, "内存 32 MB", gfx.AlignLeft)
+    icons.Draw(dc, gfx.Rect{Right: px(16), Bottom: px(16)}, 1, theme.Accent,
+        func(target uintptr, bounds gfx.Rect, ink gfx.Color) {
+            raster.Glyph(target, bounds, gfx.GlyphCheck, ink)
+        })
+}
+```
+
+- `MeasureText(0, text)` 在绘制消息以外可用，返回物理像素宽高。已有 DC 时可直接传入。单行绘制支持左右对齐、居中与末尾省略，折行使用 `WrappedHeight` 和 `DrawWrapped`。
+- 表格 12.5 逻辑像素使用 `FontTable` 和 `FontTableMono`。自定义字体用 `FontSet.Face` 配合 `FontSpec.SizeTenths`。所有借用的 HFONT 随字体集关闭失效。
+- 主色可选 `Indigo`、`Blue`、`Green`，通过 `NewTheme` 统一生成悬停、按下、选区和按钮色。卡片及背景使用主题字段，工具面板可用 `theme.Layers` 下的文字和背景配对。
+- 同一图形使用固定的 `IconID`。缓存按编号、物理边长与颜色区分。图标绘制回调必须用传入的目标、矩形和墨色绘制，缓存命中时不会调用。内置图形包括加号、最小化、关闭、勾选、上下箭头、向右及向下展开。自定义图标用 `NewIconGrid` 将设计坐标映射到像素。
 
 ## 验证
 

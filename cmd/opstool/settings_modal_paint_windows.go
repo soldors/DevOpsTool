@@ -560,9 +560,9 @@ func (d *nativeWindow) settingsAccentPicker(dc uintptr, r wapi.RECT, pal setting
 		label string
 		value AccentMode
 		col   uint32
-	}{{"靛紫", AccentIndigo, accentScaleFor(d.app.theme.dark, AccentIndigo).accent},
-		{"蓝色", AccentBlue, accentScaleFor(d.app.theme.dark, AccentBlue).accent},
-		{"翠绿", AccentGreen, accentScaleFor(d.app.theme.dark, AccentGreen).accent}}
+	}{{"靛紫", AccentIndigo, accentPreview(d.app.theme.dark, AccentIndigo)},
+		{"蓝色", AccentBlue, accentPreview(d.app.theme.dark, AccentBlue)},
+		{"翠绿", AccentGreen, accentPreview(d.app.theme.dark, AccentGreen)}}
 	// Match the full-width segmented controls above/below: one unified track and
 	// three equal-width options spanning the whole container without gaps left over.
 	aaFillRoundRect(dc, p, r, px(7), blendColor(pal.nav, pal.text, 0.04))

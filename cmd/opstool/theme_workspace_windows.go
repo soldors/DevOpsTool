@@ -1,5 +1,7 @@
 package main
 
+import "github.com/soldors/winui/gfx"
+
 // Additional color roles for workspace surfaces, syntax, exported badges and
 // Windows caption states. Values stay in the theme layer across both themes.
 const (
@@ -55,16 +57,29 @@ const (
 	themeLightTargetTop      uint32 = 0xFAFBFD
 )
 
-var lightWorkspace = wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: lightTheme.WorkspaceSurface,
-	Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-	Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-	Text: rgb(0x0F, 0x17, 0x2A), Text2: rgb(0x33, 0x41, 0x55), Text3: rgb(0x47, 0x55, 0x69), Disabled: rgb(0x9C, 0xA3, 0xAF),
-	Cyan: rgb(0x0E, 0x74, 0x90), RedHard: rgb(0xDC, 0x26, 0x26), Green: rgb(0x16, 0xA3, 0x4A)}
-var darkWorkspace = wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: darkTheme.WorkspaceSurface,
-	Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),
-	Border: rgb(0x25, 0x2D, 0x3A), BorderStrong: rgb(0x33, 0x3D, 0x4D),
-	Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88), Disabled: rgb(0x5A, 0x66, 0x7C),
-	Cyan: rgb(0x4D, 0xD0, 0xE1), RedHard: rgb(0xF8, 0x51, 0x49), Green: rgb(0x3F, 0xB9, 0x50), Dark: true}
+// Adapt the framework's inset surface roles to the workspace vocabulary.
+func workspaceColors(dark bool) wsPalette {
+	t := gfx.DefaultTheme(dark)
+	c := t.Layers
+	return wsPalette{
+		Dark: dark, Surface: uint32(t.WorkspaceSurface), Disabled: uint32(t.DisabledText),
+		Bg:           uint32(c.Backdrop),
+		Surface2:     uint32(c.Subtle),
+		Surface3:     uint32(c.Inset),
+		Surface4:     uint32(c.Elevated),
+		Border:       uint32(c.Border),
+		BorderStrong: uint32(c.BorderStrong),
+		Text:         uint32(c.Text),
+		Text2:        uint32(c.Muted),
+		Text3:        uint32(c.Hint),
+		Cyan:         uint32(c.Info),
+		RedHard:      uint32(c.Negative),
+		Green:        uint32(c.Positive),
+	}
+}
+
+var lightWorkspace = workspaceColors(false)
+var darkWorkspace = workspaceColors(true)
 
 func workspacePalette(dark bool) wsPalette {
 	if dark {

@@ -111,12 +111,21 @@ func (s *Surface) Present(target uintptr, dirty Rect) bool {
 }
 
 func (s *Surface) Blend(target uintptr, at Point, w, h int32) bool {
+	if !BlendImage(s, target, at, w, h) {
+		return false
+	}
+	Flush()
+	return true
+}
+
+// BlendImage leaves GDI batching intact for immutable source bitmaps.
+// Flush before a subsequent CPU read or write of either bitmap.
+func BlendImage(s *Surface, target uintptr, at Point, w, h int32) bool {
 	if s == nil || s.dc == 0 || target == 0 || w <= 0 || h <= 0 || w > s.width || h > s.height || alphaBlend.Find() != nil {
 		return false
 	}
 	// AC_SRC_OVER, SourceConstantAlpha=255, AC_SRC_ALPHA.
 	const blend = 255<<16 | 1<<24
 	ok, _, _ := alphaBlend.Call(target, uintptr(at.X), uintptr(at.Y), uintptr(w), uintptr(h), s.dc, 0, 0, uintptr(w), uintptr(h), blend)
-	Flush()
 	return ok != 0
 }

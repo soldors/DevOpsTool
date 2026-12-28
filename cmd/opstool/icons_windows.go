@@ -7,6 +7,7 @@ package main
 // 物理像素）。圆形/斜线/转角按实际像素校对。绘制与命中区域分别定义（调用处登记 hits）。
 
 import (
+	"github.com/soldors/winui/gfx"
 	"math"
 
 	"github.com/twgh/xcgui/wapi"
@@ -14,9 +15,8 @@ import (
 
 // iconScale 提供 24 网格到目标矩形的一次换算。
 type iconScale struct {
-	r    wapi.RECT
-	size int32 // 目标边长（物理像素）
-	dpi  int32
+	grid gfx.IconGrid
+	size int32
 }
 
 type iconPenKey struct {
@@ -24,28 +24,13 @@ type iconPenKey struct {
 	color uint32
 }
 
-func newIcon(p nativePainter, r wapi.RECT) iconScale {
-	// 取矩形较短边为正方形边长，居中。
-	w := r.Right - r.Left
-	h := r.Bottom - r.Top
-	s := w
-	if h < s {
-		s = h
-	}
-	// 居中正方形。
-	cx := r.Left + w/2
-	cy := r.Top + h/2
-	sq := wapi.RECT{Left: cx - s/2, Top: cy - s/2, Right: cx - s/2 + s, Bottom: cy - s/2 + s}
-	return iconScale{r: sq, size: s, dpi: gDPI}
+func newIcon(_ nativePainter, r wapi.RECT) iconScale {
+	g := gfx.NewIconGrid(gfx.Rect(r), 24)
+	return iconScale{grid: g, size: g.Edge}
 }
-
-// x/y 把 24 网格坐标换算到像素。
-func (i iconScale) x(g float64) int32 { return i.r.Left + int32(math.Round(g/24*float64(i.size))) }
-func (i iconScale) y(g float64) int32 { return i.r.Top + int32(math.Round(g/24*float64(i.size))) }
-
-func (i iconScale) strokeWidth() float64 {
-	return float64(i.size) * IconStrokeWidth / IconGridSize
-}
+func (i iconScale) x(g float64) int32    { return i.grid.X(g) }
+func (i iconScale) y(g float64) int32    { return i.grid.Y(g) }
+func (i iconScale) strokeWidth() float64 { return i.grid.StrokeWidth() }
 
 func (i iconScale) pen() int32 { return max(1, int32(math.Round(i.strokeWidth()))) }
 
@@ -289,4 +274,14 @@ func iconSymlink(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 		i.path(dc, p, ink, iconPoint{5, 19}, iconPoint{19, 5})
 		i.path(dc, p, ink, iconPoint{10, 5}, iconPoint{19, 5}, iconPoint{19, 14})
 	})
+}
+
+// Use the per-window raster in the normal path, keeping the native line
+// fallback on machines without AlphaBlend.
+func (p nativePainter) lineGlyph(dc uintptr, r wapi.RECT, glyph gfx.Glyph, ink uint32) {
+	if p.plotRaster != nil && sdfBlendAvailable() {
+		p.plotRaster.Glyph(dc, gfx.Rect(r), glyph, gfx.Color(ink))
+		return
+	}
+	glyph.Strokes(gfx.Rect(r), func(a, b gfx.Point, w float32) { DrawAALine(dc, a.X, a.Y, b.X, b.Y, ink, w) })
 }

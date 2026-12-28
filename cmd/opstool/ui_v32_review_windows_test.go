@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/soldors/winui/gfx"
+)
 
 func TestV32APIBodyEnterInsertsOneNewline(t *testing.T) {
 	d := &nativeWindow{app: newAppState()}
@@ -33,11 +37,11 @@ func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
 	t.Cleanup(frame.release)
 	icon := box(8, 8, 24, 24)
 	drawSearchGlyph(frame.dc, d.painter, icon, d.painter.col().Text)
-	if len(d.painter.iconBitmaps) != 1 {
+	if d.painter.iconBitmaps.Len() != 1 {
 		t.Fatal("expected a cached search icon")
 	}
 	d.setNativeTheme(!d.app.theme.dark)
-	if len(d.painter.iconBitmaps) != 0 {
+	if d.painter.iconBitmaps.Len() != 0 {
 		t.Fatal("theme change retained the old icon bitmap")
 	}
 	// 主题切换后离屏缓冲已释放，重新分配测试画布再绘制。
@@ -48,7 +52,7 @@ func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
 	}
 	t.Cleanup(frame2.release)
 	drawSearchGlyph(frame2.dc, d.painter, icon, d.painter.col().Text)
-	if _, ok := d.painter.iconBitmaps[iconBitmapKey{shapeSearch, 24, d.painter.col().Text}]; !ok {
+	if d.painter.iconBitmaps.Bitmap(shapeSearch, 24, gfx.Color(d.painter.col().Text)) == 0 {
 		t.Fatal("search icon was not rebuilt using the new theme color")
 	}
 }

@@ -159,10 +159,7 @@ func TestV34Simulated150(t *testing.T) {
 	if d.px(100) != 150 {
 		t.Fatalf("150%% scale=%d", d.px(100))
 	}
-	icons := 0
-	for range d.painter.iconBitmaps {
-		icons++
-	}
+	icons := d.painter.iconBitmaps.Len()
 	if icons == 0 {
 		t.Fatalf("no icon cache entries at 144dpi")
 	}

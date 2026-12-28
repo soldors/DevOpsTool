@@ -5,11 +5,8 @@ package main
 // 所有坐标均为物理像素（调用方已用 px() 换算）。颜色参数为 0xRRGGBB。
 
 import (
-	"runtime"
-	"unsafe"
-
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
-	"golang.org/x/sys/windows"
 )
 
 var (
@@ -17,7 +14,6 @@ var (
 	gdiPolyline          = gdi32.NewProc("Polyline")
 	gdiCreatePen         = gdi32.NewProc("CreatePen")
 	gdiCreateSolidBr     = gdi32.NewProc("CreateSolidBrush")
-	gdiGetTextExtent     = gdi32.NewProc("GetTextExtentPoint32W")
 	gdiSetBkColor        = gdi32.NewProc("SetBkColor")
 	gdiSaveDC            = gdi32.NewProc("SaveDC")
 	gdiRestoreDC         = gdi32.NewProc("RestoreDC")
@@ -80,83 +76,29 @@ func (p nativePainter) textRight(dc uintptr, rect wapi.RECT, font uintptr, color
 
 // textWrapped 多行折行（不省略），从 rect 顶部开始。
 func (p nativePainter) textWrapped(dc uintptr, rect wapi.RECT, font uintptr, color uint32, s string) {
-	if fb := monoCJKFallback(font); fb != 0 && containsCJK(s) {
-		font = fb
-	}
-	chars, err := windows.UTF16FromString(s)
-	if err != nil || len(chars) <= 1 {
-		return
-	}
-	previous, _, _ := procSelectObject.Call(dc, font)
-	setBkMode.Call(dc, 1)
-	setTextColor.Call(dc, colorRef(color))
-	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
-		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak)
-	if previous != 0 {
-		procSelectObject.Call(dc, previous)
-	}
-	runtime.KeepAlive(chars)
+	nativeFont(font).DrawWrapped(dc, gfx.Rect(rect), gfx.Color(color), s)
 }
 
-// wrappedTextHeight 用 DrawTextW DT_CALCRECT 测量折行高度。
 func wrappedTextHeight(dc uintptr, font uintptr, text string, width int32) int32 {
-	if fb := monoCJKFallback(font); fb != 0 && containsCJK(text) {
-		font = fb
-	}
-	chars, err := windows.UTF16FromString(text)
-	if err != nil || len(chars) <= 1 || width <= 0 {
+	if dc == 0 {
 		return 0
 	}
-	prev, _, _ := procSelectObject.Call(dc, font)
-	rect := wapi.RECT{Right: width}
-	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
-		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak|0x0400) // DT_CALCRECT
-	if prev != 0 {
-		procSelectObject.Call(dc, prev)
-	}
-	runtime.KeepAlive(chars)
-	return rect.Bottom - rect.Top
+	return nativeFont(font).WrappedHeight(dc, text, width)
 }
 
-// textSize 计算文本像素宽高，用于图标按钮命中/布局。
 func textSize(dc uintptr, font uintptr, s string) (int32, int32) {
-	if fb := monoCJKFallback(font); fb != 0 && containsCJK(s) {
-		prev, _, _ := procSelectObject.Call(dc, font)
-		var totalW, maxH int32
-		forEachCJKRun(s, func(seg string, cjk bool) bool {
-			use := font
-			if cjk {
-				use = fb
-			}
-			w, h := textExtentChunk(dc, use, seg)
-			totalW += w
-			if h > maxH {
-				maxH = h
-			}
-			return true
-		})
-		if prev != 0 {
-			procSelectObject.Call(dc, prev)
-		}
-		return totalW, maxH
+	// OpsTool 的无 DC 布局探测只计算固定边距。屏幕度量由调用方显式使用 gfx.Font.MeasureText。
+	if dc == 0 {
+		return 0, 0
 	}
-	return textExtentChunk(dc, font, s)
+	return nativeFont(font).MeasureText(dc, s)
 }
 
 func textExtentChunk(dc uintptr, font uintptr, s string) (int32, int32) {
-	chars, err := windows.UTF16FromString(s)
-	if err != nil || len(chars) <= 1 {
+	if dc == 0 {
 		return 0, 0
 	}
-	prev, _, _ := procSelectObject.Call(dc, font)
-	var size struct{ cx, cy int32 }
-	gdiGetTextExtent.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
-		uintptr(unsafe.Pointer(&size)))
-	if prev != 0 {
-		procSelectObject.Call(dc, prev)
-	}
-	runtime.KeepAlive(chars)
-	return size.cx, size.cy
+	return (gfx.Font{Primary: font}).MeasureText(dc, s)
 }
 
 // procGetDC / procReleaseDC helpers for offscreen measurement.

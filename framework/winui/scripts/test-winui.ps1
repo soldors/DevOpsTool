@@ -38,7 +38,7 @@ try {
         $status = $LASTEXITCODE
         $tests | Write-Output
         if ($status -ne 0) { throw "WinUI tests failed ($arch)" }
-        foreach ($name in 'TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIExternalConsumer') {
+        foreach ($name in 'TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer') {
             if (!($tests -match "^--- PASS: $name ")) { throw "Missing WinUI check ($arch) $name" }
         }
     }

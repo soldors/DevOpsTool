@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -344,9 +345,7 @@ func drawTableGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 func drawPlusGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.paintIcon(dc, r, shapePlus, color, func(dc uintptr, r wapi.RECT, ink uint32) {
-		i := newIcon(p, r)
-		i.line(dc, p, 6, 12, 18, 12, ink)
-		i.line(dc, p, 12, 6, 12, 18, ink)
+		p.lineGlyph(dc, r, gfx.GlyphPlus, ink)
 	})
 }
 

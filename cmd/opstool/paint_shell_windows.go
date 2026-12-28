@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -780,15 +781,14 @@ func drawCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, colo
 		i := newIcon(p, r)
 		switch shape {
 		case shapeCaptionMin:
-			i.line(dc, p, 5, 15, 19, 15, ink)
+			p.lineGlyph(dc, r, gfx.GlyphMinimize, ink)
 		case shapeCaptionMax:
 			i.rect(dc, p, 5, 5, 19, 19, ink)
 		case shapeCaptionRestore:
 			i.path(dc, p, ink, iconPoint{8, 7}, iconPoint{8, 4}, iconPoint{20, 4}, iconPoint{20, 16}, iconPoint{17, 16})
 			i.rect(dc, p, 4, 8, 16, 20, ink)
 		case shapeCaptionClose:
-			i.line(dc, p, 5, 5, 19, 19, ink)
-			i.line(dc, p, 19, 5, 5, 19, ink)
+			p.lineGlyph(dc, r, gfx.GlyphClose, ink)
 		}
 	})
 }

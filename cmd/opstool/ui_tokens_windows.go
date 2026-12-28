@@ -1,65 +1,36 @@
 package main
 
+import "github.com/soldors/winui/gfx"
+
 // ui_tokens_windows.go · 设计令牌单一真源（docs/UI_DESIGN_SPEC.md 第三层）。
 //
 // 字体、尺寸、圆角与双主题调色板只在此定义，业务代码一律消费语义令牌，
 // 不得再手传 (size, weight) 或散落 RGB 字面量。
 
-// 允许的 UI 字重：Microsoft YaHei UI 只有 Regular 与 Bold 两档真实字形，
-// 500 / 600 会被系统合成为加粗并产生锯齿，属于一票否决项。
-const (
-	fontWeightRegular int32 = 400
-	fontWeightBold    int32 = 700
-)
-
-// uiFontRole 是语义化字体角色。新功能按角色取字体，无需手传字号与字重。
-type uiFontRole int
+// 语义字号和字重以框架为准，应用保留原角色名。
+type uiFontRole = gfx.FontRole
 
 const (
-	FontEmptyTitle uiFontRole = iota
-	FontModalTitle
-	FontNav
-	FontNavActive
-	FontPanelTitle
-	FontBody
-	FontBodyBold
-	FontSub
-	FontGroup
-	FontBadge
-	FontKeycap
-	FontMono
-	uiFontRoleCount
+	fontWeightRegular = gfx.Regular
+	fontWeightBold    = gfx.Bold
+	FontEmptyTitle    = gfx.FontEmptyTitle
+	FontModalTitle    = gfx.FontModalTitle
+	FontNav           = gfx.FontNav
+	FontNavActive     = gfx.FontNavActive
+	FontPanelTitle    = gfx.FontPanelTitle
+	FontBody          = gfx.FontBody
+	FontBodyBold      = gfx.FontBodyBold
+	FontSub           = gfx.FontSub
+	FontGroup         = gfx.FontGroup
+	FontBadge         = gfx.FontBadge
+	FontKeycap        = gfx.FontKeycap
+	FontMono          = gfx.FontMono
+	uiFontRoleCount   = FontMono + 1
 )
 
-// uiFontSpec 返回语义角色对应的字号 / 行高 / 字重（96 DPI 逻辑像素）。
 func uiFontSpec(role uiFontRole) fontSpec {
-	switch role {
-	case FontEmptyTitle:
-		return fontSpec{16, 22, fontWeightBold}
-	case FontModalTitle:
-		return fontSpec{15, 20, fontWeightBold}
-	case FontNav:
-		return fontSpec{13, 18, fontWeightRegular}
-	case FontNavActive:
-		return fontSpec{13, 18, fontWeightBold}
-	case FontPanelTitle:
-		return fontSpec{13, 20, fontWeightBold}
-	case FontBody:
-		return fontSpec{13, 20, fontWeightRegular}
-	case FontBodyBold:
-		return fontSpec{13, 20, fontWeightBold}
-	case FontSub:
-		return fontSpec{12, 18, fontWeightRegular}
-	case FontGroup:
-		return fontSpec{11, 16, fontWeightRegular}
-	case FontBadge:
-		return fontSpec{10, 14, fontWeightBold}
-	case FontKeycap:
-		return fontSpec{11, 16, fontWeightRegular}
-	case FontMono:
-		return fontSpec{13, 20, fontWeightRegular}
-	}
-	return fontSpec{13, 20, fontWeightRegular}
+	spec := gfx.RoleSpec(role)
+	return fontSpec{spec.SizeTenths / 10, spec.LineHeight, spec.Weight}
 }
 
 // 尺寸与圆角令牌（96 DPI 逻辑像素，HairlineWidth 为物理像素）。
@@ -79,8 +50,8 @@ const (
 	RadiusModal              = 10
 	MenuItemHeight           = 30
 	BadgeSize                = 24
-	IconGridSize             = 16
-	IconStrokeWidth          = 1.5
+	IconGridSize             = gfx.IconGridSize
+	IconStrokeWidth          = gfx.IconStrokeWidth
 	// SSHRemoteMonitorStripHeight 是 SSH 终端内远程监控条的逻辑高度。
 	SSHRemoteMonitorStripHeight = 26
 )

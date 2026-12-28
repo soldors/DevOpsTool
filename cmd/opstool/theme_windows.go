@@ -98,92 +98,57 @@ func rgb(r, g, b uint32) uint32 { return r<<16 | g<<8 | b }
 
 func blendColor(a, b uint32, t float64) uint32 { return uint32(gfx.Mix(gfx.Color(a), gfx.Color(b), t)) }
 
-// Keep module-specific tokens here. The shared theme is copied by value.
-func withBaseTheme(dark bool, t colorToken) colorToken {
-	base := gfx.DefaultTheme(dark)
-	t.WorkspaceSurface = uint32(base.WorkspaceSurface)
-	t.Panel = uint32(base.Panel)
-	t.CardSurface = uint32(base.CardSurface)
-	t.Border = uint32(base.Border)
-	t.Text = uint32(base.Text)
-	t.Muted = uint32(base.Muted)
-	t.Accent = uint32(base.Accent)
-	t.Selected = uint32(base.Selected)
-	t.Success = uint32(base.Success)
-	t.Warning = uint32(base.Warning)
-	t.Danger = uint32(base.Danger)
-	return t
+// Keep the legacy uint32 rendering boundary. WinUI owns all theme values.
+func appColors(t gfx.Theme) colorToken {
+	return colorToken{WorkspaceSurface: uint32(t.WorkspaceSurface),
+		EditorGutter:     uint32(t.Gutter),
+		PaneDivider:      uint32(t.PaneDivider),
+		PaneDividerHover: uint32(t.PaneDividerHover),
+		SegmentActive:    uint32(t.SegmentActive),
+		SidebarSurface:   uint32(t.SidebarSurface),
+		Search:           uint32(t.Search),
+		Canvas:           uint32(t.Canvas),
+		Rail:             uint32(t.Bar),
+		Panel:            uint32(t.Panel),
+		Raised:           uint32(t.Raised),
+		Border:           uint32(t.Border),
+		Text:             uint32(t.Text),
+		Muted:            uint32(t.Muted),
+		Text3:            uint32(t.Subtle),
+		BorderStrong:     uint32(t.BorderStrong),
+		Accent:           uint32(t.Accent),
+		AccentHover:      uint32(t.AccentHover),
+		AccentPressed:    uint32(t.AccentPressed),
+		AccentSoft:       uint32(t.AccentSoft),
+		AccentText:       uint32(t.AccentText),
+		AccentOnFill:     uint32(t.AccentOnFill),
+		Primary:          uint32(t.Primary),
+		PrimaryText:      uint32(t.PrimaryText),
+		Selected:         uint32(t.Selected),
+		Success:          uint32(t.Success),
+		SuccessBg:        uint32(t.SuccessBg),
+		Warning:          uint32(t.Warning),
+		WarningBg:        uint32(t.WarningBg),
+		Danger:           uint32(t.Danger),
+		DangerBg:         uint32(t.DangerBg),
+		Hover:            uint32(t.Hover),
+		Pressed:          uint32(t.Pressed),
+		DisabledText:     uint32(t.DisabledText),
+		DisabledBg:       uint32(t.DisabledBg),
+		SoftBorder:       uint32(t.SoftBorder),
+		PageCanvas:       uint32(t.PageCanvas),
+		CardSurface:      uint32(t.CardSurface),
+		CardBorder:       uint32(t.CardBorder),
+		CardHoverBorder:  uint32(t.CardHoverBorder),
+		CardTopHighlight: uint32(t.CardTopHighlight),
+		CardBottomEdge:   uint32(t.CardBottomEdge),
+		TabStripBg:       uint32(t.TabStripBg),
+		GridStripe:       uint32(t.Stripe),
+		NullBadgeBg:      uint32(t.NeutralBadge)}
 }
 
-var lightTheme = withBaseTheme(false, colorToken{
-	SidebarSurface: 0xF0F2F6,
-	SegmentActive:  0xFFFFFF,
-	EditorGutter:   0xFAFBFD, PaneDivider: 0xCBD2DE, PaneDividerHover: 0x4F46E5,
-	Search:           0xFFFFFF,
-	Canvas:           rgb(0xFF, 0xFF, 0xFF),
-	Rail:             rgb(0xF6, 0xF7, 0xFB),
-	Raised:           rgb(0xF0, 0xF2, 0xF8),
-	Text3:            rgb(0x47, 0x55, 0x69),
-	BorderStrong:     rgb(0xCB, 0xD5, 0xE1),
-	AccentHover:      rgb(0x43, 0x38, 0xCA),
-	AccentPressed:    rgb(0x37, 0x30, 0xA3),
-	AccentSoft:       rgb(0xED, 0xEE, 0xFF),
-	AccentText:       rgb(0x43, 0x38, 0xCA),
-	AccentOnFill:     rgb(0xFF, 0xFF, 0xFF),
-	Primary:          rgb(0x4F, 0x46, 0xE5),
-	PrimaryText:      rgb(0xFF, 0xFF, 0xFF),
-	SuccessBg:        rgb(0xE0, 0xF5, 0xED),
-	WarningBg:        rgb(0xF9, 0xED, 0xDB),
-	DangerBg:         rgb(0xFC, 0xE9, 0xEC),
-	Hover:            rgb(0xEC, 0xEF, 0xF6),
-	Pressed:          rgb(0xDF, 0xE4, 0xF0),
-	DisabledText:     rgb(0x9C, 0xA3, 0xAF),
-	DisabledBg:       rgb(0xEE, 0xF1, 0xF6),
-	SoftBorder:       rgb(0xE5, 0xEA, 0xF1),
-	PageCanvas:       rgb(0xF6, 0xF7, 0xFB),
-	CardBorder:       rgb(0xE2, 0xE8, 0xF0),
-	CardHoverBorder:  rgb(0xA5, 0xB4, 0xFC),
-	CardTopHighlight: rgb(0xFF, 0xFF, 0xFF),
-	CardBottomEdge:   rgb(0xDB, 0xE2, 0xEC),
-	TabStripBg:       rgb(0xF2, 0xF4, 0xF8),
-	GridStripe:       rgb(0xFA, 0xFB, 0xFD),
-	NullBadgeBg:      rgb(0xF1, 0xF5, 0xF9),
-})
-
-var darkTheme = withBaseTheme(true, colorToken{
-	SidebarSurface: 0x0D1117,
-	SegmentActive:  0x334155,
-	EditorGutter:   0x1B2230, PaneDivider: 0x39465B, PaneDividerHover: 0x7C78F8,
-	Search:           0x202733,
-	Canvas:           rgb(0x10, 0x14, 0x1F),
-	Rail:             rgb(0x15, 0x1A, 0x27),
-	Raised:           rgb(0x1D, 0x25, 0x36),
-	Text3:            rgb(0x8A, 0x97, 0xAC),
-	BorderStrong:     rgb(0x2F, 0x3A, 0x4E),
-	AccentHover:      rgb(0x8B, 0x87, 0xFF),
-	AccentPressed:    rgb(0x63, 0x5F, 0xE8),
-	AccentSoft:       rgb(0x22, 0x26, 0x43),
-	AccentText:       rgb(0xC7, 0xD2, 0xFE),
-	AccentOnFill:     rgb(0xFF, 0xFF, 0xFF),
-	Primary:          rgb(0x6D, 0x6A, 0xDA),
-	PrimaryText:      rgb(0xFF, 0xFF, 0xFF),
-	SuccessBg:        rgb(0x16, 0x36, 0x2F),
-	WarningBg:        rgb(0x3A, 0x2E, 0x23),
-	DangerBg:         rgb(0x48, 0x29, 0x32),
-	Hover:            rgb(0x22, 0x2B, 0x3D),
-	Pressed:          rgb(0x2A, 0x35, 0x4A),
-	DisabledText:     rgb(0x5A, 0x66, 0x7C),
-	DisabledBg:       rgb(0x1B, 0x21, 0x2F),
-	SoftBorder:       rgb(0x22, 0x2B, 0x3B),
-	PageCanvas:       rgb(0x15, 0x1B, 0x23),
-	CardBorder:       rgb(0x28, 0x33, 0x45),
-	CardHoverBorder:  rgb(0x8B, 0x87, 0xFF),
-	CardTopHighlight: rgb(0x2C, 0x35, 0x46),
-	CardBottomEdge:   rgb(0x11, 0x16, 0x1F),
-	TabStripBg:       rgb(0x10, 0x15, 0x1E),
-	GridStripe:       rgb(0x1A, 0x20, 0x2B),
-	NullBadgeBg:      rgb(0x23, 0x2B, 0x3A),
-})
+var lightTheme = appColors(gfx.DefaultTheme(false))
+var darkTheme = appColors(gfx.DefaultTheme(true))
 
 // fontSpec 描述一个文本级别的字号 / 行高 / 字重。
 type fontSpec struct {
@@ -208,10 +173,10 @@ var (
 // 字体栈：中文优先雅黑，缺失时走系统回退。
 var (
 	// UI 栈：含简中标签优先雅黑；Segoe UI 作为英文/品牌与雅黑缺失时的回退。
-	fontStackUI = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
+	fontStackUI = gfx.UIStack()
 	// 品牌/纯英文栈：优先 Segoe UI。
 	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
-	fontStackMono  = []string{"Cascadia Mono", "Consolas", "Courier New"}
+	fontStackMono  = gfx.MonoStack()
 )
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
@@ -224,11 +189,7 @@ type themeState struct {
 func newTheme(dark bool) themeState { return newThemeAccent(dark, AccentIndigo) }
 
 func newThemeAccent(dark bool, accent AccentMode) themeState {
-	t := lightTheme
-	if dark {
-		t = darkTheme
-	}
-	t = applyAccentScale(t, dark, accent)
+	t := appColors(gfx.NewTheme(dark, uiAccent(accent)))
 	if accent != AccentBlue && accent != AccentGreen {
 		accent = AccentIndigo
 	}
@@ -237,6 +198,7 @@ func newThemeAccent(dark bool, accent AccentMode) themeState {
 
 // nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。
 type nativePainter struct {
+	fonts                                                       *gfx.FontSet
 	plotRaster                                                  *gfx.Raster
 	text, title, small, strong                                  uintptr
 	pageTitle, panelTitle, body, bodyStrong                     uintptr
@@ -246,7 +208,7 @@ type nativePainter struct {
 	menu, menuStrong, menuHeader, menuSection                   uintptr
 	brush, pen                                                  uintptr
 	iconPens                                                    map[iconPenKey]uintptr
-	iconBitmaps                                                 map[iconBitmapKey]paintBuffer
+	iconBitmaps                                                 *gfx.IconCache
 	topBarLabelWidths                                           [len(moduleOrder)]int32
 	theme                                                       themeState
 	fontQuality                                                 byte
@@ -260,36 +222,47 @@ func newNativePainterWithQuality(dpi int32, theme themeState, quality byte) nati
 	quality = normalizeFontQuality(quality)
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	pen, _, _ := getStockObject.Call(19)   // DC_PEN
+	fonts := gfx.NewFontSet(dpi, quality)
+	// 同一绘图器内多个角色可借用同一个 HFONT。诊断仍按应用角色记录。
+	stackFont := func(stack []string, spec gfx.FontSpec, role string) uintptr {
+		h := fonts.Face(gfx.PickFamily(stack), spec)
+		recordFont(role, stack[0], gfx.ActualFace(h))
+		return h
+	}
+	roleFont := func(stack []string, spec fontSpec, role string) uintptr {
+		return stackFont(stack, gfx.FontSpec{SizeTenths: spec.size * 10, Weight: spec.weight, LineHeight: spec.line}, role)
+	}
 	p := nativePainter{
+		fonts:      fonts,
 		plotRaster: new(gfx.Raster),
 		brush:      brush, pen: pen, theme: theme, fontQuality: quality,
-		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
-		text:        makeFaceFontQuality("Segoe UI", 14, fontWeightRegular, dpi, quality),
-		title:       makeFaceFontQuality("Segoe UI", 17, fontWeightBold, dpi, quality),
-		small:       makeFaceFontQuality("Segoe UI", 13, fontWeightRegular, dpi, quality),
-		strong:      makeFaceFontQuality("Segoe UI", 14, fontWeightBold, dpi, quality),
-		pageTitle:   makeStackFontQuality(fontStackUI, fontPageTitle, dpi, "pageTitle", quality),
-		panelTitle:  makeStackFontQuality(fontStackUI, fontPanelTitle, dpi, "panelTitle", quality),
-		body:        makeStackFontQuality(fontStackUI, fontBody, dpi, "body", quality),
-		bodyStrong:  makeStackFontQuality(fontStackUI, fontBodyStrong, dpi, "bodyStrong", quality),
-		table:       makeStackFontTenthsQuality(fontStackUI, 125, fontWeightRegular, dpi, "table", quality),
-		tableHead:   makeStackFontQuality(fontStackUI, fontTableHead, dpi, "tableHead", quality),
-		tableMono:   makeStackFontTenthsQuality(fontStackMono, 125, fontWeightRegular, dpi, "tableMono", quality),
-		status:      makeStackFontQuality(fontStackUI, fontStatus, dpi, "status", quality),
-		code:        makeStackFontQuality(fontStackMono, fontCode, dpi, "code", quality),
-		codeBold:    makeStackFontQuality(fontStackMono, fontSpec{12, 20, fontWeightBold}, dpi, "codeBold", quality),
-		metric:      makeStackFontQuality(fontStackUI, fontMetric, dpi, "metric", quality),
-		brand:       makeStackFontQuality(fontStackBrand, fontMetric, dpi, "brand", quality),
-		badge:       makeStackFontQuality(fontStackUI, uiFontSpec(FontBadge), dpi, "badge", quality),
-		emptyTitle:  makeStackFontQuality(fontStackUI, uiFontSpec(FontEmptyTitle), dpi, "emptyTitle", quality),
-		nav:         makeStackFontQuality(fontStackUI, uiFontSpec(FontNav), dpi, "nav", quality),
-		navActive:   makeStackFontQuality(fontStackUI, uiFontSpec(FontNavActive), dpi, "navActive", quality),
-		keycap:      makeStackFontQuality(fontStackMono, uiFontSpec(FontKeycap), dpi, "keycap", quality),
-		countNum:    makeStackFontQuality(fontStackMono, fontSpec{10, 14, fontWeightRegular}, dpi, "countNum", quality),
-		menu:        makeStackFontQuality(fontStackUI, uiFontSpec(FontBody), dpi, "menu", quality),
-		menuStrong:  makeStackFontQuality(fontStackUI, uiFontSpec(FontBodyBold), dpi, "menuStrong", quality),
-		menuHeader:  makeStackFontQuality(fontStackUI, uiFontSpec(FontPanelTitle), dpi, "menuHeader", quality),
-		menuSection: makeStackFontQuality(fontStackUI, uiFontSpec(FontGroup), dpi, "menuSection", quality),
+		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: &gfx.IconCache{OnAllocationFailure: recoverIconMemory},
+		text:        fonts.Face("Segoe UI", gfx.FontSpec{SizeTenths: 140, Weight: fontWeightRegular}),
+		title:       fonts.Face("Segoe UI", gfx.FontSpec{SizeTenths: 170, Weight: fontWeightBold}),
+		small:       fonts.Face("Segoe UI", gfx.FontSpec{SizeTenths: 130, Weight: fontWeightRegular}),
+		strong:      fonts.Face("Segoe UI", gfx.FontSpec{SizeTenths: 140, Weight: fontWeightBold}),
+		pageTitle:   roleFont(fontStackUI, fontPageTitle, "pageTitle"),
+		panelTitle:  roleFont(fontStackUI, fontPanelTitle, "panelTitle"),
+		body:        roleFont(fontStackUI, fontBody, "body"),
+		bodyStrong:  roleFont(fontStackUI, fontBodyStrong, "bodyStrong"),
+		table:       stackFont(fontStackUI, gfx.RoleSpec(gfx.FontTable), "table"),
+		tableHead:   roleFont(fontStackUI, fontTableHead, "tableHead"),
+		tableMono:   stackFont(fontStackMono, gfx.RoleSpec(gfx.FontTableMono), "tableMono"),
+		status:      roleFont(fontStackUI, fontStatus, "status"),
+		code:        roleFont(fontStackMono, fontCode, "code"),
+		codeBold:    roleFont(fontStackMono, fontSpec{12, 20, fontWeightBold}, "codeBold"),
+		metric:      roleFont(fontStackUI, fontMetric, "metric"),
+		brand:       roleFont(fontStackBrand, fontMetric, "brand"),
+		badge:       roleFont(fontStackUI, uiFontSpec(FontBadge), "badge"),
+		emptyTitle:  roleFont(fontStackUI, uiFontSpec(FontEmptyTitle), "emptyTitle"),
+		nav:         roleFont(fontStackUI, uiFontSpec(FontNav), "nav"),
+		navActive:   roleFont(fontStackUI, uiFontSpec(FontNavActive), "navActive"),
+		keycap:      roleFont(fontStackMono, uiFontSpec(FontKeycap), "keycap"),
+		countNum:    roleFont(fontStackMono, fontSpec{10, 14, fontWeightRegular}, "countNum"),
+		menu:        roleFont(fontStackUI, uiFontSpec(FontBody), "menu"),
+		menuStrong:  roleFont(fontStackUI, uiFontSpec(FontBodyBold), "menuStrong"),
+		menuHeader:  roleFont(fontStackUI, uiFontSpec(FontPanelTitle), "menuHeader"),
+		menuSection: roleFont(fontStackUI, uiFontSpec(FontGroup), "menuSection"),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.nav, p.navActive)
 	registerMonoFallback(p.code, p.body)
@@ -352,11 +325,7 @@ func (p nativePainter) release() {
 	for _, pen := range p.iconPens {
 		procDeleteObject.Call(pen)
 	}
-	for _, font := range p.fontHandles() {
-		if font != 0 {
-			procDeleteObject.Call(font)
-		}
-	}
+	p.fonts.Close()
 }
 
 func (p nativePainter) fontHandles() []uintptr {

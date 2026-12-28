@@ -4,7 +4,6 @@ package main
 // 自绘标题栏与命中测试、DWM 装饰与弹窗。
 
 import (
-	"runtime"
 	"strings"
 
 	"github.com/soldors/winui/gfx"
@@ -31,13 +30,13 @@ const (
 	windowStyle       = -16
 	windowExStyle     = -20
 
-	dtCenter      = 0x0001
-	dtRight       = 0x0002
-	dtVCenter     = 0x0004
-	dtSingleLine  = 0x0020
-	dtNoPrefix    = 0x0800
-	dtEndEllipsis = 0x8000
-	dtWordBreak   = 0x0010
+	dtCenter     = 0x0001
+	dtRight      = 0x0002
+	dtVCenter    = 0x0004
+	dtSingleLine = 0x0020
+	dtNoPrefix   = 0x0800
+
+	dtWordBreak = 0x0010
 
 	hitClient  = 1
 	hitCaption = 2
@@ -57,15 +56,15 @@ var (
 	getUpdateRect          = user32.NewProc("GetUpdateRect")
 	gdi32                  = windows.NewLazySystemDLL("gdi32.dll")
 	getStockObject         = gdi32.NewProc("GetStockObject")
-	createFont             = gdi32.NewProc("CreateFontW")
-	setBrushColor          = gdi32.NewProc("SetDCBrushColor")
-	setPenColor            = gdi32.NewProc("SetDCPenColor")
-	setBkMode              = gdi32.NewProc("SetBkMode")
-	setTextColor           = gdi32.NewProc("SetTextColor")
-	moveTo                 = gdi32.NewProc("MoveToEx")
-	lineTo                 = gdi32.NewProc("LineTo")
-	getTextFace            = gdi32.NewProc("GetTextFaceW")
-	dwmSetWindowAttr       = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+
+	setBrushColor = gdi32.NewProc("SetDCBrushColor")
+	setPenColor   = gdi32.NewProc("SetDCPenColor")
+	setBkMode     = gdi32.NewProc("SetBkMode")
+	setTextColor  = gdi32.NewProc("SetTextColor")
+	moveTo        = gdi32.NewProc("MoveToEx")
+	lineTo        = gdi32.NewProc("LineTo")
+
+	dwmSetWindowAttr = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
 // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 is ((DPI_AWARENESS_CONTEXT)-4).
@@ -121,10 +120,10 @@ func colorRef(rgb uint32) uintptr {
 
 // GDI lfQuality values mapped from the user's FontRendering preference.
 const (
-	fontQualitySoft     byte = 4 // ANTIALIASED_QUALITY (grayscale)
-	fontQualitySharp    byte = 5 // CLEARTYPE_QUALITY (grid-fit)
-	fontQualityStandard byte = 6 // CLEARTYPE_NATURAL_QUALITY (natural advances)
-	defaultFontQuality       = fontQualityStandard
+	fontQualitySoft     = gfx.QualitySoft     // ANTIALIASED_QUALITY (grayscale)
+	fontQualitySharp    = gfx.QualitySharp    // CLEARTYPE_QUALITY (grid-fit)
+	fontQualityStandard = gfx.QualityStandard // CLEARTYPE_NATURAL_QUALITY (natural advances)
+	defaultFontQuality  = fontQualityStandard
 )
 
 // fontRenderingQuality maps the persisted FontRenderingMode to a Win32
@@ -141,14 +140,7 @@ func fontRenderingQuality(mode FontRenderingMode) byte {
 	return fontQualityStandard
 }
 
-func normalizeFontQuality(quality byte) byte {
-	switch quality {
-	case fontQualitySoft, fontQualitySharp, fontQualityStandard:
-		return quality
-	default:
-		return defaultFontQuality
-	}
-}
+func normalizeFontQuality(quality byte) byte { return gfx.FontQuality(quality) }
 
 func makeSpecFont(spec fontSpec, dpi int32) uintptr {
 	return makeStackFont(fontStackUI, spec, dpi, "ui")
@@ -165,59 +157,20 @@ func makeStackFont(stack []string, spec fontSpec, dpi int32, role string) uintpt
 func makeStackFontQuality(stack []string, spec fontSpec, dpi int32, role string, quality byte) uintptr {
 	chosen := pickAvailable(stack)
 	font := makeFaceFontQuality(chosen, spec.size, spec.weight, dpi, quality)
-	recordFont(role, stack[0], actualFaceName(font))
+	if len(stack) > 0 {
+		recordFont(role, stack[0], actualFaceName(font))
+	}
 	return font
 }
 
-// actualFaceName 读回已创建字体实际映射到的字体名（SelectObject 后 GetTextFaceW）。
-func actualFaceName(hfont uintptr) string {
-	if hfont == 0 {
-		return ""
-	}
-	dc, _, _ := procGetDC.Call(0)
-	if dc == 0 {
-		return ""
-	}
-	defer procReleaseDC.Call(0, dc)
-	prev, _, _ := procSelectObject.Call(dc, hfont)
-	var buf [64]uint16
-	n, _, _ := getTextFace.Call(dc, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])))
-	if prev != 0 {
-		procSelectObject.Call(dc, prev)
-	}
-	if n == 0 {
-		return ""
-	}
-	return windows.UTF16ToString(buf[:])
-}
+func actualFaceName(hfont uintptr) string { return gfx.ActualFace(hfont) }
 
 func makeFaceFont(face string, size, weight, dpi int32) uintptr {
 	return makeFaceFontQuality(face, size, weight, dpi, defaultFontQuality)
 }
 
 func makeFaceFontQuality(face string, size, weight, dpi int32, quality byte) uintptr {
-	ptr, _ := windows.UTF16PtrFromString(face)
-	height := -(size*dpi + 48) / 96
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0,
-		uintptr(normalizeFontQuality(quality)), 0, uintptr(unsafe.Pointer(ptr)))
-	runtime.KeepAlive(ptr)
-	return font
-}
-
-func makeStackFontTenthsQuality(stack []string, sizeTenths, weight, dpi int32, role string, quality byte) uintptr {
-	chosen := pickAvailable(stack)
-	font := makeFaceFontTenthsQuality(chosen, sizeTenths, weight, dpi, quality)
-	recordFont(role, stack[0], actualFaceName(font))
-	return font
-}
-
-func makeFaceFontTenthsQuality(face string, sizeTenths, weight, dpi int32, quality byte) uintptr {
-	ptr, _ := windows.UTF16PtrFromString(face)
-	height := -((sizeTenths*dpi + 480) / 960)
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0,
-		uintptr(normalizeFontQuality(quality)), 0, uintptr(unsafe.Pointer(ptr)))
-	runtime.KeepAlive(ptr)
-	return font
+	return gfx.CreateFont(face, gfx.FontSpec{SizeTenths: size * 10, Weight: weight}, dpi, quality)
 }
 
 func (p nativePainter) fill(dc uintptr, rect wapi.RECT, color uint32) {
@@ -231,130 +184,7 @@ func (p nativePainter) frame(dc uintptr, rect wapi.RECT, color uint32) {
 }
 
 func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text string, flags uintptr) {
-	if fb := monoCJKFallback(font); fb != 0 && containsCJK(text) {
-		drawNativeTextCJK(dc, rect, font, fb, color, text, flags)
-		return
-	}
-	chars, err := windows.UTF16FromString(text)
-	if err != nil || len(chars) <= 1 {
-		return
-	}
-	previous, _, _ := procSelectObject.Call(dc, font)
-	setBkMode.Call(dc, 1) // TRANSPARENT
-	setTextColor.Call(dc, colorRef(color))
-	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1), uintptr(unsafe.Pointer(&rect)),
-		dtSingleLine|dtVCenter|dtNoPrefix|dtEndEllipsis|flags)
-	if previous != 0 {
-		procSelectObject.Call(dc, previous)
-	}
-}
-
-// drawNativeTextCJK draws mixed Latin/CJK text by selecting the matching
-// monospaced or UI fallback HFONT per homogeneous rune run.  Widths use the
-// same rune ownership as textSize, keeping caret/selection coordinates exact.
-func drawNativeTextCJK(dc uintptr, rect wapi.RECT, font, fb uintptr, color uint32, text string, flags uintptr) {
-	avail := rect.Right - rect.Left
-	if avail <= 0 {
-		return
-	}
-	prev, _, _ := procSelectObject.Call(dc, font)
-	setBkMode.Call(dc, 1)
-	setTextColor.Call(dc, colorRef(color))
-	totalW, _ := textSize(dc, font, text)
-	x := rect.Left
-	if flags&dtRight != 0 && totalW < avail {
-		x = rect.Right - totalW
-	} else if flags&dtCenter != 0 && totalW < avail {
-		x = rect.Left + (avail-totalW)/2
-	}
-	drawSeg := func(seg string, f uintptr, at int32, w int32) {
-		chars, err := windows.UTF16FromString(seg)
-		if err != nil || len(chars) <= 1 {
-			return
-		}
-		if at >= rect.Right {
-			return
-		}
-		right := min(rect.Right, at+max(1, w))
-		if right <= at {
-			return
-		}
-		procSelectObject.Call(dc, f)
-		r := wapi.RECT{Left: at, Top: rect.Top, Right: right, Bottom: rect.Bottom}
-		drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
-			uintptr(unsafe.Pointer(&r)), dtSingleLine|dtVCenter|dtNoPrefix)
-		runtime.KeepAlive(chars)
-	}
-	if totalW <= avail {
-		forEachCJKRun(text, func(seg string, cjk bool) bool {
-			f := font
-			if cjk {
-				f = fb
-			}
-			w, _ := textSize(dc, f, seg)
-			drawSeg(seg, f, x, w)
-			x += w
-			return true
-		})
-	} else {
-		ellW := textWidth(dc, fb, "…")
-		budget := avail - ellW
-		if budget < 0 {
-			budget = 0
-		}
-		used := int32(0)
-		drawnEllipsis := false
-		forEachCJKRun(text, func(seg string, cjk bool) bool {
-			f := font
-			if cjk {
-				f = fb
-			}
-			segW, _ := textSize(dc, f, seg)
-			if used+segW <= budget {
-				drawSeg(seg, f, x+used, segW)
-				used += segW
-				return true
-			}
-			remain := budget - used
-			if remain < 0 {
-				remain = 0
-			}
-			prefix, pw := truncateTextToWidth(dc, f, seg, remain)
-			if prefix != "" {
-				drawSeg(prefix, f, x+used, pw)
-				used += pw
-			}
-			drawSeg("…", fb, x+used, ellW)
-			drawnEllipsis = true
-			return false
-		})
-		if !drawnEllipsis {
-			drawSeg("…", fb, x+used, ellW)
-		}
-	}
-	if prev != 0 {
-		procSelectObject.Call(dc, prev)
-	}
-}
-
-func truncateTextToWidth(dc uintptr, font uintptr, s string, maxW int32) (string, int32) {
-	runes := []rune(s)
-	lo, hi := 0, len(runes)
-	for lo < hi {
-		mid := (lo + hi + 1) / 2
-		w, _ := textSize(dc, font, string(runes[:mid]))
-		if w <= maxW {
-			lo = mid
-		} else {
-			hi = mid - 1
-		}
-	}
-	if lo == 0 {
-		return "", 0
-	}
-	out := string(runes[:lo])
-	w, _ := textSize(dc, font, out)
-	return out, w
+	nativeFont(font).DrawText(dc, gfx.Rect(rect), gfx.Color(color), text, gfx.Alignment(flags))
 }
 
 func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color uint32) {
