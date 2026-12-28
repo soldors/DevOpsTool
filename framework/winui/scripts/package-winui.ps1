@@ -20,6 +20,8 @@ try {
     if ($LASTEXITCODE -or !$rev) { throw 'No committed source.' }
     $tree = git rev-parse --verify "$($rev):./"
     if ($LASTEXITCODE -or !$tree) { throw 'Cannot resolve module directory.' }
+    $repo = git rev-parse --show-toplevel
+    if ($LASTEXITCODE -or !$repo) { throw 'Cannot resolve Git root.' }
     [IO.Directory]::CreateDirectory($dest) | Out-Null
     $name = "winui-source-$($rev.Substring(0,12)).zip"
     $final = Join-Path $dest $name
@@ -29,7 +31,9 @@ try {
     $work = Join-Path $dest ('.check-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
     $zip = Join-Path $work $name
-    git archive --format=zip --prefix=winui/ "--output=$zip" $tree
+    # An archive from a subdirectory applies the working prefix again,
+    # even though $tree already points at the module.
+    git -C $repo archive --format=zip --prefix=winui/ "--output=$zip" $tree
     if ($LASTEXITCODE) { throw 'Archive failed.' }
     Expand-Archive -LiteralPath $zip -DestinationPath $work
     $module = Join-Path $work 'winui'
