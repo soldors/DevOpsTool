@@ -1,0 +1,246 @@
+package win32
+
+import (
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// Only procedure addresses are shared. The host owns the class procedure,
+// per-window token, dispatch and lifetime.
+var (
+	module           = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW")
+	registerClass    = user.NewProc("RegisterClassExW")
+	loadCursor       = user.NewProc("LoadCursorW")
+	createWindow     = user.NewProc("CreateWindowExW")
+	getMessage       = user.NewProc("GetMessageW")
+	translateMessage = user.NewProc("TranslateMessage")
+	dispatchMessage  = user.NewProc("DispatchMessageW")
+	getClient        = user.NewProc("GetClientRect")
+	getBounds        = user.NewProc("GetWindowRect")
+	getMonitor       = user.NewProc("MonitorFromWindow")
+	monitorInfo      = user.NewProc("GetMonitorInfoW")
+	setPos           = user.NewProc("SetWindowPos")
+	screenToClient   = user.NewProc("ScreenToClient")
+	getDPI           = user.NewProc("GetDpiForWindow")
+	setAwarenessV2   = user.NewProc("SetProcessDpiAwarenessContext")
+	shcore           = windows.NewLazySystemDLL("shcore.dll")
+	setAwareness     = shcore.NewProc("SetProcessDpiAwareness")
+	monitorDPI       = shcore.NewProc("GetDpiForMonitor")
+	setSystemAware   = user.NewProc("SetProcessDPIAware")
+	deviceCaps       = gdi.NewProc("GetDeviceCaps")
+	getData          = longProc("Get")
+	setData          = longProc("Set")
+	beginPaint       = user.NewProc("BeginPaint")
+	endPaint         = user.NewProc("EndPaint")
+	invalidate       = user.NewProc("InvalidateRect")
+	trackMouse       = user.NewProc("TrackMouseEvent")
+	isZoomed         = user.NewProc("IsZoomed")
+	postMessage      = user.NewProc("PostMessageW")
+	fillRect         = user.NewProc("FillRect")
+	stock            = gdi.NewProc("GetStockObject")
+	setBrush         = gdi.NewProc("SetDCBrushColor")
+	defProc          = user.NewProc("DefWindowProcW")
+	show             = user.NewProc("ShowWindow")
+	destroy          = user.NewProc("DestroyWindow")
+	update           = user.NewProc("UpdateWindow")
+	capture          = user.NewProc("SetCapture")
+	getCapture       = user.NewProc("GetCapture")
+	releaseCapture   = user.NewProc("ReleaseCapture")
+	keyState         = user.NewProc("GetKeyState")
+)
+
+func longProc(prefix string) *windows.LazyProc {
+	if unsafe.Sizeof(uintptr(0)) == 4 {
+		return user.NewProc(prefix + "WindowLongW")
+	}
+	return user.NewProc(prefix + "WindowLongPtrW")
+}
+
+// GWLP_USERDATA holds an opaque integer, never a Go pointer.
+func Token(hwnd uintptr) uintptr   { n, _, _ := getData.Call(hwnd, ^uintptr(20)); return n }
+func SetToken(hwnd, token uintptr) { setData.Call(hwnd, ^uintptr(20), token) }
+
+// MessageData is valid only during a synchronous callback with pointer lParam.
+func MessageData[T any](lparam uintptr) *T { return *(**T)(unsafe.Pointer(&lparam)) }
+
+type windowClass struct {
+	size, style                   uint32
+	proc                          uintptr
+	classBytes, windowBytes       int32
+	instance, icon, cursor, brush uintptr
+	menu, name                    *uint16
+	smallIcon                     uintptr
+}
+
+const className = "Soldors.WinUI.Host.1"
+
+func Register(callback any) error {
+	name, _ := windows.UTF16PtrFromString(className)
+	var c windowClass
+	c.size = uint32(unsafe.Sizeof(c))
+	c.style = 8 // CS_DBLCLKS, including caption double-clicks
+	c.proc = windows.NewCallback(callback)
+	c.instance, _, _ = module.Call(0)
+	c.cursor, _, _ = loadCursor.Call(0, 32512)
+	c.name = name
+	if id, _, err := registerClass.Call(uintptr(unsafe.Pointer(&c))); id == 0 {
+		return err
+	}
+	return nil
+}
+
+func Create(title string, token uintptr, bounds Rect) (uintptr, error) {
+	text, err := windows.UTF16PtrFromString(title)
+	if err != nil {
+		return 0, err
+	}
+	name, _ := windows.UTF16PtrFromString(className)
+	instance, _, _ := module.Call(0)
+	// WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+	const style = 1<<31 | 1<<18 | 1<<19 | 1<<17 | 1<<16
+	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(text)), style,
+		uintptr(bounds.Left), uintptr(bounds.Top), uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), 0, 0, instance, token)
+	if h == 0 {
+		return 0, err
+	}
+	return h, nil
+}
+
+type message struct {
+	window  uintptr
+	id      uint32
+	wp, lp  uintptr
+	time    uint32
+	point   Point
+	private uint32
+}
+
+func Pump() (bool, error) {
+	var m message
+	n, _, err := getMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+	if int32(n) == -1 {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil
+	}
+	translateMessage.Call(uintptr(unsafe.Pointer(&m)))
+	dispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
+	return true, nil
+}
+
+func Default(hwnd, msg, wp, lp uintptr) uintptr {
+	ret, _, _ := defProc.Call(hwnd, msg, wp, lp)
+	return ret
+}
+
+func Post(hwnd, msg, wp uintptr) bool { ok, _, _ := postMessage.Call(hwnd, msg, wp, 0); return ok != 0 }
+func Show(hwnd, cmd uintptr)          { show.Call(hwnd, cmd) }
+func Destroy(hwnd uintptr)            { destroy.Call(hwnd) }
+func Update(hwnd uintptr)             { update.Call(hwnd) }
+func Invalidate(hwnd uintptr)         { invalidate.Call(hwnd, 0, 0) }
+func Zoomed(hwnd uintptr) bool        { v, _, _ := isZoomed.Call(hwnd); return v != 0 }
+func Capture(hwnd uintptr)            { capture.Call(hwnd) }
+func ReleaseCapture(hwnd uintptr) {
+	if current, _, _ := getCapture.Call(); current == hwnd && hwnd != 0 {
+		releaseCapture.Call()
+	}
+}
+func Shift() bool { v, _, _ := keyState.Call(16); return int16(v) < 0 }
+
+func WatchLeave(hwnd uintptr) bool {
+	t := struct {
+		size, flags uint32
+		window      uintptr
+		timeout     uint32
+	}{flags: 2, window: hwnd}
+	t.size = uint32(unsafe.Sizeof(t))
+	ok, _, _ := trackMouse.Call(uintptr(unsafe.Pointer(&t)))
+	return ok != 0
+}
+
+func ClientPoint(hwnd uintptr, p Point) Point {
+	screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&p)))
+	return p
+}
+func Client(hwnd uintptr) (r Rect) { getClient.Call(hwnd, uintptr(unsafe.Pointer(&r))); return }
+func Bounds(hwnd uintptr) (r Rect) { getBounds.Call(hwnd, uintptr(unsafe.Pointer(&r))); return }
+func Place(hwnd uintptr, r Rect) {
+	setPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 4|16)
+}
+
+type MinMax struct {
+	Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack Point
+}
+
+func WorkArea(hwnd uintptr) (monitor, work Rect) {
+	h, _, _ := getMonitor.Call(hwnd, 2)
+	var m struct {
+		size          uint32
+		monitor, work Rect
+		flags         uint32
+	}
+	m.size = uint32(unsafe.Sizeof(m))
+	if ok, _, _ := monitorInfo.Call(h, uintptr(unsafe.Pointer(&m))); ok == 0 {
+		fallback := Rect{Right: 1024, Bottom: 768}
+		return fallback, fallback
+	}
+	return m.monitor, m.work
+}
+
+func EnableDPI() {
+	if setAwarenessV2.Find() == nil {
+		if ok, _, _ := setAwarenessV2.Call(^uintptr(3)); ok != 0 {
+			return
+		}
+	}
+	if setAwareness.Find() == nil {
+		if hr, _, _ := setAwareness.Call(2); hr == 0 {
+			return
+		}
+	}
+	setSystemAware.Call()
+}
+func DPI(hwnd uintptr) int32 {
+	if hwnd != 0 && getDPI.Find() == nil {
+		if n, _, _ := getDPI.Call(hwnd); n != 0 {
+			return int32(n)
+		}
+	}
+	if monitorDPI.Find() == nil {
+		h, _, _ := getMonitor.Call(hwnd, 2)
+		var x, y uint32
+		if hr, _, _ := monitorDPI.Call(h, 0, uintptr(unsafe.Pointer(&x)), uintptr(unsafe.Pointer(&y))); hr == 0 && x != 0 {
+			return int32(x)
+		}
+	}
+	dc := ScreenDC()
+	defer ReleaseScreenDC(dc)
+	n, _, _ := deviceCaps.Call(dc, 88)
+	if n == 0 {
+		return 96
+	}
+	return int32(n)
+}
+
+type Paint struct {
+	DC              uintptr
+	erase           int32
+	Dirty           Rect
+	restore, update int32
+	reserved        [32]byte
+}
+
+func Begin(hwnd uintptr, p *Paint) { beginPaint.Call(hwnd, uintptr(unsafe.Pointer(p))) }
+func End(hwnd uintptr, p *Paint)   { endPaint.Call(hwnd, uintptr(unsafe.Pointer(p))) }
+
+func Fill(dc uintptr, r Rect, c COLORREF) {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	brush, _, _ := stock.Call(18)
+	old, _, _ := setBrush.Call(dc, uintptr(c))
+	fillRect.Call(dc, uintptr(unsafe.Pointer(&r)), brush)
+	setBrush.Call(dc, old)
+}

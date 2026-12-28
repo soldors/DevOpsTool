@@ -39,6 +39,8 @@ try {
         $tests | Write-Output
         if ($status -ne 0) { throw "WinUI tests failed ($arch)" }
         $required = @('TestPrivateDesktop','TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer')
+        $required += @('TestWindowLifecycle','TestWindowScopedInput','TestWindowDualDPI','TestWindowAbortDrains',
+                       'TestWindowPostedClose','TestFrameHitScope','TestCounterChanges','TestMonitorDualWindow','TestMonitorHistory','TestExternalMonitor')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

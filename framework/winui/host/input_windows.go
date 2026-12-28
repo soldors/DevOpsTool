@@ -1,0 +1,223 @@
+package host
+
+import (
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
+)
+
+type State struct{ Hovered, Pressed, Focused bool }
+type caption uint8
+
+const (
+	minButton caption = iota + 1
+	maxButton
+	closeButton
+)
+
+type target struct {
+	id      WidgetID
+	command CommandID
+	caption caption
+}
+type region struct {
+	who  target
+	rect gfx.Rect
+}
+type inputState struct {
+	point            gfx.Point
+	inside, tracking bool
+	regions          []region
+	ids              map[WidgetID]struct{}
+	pressed, focus   target
+}
+
+func contains(r gfx.Rect, p gfx.Point) bool {
+	return r.Left <= p.X && p.X < r.Right && r.Top <= p.Y && p.Y < r.Bottom
+}
+func mousePoint(lp uintptr) gfx.Point {
+	return gfx.Point{X: int32(int16(lp)), Y: int32(int16(lp >> 16))}
+}
+
+func (s *inputState) begin() {
+	s.regions = s.regions[:0]
+	if s.ids == nil {
+		s.ids = make(map[WidgetID]struct{})
+	} else {
+		clear(s.ids)
+	}
+}
+func (s *inputState) add(t target, r gfx.Rect) State {
+	s.regions = append(s.regions, region{t, r})
+	return State{Hovered: s.inside && contains(r, s.point), Pressed: s.pressed == t, Focused: s.focus == t}
+}
+
+func (s *inputState) index(t target) int {
+	for i, v := range s.regions {
+		if v.who == t {
+			return i
+		}
+	}
+	return -1
+}
+func (w *Window) finishInput() {
+	s := &w.input
+	if s.focus.id != 0 && s.index(s.focus) < 0 {
+		s.focus = target{}
+	}
+	if s.pressed != (target{}) && s.index(s.pressed) < 0 {
+		w.cancelPress()
+	}
+}
+func (s *inputState) at(p gfx.Point) target {
+	for i := len(s.regions) - 1; i >= 0; i-- {
+		if contains(s.regions[i].rect, p) {
+			return s.regions[i].who
+		}
+	}
+	return target{}
+}
+func (s *inputState) tab(back bool) {
+	n := len(s.regions)
+	i := s.index(s.focus)
+	if back && i < 0 {
+		i = 0
+	}
+	for range n {
+		if back {
+			i = (i + n - 1) % n
+		} else {
+			i = (i + 1) % n
+		}
+		if t := s.regions[i].who; t.id != 0 {
+			s.focus = t
+			return
+		}
+	}
+}
+
+func (w *Window) resetLayout() {
+	s := &w.input
+	s.regions = s.regions[:0]
+	s.inside = false
+	w.cancelPress()
+}
+
+func (w *Window) cancelPress() {
+	if w.input.pressed != (target{}) {
+		w.input.pressed = target{}
+		win32.ReleaseCapture(w.hwnd)
+		w.Invalidate()
+	}
+}
+
+// HT codes let Windows handle the native move/size loop, snapping and
+// caption double-click. Use signed coordinates on monitors left of primary.
+func (w *Window) nonClient(p gfx.Point, b gfx.Rect, zoomed bool) uintptr {
+	if !zoomed {
+		edge := w.px(5)
+		l, r := p.X < edge, p.X >= b.Right-edge
+		t, bottom := p.Y < edge, p.Y >= b.Bottom-edge
+		switch {
+		case t && l:
+			return 13
+		case t && r:
+			return 14
+		case bottom && l:
+			return 16
+		case bottom && r:
+			return 17
+		case l:
+			return 10
+		case r:
+			return 11
+		case t:
+			return 12
+		case bottom:
+			return 15
+		}
+	}
+	if p.Y < w.px(38) && p.X < b.Right-3*w.px(44) {
+		return 2
+	}
+	return 1
+}
+
+func (w *Window) activate(t target) {
+	switch t.caption {
+	case closeButton:
+		w.Close()
+	case minButton:
+		win32.Show(w.hwnd, 6)
+	case maxButton:
+		if win32.Zoomed(w.hwnd) {
+			win32.Show(w.hwnd, 9)
+		} else {
+			win32.Show(w.hwnd, 3)
+		}
+	default:
+		if t.id != 0 {
+			w.view.Activate(w, t.id, t.command)
+		}
+	}
+	w.Invalidate()
+}
+
+func (w *Window) handleInput(msg, wp, lp uintptr) bool {
+	s := &w.input
+	switch msg {
+	case wmLeave:
+		s.inside, s.tracking = false, false
+	case wmMoveMouse, wmDown, wmUp:
+		s.point = mousePoint(lp)
+		s.inside = contains(win32.Client(w.hwnd), s.point)
+		if !s.tracking {
+			s.tracking = win32.WatchLeave(w.hwnd)
+		}
+		if msg != wmMoveMouse {
+			// Apply any pending layout before testing a click.
+			win32.Update(w.hwnd)
+			hit := s.at(s.point)
+			if msg == wmDown {
+				s.pressed = hit
+				if hit.id != 0 {
+					s.focus = hit
+				}
+				if hit != (target{}) {
+					win32.Capture(w.hwnd)
+				}
+			} else {
+				pressed := s.pressed
+				w.cancelPress()
+				if pressed != (target{}) && pressed == hit {
+					w.activate(hit)
+				}
+			}
+		}
+	case wmKillFocus, wmCancel:
+		w.cancelPress()
+		s.inside = false
+		if msg == wmKillFocus {
+			s.focus = target{}
+		}
+		w.Invalidate()
+		return false
+	case wmCaptureChanged:
+		s.pressed = target{}
+	case wmKeyDown:
+		win32.Update(w.hwnd)
+		switch wp {
+		case 9:
+			s.tab(win32.Shift())
+		case 13, 32:
+			if lp&(1<<30) == 0 && s.focus.id != 0 {
+				w.activate(s.focus)
+			}
+		case 27:
+			w.cancelPress()
+		default:
+			return false
+		}
+	}
+	w.Invalidate()
+	return true
+}

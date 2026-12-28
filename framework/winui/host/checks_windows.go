@@ -1,4 +1,4 @@
-// Package host provides Windows lifecycle helpers for application diagnostics.
+// Package host runs native Windows applications and isolated GUI checks.
 package host
 
 import (

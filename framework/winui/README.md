@@ -1,10 +1,27 @@
 # WinUI
 
-面向 Windows 桌面程序的纯 Go 绘图模块。当前提供离屏位图、抗锯齿线段与圆、渐变面积、字体与中英混排、图标和主题。窗口宿主和交互控件尚未开放。
+面向 Windows 桌面程序的纯 Go 框架。`host` 管理无边框窗口、消息循环、DPI、输入和后台任务投递。`gfx` 提供离屏位图、抗锯齿线段与圆、渐变面积、字体与中英混排、图标和主题。
 
 模块路径为 `github.com/soldors/winui`，目前随源码分发，使用本地 `replace`，尚未发布远端版本。复制本目录即可使用。需要 Go 1.26.0 或更高版本、Windows amd64 或 386，唯一外部模块为 `golang.org/x/sys`。首次构建需获取该依赖或使用已有模块缓存。
 
 ## 运行示例
+
+### 独立资源监控
+
+在模块目录运行以下命令。第一条构建命令生成可双击的程序，最后一条在独立桌面上验证两个窗口能收到真实采样并退出。
+
+```powershell
+$env:CGO_ENABLED = '0'
+$env:GOWORK = 'off'
+go build -trimpath -ldflags '-s -w -H=windowsgui' -o WinUI-Monitor.exe ./examples/monitor
+go run ./examples/monitor -smoke
+```
+
+运行 `WinUI-Monitor.exe`，或加 `-dark` 以深色启动。拖动标题栏移动窗口，双击标题栏最大化或还原。工具栏可暂停、切换主题、新建窗口，也可用 Tab 和 Shift+Tab 选中按钮，按回车或空格触发。悬停曲线查看对应时刻的读数。每扇窗口独立采样，关闭最后一扇窗口后程序退出。
+
+CPU 使用率和网络速率需要相邻两次采样。内存与系统盘以 GiB 显示，网络以 MB/s 显示，按在线、非回环、非隧道网卡分别求差再合计，包含符合条件的虚拟网卡。停采、计数器重置或数据不可用会留下空隙。示例仅读取本机系统计数器，无需数据库或 OpsTool。
+
+### 离屏绘图
 
 在本目录执行以下命令。示例通过内存 DIB 生成带中文标题和箭头图标的折线图，无需数据库、窗口或额外的 UI DLL。输出文件已存在时会退出，换一个文件名即可。
 
@@ -47,7 +64,48 @@ go mod edit '-require=github.com/soldors/winui@v0.0.0'
 go mod edit '-replace=github.com/soldors/winui=D:/Codes/DevOpsTool/framework/winui'
 ```
 
-先在 Windows 源文件中使用公开包，再运行 `go mod tidy`。例如在已经锁定 UI 线程的绘制函数中，为目标 HDC 画一条强调线。
+在新项目的 `main_windows.go` 中使用公开包，再运行 `go mod tidy`。下面是一个可点击并切换主题的窗口。
+
+```go
+package main
+
+import (
+    "log"
+    "github.com/soldors/winui/gfx"
+    "github.com/soldors/winui/host"
+)
+
+type page struct{ dark bool }
+const themeCommand host.CommandID = 1
+
+func (p *page) Draw(f *host.Frame) {
+    b := f.Bounds
+    state := f.Hit(f.ID(1), themeCommand, b)
+    if state.Hovered || state.Focused {
+        f.Fill(b, f.Theme.Hover)
+    }
+    f.Text(b, gfx.FontBody, f.Theme.Text, "点击切换主题", gfx.AlignCenter)
+}
+
+func (p *page) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID) {
+    if cmd == themeCommand {
+        p.dark = !p.dark
+        w.SetTheme(gfx.DefaultTheme(p.dark))
+    }
+}
+
+func main() {
+    err := host.Run(func(a *host.App) error {
+        _, err := a.Open(host.Options{Title: "WinUI", Width: 480, Height: 320}, &page{})
+        return err
+    })
+    if err != nil { log.Fatal(err) }
+}
+```
+
+`host.Run` 锁定 UI 线程并处理消息，返回前销毁剩余窗口。后台工作通过 `Window.Post` 投递到所属窗口，通过 `Window.Done()` 接收关闭通知。绘图期间仅借用 `Frame`。多窗口和采样的完整实现见 [monitor](examples/monitor/main_windows.go)。
+
+已有原生窗口也可直接使用绘图包。例如在已经锁定 UI 线程的绘制函数中，为目标 HDC 画一条强调线。
 
 ```go
 import "github.com/soldors/winui/gfx"

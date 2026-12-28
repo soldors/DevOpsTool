@@ -1,4 +1,4 @@
-package gfx
+package gfx_test
 
 import (
 	"os"

@@ -1,4 +1,4 @@
-package win32
+package win32_test
 
 import (
 	"os"

@@ -1,0 +1,164 @@
+package host
+
+import (
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
+)
+
+// WidgetID identifies a stable interactive element. CommandID describes the
+// operation shared by one or more elements. Zero is reserved for no target.
+type WidgetID uint64
+type CommandID uint32
+
+// HashID extends a scope with one fixed-width key. Use model keys, not row
+// indices. Fixed-width steps distinguish paths like (1,23) and (12,3).
+func HashID(scope WidgetID, key uint64) WidgetID {
+	x := uint64(scope) ^ 14695981039346656037
+	for range 8 {
+		x = (x ^ uint64(byte(key))) * 1099511628211
+		key >>= 8
+	}
+	return WidgetID(max(1, x))
+}
+
+func scale(n, dpi int32) int32 {
+	v := int64(n) * int64(dpi)
+	if v < 0 {
+		return int32((v - 48) / 96)
+	}
+	return int32((v + 48) / 96)
+}
+
+// Frame and the resources it borrows are valid only during Draw. Bounds is
+// the client area below the native drag strip, in physical pixels.
+type Frame struct {
+	DC      uintptr
+	Bounds  gfx.Rect
+	DPI     int32
+	Theme   gfx.Theme
+	Fonts   *gfx.FontSet
+	Raster  *gfx.Raster
+	Icons   *gfx.IconCache
+	Pointer gfx.Point
+	Inside  bool
+
+	input  *inputState
+	scopes []WidgetID
+}
+
+func (f *Frame) Px(n int32) int32             { return scale(n, f.DPI) }
+func (f *Frame) Fill(r gfx.Rect, c gfx.Color) { win32.Fill(f.DC, r, c.ColorRef()) }
+func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment) {
+	f.Fonts.Font(role).DrawText(f.DC, r, ink, s, a)
+}
+
+func (f *Frame) ID(key uint64) WidgetID { return HashID(f.scopes[len(f.scopes)-1], key) }
+func (f *Frame) PushID(key uint64)      { f.scopes = append(f.scopes, f.ID(key)) }
+func (f *Frame) PopID() {
+	if len(f.scopes) <= 1 {
+		panic("winui: PopID without PushID")
+	}
+	f.scopes = f.scopes[:len(f.scopes)-1]
+}
+
+// Hit registers in paint order. Last hit wins. Reuse IDs across frames,
+// never within a frame. Registration retains no business object or closure.
+func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
+	if id == 0 || cmd == 0 {
+		panic("winui: zero widget or command")
+	}
+	if _, ok := f.input.ids[id]; ok {
+		panic("winui: duplicate widget ID")
+	}
+	f.input.ids[id] = struct{}{}
+	r.Left = max(r.Left, f.Bounds.Left)
+	r.Right = min(r.Right, f.Bounds.Right)
+	r.Top = max(r.Top, f.Bounds.Top)
+	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	if r.Left >= r.Right || r.Top >= r.Bottom {
+		return State{}
+	}
+	return f.input.add(target{id: id, command: cmd}, r)
+}
+
+func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
+	if b.Right <= 0 || b.Bottom <= 0 {
+		return
+	}
+	if w.buffer == nil || w.buffer.Width() != b.Right || w.buffer.Height() != b.Bottom {
+		w.buffer.Close()
+		w.buffer = gfx.NewDIB(dest, b.Right, b.Bottom)
+	}
+	dc := dest
+	if w.buffer != nil {
+		dc = w.buffer.DC()
+	}
+	if w.fonts == nil {
+		w.fonts = gfx.NewFontSet(w.dpi, gfx.QualityStandard)
+	}
+	w.input.begin()
+	f := &w.frame
+	*f = Frame{DC: dc, Bounds: b, DPI: w.dpi, Theme: w.options.Theme, Fonts: w.fonts, Raster: &w.raster, Icons: &w.icons,
+		Pointer: w.input.point, Inside: w.input.inside, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
+	f.Fill(b, f.Theme.PageCanvas)
+	f.Bounds.Top = min(w.px(38), b.Bottom)
+	w.chrome(f)
+	w.view.Draw(f)
+	if len(f.scopes) != 1 {
+		panic("winui: unbalanced PushID")
+	}
+	w.finishInput()
+	if w.buffer != nil {
+		w.buffer.Present(dest, dirty)
+	}
+}
+
+func (w *Window) chrome(f *Frame) {
+	c := f.Theme
+	h := f.Bounds.Top
+	right := f.Bounds.Right
+	f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
+	f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
+	for _, id := range [...]caption{closeButton, maxButton, minButton} {
+		r := gfx.Rect{Left: right - f.Px(44), Right: right, Bottom: h - 1}
+		st := f.input.add(target{caption: id}, r)
+		ink := c.Text
+		if st.Hovered || st.Pressed {
+			fill := c.Hover
+			if st.Pressed {
+				fill = c.Pressed
+			}
+			if id == closeButton {
+				fill = c.Danger
+				ink = c.AccentOnFill
+			}
+			f.Fill(r, fill)
+		}
+		x, y := (r.Left+r.Right)/2, h/2
+		s := f.Px(8)
+		icon := gfx.Rect{Left: x - s, Top: y - s, Right: x + s, Bottom: y + s}
+		switch id {
+		case closeButton:
+			f.Raster.Glyph(f.DC, icon, gfx.GlyphClose, ink)
+		case minButton:
+			f.Raster.Glyph(f.DC, icon, gfx.GlyphMinimize, ink)
+		case maxButton:
+			side := f.Px(5)
+			stroke := max(1, f.Px(1))
+			l, t := x-side, y-side
+			if win32.Zoomed(w.hwnd) {
+				side = f.Px(4)
+				t += f.Px(2)
+				f.Fill(gfx.Rect{Left: l + f.Px(2), Top: t - f.Px(2), Right: l + 2*side + f.Px(2), Bottom: t - f.Px(2) + stroke}, ink)
+				f.Fill(gfx.Rect{Left: l + 2*side + f.Px(2) - stroke, Top: t - f.Px(2), Right: l + 2*side + f.Px(2), Bottom: t + 2*side - f.Px(2)}, ink)
+			}
+			a, b := l+2*side, t+2*side
+			f.Fill(gfx.Rect{Left: l, Top: t, Right: a, Bottom: t + stroke}, ink)
+			f.Fill(gfx.Rect{Left: l, Top: b - stroke, Right: a, Bottom: b}, ink)
+			f.Fill(gfx.Rect{Left: l, Top: t, Right: l + stroke, Bottom: b}, ink)
+			f.Fill(gfx.Rect{Left: a - stroke, Top: t, Right: a, Bottom: b}, ink)
+		}
+		right = r.Left
+	}
+	f.Text(gfx.Rect{Left: f.Px(16), Right: right - f.Px(8), Bottom: h}, gfx.FontPanelTitle, c.Text, w.options.Title, gfx.AlignLeft)
+}

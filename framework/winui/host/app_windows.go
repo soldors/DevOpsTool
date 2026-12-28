@@ -1,0 +1,342 @@
+package host
+
+import (
+	"errors"
+	"runtime"
+	"sync"
+	"sync/atomic"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
+)
+
+// One class procedure for the process. A token remains live only between
+// Open and WM_NCDESTROY. No window, DPI or painter is selected globally.
+var (
+	register = sync.OnceValue(func() error {
+		win32.EnableDPI()
+		return win32.Register(dispatch)
+	})
+	nextToken atomic.Uintptr
+	routes    sync.Map // uintptr -> *Window
+)
+
+// App owns one message loop. Use only on the Run thread.
+type App struct {
+	thread  uint32
+	windows map[*Window]struct{}
+	exiting bool
+}
+
+// Options dimensions are logical pixels at 96 DPI.
+type Options struct {
+	Title               string
+	Width, Height       int32
+	MinWidth, MinHeight int32
+	Theme               gfx.Theme
+}
+
+// View is called on the UI thread. Draw only records a frame. Change window
+// state from Activate or Post, never while drawing.
+type View interface {
+	Draw(*Frame)
+	Activate(*Window, WidgetID, CommandID)
+}
+
+// Window owns all drawing and interaction state. Only Done and Post may be
+// called from background goroutines. A closed Window cannot be reopened.
+type Window struct {
+	app         *App
+	token, hwnd uintptr
+	options     Options
+	view        View
+	dpi         int32
+
+	frame  Frame
+	buffer *gfx.Surface
+	fonts  *gfx.FontSet
+	raster gfx.Raster
+	icons  gfx.IconCache
+	input  inputState
+
+	mu    sync.Mutex
+	queue []func()
+	done  chan struct{}
+}
+
+// Run pins the current goroutine and pumps until the last window closes.
+// Returning an error from start also tears down any windows already opened.
+func Run(start func(*App) error) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := register(); err != nil {
+		return err
+	}
+	a := &App{thread: windows.GetCurrentThreadId(), windows: make(map[*Window]struct{})}
+	defer func() {
+		a.exiting = true
+		for w := range a.windows {
+			win32.Destroy(w.hwnd)
+		}
+	}()
+	if err := start(a); err != nil {
+		return err
+	}
+	for len(a.windows) > 0 {
+		if more, err := win32.Pump(); !more {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *App) Open(o Options, v View) (*Window, error) {
+	if a.thread != windows.GetCurrentThreadId() || a.exiting || v == nil {
+		return nil, errors.New("winui: Open requires a live UI thread and view")
+	}
+	o.MinWidth = max(240, o.MinWidth)
+	o.MinHeight = max(96, o.MinHeight)
+	if o.Width <= 0 {
+		o.Width = 800
+	}
+	if o.Height <= 0 {
+		o.Height = 540
+	}
+	if o.Theme == (gfx.Theme{}) {
+		o.Theme = gfx.DefaultTheme(false)
+	}
+	token := nextToken.Add(1)
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(0), done: make(chan struct{})}
+	routes.Store(token, w)
+	h, err := win32.Create(o.Title, token, w.initialBounds())
+	if err != nil {
+		routes.Delete(token)
+		return nil, err
+	}
+	if dpi := win32.DPI(h); dpi != w.dpi {
+		w.changeDPI(dpi)
+		win32.Place(h, w.initialBounds())
+	}
+	win32.Show(h, 1)
+	win32.Update(h)
+	return w, nil
+}
+
+func (w *Window) initialBounds() gfx.Rect {
+	_, work := win32.WorkArea(w.hwnd)
+	o := w.options
+	x, y := work.Right-work.Left, work.Bottom-work.Top
+	width, height := min(x, w.px(max(o.MinWidth, o.Width))), min(y, w.px(max(o.MinHeight, o.Height)))
+	offset := w.px(int32(len(w.app.windows)%6) * 22)
+	left := work.Left + min(x-width, (x-width)/2+offset)
+	top := work.Top + min(y-height, (y-height)/2+offset)
+	return gfx.Rect{Left: left, Top: top, Right: left + width, Bottom: top + height}
+}
+func (w *Window) px(n int32) int32      { return scale(n, w.dpi) }
+func (w *Window) DPI() int32            { return w.dpi }
+func (w *Window) Done() <-chan struct{} { return w.done }
+
+func (w *Window) SetTheme(t gfx.Theme) {
+	if w.options.Theme == t {
+		return
+	}
+	w.options.Theme = t
+	w.icons.Close()
+	w.Invalidate()
+}
+func (w *Window) Invalidate() {
+	if w.hwnd != 0 {
+		win32.Invalidate(w.hwnd)
+	}
+}
+func (w *Window) Close() {
+	if w.hwnd != 0 {
+		win32.Post(w.hwnd, wmRequestClose, w.token)
+	}
+}
+
+// Post schedules work without waiting for the UI thread. A full queue or
+// closed window returns false. Unprocessed callbacks expire on destruction.
+func (w *Window) Post(fn func()) bool {
+	if fn == nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.hwnd == 0 || len(w.queue) >= 64 {
+		return false
+	}
+	if len(w.queue) == 0 && !win32.Post(w.hwnd, wmTasks, w.token) {
+		return false
+	}
+	w.queue = append(w.queue, fn)
+	return true
+}
+
+func (w *Window) drain() {
+	w.mu.Lock()
+	batch := w.queue
+	w.queue = nil
+	w.mu.Unlock()
+	for _, fn := range batch {
+		if w.hwnd == 0 {
+			return
+		}
+		fn()
+	}
+}
+
+func (w *Window) closeGraphics() {
+	w.buffer.Close()
+	w.buffer = nil
+	if w.fonts != nil {
+		w.fonts.Close()
+		w.fonts = nil
+	}
+	w.icons.Close()
+	w.raster.Close()
+	w.frame = Frame{}
+}
+
+func (w *Window) detach() {
+	routes.Delete(w.token)
+	delete(w.app.windows, w)
+	w.mu.Lock()
+	w.hwnd = 0
+	w.queue = nil
+	close(w.done)
+	w.mu.Unlock()
+	w.input = inputState{}
+	w.view = nil
+	w.closeGraphics()
+}
+
+func (w *Window) changeDPI(n int32) {
+	if n <= 0 || n == w.dpi {
+		return
+	}
+	w.dpi = n
+	w.closeGraphics()
+	w.resetLayout()
+}
+
+const (
+	wmSize           = 5
+	wmKillFocus      = 8
+	wmPaint          = 15
+	wmClose          = 16
+	wmErase          = 20
+	wmCancel         = 31
+	wmMinMax         = 36
+	wmNCCreate       = 0x81
+	wmNCDestroy      = 0x82
+	wmNCCalc         = 0x83
+	wmNCHit          = 0x84
+	wmCaptionDouble  = 0xa3
+	wmKeyDown        = 0x100
+	wmMoveMouse      = 0x200
+	wmDown           = 0x201
+	wmUp             = 0x202
+	wmDouble         = 0x203
+	wmCaptureChanged = 0x215
+	wmLeave          = 0x2a3
+	wmDPI            = 0x2e0
+	wmTasks          = 0x8001
+	wmRequestClose   = 0x8002
+)
+
+func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
+	var token uintptr
+	if msg == wmNCCreate {
+		// CREATESTRUCTW.lpCreateParams is the first field.
+		token = *win32.MessageData[uintptr](lp)
+	} else {
+		token = win32.Token(hwnd)
+	}
+	val, ok := routes.Load(token)
+	if !ok {
+		return win32.Default(hwnd, msg, wp, lp)
+	}
+	w := val.(*Window)
+	if msg == wmNCCreate {
+		win32.SetToken(hwnd, token)
+		if win32.Token(hwnd) != token {
+			return 0
+		}
+		w.hwnd = hwnd
+		w.app.windows[w] = struct{}{}
+		return 1
+	}
+	if w.hwnd != hwnd {
+		return win32.Default(hwnd, msg, wp, lp)
+	}
+	switch msg {
+	case wmClose:
+		// A synchronous WM_CLOSE can arrive while GetMessage is waiting.
+		// Complete it via the queue so the last window always wakes the pump.
+		w.Close()
+		return 0
+	case wmRequestClose:
+		if wp == w.token {
+			win32.Destroy(hwnd)
+		}
+		return 0
+	case wmCaptionDouble:
+		if wp == 2 {
+			w.activate(target{caption: maxButton})
+			return 0
+		}
+	case wmDouble:
+		w.handleInput(wmDown, wp, lp)
+		return 0
+	case wmNCDestroy:
+		win32.SetToken(hwnd, 0)
+		w.detach()
+	case wmNCCalc:
+		return 0
+	case wmErase:
+		return 1
+	case wmSize:
+		w.resetLayout()
+		if wp != 1 {
+			w.Invalidate()
+		}
+		return 0
+	case wmMinMax:
+		m := win32.MessageData[win32.MinMax](lp)
+		monitor, work := win32.WorkArea(hwnd)
+		m.MaxPosition = gfx.Point{X: work.Left - monitor.Left, Y: work.Top - monitor.Top}
+		m.MaxSize = gfx.Point{X: work.Right - work.Left, Y: work.Bottom - work.Top}
+		m.MinTrack = gfx.Point{X: min(m.MaxSize.X, w.px(w.options.MinWidth)), Y: min(m.MaxSize.Y, w.px(w.options.MinHeight))}
+		return 0
+	case wmDPI:
+		w.changeDPI(int32(wp & 0xffff))
+		if lp != 0 {
+			win32.Place(hwnd, *win32.MessageData[gfx.Rect](lp))
+		}
+		w.Invalidate()
+		return 0
+	case wmNCHit:
+		p := win32.ClientPoint(hwnd, mousePoint(lp))
+		return w.nonClient(p, win32.Client(hwnd), win32.Zoomed(hwnd))
+	case wmPaint:
+		var p win32.Paint
+		win32.Begin(hwnd, &p)
+		if p.DC != 0 {
+			w.draw(p.DC, win32.Client(hwnd), p.Dirty)
+		}
+		win32.End(hwnd, &p)
+		return 0
+	case wmTasks:
+		if wp == w.token {
+			w.drain()
+		}
+		return 0
+	case wmMoveMouse, wmDown, wmUp, wmLeave, wmCaptureChanged, wmCancel, wmKillFocus, wmKeyDown:
+		if w.handleInput(msg, wp, lp) {
+			return 0
+		}
+	}
+	return win32.Default(hwnd, msg, wp, lp)
+}

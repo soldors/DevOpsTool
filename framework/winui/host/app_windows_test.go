@@ -1,0 +1,267 @@
+package host
+
+import (
+	"errors"
+	"testing"
+	"unsafe"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
+)
+
+type testView struct {
+	frames, clicks int
+	id             WidgetID
+	cmd            CommandID
+	dpi            int32
+}
+
+func (v *testView) Draw(f *Frame) {
+	v.frames++
+	v.dpi = f.DPI
+	f.PushID(91)
+	v.id = f.ID(6)
+	f.PopID()
+	f.Hit(v.id, v.cmd, f.Bounds)
+	f.Text(f.Bounds, gfx.FontBody, f.Theme.Text, "窗口测试", gfx.AlignCenter)
+	f.Raster.Circle(f.DC, gfx.Point{X: 12, Y: f.Bounds.Top + 16}, 6, f.Theme.Success, 0)
+}
+func (v *testView) Activate(w *Window, id WidgetID, cmd CommandID) {
+	if id == v.id && cmd == v.cmd {
+		v.clicks++
+	}
+}
+
+func TestWindowLifecycle(t *testing.T) {
+	var first, second *Window
+	a, b := &testView{cmd: 1}, &testView{cmd: 1}
+	ran := false
+	err := Run(func(app *App) error {
+		var err error
+		first, err = app.Open(Options{Title: "浅色", Width: 410, Height: 255}, a)
+		if err != nil {
+			return err
+		}
+		second, err = app.Open(Options{Title: "深色", Width: 370, Height: 210, Theme: gfx.DefaultTheme(true)}, b)
+		if err != nil {
+			return err
+		}
+		if a.frames == 0 || b.frames == 0 || first.fonts == second.fonts || a.id == b.id || first.buffer == second.buffer {
+			t.Fatalf("windows not independent: %+v %+v", a, b)
+		}
+		first.Close()
+		if !second.Post(func() {
+			defer second.Close()
+			ran = true
+			select {
+			case <-first.Done():
+			default:
+				t.Error("first window not closed")
+			}
+			if first.Post(func() {}) || first.buffer != nil || first.fonts != nil || len(app.windows) != 1 {
+				t.Error("closed window retained resources")
+			}
+			if _, live := routes.Load(first.token); live {
+				t.Error("leaked dispatch token")
+			}
+			before := b.frames
+			second.SetTheme(gfx.DefaultTheme(false))
+			win32.Update(second.hwnd)
+			if b.frames <= before || second.frame.Theme != gfx.DefaultTheme(false) {
+				t.Error("surviving window did not update")
+			}
+		}) {
+			return errors.New("failed to post work")
+		}
+		return nil
+	})
+	if err != nil || !ran || second.hwnd != 0 {
+		t.Fatalf("pump: %v ran=%t", err, ran)
+	}
+}
+
+func TestWindowScopedInput(t *testing.T) {
+	if HashID(HashID(1, 23), 4) == HashID(HashID(1, 2), 34) {
+		t.Fatal("path collision")
+	}
+	v := &testView{cmd: 2}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "input"}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p := uintptr(w.px(67))<<16 | 35
+		w.handleInput(wmDown, 0, p)
+		v.cmd = 3
+		w.Invalidate()
+		w.handleInput(wmUp, 0, p)
+		if v.clicks != 0 {
+			t.Error("command changed during click")
+		}
+		w.handleInput(wmDown, 0, p)
+		w.handleInput(wmUp, 0, p)
+		w.handleInput(wmDown, 0, p)
+		w.handleInput(wmKeyDown, 27, 0)
+		w.handleInput(wmUp, 0, p)
+		w.handleInput(wmKeyDown, 9, 0)
+		w.handleInput(wmKeyDown, 13, 0)
+		w.handleInput(wmKeyDown, 13, 1<<30)
+		if v.clicks != 2 {
+			t.Errorf("got %d activations", v.clicks)
+		}
+		b := win32.Client(w.hwnd)
+		if w.nonClient(gfx.Point{}, b, false) != 13 || w.nonClient(gfx.Point{X: 70, Y: 20}, b, false) != 2 ||
+			w.nonClient(gfx.Point{X: b.Right - 10, Y: 20}, b, false) != 1 || mousePoint(0xfffafffe) != (gfx.Point{X: -2, Y: -6}) {
+			t.Error("chrome hit testing")
+		}
+		user32.NewProc("SendMessageW").Call(w.hwnd, wmCaptionDouble, 2, 0)
+		if !win32.Zoomed(w.hwnd) {
+			t.Error("not maximized")
+		}
+		w.activate(target{caption: maxButton})
+		if win32.Zoomed(w.hwnd) {
+			t.Error("not restored")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindowDualDPI(t *testing.T) {
+	get := user32.NewProc("GetGuiResources")
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	err := Run(func(a *App) error {
+		other := &testView{cmd: 1}
+		base, err := a.Open(Options{Title: "base", Width: 320, Height: 200}, other)
+		if err != nil {
+			return err
+		}
+		defer base.Close()
+		dpi, font, buffer := other.dpi, base.fonts, base.buffer
+		round := func() {
+			v := &testView{cmd: 1}
+			w, err := a.Open(Options{Title: "dpi", Width: 320, Height: 200}, v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer win32.Destroy(w.hwnd)
+			for _, n := range []int32{96, 120, 144, 168, 192, 96} {
+				r := gfx.Rect{Left: 10, Top: 12, Right: 10 + scale(320, n), Bottom: 12 + scale(200, n)}
+				user32.NewProc("SendMessageW").Call(w.hwnd, wmDPI, uintptr(n)|uintptr(n)<<16, uintptr(unsafe.Pointer(&r)))
+				win32.Update(w.hwnd)
+				if v.dpi != n || w.frame.Bounds.Top != scale(38, n) || w.buffer.Width() != r.Right-r.Left || w.input.at(gfx.Point{X: 5, Y: scale(50, n)}).id != v.id {
+					t.Fatalf("bad layout at %d: %+v", n, w.frame.Bounds)
+				}
+				if other.dpi != dpi || base.fonts != font || base.buffer != buffer {
+					t.Fatal("changed peer")
+				}
+			}
+		}
+		round()
+		g, u := count()
+		for range 4 {
+			round()
+		}
+		gg, uu := count()
+		t.Logf("dual-window GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if g == 0 || u == 0 || gg > g || uu > u {
+			t.Error("window resources grew or invalid baseline")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindowAbortDrains(t *testing.T) {
+	var w *Window
+	stop := errors.New("startup error")
+	err := Run(func(a *App) error {
+		var err error
+		w, err = a.Open(Options{}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		for range 64 {
+			if !w.Post(func() { t.Error("expired callback executed") }) {
+				t.Fatal("post failed")
+			}
+		}
+		if w.Post(func() {}) {
+			t.Fatal("unbounded queue")
+		}
+		return stop
+	})
+	if err != stop || w.Post(func() {}) {
+		t.Fatalf("cleanup after startup failure: %v", err)
+	}
+	if err := Run(func(a *App) error {
+		next, err := a.Open(Options{}, &testView{cmd: 1})
+		if err == nil {
+			next.Close()
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindowPostedClose(t *testing.T) {
+	worker := make(chan bool, 1)
+	err := Run(func(app *App) error {
+		w, err := app.Open(Options{Title: "close"}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		h := w.hwnd
+		go func() {
+			user32.NewProc("SendMessageW").Call(h, wmClose, 0, 0)
+			<-w.Done()
+			worker <- w.Post(func() {})
+		}()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if <-worker {
+		t.Fatal("late delivery after WM_CLOSE")
+	}
+}
+
+func TestFrameHitScope(t *testing.T) {
+	s := &inputState{}
+	f := Frame{Bounds: gfx.Rect{Top: 38, Right: 300, Bottom: 200}, scopes: []WidgetID{1}, input: s}
+	registerRows := func(rows ...uint64) {
+		s.begin()
+		for i, key := range rows {
+			f.PushID(key)
+			f.Hit(f.ID(1), 9, gfx.Rect{Top: int32(30 + i*20), Bottom: int32(50 + i*20), Right: 200})
+			f.PopID()
+		}
+	}
+	registerRows(42, 43)
+	first := s.at(gfx.Point{X: 50, Y: 40})
+	if first.id == 0 || s.at(gfx.Point{X: 50, Y: 37}).id != 0 {
+		t.Fatal("client clipping")
+	}
+	registerRows(43, 42)
+	if s.at(gfx.Point{X: 50, Y: 40}) == first || s.at(gfx.Point{X: 50, Y: 50}) != first {
+		t.Fatal("IDs followed display row")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("duplicate ID accepted")
+		}
+	}()
+	registerRows(43, 43)
+}
