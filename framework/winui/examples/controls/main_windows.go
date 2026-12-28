@@ -36,9 +36,11 @@ const (
 	openItem
 	more
 	reset
+	editNote
 )
 
 type desk struct {
+	notes                               map[uint64]string
 	tabs                                widget.TabBar
 	tools                               widget.Toolbar
 	panes                               widget.Split
@@ -229,6 +231,10 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 	case more:
 		d.tools.OpenMore(w)
 		return
+	case editNote:
+		_, err := d.openNote(w)
+		report(err)
+		return
 	case openItem:
 		d.detail()
 		return
@@ -332,11 +338,28 @@ func (d *desk) drawDetail(f *host.Frame, b gfx.Rect) {
 	widget.Panel(f, b, px(9), c.Border, c.CardSurface)
 	d.boxes = widget.Layout(d.boxes, f, box(b.Left+px(24), b.Top+px(12), b.Right-px(24), b.Bottom-px(12)), widget.Vertical, 6, widget.Track{Min: 50}, widget.Track{Min: 36}, widget.Track{Min: 36}, widget.Track{Min: 36})
 	f.Text(d.boxes[0], gfx.FontModalTitle, c.Text, fmt.Sprintf("工单 #%07d", k), gfx.AlignLeft)
+	action := d.boxes[0]
+	action.Left = action.Right - px(116)
+	action.Top += px(9)
+	action.Bottom = action.Top + px(32)
+	widget.Button(f, f.ID(70), editNote, action, "编辑备注", widget.Primary)
 	for i, label := range []string{"任务名称", "所属团队", "工单状态"} {
 		row := d.boxes[i+1]
 		f.Text(row, gfx.FontBody, c.Muted, label, gfx.AlignLeft)
 		row.Left += px(106)
 		f.Text(row, gfx.FontBodyBold, c.AccentText, record(k, []uint64{4, 2, 3}[i]), gfx.AlignLeft)
+	}
+	row := d.boxes[3]
+	row.Top = row.Bottom + px(6)
+	row.Bottom = row.Top + px(36)
+	if row.Bottom <= b.Bottom {
+		f.Text(row, gfx.FontBody, c.Muted, "本地备注", gfx.AlignLeft)
+		row.Left += px(106)
+		text := d.notes[k]
+		if text == "" {
+			text = "暂无备注"
+		}
+		f.Text(row, gfx.FontBody, c.Text, text, gfx.AlignLeft)
 	}
 }
 func run(smoke bool) error {
@@ -355,6 +378,19 @@ func run(smoke bool) error {
 			if w.Snapshot() == nil || d.list.Offset+d.list.Visible != d.total() {
 				return fmt.Errorf("tail layout failed")
 			}
+			d.detail()
+			w.Invalidate()
+			if w.Snapshot() == nil || d.selected() != 999999 {
+				return fmt.Errorf("open detail failed")
+			}
+			modal, err := d.openNote(w)
+			if err != nil {
+				return err
+			}
+			if modal.Snapshot() == nil {
+				return fmt.Errorf("note editor unavailable")
+			}
+			modal.Close()
 		}
 		return nil
 	})
