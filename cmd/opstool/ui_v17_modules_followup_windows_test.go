@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -446,9 +447,9 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 		t.Skip("live API 桥不可用")
 	}
 	d2.hwnd = 1
-	var hits int
+	var hits atomic.Int32 // 两个回环请求可能并行进入处理函数。
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits++
+		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -468,8 +469,8 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 	send(2)
 	histPath := filepath.Join(d2.liveDataDir, "history.jsonl")
 	recs := readAuditLines(t, histPath)
-	if len(recs) != 2 || hits != 2 {
-		t.Fatalf("回环命中 %d，审计 %d 条 %+v", hits, len(recs), recs)
+	if len(recs) != 2 || hits.Load() != 2 {
+		t.Fatalf("回环命中 %d，审计 %d 条 %+v", hits.Load(), len(recs), recs)
 	}
 	for _, rec := range recs {
 		if rec.Action != "http-request" || rec.State != "succeeded" {
@@ -518,8 +519,8 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 	d2.live.api.wg.Wait()
 	d2.drainPending()
 	got = readAuditLines(t, histPath)
-	if len(got) != 3 || hits != 3 {
-		t.Fatalf("恢复后新增命中 %d，记录 %d", hits, len(got))
+	if len(got) != 3 || hits.Load() != 3 {
+		t.Fatalf("恢复后新增命中 %d，记录 %d", hits.Load(), len(got))
 	}
 	seen := map[string]int{}
 	for _, rec := range got {
