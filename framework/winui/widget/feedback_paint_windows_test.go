@@ -9,6 +9,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/uitest"
 	"golang.org/x/sys/windows"
 )
 
@@ -36,6 +37,23 @@ func TestFeedbackPaintLayout(t *testing.T) {
 			t.Run(fmt.Sprintf("dpi%d/dark%t", dpi, dark), func(t *testing.T) {
 				checkFeedbackLayout(t, dpi, dark)
 			})
+		}
+	}
+}
+
+// TestFeedbackPaintFonts verifies the realized body font for both themes and
+// all supported DPI values rather than trusting only the requested font spec.
+func TestFeedbackPaintFonts(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		for _, dark := range []bool{false, true} {
+			f, _ := feedbackFrame(t, dpi, dark)
+			font := f.Fonts.Font(gfx.FontBody)
+			if font.Primary == 0 {
+				t.Fatalf("dpi%d dark%t: zero FontBody primary", dpi, dark)
+			}
+			if err := uitest.CheckFont(gfx.ActualFace(font.Primary), gfx.RoleSpec(gfx.FontBody).Weight, gfx.QualityStandard); err != nil {
+				t.Fatalf("dpi%d dark%t: %v", dpi, dark, err)
+			}
 		}
 	}
 }
@@ -137,6 +155,26 @@ func TestFeedbackPaintEmpty(t *testing.T) {
 	gfx.Flush()
 	if !slices.Equal(before, s.Pixels()) {
 		t.Fatal("empty feedback changed canvas")
+	}
+}
+
+// TestFeedbackPaintNarrow sweeps client widths from zero through very narrow
+// bounds; it must either return the empty rect or stay fully inside Bounds.
+func TestFeedbackPaintNarrow(t *testing.T) {
+	for _, dpi := range []int32{96, 192} {
+		f, _ := feedbackFrame(t, dpi, false)
+		for w := int32(0); w <= f.Px(64); w++ {
+			f.Bounds = rect(0, 0, w, 160)
+			anchor := rect(0, 0, min(w, f.Px(8)), f.Px(8))
+			for _, r := range []gfx.Rect{paintTooltip(f, anchor, "极窄提示"), paintToast(f, "极窄提示", true)} {
+				if r == (gfx.Rect{}) {
+					continue
+				}
+				if r.Left < f.Bounds.Left || r.Top < f.Bounds.Top || r.Right > f.Bounds.Right || r.Bottom > f.Bounds.Bottom {
+					t.Fatalf("dpi%d width%d feedback escaped %+v / %+v", dpi, w, r, f.Bounds)
+				}
+			}
+		}
 	}
 }
 
