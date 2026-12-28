@@ -297,7 +297,7 @@ func TestHomePlotFillsFullWidthLeftEdge(t *testing.T) {
 					t.Fatalf("dpi=%d dark=%v curve bled left of plot.Left: x=%d got=%#x", dpi, dark, x, got)
 				}
 			}
-			// 左上叠画刻度文字实际绘出（c.Muted 字色像素存在）。
+			// 顶部刻度文字实际绘出（c.Muted 字色像素存在）。
 			mutedPx := 0
 			for y := plot.Top + d.px(2); y < plot.Top+d.px(16); y++ {
 				for x := plot.Left + d.px(2); x < plot.Left+d.px(44); x++ {
@@ -307,9 +307,76 @@ func TestHomePlotFillsFullWidthLeftEdge(t *testing.T) {
 				}
 			}
 			if mutedPx == 0 {
-				t.Fatalf("dpi=%d dark=%v top-left overlay axis text not drawn", dpi, dark)
+				t.Fatalf("dpi=%d dark=%v top-left axis text not drawn", dpi, dark)
 			}
 			t.Logf("dpi=%d dark=%v full-width homePlot left nonBg=%d mutedPx=%d GDI %d->%d", dpi, dark, nonBg, mutedPx, before, after)
+		}
+	}
+}
+
+func TestHomePlotDiskAxisLabelsStayReadable(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			defer d.painter.release()
+			p, c := d.painter, d.painter.col()
+			edge := d.px(280)
+			surface, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Fatal("DIB")
+			}
+			defer surface.release()
+			plot := box(d.px(8), d.px(8), d.px(254), d.px(98))
+			line := d.px(uiFontSpec(FontGroup).line)
+			end := time.Now()
+			for _, tc := range []struct {
+				usage float64
+				hover bool
+			}{{95.5, false}, {100, false}, {0, false}, {95.5, true}, {100, true}, {0, true}} {
+				usage := tc.usage
+				values := [5]float64{0, 0, usage}
+				d.home.mon.History = []homemon.Snapshot{
+					{At: end.Add(-time.Minute), Values: values},
+					{At: end, Values: values},
+				}
+				d.windowHover.update(plot.Left+d.px(2), plot.Top+line, tc.hover)
+				p.fillRect(surface.dc, box(0, 0, edge, edge), c.CardSurface)
+				d.homePlot(surface.dc, plot, 2, c.Danger)
+				flushIconGDI.Call()
+				// A flat series must still run under the label's X range, including on hover.
+				x := plot.Left + d.px(24)
+				found := false
+				for y := plot.Top + line; y < plot.Bottom-line; y++ {
+					if pixels[y*edge+x]&0xffffff == c.Danger {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Fatalf("dpi=%d dark=%v disk=%.1f%% hover=%v: curve missing near left edge", dpi, dark, usage, tc.hover)
+				}
+				// Compare each label against a full-width text rendering on a clean
+				// background. Counting text-colored pixels alone misses "100...".
+				for i, label := range []string{"100%", "0%"} {
+					y := []int32{plot.Top, plot.Bottom - line}[i]
+					refY := plot.Bottom + line
+					ref := box(plot.Left, refY, plot.Right-plot.Left, line)
+					p.textLeft(surface.dc, ref, p.font(FontGroup), c.Muted, label)
+					flushIconGDI.Call()
+					for dy := int32(0); dy < line; dy++ {
+						for x := plot.Left; x < plot.Left+d.px(48); x++ {
+							got := pixels[(y+dy)*edge+x] & 0xffffff
+							want := pixels[(refY+dy)*edge+x] & 0xffffff
+							if got != want {
+								t.Fatalf("dpi=%d dark=%v disk=%.1f%% hover=%v label=%q clipped or obscured at (%d,%d)", dpi, dark, usage, tc.hover, label, x, dy)
+							}
+						}
+					}
+					p.fillRect(surface.dc, ref, c.CardSurface)
+				}
+			}
 		}
 	}
 }

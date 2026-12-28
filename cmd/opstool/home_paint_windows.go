@@ -315,15 +315,27 @@ func (h *homePage) homeChartWindow() time.Duration {
 	return win
 }
 
-func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) {
+func (d *nativeWindow) homePlot(dc uintptr, bounds wapi.RECT, index int, ink uint32) {
 	h, p, c := &d.home, d.painter, d.painter.col()
 	if index >= 0 && index < len(h.plotRects) {
 		h.plotRects[index] = wapi.RECT{}
 	}
-	w, height := b.Right-b.Left, b.Bottom-b.Top
-	if w <= 0 || height <= 0 {
+	w := bounds.Right - bounds.Left
+	if w <= 0 || bounds.Bottom <= bounds.Top {
 		return
 	}
+	if index >= 0 && index < len(h.plotRects) {
+		h.plotRects[index] = bounds
+	}
+	// 刻度独占上下两行，曲线和悬停点共用中间的全宽绘图区。
+	b := bounds
+	showAxis := bounds.Bottom-bounds.Top >= d.px(55) && w >= d.px(90)
+	axisH := d.px(uiFontSpec(FontGroup).line)
+	pointRadius := d.px(3)
+	if showAxis {
+		b = inset(bounds, 0, axisH+pointRadius)
+	}
+	height := b.Bottom - b.Top
 	for j := int32(0); j <= 3; j++ {
 		p.hLine(dc, b.Left, b.Top+j*height/3, w, c.SoftBorder)
 	}
@@ -355,15 +367,19 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			}
 		}
 	}
-	topAxis, botAxis := fmt.Sprintf("%.0f", peak), "0"
-	if percentAxis {
-		topAxis, botAxis = "100%", "0%"
-	} else if index == 3 && !remote {
-		topAxis, botAxis = fmt.Sprintf("%.1f", peak), "0"
-	}
-	// 方案 A：不再为 Y 轴刻度右缩绘图区，曲线/面积渐变/网格共用完整 [b.Left, b.Right]。
-	if index >= 0 && index < len(h.plotRects) {
-		h.plotRects[index] = b
+	if showAxis {
+		var topAxis, botAxis string
+		switch {
+		case percentAxis:
+			topAxis, botAxis = "100%", "0%"
+		case index == 3 && !remote:
+			topAxis, botAxis = fmt.Sprintf("%.1f", peak), "0"
+		default:
+			topAxis, botAxis = fmt.Sprintf("%.0f", peak), "0"
+		}
+		font := p.font(FontGroup)
+		p.textLeft(dc, box(bounds.Left, bounds.Top, w, axisH), font, c.Muted, topAxis)
+		p.textLeft(dc, box(bounds.Left, bounds.Bottom-axisH, w, axisH), font, c.Muted, botAxis)
 	}
 	end := h.latest().At
 	win := h.homeChartWindow()
@@ -438,24 +454,10 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		}
 		last := points[len(points)-1]
 		FillAACircle(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
-		FillAACircle(dc, last.x, last.y, d.px(3), seriesInk)
-	}
-	// 叠画左上/左下刻度标签（柔和衬底避免折线横穿压糊；悬停准星与气泡仍最后绘制在最上层）。
-	if height >= d.px(55) && w >= d.px(90) {
-		font := p.font(FontGroup)
-		th := d.px(14)
-		topTw := min(w-d.px(4), textWidth(dc, font, topAxis)+d.px(6))
-		botTw := min(w-d.px(4), textWidth(dc, font, botAxis)+d.px(6))
-		pillBg := blendColor(c.CardSurface, c.Panel, 0.25)
-		topR := box(b.Left+d.px(2), b.Top+d.px(2), topTw, th)
-		botR := box(b.Left+d.px(2), b.Bottom-th-d.px(2), botTw, th)
-		aaFillRoundRect(dc, p, topR, d.px(3), pillBg)
-		p.textLeft(dc, inset(topR, d.px(3), 0), font, c.Muted, topAxis)
-		aaFillRoundRect(dc, p, botR, d.px(3), pillBg)
-		p.textLeft(dc, inset(botR, d.px(3), 0), font, c.Muted, botAxis)
+		FillAACircle(dc, last.x, last.y, pointRadius, seriesInk)
 	}
 	// 悬停准星与时刻读数：仅在指针位于绘图区内且有有效样本时绘制。
-	if d.hoverIn(b) {
+	if d.hoverIn(bounds) {
 		hx := d.paintHover.x
 		bestIdx := -1
 		bestDist := int64(1) << 62
@@ -479,7 +481,7 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			py := b.Bottom - int32(float64(height)*primary/peak)
 			p.vLine(dc, bestX, b.Top, height, blendColor(ink, c.CardSurface, 0.35))
 			FillAACircle(dc, bestX, py, d.px(5), c.CardSurface)
-			FillAACircle(dc, bestX, py, d.px(3), ink)
+			FillAACircle(dc, bestX, py, pointRadius, ink)
 			if index == 3 && !remote && sample.Values[4] >= 0 {
 				ny2 := b.Bottom - int32(float64(height)*sample.Values[4]/peak)
 				FillAACircle(dc, bestX, ny2, d.px(4), c.CardSurface)
@@ -501,13 +503,18 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 			label := sample.At.Format("15:04:05") + " · " + reading
 			font := p.font(FontSub)
 			bw := min(b.Right-b.Left, textWidth(dc, font, label)+d.px(16))
-			bh := min(px(22), height)
-			bx := bestX + px(10)
+			bh := min(d.px(22), height)
+			bx := bestX + d.px(10)
 			if bx+bw > b.Right {
-				bx = bestX - px(10) - bw
+				bx = bestX - d.px(10) - bw
 			}
 			bx = max(b.Left, min(max(b.Left, b.Right-bw), bx))
-			by := b.Top + px(2)
+			// 高占用时将读数移到下方，避免挡住采样点附近的曲线。
+			pad := min(d.px(2), (height-bh)/2)
+			by := b.Top + pad
+			if py < by+bh+d.px(5) && py < b.Top+height/2 {
+				by = b.Bottom - pad - bh
+			}
 			if by+bh <= b.Bottom && bw >= d.px(30) {
 				bubble := box(bx, by, bw, bh)
 				p.roundRect(dc, bubble, d.px(4), c.Raised)
