@@ -1,5 +1,7 @@
 package main
 
+import "opstool/internal/winui/gfx"
+
 // D01 · 主题数据基线。
 //
 // 本文件集中维护浅色 / 深色主题的颜色令牌、字号、行高、字体栈、图标尺寸和命中状态，
@@ -94,28 +96,35 @@ type colorToken struct {
 // （这些常量以 0xRRGGBB 存储，绘制时经 colorRef 转换为 COLORREF）。
 func rgb(r, g, b uint32) uint32 { return r<<16 | g<<8 | b }
 
-func blendColor(a, b uint32, t float64) uint32 {
-	ar, ag, ab := float64(a>>16&0xFF), float64(a>>8&0xFF), float64(a&0xFF)
-	br, bg, bb := float64(b>>16&0xFF), float64(b>>8&0xFF), float64(b&0xFF)
-	return rgb(uint32(ar+(br-ar)*t), uint32(ag+(bg-ag)*t), uint32(ab+(bb-ab)*t))
+func blendColor(a, b uint32, t float64) uint32 { return uint32(gfx.Mix(gfx.Color(a), gfx.Color(b), t)) }
+
+// Keep module-specific tokens here. The shared theme is copied by value.
+func withBaseTheme(dark bool, t colorToken) colorToken {
+	base := gfx.DefaultTheme(dark)
+	t.WorkspaceSurface = uint32(base.WorkspaceSurface)
+	t.Panel = uint32(base.Panel)
+	t.CardSurface = uint32(base.CardSurface)
+	t.Border = uint32(base.Border)
+	t.Text = uint32(base.Text)
+	t.Muted = uint32(base.Muted)
+	t.Accent = uint32(base.Accent)
+	t.Selected = uint32(base.Selected)
+	t.Success = uint32(base.Success)
+	t.Warning = uint32(base.Warning)
+	t.Danger = uint32(base.Danger)
+	return t
 }
 
-var lightTheme = colorToken{
-	WorkspaceSurface: 0xFFFFFF,
-	SidebarSurface:   0xF0F2F6,
-	SegmentActive:    0xFFFFFF,
-	EditorGutter:     0xFAFBFD, PaneDivider: 0xCBD2DE, PaneDividerHover: 0x4F46E5,
+var lightTheme = withBaseTheme(false, colorToken{
+	SidebarSurface: 0xF0F2F6,
+	SegmentActive:  0xFFFFFF,
+	EditorGutter:   0xFAFBFD, PaneDivider: 0xCBD2DE, PaneDividerHover: 0x4F46E5,
 	Search:           0xFFFFFF,
 	Canvas:           rgb(0xFF, 0xFF, 0xFF),
 	Rail:             rgb(0xF6, 0xF7, 0xFB),
-	Panel:            rgb(0xFF, 0xFF, 0xFF),
 	Raised:           rgb(0xF0, 0xF2, 0xF8),
-	Border:           rgb(0xD8, 0xDE, 0xE9),
-	Text:             rgb(0x0F, 0x17, 0x2A),
-	Muted:            rgb(0x33, 0x41, 0x55),
 	Text3:            rgb(0x47, 0x55, 0x69),
 	BorderStrong:     rgb(0xCB, 0xD5, 0xE1),
-	Accent:           rgb(0x4F, 0x46, 0xE5),
 	AccentHover:      rgb(0x43, 0x38, 0xCA),
 	AccentPressed:    rgb(0x37, 0x30, 0xA3),
 	AccentSoft:       rgb(0xED, 0xEE, 0xFF),
@@ -123,12 +132,8 @@ var lightTheme = colorToken{
 	AccentOnFill:     rgb(0xFF, 0xFF, 0xFF),
 	Primary:          rgb(0x4F, 0x46, 0xE5),
 	PrimaryText:      rgb(0xFF, 0xFF, 0xFF),
-	Selected:         rgb(0xED, 0xEE, 0xFF),
-	Success:          rgb(0x16, 0x73, 0x56),
 	SuccessBg:        rgb(0xE0, 0xF5, 0xED),
-	Warning:          rgb(0x8A, 0x4D, 0x18),
 	WarningBg:        rgb(0xF9, 0xED, 0xDB),
-	Danger:           rgb(0xA9, 0x2E, 0x42),
 	DangerBg:         rgb(0xFC, 0xE9, 0xEC),
 	Hover:            rgb(0xEC, 0xEF, 0xF6),
 	Pressed:          rgb(0xDF, 0xE4, 0xF0),
@@ -136,7 +141,6 @@ var lightTheme = colorToken{
 	DisabledBg:       rgb(0xEE, 0xF1, 0xF6),
 	SoftBorder:       rgb(0xE5, 0xEA, 0xF1),
 	PageCanvas:       rgb(0xF6, 0xF7, 0xFB),
-	CardSurface:      rgb(0xFF, 0xFF, 0xFF),
 	CardBorder:       rgb(0xE2, 0xE8, 0xF0),
 	CardHoverBorder:  rgb(0xA5, 0xB4, 0xFC),
 	CardTopHighlight: rgb(0xFF, 0xFF, 0xFF),
@@ -144,24 +148,18 @@ var lightTheme = colorToken{
 	TabStripBg:       rgb(0xF2, 0xF4, 0xF8),
 	GridStripe:       rgb(0xFA, 0xFB, 0xFD),
 	NullBadgeBg:      rgb(0xF1, 0xF5, 0xF9),
-}
+})
 
-var darkTheme = colorToken{
-	WorkspaceSurface: 0x161B23,
-	SidebarSurface:   0x0D1117,
-	SegmentActive:    0x334155,
-	EditorGutter:     0x1B2230, PaneDivider: 0x39465B, PaneDividerHover: 0x7C78F8,
+var darkTheme = withBaseTheme(true, colorToken{
+	SidebarSurface: 0x0D1117,
+	SegmentActive:  0x334155,
+	EditorGutter:   0x1B2230, PaneDivider: 0x39465B, PaneDividerHover: 0x7C78F8,
 	Search:           0x202733,
 	Canvas:           rgb(0x10, 0x14, 0x1F),
 	Rail:             rgb(0x15, 0x1A, 0x27),
-	Panel:            rgb(0x18, 0x1E, 0x2D),
 	Raised:           rgb(0x1D, 0x25, 0x36),
-	Border:           rgb(0x2A, 0x34, 0x49),
-	Text:             rgb(0xE6, 0xEC, 0xF8),
-	Muted:            rgb(0xA1, 0xAF, 0xC7),
 	Text3:            rgb(0x8A, 0x97, 0xAC),
 	BorderStrong:     rgb(0x2F, 0x3A, 0x4E),
-	Accent:           rgb(0x7C, 0x78, 0xF8),
 	AccentHover:      rgb(0x8B, 0x87, 0xFF),
 	AccentPressed:    rgb(0x63, 0x5F, 0xE8),
 	AccentSoft:       rgb(0x22, 0x26, 0x43),
@@ -169,12 +167,8 @@ var darkTheme = colorToken{
 	AccentOnFill:     rgb(0xFF, 0xFF, 0xFF),
 	Primary:          rgb(0x6D, 0x6A, 0xDA),
 	PrimaryText:      rgb(0xFF, 0xFF, 0xFF),
-	Selected:         rgb(0x22, 0x26, 0x43),
-	Success:          rgb(0x67, 0xD7, 0xAD),
 	SuccessBg:        rgb(0x16, 0x36, 0x2F),
-	Warning:          rgb(0xEF, 0xC1, 0x84),
 	WarningBg:        rgb(0x3A, 0x2E, 0x23),
-	Danger:           rgb(0xFF, 0x9D, 0xA1),
 	DangerBg:         rgb(0x48, 0x29, 0x32),
 	Hover:            rgb(0x22, 0x2B, 0x3D),
 	Pressed:          rgb(0x2A, 0x35, 0x4A),
@@ -182,7 +176,6 @@ var darkTheme = colorToken{
 	DisabledBg:       rgb(0x1B, 0x21, 0x2F),
 	SoftBorder:       rgb(0x22, 0x2B, 0x3B),
 	PageCanvas:       rgb(0x15, 0x1B, 0x23),
-	CardSurface:      rgb(0x1C, 0x23, 0x30),
 	CardBorder:       rgb(0x28, 0x33, 0x45),
 	CardHoverBorder:  rgb(0x8B, 0x87, 0xFF),
 	CardTopHighlight: rgb(0x2C, 0x35, 0x46),
@@ -190,7 +183,7 @@ var darkTheme = colorToken{
 	TabStripBg:       rgb(0x10, 0x15, 0x1E),
 	GridStripe:       rgb(0x1A, 0x20, 0x2B),
 	NullBadgeBg:      rgb(0x23, 0x2B, 0x3A),
-}
+})
 
 // fontSpec 描述一个文本级别的字号 / 行高 / 字重。
 type fontSpec struct {
@@ -244,6 +237,7 @@ func newThemeAccent(dark bool, accent AccentMode) themeState {
 
 // nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。
 type nativePainter struct {
+	plotRaster                                                  *gfx.Raster
 	text, title, small, strong                                  uintptr
 	pageTitle, panelTitle, body, bodyStrong                     uintptr
 	table, tableHead, tableMono, status, code, codeBold, metric uintptr
@@ -267,7 +261,8 @@ func newNativePainterWithQuality(dpi int32, theme themeState, quality byte) nati
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	pen, _, _ := getStockObject.Call(19)   // DC_PEN
 	p := nativePainter{
-		brush: brush, pen: pen, theme: theme, fontQuality: quality,
+		plotRaster: new(gfx.Raster),
+		brush:      brush, pen: pen, theme: theme, fontQuality: quality,
 		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
 		text:        makeFaceFontQuality("Segoe UI", 14, fontWeightRegular, dpi, quality),
 		title:       makeFaceFontQuality("Segoe UI", 17, fontWeightBold, dpi, quality),
@@ -349,6 +344,7 @@ func (p *nativePainter) releaseThemeResources() {
 }
 
 func (p nativePainter) release() {
+	p.plotRaster.Close()
 	p.releaseIconBitmaps()
 	for _, mono := range []uintptr{p.code, p.tableMono, p.codeBold, p.keycap, p.countNum} {
 		unregisterMonoFallback(mono)

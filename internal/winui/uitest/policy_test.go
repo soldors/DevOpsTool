@@ -58,6 +58,24 @@ func nameOf(expr ast.Expr) string {
 	return ""
 }
 
+// Production imports may only point down the stack. Test files can import
+// higher layers for integration fixtures but never the business application.
+func layer(p string) int {
+	switch p {
+	case "internal/win32":
+		return 1
+	case "gfx":
+		return 2
+	case "host":
+		return 3
+	case "widget":
+		return 4
+	case "uitest":
+		return 5
+	}
+	return 0
+}
+
 func inspectSource(path string, src any) []string {
 	files := token.NewFileSet()
 	f, err := parser.ParseFile(files, path, src, 0)
@@ -68,16 +86,28 @@ func inspectSource(path string, src any) []string {
 	fail := func(n ast.Node, why string) {
 		failures = append(failures, fmt.Sprintf("%s: %s", files.Position(n.Pos()), why))
 	}
+	dir := filepath.ToSlash(filepath.Dir(path))
+	level := layer(dir)
+	if level == 0 {
+		fail(f, "package outside v0.1 boundary: "+dir)
+	}
+	test := strings.HasSuffix(path, "_test.go")
 	for _, imp := range f.Imports {
 		p, _ := strconv.Unquote(imp.Path.Value)
-		if strings.HasPrefix(p, "opstool/internal/winui/") || p == "golang.org/x/sys/windows" {
+		if local, ok := strings.CutPrefix(p, "opstool/internal/winui/"); ok {
+			if layer(local) == 0 || (!test && layer(local) >= level) {
+				fail(imp, "invalid layer dependency "+p)
+			}
+			continue
+		}
+		if p == "golang.org/x/sys/windows" {
 			continue
 		}
 		if p == "C" || strings.HasPrefix(p, "opstool/") || strings.Contains(strings.SplitN(p, "/", 2)[0], ".") {
 			fail(imp, "external or application dependency "+p)
 		}
 	}
-	if strings.HasSuffix(path, "_test.go") {
+	if test {
 		return failures
 	}
 	palette := path == "gfx/theme_windows.go"
@@ -99,6 +129,10 @@ func inspectSource(path string, src any) []string {
 				}
 			}
 			raw := strings.ReplaceAll(strings.ToLower(e.Value), "_", "")
+			// SRCCOPY is a raster operation, not an RGB token.
+			if path == "internal/win32/bitmap_windows.go" && raw == "0x00cc0020" {
+				break
+			}
 			if !palette && e.Kind == token.INT && strings.HasPrefix(raw, "0x") && (len(raw) == 8 || len(raw) == 10) {
 				fail(e, "raw color outside theme")
 			}
@@ -142,6 +176,7 @@ func inspectSource(path string, src any) []string {
 func TestSourceGateRejectsRegressions(t *testing.T) {
 	for _, bad := range []string{
 		"import \"opstool/cmd/opstool\"",
+		"import \"opstool/internal/winui/uitest\"",
 		"import \"github.com/twgh/xcgui/wapi\"",
 		"var _ = p.NewProc(\"RoundRect\")",
 		"var _ = Font{Weight: 500}",
@@ -149,9 +184,12 @@ func TestSourceGateRejectsRegressions(t *testing.T) {
 		"var _ = gfx.RGB(1,2,3)",
 		"var _ = 0x112233",
 	} {
-		if len(inspectSource("widget/nested/example_windows_386.go", "package widget\n"+bad)) == 0 {
+		if len(inspectSource("widget/example_windows_386.go", "package widget\n"+bad)) == 0 {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+	if len(inspectSource("gfx/extra/nested.go", "package extra")) == 0 {
+		t.Fatal("accepted a sixth package")
 	}
 	if errs := inspectSource("gfx/theme_windows.go", "package gfx\nconst c Color = 0x112233"); len(errs) > 0 {
 		t.Fatal(errs)

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"opstool/internal/core"
+	"opstool/internal/winui/gfx"
 	"unicode"
 	"unicode/utf16"
 	"unsafe"
@@ -113,7 +114,7 @@ type minMaxInfo struct {
 }
 
 func colorRef(rgb uint32) uintptr {
-	return uintptr((rgb&0xff)<<16 | rgb&0xff00 | rgb>>16)
+	return uintptr(gfx.Color(rgb).ColorRef())
 }
 
 // ---- 字体工厂（按字体栈回退） ----

@@ -5,6 +5,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"math"
 	"opstool/internal/homemon"
+	"opstool/internal/winui/gfx"
 	"time"
 )
 
@@ -443,18 +444,20 @@ func (d *nativeWindow) homePlot(dc uintptr, bounds wapi.RECT, index int, ink uin
 		if si > 0 {
 			alpha = 0.10
 		}
-		fillAAAreaGradient(dc, b, seriesInk, alpha, tops)
+		if p.plotRaster != nil {
+			p.plotRaster.FillArea(dc, gfx.Rect(b), gfx.Color(seriesInk), alpha, tops)
+		}
 		for i := 1; i < len(points); i++ {
 			prev, cur := points[i-1], points[i]
 			if cur.brk {
 				d.homeGap(dc, prev.x, prev.y, cur.x, cur.y, seriesInk)
 				continue
 			}
-			DrawAALine(dc, prev.x, prev.y, cur.x, cur.y, seriesInk, lineWidth)
+			p.plotLine(dc, prev.x, prev.y, cur.x, cur.y, seriesInk, lineWidth)
 		}
 		last := points[len(points)-1]
-		FillAACircle(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
-		FillAACircle(dc, last.x, last.y, pointRadius, seriesInk)
+		p.plotDot(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
+		p.plotDot(dc, last.x, last.y, pointRadius, seriesInk)
 	}
 	// 悬停准星与时刻读数：仅在指针位于绘图区内且有有效样本时绘制。
 	if d.hoverIn(bounds) {
@@ -480,12 +483,12 @@ func (d *nativeWindow) homePlot(dc uintptr, bounds wapi.RECT, index int, ink uin
 			primary := sample.Values[index]
 			py := b.Bottom - int32(float64(height)*primary/peak)
 			p.vLine(dc, bestX, b.Top, height, blendColor(ink, c.CardSurface, 0.35))
-			FillAACircle(dc, bestX, py, d.px(5), c.CardSurface)
-			FillAACircle(dc, bestX, py, pointRadius, ink)
+			p.plotDot(dc, bestX, py, d.px(5), c.CardSurface)
+			p.plotDot(dc, bestX, py, pointRadius, ink)
 			if index == 3 && !remote && sample.Values[4] >= 0 {
 				ny2 := b.Bottom - int32(float64(height)*sample.Values[4]/peak)
-				FillAACircle(dc, bestX, ny2, d.px(4), c.CardSurface)
-				FillAACircle(dc, bestX, ny2, d.px(2), c.Success)
+				p.plotDot(dc, bestX, ny2, d.px(4), c.CardSurface)
+				p.plotDot(dc, bestX, ny2, d.px(2), c.Success)
 			}
 			reading := ""
 			switch {
@@ -525,6 +528,24 @@ func (d *nativeWindow) homePlot(dc uintptr, bounds wapi.RECT, index int, ink uin
 	}
 }
 
+// Use the window's own scratch buffer for every chart primitive, including
+// pause guides and hover markers. Keep the original GDI fallback.
+func (p *nativePainter) plotLine(dc uintptr, x1, y1, x2, y2 int32, color uint32, width float32) {
+	if p.plotRaster == nil || !sdfBlendAvailable() {
+		DrawAALine(dc, x1, y1, x2, y2, color, width)
+		return
+	}
+	p.plotRaster.Line(dc, gfx.Point{X: x1, Y: y1}, gfx.Point{X: x2, Y: y2}, gfx.Color(color), width)
+}
+
+func (p *nativePainter) plotDot(dc uintptr, x, y, radius int32, color uint32) {
+	if p.plotRaster == nil || !sdfBlendAvailable() {
+		FillAACircle(dc, x, y, radius, color)
+		return
+	}
+	p.plotRaster.Circle(dc, gfx.Point{X: x, Y: y}, radius, gfx.Color(color), 0)
+}
+
 // A pause has two known endpoints but no samples in between. Keep the
 // wall-clock spacing and use a faint dashed guide only between valid values.
 func (d *nativeWindow) homeGap(dc uintptr, x, y, nx, ny int32, ink uint32) {
@@ -539,6 +560,6 @@ func (d *nativeWindow) homeGap(dc uintptr, x, y, nx, ny int32, ink uint32) {
 	for j := 0; j < n; j++ {
 		x1, y1 := point((float64(j) + 0.2) / float64(n))
 		x2, y2 := point((float64(j) + 0.8) / float64(n))
-		DrawAALine(dc, x1, y1, x2, y2, color, float32(d.px(1)))
+		d.painter.plotLine(dc, x1, y1, x2, y2, color, float32(d.px(1)))
 	}
 }

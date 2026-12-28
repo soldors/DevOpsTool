@@ -2,10 +2,10 @@ package main
 
 import (
 	"runtime"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
+	"opstool/internal/winui/gfx"
 )
 
 var (
@@ -67,16 +67,6 @@ type iconBitmapKey struct {
 	color uint32
 }
 
-type iconBitmapHeader struct {
-	size          uint32
-	width, height int32
-	planes, bits  uint16
-	compression   uint32
-	imageBytes    uint32
-	ppmX, ppmY    int32
-	used, colors  uint32
-}
-
 func newIconBitmap(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
 	if image, pixels, ok := newIconBitmapOnce(target, edge); ok {
 		return image, pixels, true
@@ -87,29 +77,11 @@ func newIconBitmap(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
 }
 
 func newIconBitmapOnce(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
-	dc, _, _ := procCreateCompatibleDC.Call(target)
-	if dc == 0 {
+	s := gfx.NewDIB(target, edge, edge)
+	if s == nil {
 		return paintBuffer{}, nil, false
 	}
-	info := iconBitmapHeader{width: edge, height: -edge, planes: 1, bits: 32}
-	info.size = uint32(unsafe.Sizeof(info))
-	var data unsafe.Pointer
-	bitmap, _, _ := procCreateDIBSection.Call(target, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
-	if bitmap == 0 || data == nil {
-		if bitmap != 0 {
-			procDeleteObject.Call(bitmap)
-		}
-		procDeleteDC.Call(dc)
-		return paintBuffer{}, nil, false
-	}
-	original, _, _ := procSelectObject.Call(dc, bitmap)
-	if original == 0 || original == ^uintptr(0) {
-		procDeleteObject.Call(bitmap)
-		procDeleteDC.Call(dc)
-		return paintBuffer{}, nil, false
-	}
-	return paintBuffer{dc: dc, bitmap: bitmap, original: original, width: edge, height: edge},
-		unsafe.Slice((*uint32)(data), int(edge*edge)), true
+	return wrapSurface(s), s.Pixels(), true
 }
 
 // paintIcon rasterizes a white coverage mask at four times the target
