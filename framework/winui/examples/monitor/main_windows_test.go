@@ -23,12 +23,12 @@ func TestCounterChanges(t *testing.T) {
 	a := counters{when: now, kernel: 100, user: 25, idle: 50, adapters: map[uint64]traffic{1: {5, 6}, 2: {300, 400}, 3: {300, 400}}}
 	b := counters{when: now.Add(2 * time.Second), kernel: 160, user: 65, idle: 90, physical: 400, available: 120, total: 200, free: 9,
 		adapters: map[uint64]traffic{1: {2000005, 4000006}, 3: {10, 15}, 4: {6000000, 7000000}}}
-	s := difference(a, b)
+	s := differenceAt(a, b, time.Second)
 	if s.values != [series]float64{60, 70, 95.5, 1, 2} || s.valid != [series]bool{true, true, true, true, true} {
 		t.Fatalf("counter deltas %+v", s)
 	}
 	for _, c := range []counters{{}, b, {when: now.Add(-time.Minute), kernel: 100}} {
-		s = difference(c, b)
+		s = differenceAt(c, b, time.Second)
 		if s.valid[cpu] || s.valid[up] || s.valid[down] || !s.valid[disk] {
 			t.Errorf("bad baseline: %+v", s)
 		}

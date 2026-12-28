@@ -21,6 +21,13 @@ go run ./examples/monitor -smoke
 
 CPU 使用率和网络速率需要相邻两次采样。内存与系统盘以 GiB 显示，网络以 MB/s 显示，按在线、非回环、非隧道网卡分别求差再合计，包含符合条件的虚拟网卡。停采、计数器重置或数据不可用会留下空隙。示例仅读取本机系统计数器，无需数据库或 OpsTool。
 
+### 进程与设置
+
+- 选择「进程」后，输入名称或 PID 的一部分即可过滤。名称忽略大小写，列表保留无权读取内存的进程，工作集一栏显示「—」。点击列标题排序，再次点击反向排序。使用滚轮或下方翻页按钮浏览。
+- 进程列表只在该页打开时刷新。暂停后保留快照，暂停状态下首次进入进程页读取一次。切回概览会停止枚举，保留搜索条件。采集只读取本地进程名称、PID、线程数和工作集大小。
+- 「设置」可以修改窗口名称和刷新间隔（1、2、5 秒）。点击「应用」后只影响当前窗口，关闭窗口后不保留。暂停期间修改设置不会恢复采样。重新采样后需要两个相邻读数才能显示 CPU 与网络速率。
+- 搜索框中按 Esc 会先取消输入法组合，没有组合时清空搜索。设置弹窗中按 Esc 取消组合，再按一次关闭弹窗。点击「取消」或关闭按钮会丢弃未应用的修改。
+
 ### 离屏绘图
 
 在本目录执行以下命令。示例通过内存 DIB 生成带中文标题和箭头图标的折线图，无需数据库、窗口或额外的 UI DLL。输出文件已存在时会退出，换一个文件名即可。
@@ -148,6 +155,25 @@ func drawLabel(dc uintptr, dpi int32, dark bool) {
 - 表格 12.5 逻辑像素使用 `FontTable` 和 `FontTableMono`。自定义字体用 `FontSet.Face` 配合 `FontSpec.SizeTenths`。所有借用的 HFONT 随字体集关闭失效。
 - 主色可选 `Indigo`、`Blue`、`Green`，通过 `NewTheme` 统一生成悬停、按下、选区和按钮色。卡片及背景使用主题字段，工具面板可用 `theme.Layers` 下的文字和背景配对。
 - 同一图形使用固定的 `IconID`。缓存按编号、物理边长与颜色区分。图标绘制回调必须用传入的目标、矩形和墨色绘制，缓存命中时不会调用。内置图形包括加号、最小化、关闭、勾选、上下箭头、向右及向下展开。自定义图标用 `NewIconGrid` 将设计坐标映射到像素。
+
+## 在窗口中使用原生输入框
+
+为每个输入框在视图结构体中保存独立的 `host.Edit`，例如 `query host.Edit`。在 `Draw` 中根据当前 DPI 和视口计算矩形。下面的 `p.query` 随视图保存，过滤时读取 `p.query.Value`。
+
+```go
+p.query.Placeholder = "搜索进程名称或 PID"
+box := f.Bounds
+box.Left += f.Px(12)
+box.Right -= f.Px(12)
+box.Top += f.Px(8)
+box.Bottom = box.Top + f.Px(22)
+f.Fill(box, f.Theme.Search)
+if _, err := f.Edit(f.ID(10), &p.query, box, f.Bounds); err != nil {
+    f.Text(box, gfx.FontSub, f.Theme.Danger, "输入框暂不可用", gfx.AlignLeft)
+}
+```
+
+其他原生控件通过 `Frame.MountChild` 传入长期持有的 `*host.NativeChild`。宿主负责定位、裁剪和销毁。鼠标滚轮通过可选的 `host.WheelView` 接收。调用 `Window.OpenModal` 打开只禁用当前所属窗口的弹窗，它会立即返回并继续使用现有消息循环。完整示例见 [进程页](examples/monitor/process_view_windows.go) 和 [监控设置](examples/monitor/settings_windows.go)。
 
 ## 验证
 

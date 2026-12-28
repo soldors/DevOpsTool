@@ -41,6 +41,8 @@ try {
         $required = @('TestPrivateDesktop','TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer')
         $required += @('TestWindowLifecycle','TestWindowScopedInput','TestWindowDualDPI','TestWindowAbortDrains',
                        'TestWindowPostedClose','TestFrameHitScope','TestCounterChanges','TestMonitorDualWindow','TestMonitorHistory','TestExternalMonitor')
+        $required += @('TestChildEditClipAndDPI','TestChildEditIME','TestChildEditFirstFrame','TestOwnerDialogFocus','TestNativeChildMount',
+                       'TestMonitorProcessSource','TestMonitorProcessFilter','TestMonitorProcessWindow','TestMonitorLongInterval','TestMonitorCancelSettings')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

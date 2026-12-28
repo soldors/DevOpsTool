@@ -16,17 +16,36 @@ const (
 	pause host.CommandID = iota + 1
 	toggleTheme
 	newWindow
+	overview
+	processList
+	settings
+	clearSearch
+	previous
+	nextPage
+	byMemory
+	byName
+	byPID
+	byThreads
+	intervalOne
+	intervalTwo
+	intervalFive
+	cancelSettings
+	applySettings
 )
 
 type dashboard struct {
-	app     *host.App
-	workers *sync.WaitGroup
-	dark    bool
-	stop    chan struct{}
-	history []sample
-	tops    []float32
-	notice  string
-	inspect func(*host.Window, *dashboard)
+	app       *host.App
+	workers   *sync.WaitGroup
+	dark      bool
+	stop      chan struct{}
+	history   []sample
+	tops      []float32
+	notice    string
+	title     string
+	interval  time.Duration
+	processes bool
+	list      processTable
+	inspect   func(*host.Window, *dashboard)
 }
 
 func main() {
@@ -51,14 +70,28 @@ func run(dark, smoke bool) int {
 					return
 				}
 				last := m.history[len(m.history)-1]
+				if m.processes && m.list.when.IsZero() && !m.list.failed {
+					return
+				}
 				img := w.Snapshot()
-				if img != nil && last.valid[cpu] && last.valid[memory] && last.valid[disk] {
+				ready := img != nil && last.valid[cpu] && last.valid[memory] && last.valid[disk]
+				if m.processes {
+					ready = ready && len(m.list.rows) > 0
+					popup, err := m.showSettings(w)
+					if err != nil {
+						ready = false
+					} else {
+						ready = ready && popup.Snapshot() != nil
+						popup.Close()
+					}
+				}
+				if ready {
 					verified++
 				}
 				m.inspect = nil
 				w.Close()
 			}
-			peer := &dashboard{app: a, workers: &workers, dark: !dark, inspect: d.inspect}
+			peer := &dashboard{app: a, workers: &workers, dark: !dark, processes: true, inspect: d.inspect}
 			if err := peer.open(); err != nil {
 				return err
 			}
@@ -76,7 +109,8 @@ func run(dark, smoke bool) int {
 }
 
 func (d *dashboard) open() error {
-	w, err := d.app.Open(host.Options{Title: "资源监控    ·    WinUI", Theme: gfx.DefaultTheme(d.dark), Width: 880, Height: 600, MinWidth: 640, MinHeight: 450}, d)
+	d.title = "资源监控    ·    WinUI"
+	w, err := d.app.Open(host.Options{Title: d.title, Theme: gfx.DefaultTheme(d.dark), Width: 880, Height: 600, MinWidth: 640, MinHeight: 450}, d)
 	if err == nil {
 		d.start(w)
 	}
@@ -88,15 +122,17 @@ func (d *dashboard) open() error {
 func (d *dashboard) start(w *host.Window) {
 	stop := make(chan struct{})
 	d.stop = stop
+	interval := d.rate()
+	d.refreshProcesses(w)
 	d.workers.Add(1)
 	go func() {
 		defer d.workers.Done()
-		ticker := time.NewTicker(time.Second)
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		var prev counters
 		for {
 			c := measure()
-			next := difference(prev, c)
+			next := differenceAt(prev, c, interval)
 			prev = c
 			w.Post(func() {
 				if d.stop != stop {
@@ -139,6 +175,7 @@ func (d *dashboard) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID
 		if d.stop != nil {
 			close(d.stop)
 			d.stop = nil
+			d.list.cancel()
 		} else {
 			d.start(w)
 		}
@@ -150,5 +187,26 @@ func (d *dashboard) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID
 		if err := other.open(); err != nil {
 			d.notice = "无法新建窗口"
 		}
+	case overview, processList:
+		if d.processes != (cmd == processList) {
+			d.processes = cmd == processList
+			if d.processes {
+				d.list.query.RequestFocus()
+			}
+			d.refreshProcesses(w)
+		}
+	case settings:
+		if _, err := d.showSettings(w); err != nil {
+			d.notice = "无法打开设置"
+		}
+	default:
+		d.list.activate(cmd)
 	}
+}
+
+func (d *dashboard) rate() time.Duration {
+	if d.interval == 0 {
+		return time.Second
+	}
+	return d.interval
 }

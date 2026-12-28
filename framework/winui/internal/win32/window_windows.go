@@ -90,7 +90,7 @@ func Register(callback any) error {
 	return nil
 }
 
-func Create(title string, token uintptr, bounds Rect) (uintptr, error) {
+func Create(title string, token uintptr, bounds Rect, owner uintptr) (uintptr, error) {
 	text, err := windows.UTF16PtrFromString(title)
 	if err != nil {
 		return 0, err
@@ -98,9 +98,15 @@ func Create(title string, token uintptr, bounds Rect) (uintptr, error) {
 	name, _ := windows.UTF16PtrFromString(className)
 	instance, _, _ := module.Call(0)
 	// WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
-	const style = 1<<31 | 1<<18 | 1<<19 | 1<<17 | 1<<16
-	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(text)), style,
-		uintptr(bounds.Left), uintptr(bounds.Top), uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), 0, 0, instance, token)
+	var ex uintptr
+	var style uintptr = 1<<31 | 1<<19 | 1<<25 // popup, system menu, WS_CLIPCHILDREN
+	if owner == 0 {
+		style |= 1<<18 | 1<<17 | 1<<16
+	} else {
+		ex = 128 // WS_EX_TOOLWINDOW
+	}
+	h, _, err := createWindow.Call(ex, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(text)), style,
+		uintptr(bounds.Left), uintptr(bounds.Top), uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), owner, 0, instance, token)
 	if h == 0 {
 		return 0, err
 	}

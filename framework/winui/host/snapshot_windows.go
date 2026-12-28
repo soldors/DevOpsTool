@@ -8,7 +8,8 @@ import (
 )
 
 // Snapshot copies this window's latest client frame, including its custom
-// title bar. Call on the UI thread outside Draw. No screen pixels are read.
+// title bar and mounted edits. Custom native children supply their own
+// rendering. Call on the UI thread outside Draw. No screen pixels are read.
 // Returns nil for a closed window or when no DIB could be allocated.
 func (w *Window) Snapshot() *image.RGBA {
 	if w.hwnd == 0 {
@@ -24,6 +25,29 @@ func (w *Window) Snapshot() *image.RGBA {
 	for i, p := range s.Pixels() {
 		b := img.Pix[i*4:][:4]
 		b[0], b[1], b[2], b[3] = byte(p>>16), byte(p>>8), byte(p), 255
+	}
+	// WS_CLIPCHILDREN leaves the parent DIB without the edit. Ask the edit
+	// itself to print, then copy only the portion inside its viewport.
+	for _, c := range w.children {
+		if !c.visible || c.edit == nil {
+			continue
+		}
+		b := c.box
+		child := gfx.NewDIB(s.DC(), b.Right-b.Left, b.Bottom-b.Top)
+		if child == nil {
+			return nil
+		}
+		win32.Fill(child.DC(), win32.Client(c.hwnd), w.options.Theme.Search.ColorRef())
+		win32.Send(c.hwnd, 0x318, child.DC(), 4|8) // WM_PRINTCLIENT, PRF_CLIENT | PRF_ERASEBKGND
+		gfx.Flush()
+		for y := c.cut.Top; y < c.cut.Bottom; y++ {
+			for x := c.cut.Left; x < c.cut.Right; x++ {
+				p := child.Pixels()[(y-b.Top)*child.Width()+x-b.Left]
+				i := img.PixOffset(int(x), int(y))
+				img.Pix[i], img.Pix[i+1], img.Pix[i+2] = byte(p>>16), byte(p>>8), byte(p)
+			}
+		}
+		child.Close()
 	}
 	return img
 }

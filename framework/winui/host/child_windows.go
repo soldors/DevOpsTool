@@ -1,0 +1,340 @@
+package host
+
+import (
+	"errors"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
+)
+
+// WheelView receives wheel motion in Windows units (120 per notch) at a
+// client coordinate. Keep fractional motion until a whole step is reached.
+type WheelView interface {
+	Wheel(point gfx.Point, delta int)
+}
+
+// NativeChild describes a persistent native control. Create must return a
+// new, initially hidden WS_CHILD owned by parent. The host destroys it when
+// no longer mounted. Layout runs on geometry, DPI or theme changes.
+type NativeChild struct {
+	Create func(parent uintptr) (uintptr, error)
+	Layout func(hwnd uintptr, dpi int32, theme gfx.Theme)
+}
+
+// Edit is UI-thread state for a single-line Unicode edit. Use one stable
+// instance per widget. Value changes when the native control commits input.
+type Edit struct {
+	Value       string
+	Placeholder string
+	focus       bool
+}
+
+// RequestFocus moves focus to the edit on its next visible frame.
+func (e *Edit) RequestFocus() { e.focus = true }
+
+type childSlot struct {
+	id                        WidgetID
+	hwnd                      uintptr
+	edit                      *Edit
+	native                    *NativeChild
+	box, cut                  gfx.Rect
+	dpi                       int32
+	font                      uintptr
+	last, placeholder         string
+	mounted, visible, refresh bool
+	writing, composing        bool
+}
+
+const (
+	wmSetFont     = 0x30
+	wmCommand     = 0x111
+	wmColorEdit   = 0x133
+	wmColorStatic = 0x138
+	wmWheel       = 0x20a
+	enChange      = 0x300
+)
+
+func (f *Frame) reserve(id WidgetID) {
+	if id == 0 {
+		panic("winui: zero widget ID")
+	}
+	if _, ok := f.input.ids[id]; ok {
+		panic("winui: duplicate widget ID")
+	}
+	f.input.ids[id] = struct{}{}
+}
+
+func intersect(a, b gfx.Rect) gfx.Rect {
+	return gfx.Rect{Left: max(a.Left, b.Left), Top: max(a.Top, b.Top), Right: min(a.Right, b.Right), Bottom: min(a.Bottom, b.Bottom)}
+}
+
+func (w *Window) childByHandle(h uintptr) *childSlot {
+	if h == 0 {
+		return nil
+	}
+	for _, s := range w.children {
+		if s.hwnd == h {
+			return s
+		}
+	}
+	return nil
+}
+
+// MountChild registers a native child in this frame. Box and viewport use
+// physical client coordinates. Fully clipped children retain their state.
+func (f *Frame) MountChild(id WidgetID, n *NativeChild, box, viewport gfx.Rect) (State, error) {
+	if n == nil || n.Create == nil {
+		return State{}, errors.New("winui: child factory missing")
+	}
+	return f.mount(id, nil, n, box, viewport)
+}
+
+// Edit mounts a native edit and participates in the frame's Tab order.
+// The caller draws the surrounding shell with Theme.Search.
+func (f *Frame) Edit(id WidgetID, e *Edit, box, viewport gfx.Rect) (State, error) {
+	if e == nil {
+		return State{}, errors.New("winui: missing edit state")
+	}
+	return f.mount(id, e, nil, box, viewport)
+}
+
+func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Rect) (State, error) {
+	f.reserve(id)
+	w := f.window
+	if w.children == nil {
+		w.children = make(map[WidgetID]*childSlot)
+	}
+	s := w.children[id]
+	if s != nil && (s.edit != e || s.native != n) {
+		win32.Destroy(s.hwnd)
+		s = nil
+	}
+	if s == nil {
+		create := win32.CreateEdit
+		if n != nil {
+			create = n.Create
+		}
+		h, err := create(w.hwnd)
+		if err != nil {
+			return State{}, err
+		}
+		if h == 0 || win32.Parent(h) != w.hwnd || w.childByHandle(h) != nil {
+			return State{}, errors.New("winui: expected a new child of this window")
+		}
+		s = &childSlot{id: id, hwnd: h, edit: e, native: n, refresh: true}
+		if !win32.Bind(h, childProc, 1, w.token) {
+			win32.Destroy(h)
+			return State{}, errors.New("winui: could not subclass child")
+		}
+		w.children[id] = s
+	}
+	s.mounted = true
+	cut := intersect(intersect(box, viewport), f.Bounds)
+	if e != nil {
+		if font := f.Fonts.Font(gfx.FontBody).Primary; font != s.font {
+			win32.Send(s.hwnd, wmSetFont, font, 0)
+			s.font = font
+			s.refresh = true
+		}
+		if e.Placeholder != s.placeholder {
+			s.placeholder = e.Placeholder
+			s.refresh = true
+		}
+		if !s.composing && s.last != e.Value {
+			s.writing = true
+			ok := win32.SetText(s.hwnd, e.Value)
+			s.writing = false
+			if !ok {
+				s.hide(w)
+				return State{}, errors.New("winui: failed to set edit text")
+			}
+			s.last = e.Value
+			s.refresh = true
+		}
+	}
+	if cut.Right <= cut.Left || cut.Bottom <= cut.Top {
+		s.hide(w)
+		return State{}, nil
+	}
+	if !s.visible || s.box != box || s.cut != cut || s.dpi != f.DPI {
+		wasVisible := s.visible
+		if !win32.PositionChild(s.hwnd, box, cut) {
+			s.hide(w)
+			return State{}, errors.New("winui: child positioning failed")
+		}
+		s.box, s.cut, s.dpi = box, cut, f.DPI
+		// BeginPaint may already have excluded the old window region.
+		if wasVisible {
+			w.Invalidate()
+		}
+		s.refresh = true
+	}
+	if s.refresh && n != nil && n.Layout != nil {
+		n.Layout(s.hwnd, f.DPI, f.Theme)
+	}
+	if !s.visible {
+		s.visible = true
+		win32.Show(s.hwnd, 4) // SW_SHOWNOACTIVATE
+	}
+	return w.input.add(target{id: id}, cut), nil
+}
+
+func (s *childSlot) hide(w *Window) {
+	if !s.visible {
+		return
+	}
+	if win32.Focus() == s.hwnd {
+		win32.SetFocus(w.hwnd)
+	}
+	s.visible = false
+	win32.Show(s.hwnd, 0)
+	w.Invalidate()
+}
+
+func (w *Window) finishChildren() {
+	for _, s := range w.children {
+		if !s.mounted {
+			s.hide(w)
+			win32.Destroy(s.hwnd)
+			continue
+		}
+		if !s.visible {
+			continue
+		}
+		if s.refresh {
+			s.refresh = false
+			win32.Refresh(s.hwnd)
+		}
+		if s.edit != nil && s.edit.focus && w.dialog == nil && win32.Active() == w.hwnd {
+			s.edit.focus = false
+			win32.SetFocus(s.hwnd)
+		}
+	}
+}
+
+func (w *Window) focusTarget() {
+	if s := w.children[w.input.focus.id]; s != nil && s.visible {
+		win32.SetFocus(s.hwnd)
+	} else {
+		win32.SetFocus(w.hwnd)
+	}
+}
+
+// The native EDIT owns IME results and UTF-16 decoding. Never replay
+// WM_IME_CHAR / WM_CHAR or filter on transient pre-edit text.
+func (s *childSlot) publish(w *Window) {
+	if s.writing || s.composing {
+		return
+	}
+	value := win32.ControlText(s.hwnd)
+	if value != s.last {
+		toggleCue := value == "" || s.last == ""
+		s.last = value
+		s.edit.Value = value
+		if toggleCue && s.placeholder != "" {
+			s.refresh = true
+		}
+		w.Invalidate()
+	}
+}
+
+var childProc uintptr
+
+func init() { childProc = windows.NewCallback(dispatchChild) }
+
+func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
+	value, ok := routes.Load(token)
+	if !ok {
+		return win32.ChildDefault(h, msg, wp, lp)
+	}
+	w := value.(*Window)
+	s := w.childByHandle(h)
+	if s == nil {
+		return win32.ChildDefault(h, msg, wp, lp)
+	}
+	switch msg {
+	case wmNCDestroy:
+		delete(w.children, s.id)
+		win32.Unbind(h, childProc, subclass)
+		return win32.ChildDefault(h, msg, wp, lp)
+	case 7: // WM_SETFOCUS
+		w.input.focus = target{id: s.id}
+		w.Invalidate()
+	case wmKillFocus:
+		if w.input.focus.id == s.id {
+			w.input.focus = target{}
+		}
+		w.Invalidate()
+	}
+	if s.edit == nil {
+		return win32.ChildDefault(h, msg, wp, lp)
+	}
+	switch msg {
+	case 0x10d: // WM_IME_STARTCOMPOSITION
+		s.composing = true
+		if s.placeholder != "" && s.last == "" {
+			win32.Refresh(h)
+		}
+	case 0x10f: // Only pre-edit data opens a composition. Some IMEs
+		// deliver a standalone result without an end notification.
+		if lp&8 != 0 {
+			s.composing = true
+		} // GCS_COMPSTR
+	case wmKeyDown:
+		switch wp {
+		case 9:
+			if s.composing {
+				return win32.ChildDefault(h, msg, wp, lp)
+			}
+			w.input.focus = target{id: s.id}
+			w.input.tab(win32.Shift())
+			w.focusTarget()
+			w.Invalidate()
+			return 0
+		case 27:
+			if s.composing {
+				win32.CancelIME(h)
+				s.composing = false
+				s.publish(w)
+				win32.Refresh(h)
+			} else if w.owner != nil {
+				w.Close()
+			} else {
+				win32.SetText(h, "")
+			}
+			return 0
+		case 13:
+			if !s.composing {
+				return 0
+			}
+		}
+	case 0x102: // WM_CHAR
+		if wp == 9 || wp == 27 || wp == 13 {
+			return 0
+		}
+	}
+	ret := win32.ChildDefault(h, msg, wp, lp)
+	switch msg {
+	case 0x10e, wmKillFocus: // WM_IME_ENDCOMPOSITION, or native focus transfer
+		s.composing = false
+		s.publish(w)
+		win32.Refresh(h)
+	case wmPaint, 0x318: // WM_PRINTCLIENT
+		if !s.composing && s.placeholder != "" && win32.ControlText(h) == "" && s.font != 0 {
+			dc := wp
+			if msg == wmPaint {
+				dc = win32.GetDC(h)
+			}
+			if dc != 0 {
+				r := win32.Client(h)
+				r.Left += w.px(2)
+				gfx.Font{Primary: s.font}.DrawText(dc, r, w.options.Theme.Muted, s.placeholder, gfx.AlignLeft)
+				if msg == wmPaint {
+					win32.ReleaseDC(h, dc)
+				}
+			}
+		}
+	}
+	return ret
+}

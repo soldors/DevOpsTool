@@ -43,6 +43,7 @@ type Frame struct {
 	Inside  bool
 
 	input  *inputState
+	window *Window
 	scopes []WidgetID
 }
 
@@ -67,10 +68,7 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 	if id == 0 || cmd == 0 {
 		panic("winui: zero widget or command")
 	}
-	if _, ok := f.input.ids[id]; ok {
-		panic("winui: duplicate widget ID")
-	}
-	f.input.ids[id] = struct{}{}
+	f.reserve(id)
 	r.Left = max(r.Left, f.Bounds.Left)
 	r.Right = min(r.Right, f.Bounds.Right)
 	r.Top = max(r.Top, f.Bounds.Top)
@@ -97,9 +95,12 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		w.fonts = gfx.NewFontSet(w.dpi, gfx.QualityStandard)
 	}
 	w.input.begin()
+	for _, s := range w.children {
+		s.mounted = false
+	}
 	f := &w.frame
 	*f = Frame{DC: dc, Bounds: b, DPI: w.dpi, Theme: w.options.Theme, Fonts: w.fonts, Raster: &w.raster, Icons: &w.icons,
-		Pointer: w.input.point, Inside: w.input.inside, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
+		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
 	f.Fill(b, f.Theme.PageCanvas)
 	f.Bounds.Top = min(w.px(38), b.Bottom)
 	w.chrome(f)
@@ -107,6 +108,7 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	if len(f.scopes) != 1 {
 		panic("winui: unbalanced PushID")
 	}
+	w.finishChildren()
 	w.finishInput()
 	if w.buffer != nil {
 		w.buffer.Present(dest, dirty)
@@ -120,6 +122,9 @@ func (w *Window) chrome(f *Frame) {
 	f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
 	f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
 	for _, id := range [...]caption{closeButton, maxButton, minButton} {
+		if w.owner != nil && id != closeButton {
+			break
+		}
 		r := gfx.Rect{Left: right - f.Px(44), Right: right, Bottom: h - 1}
 		st := f.input.add(target{caption: id}, r)
 		ink := c.Text

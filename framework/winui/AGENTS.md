@@ -5,5 +5,6 @@
 - v0.1 最多五个库包。生产依赖由 widget 到 host、gfx、internal/win32 逐层向下，uitest 仅供测试。当前已实现 gfx、internal/win32、uitest 和 host 的多窗口运行时与自动化隔离入口。
 - 新的 Windows 界面测试包在 TestMain 中通过 host.RunChecks 执行。禁止切换到输入桌面，禁止在普通测试中操作系统剪贴板。
 - examples 下只放使用公开运行时 API 的命令。禁止依赖消费方项目、全局活动窗口、全局 DPI 和跨窗口可变图形缓存。
+- 原生子窗使用 Frame.Edit 或 Frame.MountChild 按帧登记，控件状态保存在所属视图。OpenModal 不另启消息循环。保持子窗首帧、裁剪、焦点与输入法组合测试通过。
 - 改动公共接口时同步更新示例、使用说明和变更记录，保留独立模块消费测试。
 - 从模块根目录运行 `.\scripts\test-winui.ps1`。交付 Win7 版本时另用 XTLS/go-win7 运行 `.\scripts\test-winui.ps1 -Win7 -GoExe <go.exe路径>`。

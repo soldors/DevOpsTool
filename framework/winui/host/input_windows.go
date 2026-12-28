@@ -113,6 +113,12 @@ func (w *Window) cancelPress() {
 // HT codes let Windows handle the native move/size loop, snapping and
 // caption double-click. Use signed coordinates on monitors left of primary.
 func (w *Window) nonClient(p gfx.Point, b gfx.Rect, zoomed bool) uintptr {
+	if w.owner != nil {
+		if p.Y < w.px(38) && p.X < b.Right-w.px(44) {
+			return 2
+		}
+		return 1
+	}
 	if !zoomed {
 		edge := w.px(5)
 		l, r := p.X < edge, p.X >= b.Right-edge
@@ -190,6 +196,9 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				w.cancelPress()
 				if pressed != (target{}) && pressed == hit {
 					w.activate(hit)
+					if hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {
+						w.focusTarget()
+					}
 				}
 			}
 		}
@@ -208,12 +217,16 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		switch wp {
 		case 9:
 			s.tab(win32.Shift())
+			w.focusTarget()
 		case 13, 32:
 			if lp&(1<<30) == 0 && s.focus.id != 0 {
 				w.activate(s.focus)
 			}
 		case 27:
 			w.cancelPress()
+			if w.owner != nil {
+				w.Close()
+			}
 		default:
 			return false
 		}

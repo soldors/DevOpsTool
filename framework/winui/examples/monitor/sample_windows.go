@@ -122,14 +122,16 @@ const (
 )
 
 type sample struct {
+	interval              time.Duration
+	disconnected          bool
 	when                  time.Time
 	values                [series]float64
 	valid                 [series]bool
 	totalMemory, freeDisk uint64
 }
 
-func difference(prev, c counters) sample {
-	s := sample{when: c.when, totalMemory: c.physical, freeDisk: c.free}
+func differenceAt(prev, c counters, interval time.Duration) sample {
+	s := sample{when: c.when, totalMemory: c.physical, freeDisk: c.free, interval: interval, disconnected: prev.when.IsZero()}
 	if c.physical > 0 && c.available <= c.physical {
 		s.values[memory] = 100 * float64(c.physical-c.available) / float64(c.physical)
 		s.valid[memory] = true
@@ -139,7 +141,7 @@ func difference(prev, c counters) sample {
 		s.valid[disk] = true
 	}
 	seconds := c.when.Sub(prev.when).Seconds()
-	if prev.when.IsZero() || seconds <= 0 || seconds > 3 {
+	if prev.when.IsZero() || seconds <= 0 || seconds > 3*interval.Seconds() {
 		return s
 	}
 	if prev.kernel > 0 && c.kernel >= prev.kernel && c.user >= prev.user && c.idle >= prev.idle {

@@ -53,12 +53,16 @@ type Window struct {
 	view        View
 	dpi         int32
 
-	frame  Frame
-	buffer *gfx.Surface
-	fonts  *gfx.FontSet
-	raster gfx.Raster
-	icons  gfx.IconCache
-	input  inputState
+	frame         Frame
+	buffer        *gfx.Surface
+	fonts         *gfx.FontSet
+	raster        gfx.Raster
+	icons         gfx.IconCache
+	input         inputState
+	children      map[WidgetID]*childSlot
+	editBrush     uintptr
+	owner, dialog *Window
+	restoreFocus  target
 
 	mu    sync.Mutex
 	queue []func()
@@ -92,6 +96,22 @@ func Run(start func(*App) error) error {
 }
 
 func (a *App) Open(o Options, v View) (*Window, error) {
+	return a.open(o, v, nil)
+}
+
+// OpenModal shows a fixed-size dialog on this loop. Only its owner is
+// disabled. Closing the dialog restores the owner's previous focus.
+func (w *Window) OpenModal(o Options, v View) (*Window, error) {
+	if w.hwnd == 0 || w.dialog != nil {
+		return nil, errors.New("winui: modal owner unavailable")
+	}
+	if o.Theme == (gfx.Theme{}) {
+		o.Theme = w.options.Theme
+	}
+	return w.app.open(o, v, w)
+}
+
+func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if a.thread != windows.GetCurrentThreadId() || a.exiting || v == nil {
 		return nil, errors.New("winui: Open requires a live UI thread and view")
 	}
@@ -107,9 +127,16 @@ func (a *App) Open(o Options, v View) (*Window, error) {
 		o.Theme = gfx.DefaultTheme(false)
 	}
 	token := nextToken.Add(1)
-	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(0), done: make(chan struct{})}
+	var parent uintptr
+	if owner != nil {
+		parent = owner.hwnd
+	}
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), owner: owner, done: make(chan struct{})}
+	if owner != nil {
+		w.dpi = owner.dpi
+	}
 	routes.Store(token, w)
-	h, err := win32.Create(o.Title, token, w.initialBounds())
+	h, err := win32.Create(o.Title, token, w.initialBounds(), parent)
 	if err != nil {
 		routes.Delete(token)
 		return nil, err
@@ -118,30 +145,62 @@ func (a *App) Open(o Options, v View) (*Window, error) {
 		w.changeDPI(dpi)
 		win32.Place(h, w.initialBounds())
 	}
+	if owner != nil {
+		owner.dialog = w
+		w.restoreFocus = owner.input.focus
+		if child := owner.childByHandle(win32.Focus()); child != nil {
+			w.restoreFocus = target{id: child.id}
+		}
+		win32.Enable(parent, false)
+	}
 	win32.Show(h, 1)
 	win32.Update(h)
 	return w, nil
 }
 
 func (w *Window) initialBounds() gfx.Rect {
-	_, work := win32.WorkArea(w.hwnd)
+	anchor := w.hwnd
+	if w.owner != nil {
+		anchor = w.owner.hwnd
+	}
+	_, work := win32.WorkArea(anchor)
 	o := w.options
 	x, y := work.Right-work.Left, work.Bottom-work.Top
 	width, height := min(x, w.px(max(o.MinWidth, o.Width))), min(y, w.px(max(o.MinHeight, o.Height)))
 	offset := w.px(int32(len(w.app.windows)%6) * 22)
 	left := work.Left + min(x-width, (x-width)/2+offset)
 	top := work.Top + min(y-height, (y-height)/2+offset)
+	if w.owner != nil {
+		b := win32.Bounds(anchor)
+		left = max(work.Left, min(work.Right-width, b.Left+(b.Right-b.Left-width)/2))
+		top = max(work.Top, min(work.Bottom-height, b.Top+(b.Bottom-b.Top-height)/2))
+	}
 	return gfx.Rect{Left: left, Top: top, Right: left + width, Bottom: top + height}
 }
 func (w *Window) px(n int32) int32      { return scale(n, w.dpi) }
 func (w *Window) DPI() int32            { return w.dpi }
 func (w *Window) Done() <-chan struct{} { return w.done }
 
+// SetTitle keeps the native caption (task switcher) and painted title in sync.
+func (w *Window) SetTitle(title string) bool {
+	if w.hwnd == 0 || !win32.SetText(w.hwnd, title) {
+		return false
+	}
+	w.options.Title = title
+	w.Invalidate()
+	return true
+}
+
 func (w *Window) SetTheme(t gfx.Theme) {
 	if w.options.Theme == t {
 		return
 	}
 	w.options.Theme = t
+	win32.ReleaseBrush(w.editBrush)
+	w.editBrush = 0
+	for _, s := range w.children {
+		s.refresh = true
+	}
 	w.icons.Close()
 	w.Invalidate()
 }
@@ -200,6 +259,22 @@ func (w *Window) closeGraphics() {
 }
 
 func (w *Window) detach() {
+	win32.ReleaseBrush(w.editBrush)
+	w.editBrush = 0
+	w.children = nil
+	if o := w.owner; o != nil && o.dialog == w {
+		o.dialog = nil
+		if !w.app.exiting && o.hwnd != 0 {
+			win32.Enable(o.hwnd, true)
+			o.input.focus = w.restoreFocus
+			if active := win32.Active(); active == w.hwnd || active == 0 || active == o.hwnd {
+				win32.Activate(o.hwnd)
+				o.focusTarget()
+			}
+			o.Invalidate()
+		}
+		w.owner = nil
+	}
 	routes.Delete(w.token)
 	delete(w.app.windows, w)
 	w.mu.Lock()
@@ -217,6 +292,12 @@ func (w *Window) changeDPI(n int32) {
 		return
 	}
 	w.dpi = n
+	for _, s := range w.children {
+		if s.edit != nil {
+			win32.Send(s.hwnd, wmSetFont, 0, 0)
+			s.font = 0
+		}
+	}
 	w.closeGraphics()
 	w.resetLayout()
 }
@@ -279,11 +360,19 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 0
 	case wmRequestClose:
 		if wp == w.token {
+			if dialog := w.dialog; dialog != nil {
+				// Owner shutdown must not reactivate the window being closed.
+				dialog.owner = nil
+				w.dialog = nil
+			}
+			if w.owner != nil && w.owner.hwnd != 0 {
+				win32.Enable(w.owner.hwnd, true)
+			}
 			win32.Destroy(hwnd)
 		}
 		return 0
 	case wmCaptionDouble:
-		if wp == 2 {
+		if wp == 2 && w.owner == nil {
 			w.activate(target{caption: maxButton})
 			return 0
 		}
@@ -293,6 +382,28 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmNCDestroy:
 		win32.SetToken(hwnd, 0)
 		w.detach()
+	case wmCommand:
+		if wp>>16 == enChange {
+			if s := w.childByHandle(lp); s != nil && s.edit != nil {
+				s.publish(w)
+			}
+			return 0
+		}
+	case wmColorEdit, wmColorStatic:
+		if s := w.childByHandle(lp); s != nil && s.edit != nil {
+			t := w.options.Theme
+			if w.editBrush == 0 {
+				w.editBrush = win32.Brush(t.Search.ColorRef())
+			}
+			win32.EditColors(wp, t.Text.ColorRef(), t.Search.ColorRef())
+			return w.editBrush
+		}
+	case wmWheel:
+		if v, ok := w.view.(WheelView); ok {
+			v.Wheel(win32.ClientPoint(hwnd, mousePoint(lp)), int(int16(wp>>16)))
+			w.Invalidate()
+			return 0
+		}
 	case wmNCCalc:
 		return 0
 	case wmErase:

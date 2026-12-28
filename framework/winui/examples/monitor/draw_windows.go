@@ -27,9 +27,15 @@ func rounded(f *host.Frame, r gfx.Rect, radius int32, c gfx.Color) {
 }
 
 func button(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string) {
+	option(f, r, cmd, text, false)
+}
+func option(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string, selected bool) {
 	st := f.Hit(f.ID(uint64(cmd)), cmd, r)
 	c := f.Theme
 	fill, border, ink := c.CardSurface, c.Border, c.Text
+	if selected {
+		fill, border, ink = c.AccentSoft, c.CardHoverBorder, c.AccentText
+	}
 	if st.Hovered || st.Focused {
 		fill, border, ink = c.AccentSoft, c.Accent, c.AccentText
 	}
@@ -67,18 +73,25 @@ func (d *dashboard) Draw(f *host.Frame) {
 		label string
 		width int32
 	}{
-		{newWindow, "＋ 新建窗口", 104}, {toggleTheme, themeLabel, 88}, {pause, pauseLabel, 64},
+		{newWindow, "＋ 新建窗口", 100}, {settings, "设置", 60}, {toggleTheme, themeLabel, 84}, {pause, pauseLabel, 60},
 	} {
 		l := right - px(item.width)
 		button(f, rect(l, top, right, top+px(30)), item.cmd, item.label)
 		right = l - px(8)
 	}
-	f.Text(rect(b.Left, top, b.Left+px(82), top+px(30)), gfx.FontEmptyTitle, c.Text, "本机概览", gfx.AlignLeft)
-	f.Raster.Circle(f.DC, point(b.Left+px(91), top+px(15)), px(3), color, 0)
-	f.Text(rect(b.Left+px(101), top, right, top+px(30)), gfx.FontSub, color, state, gfx.AlignLeft)
+	option(f, rect(b.Left, top, b.Left+px(70), top+px(30)), overview, "概览", !d.processes)
+	option(f, rect(b.Left+px(76), top, b.Left+px(146), top+px(30)), processList, "进程", d.processes)
+	f.Raster.Circle(f.DC, point(b.Left+px(164), top+px(15)), px(3), color, 0)
+	f.Text(rect(b.Left+px(175), top, right, top+px(30)), gfx.FontSub, color, state, gfx.AlignLeft)
 
 	y := b.Bottom - px(36)
-	f.Text(rect(b.Left, y, b.Right, y+px(32)), gfx.FontSub, c.Muted, "最近 60 秒   ·   每秒采样   ·   悬停查看读数", gfx.AlignLeft)
+	if d.processes {
+		b.Top += px(62)
+		d.list.draw(f, b)
+		return
+	}
+	label := fmt.Sprintf("最近 60 秒   ·   每 %d 秒采样   ·   悬停查看读数", int(d.rate().Seconds()))
+	f.Text(rect(b.Left, y, b.Right, y+px(32)), gfx.FontSub, c.Muted, label, gfx.AlignLeft)
 	if len(d.history) > 0 {
 		now := d.history[len(d.history)-1].when
 		f.Text(rect(b.Left+px(280), y, b.Right, y+px(32)), gfx.FontSub, c.Muted, "最后更新  "+now.Format("15:04:05"), gfx.AlignRight)
@@ -226,7 +239,7 @@ func (d *dashboard) curve(f *host.Frame, b gfx.Rect, now time.Time, k int, ceili
 		x := chartX(b, now, s.when)
 		y := b.Bottom - int32(math.Round(float64(b.Bottom-b.Top)*s.values[k]/ceiling))
 		points[i] = point(x, y)
-		if i == 0 || !d.history[i-1].valid[k] || s.when.Sub(d.history[i-1].when) > 1800*time.Millisecond {
+		if i == 0 || s.disconnected || !d.history[i-1].valid[k] || s.when.Sub(d.history[i-1].when) > max(time.Second, s.interval)*18/10 {
 			continue
 		}
 		prev := points[i-1]
