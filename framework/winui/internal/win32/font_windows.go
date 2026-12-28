@@ -82,11 +82,11 @@ func FontFace(font uintptr) string {
 		return ""
 	}
 	defer ReleaseScreenDC(dc)
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := syscall.SyscallN(selectObject.Addr(), dc, font)
 	if prev == 0 || prev == ^uintptr(0) {
 		return ""
 	}
-	defer selectObject.Call(dc, prev)
+	defer syscall.SyscallN(selectObject.Addr(), dc, prev)
 	var buf [64]uint16
 	n, _, _ := getFace.Call(dc, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])))
 	if n == 0 {
@@ -103,11 +103,11 @@ func Extent(dc, font uintptr, s string) (int32, int32) {
 	if err != nil {
 		return 0, 0
 	}
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := syscall.SyscallN(selectObject.Addr(), dc, font)
 	var size struct{ w, h int32 }
 	textExtent.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1), uintptr(unsafe.Pointer(&size)))
 	if prev != 0 && prev != ^uintptr(0) {
-		selectObject.Call(dc, prev)
+		syscall.SyscallN(selectObject.Addr(), dc, prev)
 	}
 	runtime.KeepAlive(chars)
 	return size.w, size.h
@@ -129,19 +129,21 @@ func Text(dc, font uintptr, r Rect, color COLORREF, s string, flags uintptr) int
 	if err != nil {
 		return 0
 	}
-	prev, _, _ := selectObject.Call(dc, font)
+	prev, _, _ := syscall.SyscallN(selectObject.Addr(), dc, font)
 	var bk, ink uintptr
+	// These calls pass only scalar values. SyscallN avoids heap-allocating
+	// a LazyProc.Call argument slice on each color/mode change and restore.
 	if flags&CalcRect == 0 {
-		bk, _, _ = setBkMode.Call(dc, 1)
-		ink, _, _ = setTextColor.Call(dc, uintptr(color))
+		bk, _, _ = syscall.SyscallN(setBkMode.Addr(), dc, 1)
+		ink, _, _ = syscall.SyscallN(setTextColor.Addr(), dc, uintptr(color))
 	}
 	drawText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1), uintptr(unsafe.Pointer(&r)), flags)
 	if flags&CalcRect == 0 {
-		setTextColor.Call(dc, ink)
-		setBkMode.Call(dc, bk)
+		syscall.SyscallN(setTextColor.Addr(), dc, ink)
+		syscall.SyscallN(setBkMode.Addr(), dc, bk)
 	}
 	if prev != 0 && prev != ^uintptr(0) {
-		selectObject.Call(dc, prev)
+		syscall.SyscallN(selectObject.Addr(), dc, prev)
 	}
 	runtime.KeepAlive(chars)
 	return r.Bottom - r.Top

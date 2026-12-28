@@ -15,6 +15,8 @@ func TestWinUIDualWindowResources(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	getObject := gdi.NewProc("GetObjectW")
 	current := gdi.NewProc("GetCurrentObject")
+	getInk := gdi.NewProc("GetTextColor")
+	getMode := gdi.NewProc("GetBkMode")
 	withWindow(t, 96, false, func(dc uintptr) {
 		first := gfx.NewFontSet(96, gfx.QualityStandard)
 		defer first.Close()
@@ -29,6 +31,8 @@ func TestWinUIDualWindowResources(t *testing.T) {
 				for _, dark := range []bool{false, true} {
 					withWindow(t, dpi, dark, func(other uintptr) {
 						old, _, _ := current.Call(other, 6) // OBJ_FONT
+						oldInk, _, _ := getInk.Call(other)
+						oldMode, _, _ := getMode.Call(other)
 						var icons gfx.IconCache
 						defer icons.Close()
 						var raster gfx.Raster
@@ -63,6 +67,12 @@ func TestWinUIDualWindowResources(t *testing.T) {
 						}
 						if now, _, _ := current.Call(other, 6); old == 0 || old != now {
 							t.Fatal("changed caller font")
+						}
+						if ink, _, _ := getInk.Call(other); ink != oldInk {
+							t.Fatal("changed caller text color")
+						}
+						if mode, _, _ := getMode.Call(other); mode != oldMode {
+							t.Fatal("changed caller background mode")
 						}
 					})
 					if x, y := mono.MeasureText(dc, sample); x != w || y != h {
