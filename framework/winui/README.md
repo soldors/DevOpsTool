@@ -1,6 +1,6 @@
 # WinUI
 
-面向 Windows 桌面程序的纯 Go 框架。`host` 管理无边框窗口、消息循环、DPI、输入和后台任务投递。`gfx` 提供离屏位图、抗锯齿线段与圆、渐变面积、字体与中英混排、图标和主题。
+面向 Windows 桌面程序的纯 Go 框架。`host` 管理无边框窗口、消息循环、DPI、输入和后台任务投递。`gfx` 提供离屏位图、抗锯齿线段与圆、渐变面积、字体与中英混排、图标和主题。`widget` 提供可复用的交互控件和图表。
 
 模块路径为 `github.com/soldors/winui`，目前随源码分发，使用本地 `replace`，尚未发布远端版本。复制本目录即可使用。需要 Go 1.26.0 或更高版本、Windows amd64 或 386，唯一外部模块为 `golang.org/x/sys`。首次构建需获取该依赖或使用已有模块缓存。
 
@@ -23,7 +23,8 @@ CPU 使用率和网络速率需要相邻两次采样。内存与系统盘以 GiB
 
 ### 进程与设置
 
-- 选择「进程」后，输入名称或 PID 的一部分即可过滤。名称忽略大小写，列表保留无权读取内存的进程，工作集一栏显示「—」。点击列标题排序，再次点击反向排序。使用滚轮或下方翻页按钮浏览。
+- 工具栏的「每 1 秒」下拉按钮可直接修改采样周期。支持上下键、Home、End、回车和空格，按 Esc 或 Tab 退出。点击菜单外的区域会关闭菜单。
+- 选择「进程」后，输入名称或 PID 的一部分即可过滤。名称忽略大小写，列表保留无权读取内存的进程，工作集一栏显示「—」。点击列标题排序，再次点击反向排序。使用滚轮、右侧滚动条或下方翻页按钮浏览。
 - 进程列表只在该页打开时刷新。暂停后保留快照，暂停状态下首次进入进程页读取一次。切回概览会停止枚举，保留搜索条件。采集只读取本地进程名称、PID、线程数和工作集大小。
 - 「设置」可以修改窗口名称和刷新间隔（1、2、5 秒）。点击「应用」后只影响当前窗口，关闭窗口后不保留。暂停期间修改设置不会恢复采样。重新采样后需要两个相邻读数才能显示 CPU 与网络速率。
 - 搜索框中按 Esc 会先取消输入法组合，没有组合时清空搜索。设置弹窗中按 Esc 取消组合，再按一次关闭弹窗。点击「取消」或关闭按钮会丢弃未应用的修改。
@@ -80,6 +81,7 @@ import (
     "log"
     "github.com/soldors/winui/gfx"
     "github.com/soldors/winui/host"
+    "github.com/soldors/winui/widget"
 )
 
 type page struct{ dark bool }
@@ -87,11 +89,10 @@ const themeCommand host.CommandID = 1
 
 func (p *page) Draw(f *host.Frame) {
     b := f.Bounds
-    state := f.Hit(f.ID(1), themeCommand, b)
-    if state.Hovered || state.Focused {
-        f.Fill(b, f.Theme.Hover)
-    }
-    f.Text(b, gfx.FontBody, f.Theme.Text, "点击切换主题", gfx.AlignCenter)
+    b.Left += f.Px(20)
+    b.Top += f.Px(20)
+    b.Right, b.Bottom = b.Left+f.Px(128), b.Top+f.Px(32)
+    widget.Button(f, f.ID(1), themeCommand, b, "切换主题", widget.Primary)
 }
 
 func (p *page) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID) {
@@ -174,6 +175,18 @@ if _, err := f.Edit(f.ID(10), &p.query, box, f.Bounds); err != nil {
 ```
 
 其他原生控件通过 `Frame.MountChild` 传入长期持有的 `*host.NativeChild`。宿主负责定位、裁剪和销毁。鼠标滚轮通过可选的 `host.WheelView` 接收。调用 `Window.OpenModal` 打开只禁用当前所属窗口的弹窗，它会立即返回并继续使用现有消息循环。完整示例见 [进程页](examples/monitor/process_view_windows.go) 和 [监控设置](examples/monitor/settings_windows.go)。
+
+## 复用控件
+
+| 接口 | 用法 |
+| --- | --- |
+| `Button`、`Tabs` | 用稳定 ID 和命令号登记控件。按钮样式可以组合 Selected、Primary、Disabled 和 Dropdown。标签组内的命令号必须唯一。 |
+| `TextField` | 传入长期持有的 `*host.Edit` 和外框，控件绘制边框并在内部挂载原生输入框。 |
+| `OpenMenu` | 在 Activate 中传入窗口、按钮 ID 和一组 MenuItem。命令号唯一且非零。打开时复制菜单项，选中后通过同一 Activate 分发。菜单适用于能完整放入客户区的短列表，放不下时自动关闭。 |
+| `ScrollBar` | 调用 Draw 传入总行数、可见行数和偏移量。在视图的 Drag 方法中用 `bar.Drag(point.Y, start)` 更新偏移。 |
+| `Panel`、`Plot` | 按物理像素绘制圆角面板和折线面积图。Plot 可复用，按 X 顺序传入 PlotPoint。使用 Break 断开缺失数据前后的连线。 |
+
+实际接入见 [刷新间隔菜单](examples/monitor/settings_windows.go)、[滚动条和输入框](examples/monitor/process_view_windows.go) 和 [监控曲线](examples/monitor/draw_windows.go)。
 
 ## 验证
 

@@ -76,7 +76,13 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 	if r.Left >= r.Right || r.Top >= r.Bottom {
 		return State{}
 	}
-	return f.input.add(target{id: id, command: cmd}, r)
+	t := target{id: id, command: cmd}
+	if f.window != nil && !f.input.blocked && f.input.focus.id == 0 {
+		if o := &f.window.overlay; o.view != nil && (o.initial == 0 || o.initial == cmd) {
+			f.input.focus = t
+		}
+	}
+	return f.input.add(t, r)
 }
 
 func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
@@ -103,8 +109,16 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
 	f.Fill(b, f.Theme.PageCanvas)
 	f.Bounds.Top = min(w.px(38), b.Bottom)
+	w.input.blocked = w.overlay.view != nil
+	if w.input.blocked {
+		f.Inside = false
+	}
 	w.chrome(f)
 	w.view.Draw(f)
+	w.input.blocked = false
+	if w.overlay.view != nil {
+		w.drawOverlay(f)
+	}
 	if len(f.scopes) != 1 {
 		panic("winui: unbalanced PushID")
 	}

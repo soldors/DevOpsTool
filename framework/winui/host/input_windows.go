@@ -6,6 +6,13 @@ import (
 )
 
 type State struct{ Hovered, Pressed, Focused bool }
+
+// DragView optionally claims a command on pointer down (start=true).
+// A claimed drag receives moves and the final position instead of Activate.
+// Capture loss simply ends delivery. Reset drag state on each new start.
+type DragView interface {
+	Drag(WidgetID, CommandID, gfx.Point, bool) bool
+}
 type caption uint8
 
 const (
@@ -26,6 +33,8 @@ type region struct {
 type inputState struct {
 	point            gfx.Point
 	inside, tracking bool
+	blocked          bool
+	dragging         bool
 	regions          []region
 	ids              map[WidgetID]struct{}
 	pressed, focus   target
@@ -48,6 +57,9 @@ func (s *inputState) begin() {
 }
 func (s *inputState) add(t target, r gfx.Rect) State {
 	s.regions = append(s.regions, region{t, r})
+	if s.blocked {
+		return State{}
+	}
 	return State{Hovered: s.inside && contains(r, s.point), Pressed: s.pressed == t, Focused: s.focus == t}
 }
 
@@ -96,6 +108,7 @@ func (s *inputState) tab(back bool) {
 }
 
 func (w *Window) resetLayout() {
+	w.CloseOverlay()
 	s := &w.input
 	s.regions = s.regions[:0]
 	s.inside = false
@@ -103,9 +116,12 @@ func (w *Window) resetLayout() {
 }
 
 func (w *Window) cancelPress() {
+	w.input.dragging = false
 	if w.input.pressed != (target{}) {
 		w.input.pressed = target{}
-		win32.ReleaseCapture(w.hwnd)
+		if w.overlay.view == nil {
+			win32.ReleaseCapture(w.hwnd)
+		}
 		w.Invalidate()
 	}
 }
@@ -149,6 +165,7 @@ func (w *Window) nonClient(p gfx.Point, b gfx.Rect, zoomed bool) uintptr {
 }
 
 func (w *Window) activate(t target) {
+	w.CloseOverlay()
 	switch t.caption {
 	case closeButton:
 		w.Close()
@@ -179,22 +196,43 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		if !s.tracking {
 			s.tracking = win32.WatchLeave(w.hwnd)
 		}
+		if msg == wmMoveMouse && s.dragging {
+			w.view.(DragView).Drag(s.pressed.id, s.pressed.command, s.point, false)
+		}
+		if msg == wmMoveMouse && w.overlay.view != nil {
+			if hit := s.at(s.point); hit.command != 0 {
+				s.focus = hit
+			}
+		}
 		if msg != wmMoveMouse {
 			// Apply any pending layout before testing a click.
 			win32.Update(w.hwnd)
 			hit := s.at(s.point)
 			if msg == wmDown {
+				if w.overlay.view != nil && !contains(w.overlay.bounds, s.point) {
+					w.CloseOverlay()
+					return true
+				}
 				s.pressed = hit
 				if hit.id != 0 {
 					s.focus = hit
 				}
-				if hit != (target{}) {
+				if hit != (target{}) && w.overlay.view == nil {
 					win32.Capture(w.hwnd)
+				}
+				if v, ok := w.view.(DragView); ok && hit.command != 0 && w.overlay.view == nil {
+					s.dragging = v.Drag(hit.id, hit.command, s.point, true) && s.pressed == hit
+					if s.dragging && win32.Active() == w.hwnd {
+						w.focusTarget()
+					}
 				}
 			} else {
 				pressed := s.pressed
+				dragging := s.dragging
 				w.cancelPress()
-				if pressed != (target{}) && pressed == hit {
+				if dragging {
+					w.view.(DragView).Drag(pressed.id, pressed.command, s.point, false)
+				} else if pressed != (target{}) && pressed == hit {
 					w.activate(hit)
 					if hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {
 						w.focusTarget()
@@ -203,6 +241,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			}
 		}
 	case wmKillFocus, wmCancel:
+		w.CloseOverlay()
 		w.cancelPress()
 		s.inside = false
 		if msg == wmKillFocus {
@@ -211,9 +250,18 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		w.Invalidate()
 		return false
 	case wmCaptureChanged:
+		s.dragging = false
 		s.pressed = target{}
+		w.CloseOverlay()
 	case wmKeyDown:
+		popup := w.overlay.view != nil
 		win32.Update(w.hwnd)
+		if popup {
+			if w.overlay.view != nil {
+				w.overlayKey(wp, lp)
+			}
+			return true
+		}
 		switch wp {
 		case 9:
 			s.tab(win32.Shift())

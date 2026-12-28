@@ -19,6 +19,7 @@ var (
 	setActive       = user.NewProc("SetActiveWindow")
 	setRegion       = user.NewProc("SetWindowRgn")
 	createRegion    = gdi.NewProc("CreateRectRgn")
+	combineRegion   = gdi.NewProc("CombineRgn")
 	createBrush     = gdi.NewProc("CreateSolidBrush")
 	background      = gdi.NewProc("SetBkColor")
 	controls        = windows.NewLazySystemDLL("comctl32.dll")
@@ -107,23 +108,43 @@ func GetDC(h uintptr) uintptr { d, _, _ := getDC.Call(h); return d }
 func ReleaseDC(h, dc uintptr) { releaseDC.Call(h, dc) }
 func Refresh(h uintptr)       { invalidate.Call(h, 0, 1); update.Call(h) }
 
-// PositionChild updates the visible region in child-local pixels. On success
-// Windows owns the region, including when later replaced with a full view.
-func PositionChild(h uintptr, box, cut Rect) bool {
+// ClipChild subtracts an in-client overlay from the viewport. Windows takes
+// ownership of the combined region only if SetWindowRgn succeeds.
+func ClipChild(h uintptr, box, cut, hole Rect) bool {
 	if cut.Left >= cut.Right || cut.Top >= cut.Bottom {
 		return false
 	}
 	var rgn uintptr
-	if cut != box {
+	if cut != box || hole != (Rect{}) {
 		rgn, _, _ = createRegion.Call(uintptr(cut.Left-box.Left), uintptr(cut.Top-box.Top), uintptr(cut.Right-box.Left), uintptr(cut.Bottom-box.Top))
 		if rgn == 0 {
 			return false
+		}
+		if hole != (Rect{}) {
+			mask, _, _ := createRegion.Call(uintptr(hole.Left-box.Left), uintptr(hole.Top-box.Top), uintptr(hole.Right-box.Left), uintptr(hole.Bottom-box.Top))
+			if mask == 0 {
+				deleteObject.Call(rgn)
+				return false
+			}
+			kind, _, _ := combineRegion.Call(rgn, rgn, mask, 4) // RGN_DIFF
+			deleteObject.Call(mask)
+			if kind == 0 {
+				deleteObject.Call(rgn)
+				return false
+			}
 		}
 	}
 	if ok, _, _ := setRegion.Call(h, rgn, 0); ok == 0 {
 		if rgn != 0 {
 			deleteObject.Call(rgn)
 		}
+		return false
+	}
+	return true
+}
+
+func PositionChild(h uintptr, box, cut Rect) bool {
+	if !ClipChild(h, box, cut, Rect{}) {
 		return false
 	}
 	// SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW. The host paints both

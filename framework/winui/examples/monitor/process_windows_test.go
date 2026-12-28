@@ -127,6 +127,11 @@ func TestMonitorProcessWindow(t *testing.T) {
 			d.stop = make(chan struct{})
 			w.Invalidate()
 			preview(t, w, "process-"+mode)
+			if !d.openRates(w) {
+				t.Fatal("open rates")
+			}
+			preview(t, w, "menu-"+mode)
+			w.CloseOverlay()
 			d.list.query.Value = "资源"
 			w.Invalidate()
 			preview(t, w, "query-"+mode)
@@ -134,6 +139,11 @@ func TestMonitorProcessWindow(t *testing.T) {
 				t.Fatal("query")
 			}
 			d.Activate(w, 0, pause)
+			d.Activate(w, 0, intervalTwo)
+			if d.stop != nil || d.rate() != 2*time.Second || d.list.query.Value != "资源" {
+				t.Fatal("rate change restarted a paused sampler or changed the query")
+			}
+			d.Activate(w, 0, intervalOne)
 			p := &preferences{d: d, owner: w, title: host.Edit{Value: d.title}, interval: d.rate()}
 			p.title.RequestFocus()
 			m, err := w.OpenModal(host.Options{Title: "监控设置", Width: 420, Height: 294}, p)
@@ -153,6 +163,30 @@ func TestMonitorProcessWindow(t *testing.T) {
 				t.Fatal("apply or pause state")
 			}
 			w.Close()
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMonitorCompactMenu(t *testing.T) {
+	err := host.Run(func(a *host.App) error {
+		d := &dashboard{app: a, title: "资源监控", processes: true, list: fixtureTable(), interval: 5 * time.Second}
+		d.list.query.Value = "exe"
+		w, err := a.Open(host.Options{Title: d.title, Width: 640, Height: 450}, d)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		if !d.openRates(w) {
+			t.Fatal("menu unavailable at minimum width")
+		}
+		preview(t, w, "compact")
+		w.CloseOverlay()
+		if w.Snapshot() == nil || d.rate() != 5*time.Second || d.list.query.Value != "exe" {
+			t.Fatal("menu changed paused window")
 		}
 		return nil
 	})

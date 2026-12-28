@@ -38,7 +38,7 @@ type childSlot struct {
 	hwnd                      uintptr
 	edit                      *Edit
 	native                    *NativeChild
-	box, cut                  gfx.Rect
+	box, cut, hole            gfx.Rect
 	dpi                       int32
 	font                      uintptr
 	last, placeholder         string
@@ -100,6 +100,9 @@ func (f *Frame) Edit(id WidgetID, e *Edit, box, viewport gfx.Rect) (State, error
 }
 
 func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Rect) (State, error) {
+	if f.window.overlay.view != nil && !f.input.blocked {
+		return State{}, errors.New("winui: overlays support drawn controls only")
+	}
 	f.reserve(id)
 	w := f.window
 	if w.children == nil {
@@ -164,6 +167,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 			return State{}, errors.New("winui: child positioning failed")
 		}
 		s.box, s.cut, s.dpi = box, cut, f.DPI
+		s.hole = gfx.Rect{}
 		// BeginPaint may already have excluded the old window region.
 		if wasVisible {
 			w.Invalidate()
@@ -202,11 +206,25 @@ func (w *Window) finishChildren() {
 		if !s.visible {
 			continue
 		}
+		hole := intersect(s.cut, w.overlay.bounds)
+		if hole.Left >= hole.Right || hole.Top >= hole.Bottom {
+			hole = gfx.Rect{}
+		}
+		if hole != s.hole {
+			if !win32.ClipChild(s.hwnd, s.box, s.cut, hole) {
+				s.hide(w)
+				w.CloseOverlay()
+				continue
+			}
+			s.hole, s.refresh = hole, true
+			// BeginPaint may still exclude pixels covered by the old region.
+			w.Invalidate()
+		}
 		if s.refresh {
 			s.refresh = false
 			win32.Refresh(s.hwnd)
 		}
-		if s.edit != nil && s.edit.focus && w.dialog == nil && win32.Active() == w.hwnd {
+		if s.edit != nil && s.edit.focus && w.dialog == nil && w.overlay.view == nil && win32.Active() == w.hwnd {
 			s.edit.focus = false
 			win32.SetFocus(s.hwnd)
 		}

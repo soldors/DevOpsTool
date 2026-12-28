@@ -10,6 +10,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
 const (
@@ -31,6 +32,8 @@ const (
 	intervalFive
 	cancelSettings
 	applySettings
+	chooseRate
+	scrollList
 )
 
 type dashboard struct {
@@ -39,7 +42,8 @@ type dashboard struct {
 	dark      bool
 	stop      chan struct{}
 	history   []sample
-	tops      []float32
+	plot      widget.Plot
+	rateID    host.WidgetID
 	notice    string
 	title     string
 	interval  time.Duration
@@ -77,6 +81,8 @@ func run(dark, smoke bool) int {
 				ready := img != nil && last.valid[cpu] && last.valid[memory] && last.valid[disk]
 				if m.processes {
 					ready = ready && len(m.list.rows) > 0
+					ready = ready && m.openRates(w) && w.Snapshot() != nil
+					w.CloseOverlay()
 					popup, err := m.showSettings(w)
 					if err != nil {
 						ready = false
@@ -195,6 +201,14 @@ func (d *dashboard) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID
 			}
 			d.refreshProcesses(w)
 		}
+	case chooseRate:
+		if !d.openRates(w) {
+			d.notice = "无法打开刷新菜单"
+		}
+	case intervalOne, intervalTwo, intervalFive:
+		d.setRate(w, chosenRate(cmd))
+	case scrollList:
+		d.list.scroll(d.list.capacity)
 	case settings:
 		if _, err := d.showSettings(w); err != nil {
 			d.notice = "无法打开设置"

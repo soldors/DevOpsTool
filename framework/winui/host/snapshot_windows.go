@@ -42,6 +42,9 @@ func (w *Window) Snapshot() *image.RGBA {
 		gfx.Flush()
 		for y := c.cut.Top; y < c.cut.Bottom; y++ {
 			for x := c.cut.Left; x < c.cut.Right; x++ {
+				if contains(c.hole, gfx.Point{X: x, Y: y}) {
+					continue
+				}
 				p := child.Pixels()[(y-b.Top)*child.Width()+x-b.Left]
 				i := img.PixOffset(int(x), int(y))
 				img.Pix[i], img.Pix[i+1], img.Pix[i+2] = byte(p>>16), byte(p>>8), byte(p)

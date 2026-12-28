@@ -59,6 +59,7 @@ type Window struct {
 	raster        gfx.Raster
 	icons         gfx.IconCache
 	input         inputState
+	overlay       overlayState
 	children      map[WidgetID]*childSlot
 	editBrush     uintptr
 	owner, dialog *Window
@@ -108,6 +109,7 @@ func (w *Window) OpenModal(o Options, v View) (*Window, error) {
 	if o.Theme == (gfx.Theme{}) {
 		o.Theme = w.options.Theme
 	}
+	w.CloseOverlay()
 	return w.app.open(o, v, w)
 }
 
@@ -283,6 +285,7 @@ func (w *Window) detach() {
 	close(w.done)
 	w.mu.Unlock()
 	w.input = inputState{}
+	w.overlay = overlayState{}
 	w.view = nil
 	w.closeGraphics()
 }
@@ -353,6 +356,15 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return win32.Default(hwnd, msg, wp, lp)
 	}
 	switch msg {
+	case 6: // WM_ACTIVATE
+		if wp&0xffff == 0 {
+			w.CloseOverlay()
+		}
+	case 0x204, 0x207: // WM_RBUTTONDOWN, WM_MBUTTONDOWN
+		if w.overlay.view != nil {
+			w.CloseOverlay()
+			return 0
+		}
 	case wmClose:
 		// A synchronous WM_CLOSE can arrive while GetMessage is waiting.
 		// Complete it via the queue so the last window always wakes the pump.
@@ -399,6 +411,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			return w.editBrush
 		}
 	case wmWheel:
+		if w.overlay.view != nil {
+			return 0
+		}
 		if v, ok := w.view.(WheelView); ok {
 			v.Wheel(win32.ClientPoint(hwnd, mousePoint(lp)), int(int16(wp>>16)))
 			w.Invalidate()
@@ -429,6 +444,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		w.Invalidate()
 		return 0
 	case wmNCHit:
+		if w.overlay.view != nil {
+			return 1 // HTCLIENT, including the drag strip
+		}
 		p := win32.ClientPoint(hwnd, mousePoint(lp))
 		return w.nonClient(p, win32.Client(hwnd), win32.Zoomed(hwnd))
 	case wmPaint:

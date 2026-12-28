@@ -6,22 +6,12 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
 func editField(f *host.Frame, key uint64, e *host.Edit, r gfx.Rect) {
-	c, px := f.Theme, f.Px
-	_, line := f.Fonts.Font(gfx.FontBody).MeasureText(f.DC, "输入")
-	top := (r.Top + r.Bottom - line) / 2
-	box := rect(r.Left+px(10), top, r.Right-px(10), top+line)
-	st, err := f.Edit(f.ID(key), e, box, r)
-	edge := c.Border
-	if st.Focused {
-		edge = c.Accent
-	}
-	rounded(f, r, px(7), edge)
-	rounded(f, inset(r, 1), px(7)-1, c.Search)
-	if err != nil {
-		f.Text(box, gfx.FontSub, c.Danger, "输入框暂不可用", gfx.AlignLeft)
+	if _, err := widget.TextField(f, f.ID(key), e, r); err != nil {
+		f.Text(r, gfx.FontSub, f.Theme.Danger, "输入框暂不可用", gfx.AlignLeft)
 	}
 }
 
@@ -29,8 +19,7 @@ func (t *processTable) draw(f *host.Frame, b gfx.Rect) {
 	c, px := f.Theme, f.Px
 	t.prepare()
 	b.Bottom -= px(15)
-	rounded(f, b, px(11), c.CardBorder)
-	rounded(f, inset(b, 1), px(11)-1, c.CardSurface)
+	widget.Panel(f, b, px(11), c.CardBorder, c.CardSurface)
 	l, r, top := b.Left+px(16), b.Right-px(16), b.Top+px(13)
 	title := "本机进程"
 	if !t.when.IsZero() {
@@ -40,7 +29,7 @@ func (t *processTable) draw(f *host.Frame, b gfx.Rect) {
 	f.Text(rect(l, top, left-px(12), top+px(32)), gfx.FontModalTitle, c.Text, title, gfx.AlignLeft)
 	t.query.Placeholder = "搜索进程名称或 PID"
 	editField(f, 90, &t.query, rect(left, top, r-px(66), top+px(32)))
-	button(f, rect(r-px(58), top, r, top+px(32)), clearSearch, "清空")
+	button(f, rect(r-px(58), top, r, top+px(32)), clearSearch, "清空", 0)
 
 	top += px(45)
 	header := px(31)
@@ -113,6 +102,7 @@ func (t *processTable) draw(f *host.Frame, b gfx.Rect) {
 		}
 		f.Text(body, gfx.FontBody, c.Muted, empty, gfx.AlignCenter)
 	}
+	t.bar.Draw(f, f.ID(uint64(scrollList)), scrollList, rect(r+px(2), top+px(2), body.Right, foot-px(2)), len(t.filtered), t.capacity, t.offset)
 	f.Fill(rect(b.Left+1, foot, b.Right-1, foot+1), c.SoftBorder)
 	first := min(len(t.filtered), t.offset+1)
 	label := fmt.Sprintf("%d–%d / %d", first, end, len(t.filtered))
@@ -134,10 +124,10 @@ func (t *processTable) draw(f *host.Frame, b gfx.Rect) {
 	} {
 		right := r - int32(1-i)*px(82)
 		area := rect(right-px(74), foot+px(10), right, b.Bottom-px(10))
-		if nav.enabled {
-			button(f, area, nav.cmd, nav.text)
-		} else {
-			f.Text(area, gfx.FontBody, c.DisabledText, nav.text, gfx.AlignCenter)
+		var style widget.Style
+		if !nav.enabled {
+			style = widget.Disabled
 		}
+		button(f, area, nav.cmd, nav.text, style)
 	}
 }

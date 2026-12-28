@@ -4,47 +4,18 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
-func rect(l, t, r, b int32) gfx.Rect     { return gfx.Rect{Left: l, Top: t, Right: r, Bottom: b} }
-func point(x, y int32) gfx.Point         { return gfx.Point{X: x, Y: y} }
-func inset(b gfx.Rect, n int32) gfx.Rect { return rect(b.Left+n, b.Top+n, b.Right-n, b.Bottom-n) }
-
-func rounded(f *host.Frame, r gfx.Rect, radius int32, c gfx.Color) {
-	l, t, x, y := r.Left+radius, r.Top+radius, r.Right-radius, r.Bottom-radius
-	if l > x || t > y {
-		return
-	}
-	for _, p := range [...]gfx.Point{point(l, t), point(x, t), point(l, y), point(x, y)} {
-		f.Raster.Circle(f.DC, p, radius, c, 0)
-	}
-	f.Fill(rect(r.Left, t, r.Right, y), c)
-	f.Fill(rect(l, r.Top, x, r.Bottom), c)
-}
-
-func button(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string) {
-	option(f, r, cmd, text, false)
-}
-func option(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string, selected bool) {
-	st := f.Hit(f.ID(uint64(cmd)), cmd, r)
-	c := f.Theme
-	fill, border, ink := c.CardSurface, c.Border, c.Text
-	if selected {
-		fill, border, ink = c.AccentSoft, c.CardHoverBorder, c.AccentText
-	}
-	if st.Hovered || st.Focused {
-		fill, border, ink = c.AccentSoft, c.Accent, c.AccentText
-	}
-	if st.Pressed {
-		fill = c.Pressed
-	}
-	rounded(f, r, f.Px(7), border)
-	rounded(f, inset(r, 1), f.Px(7)-1, fill)
-	f.Text(r, gfx.FontBody, ink, text, gfx.AlignCenter)
+func rect(l, t, r, b int32) gfx.Rect { return gfx.Rect{Left: l, Top: t, Right: r, Bottom: b} }
+func point(x, y int32) gfx.Point     { return gfx.Point{X: x, Y: y} }
+func button(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string, style widget.Style) {
+	widget.Button(f, f.ID(uint64(cmd)), cmd, r, text, style)
 }
 
 func (d *dashboard) Draw(f *host.Frame) {
@@ -68,19 +39,36 @@ func (d *dashboard) Draw(f *host.Frame) {
 		state, color = d.notice, c.Danger
 	}
 	right := b.Right
+	compact := b.Right-b.Left < px(665)
 	for _, item := range [...]struct {
 		cmd   host.CommandID
 		label string
 		width int32
 	}{
-		{newWindow, "＋ 新建窗口", 100}, {settings, "设置", 60}, {toggleTheme, themeLabel, 84}, {pause, pauseLabel, 60},
+		{newWindow, "＋ 新建窗口", 100}, {settings, "设置", 60}, {toggleTheme, themeLabel, 84}, {chooseRate, fmt.Sprintf("每 %d 秒", int(d.rate().Seconds())), 84}, {pause, pauseLabel, 60},
 	} {
+		var style widget.Style
+		if item.cmd == chooseRate {
+			style = widget.Dropdown
+			d.rateID = f.ID(uint64(chooseRate))
+		}
+		if compact && item.cmd == newWindow {
+			item.label, item.width = "新建", 52
+		}
+		if compact && item.cmd == toggleTheme {
+			item.label, item.width = strings.TrimSuffix(themeLabel, "模式"), 52
+		}
 		l := right - px(item.width)
-		button(f, rect(l, top, right, top+px(30)), item.cmd, item.label)
+		button(f, rect(l, top, right, top+px(30)), item.cmd, item.label, style)
 		right = l - px(8)
 	}
-	option(f, rect(b.Left, top, b.Left+px(70), top+px(30)), overview, "概览", !d.processes)
-	option(f, rect(b.Left+px(76), top, b.Left+px(146), top+px(30)), processList, "进程", d.processes)
+	active := overview
+	if d.processes {
+		active = processList
+	}
+	widget.Tabs(f, f.ID(80), rect(b.Left, top, b.Left+px(146), top+px(30)), []widget.Tab{
+		{Command: overview, Label: "概览"}, {Command: processList, Label: "进程"},
+	}, active)
 	f.Raster.Circle(f.DC, point(b.Left+px(164), top+px(15)), px(3), color, 0)
 	f.Text(rect(b.Left+px(175), top, right, top+px(30)), gfx.FontSub, color, state, gfx.AlignLeft)
 
@@ -111,8 +99,7 @@ func (d *dashboard) card(f *host.Frame, b gfx.Rect, k int, title string, ink gfx
 	if b.Right-b.Left < px(125) || b.Bottom-b.Top < px(95) {
 		return
 	}
-	rounded(f, b, px(11), c.CardBorder)
-	rounded(f, inset(b, 1), px(11)-1, c.CardSurface)
+	widget.Panel(f, b, px(11), c.CardBorder, c.CardSurface)
 	l, r, t := b.Left+px(16), b.Right-px(16), b.Top+px(12)
 	graph := rect(l, t+px(64), r, b.Bottom-px(17))
 	f.Text(rect(l, t, r, t+px(20)), gfx.FontBodyBold, c.Text, title, gfx.AlignLeft)
@@ -219,45 +206,20 @@ func chartX(b gfx.Rect, now, when time.Time) int32 {
 }
 
 func (d *dashboard) curve(f *host.Frame, b gfx.Rect, now time.Time, k int, ceiling float64, color gfx.Color, at int) {
-	width := int(b.Right - b.Left)
-	if width <= 0 || b.Top >= b.Bottom {
-		return
-	}
-	if cap(d.tops) < width {
-		d.tops = make([]float32, width)
-	}
-	d.tops = d.tops[:width]
-	for i := range d.tops {
-		d.tops[i] = -1
-	}
-	var points [61]gfx.Point
-	var joins [61]bool
+	var points [61]widget.PlotPoint
+	n, marker := 0, -1
 	for i, s := range d.history {
 		if !s.valid[k] {
 			continue
 		}
 		x := chartX(b, now, s.when)
-		y := b.Bottom - int32(math.Round(float64(b.Bottom-b.Top)*s.values[k]/ceiling))
-		points[i] = point(x, y)
-		if i == 0 || s.disconnected || !d.history[i-1].valid[k] || s.when.Sub(d.history[i-1].when) > max(time.Second, s.interval)*18/10 {
-			continue
+		y := b.Bottom - 1 - int32(math.Round(float64(b.Bottom-1-b.Top)*s.values[k]/ceiling))
+		gap := i == 0 || s.disconnected || !d.history[i-1].valid[k] || s.when.Sub(d.history[i-1].when) > max(time.Second, s.interval)*18/10
+		points[n] = widget.PlotPoint{Position: point(x, y), Break: gap}
+		if i == at {
+			marker = n
 		}
-		prev := points[i-1]
-		joins[i] = true
-		for j := prev.X; j <= x; j++ {
-			d.tops[j-b.Left] = float32(prev.Y-b.Top) + float32(y-prev.Y)*float32(j-prev.X)/float32(max(1, x-prev.X))
-		}
+		n++
 	}
-	f.Raster.FillArea(f.DC, b, color, 0.19, d.tops)
-	stroke := float32(f.DPI) * 1.7 / 96
-	for i := range d.history {
-		if joins[i] {
-			f.Raster.Line(f.DC, points[i-1], points[i], color, stroke)
-		}
-	}
-	if d.history[at].valid[k] {
-		p := points[at]
-		f.Raster.Circle(f.DC, p, f.Px(5), gfx.Mix(color, f.Theme.CardSurface, 0.7), 0)
-		f.Raster.Circle(f.DC, p, f.Px(3), color, 0)
-	}
+	d.plot.Draw(f, b, points[:n], color, marker)
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
 type processRow struct {
@@ -71,6 +72,7 @@ func readProcesses(stop, done <-chan struct{}) ([]processRow, error) {
 }
 
 type processTable struct {
+	bar                     widget.ScrollBar
 	query                   host.Edit
 	rows, filtered          []processRow
 	stop                    chan struct{}
@@ -196,6 +198,14 @@ func (t *processTable) scroll(delta int) {
 	} else if delta < 0 {
 		t.offset = max(0, t.offset+delta)
 	}
+}
+
+func (d *dashboard) Drag(_ host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if cmd != scrollList || !d.processes {
+		return false
+	}
+	d.list.offset = d.list.bar.Drag(p.Y, start)
+	return true
 }
 
 func (d *dashboard) Wheel(p gfx.Point, delta int) {
