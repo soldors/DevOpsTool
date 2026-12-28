@@ -7,13 +7,13 @@ package main
 import (
 	"fmt"
 	"runtime"
-	"strings"
 	"testing"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/tracer"
+	"opstool/internal/winui/uitest"
 )
 
 type offscreenDPICase struct {
@@ -47,8 +47,11 @@ func offscreenCheckFonts(t *testing.T, dpi int32, dark bool, p nativePainter) {
 		}
 		var f logFontW
 		n, _, _ := getObject.Call(h, unsafe.Sizeof(f), uintptr(unsafe.Pointer(&f)))
-		if n != unsafe.Sizeof(f) || (f.weight != 400 && f.weight != 700) || f.quality < 4 || f.quality > 6 {
+		if n != unsafe.Sizeof(f) {
 			t.Fatalf("%s font %#x bytes=%d weight=%d quality=%d", offscreenDPIError(dpi, dark), h, n, f.weight, f.quality)
+		}
+		if err := uitest.CheckFont(actualFaceName(h), f.weight, f.quality); err != nil {
+			t.Errorf("%s font %#x: %v", offscreenDPIError(dpi, dark), h, err)
 		}
 	}
 	for _, pair := range []struct {
@@ -63,12 +66,6 @@ func offscreenCheckFonts(t *testing.T, dpi int32, dark bool, p nativePainter) {
 	} {
 		if monoCJKFallback(pair.mono) != pair.ui || pair.ui == 0 {
 			t.Errorf("%s %s CJK fallback=%#x want UI font %#x", offscreenDPIError(dpi, dark), pair.name, monoCJKFallback(pair.mono), pair.ui)
-		}
-	}
-	for _, h := range fonts {
-		face := strings.ToLower(strings.TrimSpace(actualFaceName(h)))
-		if strings.Contains(face, "simsun") || strings.Contains(face, "宋体") || strings.Contains(face, "nsimsun") {
-			t.Errorf("%s font %#x resolved to Songti-family face %q", offscreenDPIError(dpi, dark), h, face)
 		}
 	}
 }

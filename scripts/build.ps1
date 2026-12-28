@@ -101,6 +101,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run the selected Go toolchain.' }
 
     if (-not $SkipGate) {
+        & (Join-Path $PSScriptRoot 'test-winui.ps1') -GoExe $GoExe -Win7:$Win7
         # Icon resources must match assets/opstool.ico before compiling; -check is read-only.
         & $GoExe run ./internal/cmd/genicon -check | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'Icon resource check failed; run go run ./internal/cmd/genicon.' }
@@ -115,10 +116,12 @@ try {
         # 32-bit gate: syntax-compiles and exercises the 386-only atomic /
         # struct-layout paths on the host; builds alone cannot catch those.
         $env:GOARCH = '386'
-        $gate386 = & $GoExe test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool
+        $gate386 = & $GoExe test -count=1 -v -run '^(TestUISpecGate|TestCompat386AtomicFieldAlignment|TestCompatWindowsVersionGate)$' ./cmd/opstool
         $gate386ExitCode = $LASTEXITCODE
         $gate386 | Write-Output
-        if ($gate386ExitCode -ne 0 -or -not ($gate386 -match '^=== RUN\s+TestUISpecGate\s*$')) {
+        if ($gate386ExitCode -ne 0 -or -not ($gate386 -match '^=== RUN\s+TestUISpecGate\s*$') -or
+            -not ($gate386 -match '^=== RUN\s+TestCompat386AtomicFieldAlignment\s*$') -or
+            -not ($gate386 -match '^=== RUN\s+TestCompatWindowsVersionGate\s*$')) {
             throw 'The 386 UI specification gate did not pass.'
         }
         $env:GOARCH = $null

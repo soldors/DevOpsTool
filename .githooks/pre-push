@@ -2,6 +2,10 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 export CGO_ENABLED=0
+for arch in amd64 386; do
+    GOARCH="$arch" go test -count=1 ./internal/winui/...
+done
+GOARCH=386 go test -count=1 -run '^TestCompat386AtomicFieldAlignment$' ./cmd/opstool
 gate=$(go test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool) || {
     printf '%s\n' "$gate"
     exit 1
