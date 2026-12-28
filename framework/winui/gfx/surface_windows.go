@@ -1,7 +1,7 @@
 // Package gfx supplies window-independent drawing operations in physical pixels.
 package gfx
 
-import "opstool/internal/winui/internal/win32"
+import "github.com/soldors/winui/internal/win32"
 
 type Rect = win32.Rect
 type Point = win32.Point

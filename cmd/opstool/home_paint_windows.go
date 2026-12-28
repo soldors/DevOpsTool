@@ -2,10 +2,10 @@ package main
 
 import (
 	"fmt"
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 	"math"
 	"opstool/internal/homemon"
-	"opstool/internal/winui/gfx"
 	"time"
 )
 

@@ -3,9 +3,9 @@ package main
 import (
 	"runtime"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
-	"opstool/internal/winui/gfx"
 )
 
 var (

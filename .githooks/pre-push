@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-export CGO_ENABLED=0
+export CGO_ENABLED=0 GOWORK=off
 for arch in amd64 386; do
-    GOARCH="$arch" go test -count=1 ./internal/winui/...
+    (cd framework/winui && GOARCH="$arch" go test -mod=readonly -count=1 ./...)
 done
 GOARCH=386 go test -count=1 -run '^TestCompat386AtomicFieldAlignment$' ./cmd/opstool
 gate=$(go test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool) || {

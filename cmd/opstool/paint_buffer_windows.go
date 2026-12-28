@@ -1,8 +1,8 @@
 package main
 
 import (
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
-	"opstool/internal/winui/gfx"
 )
 
 var (

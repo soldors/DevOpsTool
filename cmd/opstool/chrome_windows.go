@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/soldors/winui/gfx"
 	"opstool/internal/core"
-	"opstool/internal/winui/gfx"
 	"unicode"
 	"unicode/utf16"
 	"unsafe"

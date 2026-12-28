@@ -1,6 +1,6 @@
 package main
 
-import "opstool/internal/winui/gfx"
+import "github.com/soldors/winui/gfx"
 
 // D01 · 主题数据基线。
 //

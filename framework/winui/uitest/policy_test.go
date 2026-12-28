@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// Walk the source tree, including inactive GOARCH files. build.ps1 also
+// Walk the source tree, including inactive GOARCH files. test-winui.ps1 also
 // checks the compiled dependency closure for each architecture.
 func TestWinUISourceGate(t *testing.T) {
 	root := ".."
@@ -88,19 +88,22 @@ func inspectSource(path string, src any) []string {
 	}
 	dir := filepath.ToSlash(filepath.Dir(path))
 	level := layer(dir)
-	if level == 0 {
+	example := strings.HasPrefix(dir, "examples/") && f.Name.Name == "main"
+	if level == 0 && !example {
 		fail(f, "package outside v0.1 boundary: "+dir)
 	}
 	test := strings.HasSuffix(path, "_test.go")
 	for _, imp := range f.Imports {
 		p, _ := strconv.Unquote(imp.Path.Value)
-		if local, ok := strings.CutPrefix(p, "opstool/internal/winui/"); ok {
-			if layer(local) == 0 || (!test && layer(local) >= level) {
+		if local, ok := strings.CutPrefix(p, "github.com/soldors/winui/"); ok {
+			if example && (local == "internal/win32" || local == "uitest") {
+				fail(imp, "example must use public runtime packages "+p)
+			} else if layer(local) == 0 || (!example && !test && layer(local) >= level) {
 				fail(imp, "invalid layer dependency "+p)
 			}
 			continue
 		}
-		if p == "golang.org/x/sys/windows" {
+		if !example && p == "golang.org/x/sys/windows" {
 			continue
 		}
 		if p == "C" || strings.HasPrefix(p, "opstool/") || strings.Contains(strings.SplitN(p, "/", 2)[0], ".") {
@@ -176,7 +179,7 @@ func inspectSource(path string, src any) []string {
 func TestSourceGateRejectsRegressions(t *testing.T) {
 	for _, bad := range []string{
 		"import \"opstool/cmd/opstool\"",
-		"import \"opstool/internal/winui/uitest\"",
+		"import \"github.com/soldors/winui/uitest\"",
 		"import \"github.com/twgh/xcgui/wapi\"",
 		"var _ = p.NewProc(\"RoundRect\")",
 		"var _ = Font{Weight: 500}",
@@ -186,6 +189,16 @@ func TestSourceGateRejectsRegressions(t *testing.T) {
 	} {
 		if len(inspectSource("widget/example_windows_386.go", "package widget\n"+bad)) == 0 {
 			t.Errorf("accepted %s", bad)
+		}
+	}
+	for _, src := range []string{
+		"package extra",
+		"package main\nimport \"github.com/soldors/winui/internal/win32\"",
+		"package main\nimport \"github.com/soldors/winui/uitest\"",
+		"package main\nimport \"golang.org/x/sys/windows\"",
+	} {
+		if len(inspectSource("examples/bad/main_windows.go", src)) == 0 {
+			t.Errorf("accepted example %s", src)
 		}
 	}
 	if len(inspectSource("gfx/extra/nested.go", "package extra")) == 0 {

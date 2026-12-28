@@ -13,8 +13,8 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
-	"opstool/internal/winui/gfx"
 )
 
 // 原生兜底（仅在 AlphaBlend 不可用时使用）。

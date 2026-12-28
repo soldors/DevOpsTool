@@ -12,8 +12,8 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
+	"github.com/soldors/winui/uitest"
 	"opstool/internal/adapters/tracer"
-	"opstool/internal/winui/uitest"
 )
 
 type offscreenDPICase struct {

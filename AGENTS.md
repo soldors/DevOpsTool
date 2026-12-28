@@ -34,11 +34,12 @@
 
 ### 验收命令
 
-先运行定向门禁，再运行全量验收一次。
+先运行定向门禁，再运行全量验收一次。根模块的 Go 命令不会进入 [WinUI 独立模块](framework/winui/README.md)，需单独运行框架脚本。
 
 ```powershell
 $env:CGO_ENABLED = '0'
 go test -v -count=1 -run TestUISpecGate ./cmd/opstool
+.\scripts\test-winui.ps1
 go vet ./...
 go test -count=1 ./internal/...
 go test -count=1 ./cmd/opstool

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"opstool/internal/winui/gfx"
+	"github.com/soldors/winui/gfx"
 )
 
 // Fixed resource samples keep this scene independent of the business app,

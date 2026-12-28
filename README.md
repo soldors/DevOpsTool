@@ -6,6 +6,8 @@ OpsTool 使用 Win32 GDI 自绘工作台和 Scintilla 编辑器。启动时读�
 
 Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools 参考路径。
 
+[WinUI 绘图框架](framework/winui/README.md) 在仓内独立维护，提供其他 Go 项目接入方法和可运行的折线图示例。从根目录运行 `.\scripts\test-winui.ps1` 验证独立模块。
+
 ## 启动与验证
 
 工作台的版本显示在状态栏右侧。从源码可用 `go run ./cmd/opstool -version` 查看版本。

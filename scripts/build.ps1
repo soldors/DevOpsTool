@@ -76,12 +76,13 @@ function Test-OpsToolRelease([string]$File) {
 
 Push-Location -LiteralPath $project
 try {
-    foreach ($name in @('CGO_ENABLED', 'GOOS', 'GOARCH', 'GOTOOLCHAIN')) {
+    foreach ($name in @('CGO_ENABLED', 'GOOS', 'GOARCH', 'GOTOOLCHAIN', 'GOWORK')) {
         $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
     }
     $env:CGO_ENABLED = '0'
     $env:GOOS = 'windows'
     $env:GOTOOLCHAIN = 'local'
+    $env:GOWORK = 'off'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
     Assert-OpsToolIntegrity $dist
     if ($Release) {

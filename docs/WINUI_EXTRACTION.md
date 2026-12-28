@@ -4,15 +4,15 @@
 
 ## v0.1 范围
 
-最多五个物理包，按需求创建。依赖从上向下，测试包仅供测试使用。
+最多五个库包，按需求创建。上层依赖下层，uitest 仅供测试。examples 下的可执行示例通过公开接口使用框架。
 
 | 包 | 所有权 |
 | --- | --- |
-| internal/winui/internal/win32 | ABI、GDI 句柄所有权、原生文件对话框 |
-| internal/winui/gfx | 几何、颜色、离屏表面、SDF、主题、后续字体测量及图标 |
-| internal/winui/host | UI 线程、窗口消息、DPI、任务代次、命中、焦点、IME、子窗与浮层 |
-| internal/winui/widget | 按钮、输入框、菜单、滚动条、标签、图表 |
-| internal/winui/uitest | 递归源码检查、字体约束、DPI、主题与句柄测试 |
+| framework/winui/internal/win32 | ABI、GDI 句柄所有权、原生文件对话框 |
+| framework/winui/gfx | 几何、颜色、离屏表面、SDF、主题、后续字体测量及图标 |
+| framework/winui/host | UI 线程、窗口消息、DPI、任务代次、命中、焦点、IME、子窗与浮层 |
+| framework/winui/widget | 按钮、输入框、菜单、滚动条、标签、图表 |
+| framework/winui/uitest | 递归源码检查、字体约束、DPI、主题与句柄测试 |
 
 App 持有消息泵。每个窗口持有独立 DPI、主题值、绘图资源和子窗，按所有权逆序销毁。禁止在框架中使用全局活动窗口、全局 DPI 或跨窗口可变位图缓存。每个窗口的任务代次在销毁时失效。窗口布局完成后再重算子窗矩形与裁剪。
 
@@ -59,6 +59,14 @@ Windows build 26300，Go 1.26.1 amd64，i7-12700H。基于 a98bd80f 仅添加固
 | 滚动条拖动 | 29.63 ns/op | 30.105 ns/op | 0 B/op，0 allocs/op |
 
 用固定的 95.5% 系统盘占用数据检查首页，96、144、192 DPI × 浅深 × 悬停前后共 12 幅图和 a98bd80f 的基线输出逐字节相同。P1 的独立场景为测试夹具。独立资源监控程序的窗口壳、真实采样及交互留到窗口宿主阶段。
+
+## P1.5 独立模块
+
+[framework/winui](../framework/winui/README.md) 自带 go.mod、go.sum、源码、规范和独立验证入口。应用用 `github.com/soldors/winui v0.0.0` 配合相对路径 `replace` 直接使用同一份代码。只需复制该目录即可给其他项目接入。模块尚未发布。当前没有 go.work 依赖。以后拆仓并发版时，更换版本并移除替换项即可。
+
+根目录的 `go test ./...` 和 `go vet ./...` 不递归进入独立模块。根脚本 `scripts/test-winui.ps1` 转发到模块内的脚本，正式构建和推送前检查分别覆盖两种架构。导出应用源码时同时保留 `framework/winui`，以便本地替换路径可用。
+
+独立门禁用临时项目编译 hello 示例，读取生成的 PNG 验证像素。示例不依赖窗口宿主。P2 处理字体、测量、图标与主题整合，P3 开始验证多窗口宿主和资源监控程序。
 
 ## 验收
 
