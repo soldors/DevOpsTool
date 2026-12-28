@@ -361,16 +361,7 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 	} else if index == 3 && !remote {
 		topAxis, botAxis = fmt.Sprintf("%.1f", peak), "0"
 	}
-	if height >= d.px(55) && w >= d.px(135) {
-		axis := d.px(36)
-		p.textLeft(dc, box(b.Left, b.Top-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, topAxis)
-		p.textLeft(dc, box(b.Left, b.Bottom-d.px(8), axis, d.px(16)), p.font(FontGroup), c.Muted, botAxis)
-		b.Left += axis
-		w -= axis
-		if w <= 0 {
-			return
-		}
-	}
+	// 方案 A：不再为 Y 轴刻度右缩绘图区，曲线/面积渐变/网格共用完整 [b.Left, b.Right]。
 	if index >= 0 && index < len(h.plotRects) {
 		h.plotRects[index] = b
 	}
@@ -448,6 +439,20 @@ func (d *nativeWindow) homePlot(dc uintptr, b wapi.RECT, index int, ink uint32) 
 		last := points[len(points)-1]
 		FillAACircle(dc, last.x, last.y, d.px(6), blendColor(seriesInk, c.CardSurface, 0.80))
 		FillAACircle(dc, last.x, last.y, d.px(3), seriesInk)
+	}
+	// 叠画左上/左下刻度标签（柔和衬底避免折线横穿压糊；悬停准星与气泡仍最后绘制在最上层）。
+	if height >= d.px(55) && w >= d.px(90) {
+		font := p.font(FontGroup)
+		th := d.px(14)
+		topTw := min(w-d.px(4), textWidth(dc, font, topAxis)+d.px(6))
+		botTw := min(w-d.px(4), textWidth(dc, font, botAxis)+d.px(6))
+		pillBg := blendColor(c.CardSurface, c.Panel, 0.25)
+		topR := box(b.Left+d.px(2), b.Top+d.px(2), topTw, th)
+		botR := box(b.Left+d.px(2), b.Bottom-th-d.px(2), botTw, th)
+		aaFillRoundRect(dc, p, topR, d.px(3), pillBg)
+		p.textLeft(dc, inset(topR, d.px(3), 0), font, c.Muted, topAxis)
+		aaFillRoundRect(dc, p, botR, d.px(3), pillBg)
+		p.textLeft(dc, inset(botR, d.px(3), 0), font, c.Muted, botAxis)
 	}
 	// 悬停准星与时刻读数：仅在指针位于绘图区内且有有效样本时绘制。
 	if d.hoverIn(b) {

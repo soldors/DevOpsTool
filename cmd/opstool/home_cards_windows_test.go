@@ -163,8 +163,7 @@ func TestHomeChartHoverAndNetworkSplitRender(t *testing.T) {
 			}
 
 			// 曲线区顶边是数值行顶边 + px(50)（其中数值行占 px(20)..px(44)）。
-			axis := d.px(36)
-			valLeft := pr.Left - axis
+			valLeft := pr.Left
 			valRight := pr.Right
 			valTop := pr.Top - d.px(30)
 			valBottom := valTop + d.px(24)
@@ -219,6 +218,98 @@ func TestHomeChartHoverAndNetworkSplitRender(t *testing.T) {
 
 			surface.release()
 			d.painter.release()
+		}
+	}
+}
+
+func TestHomePlotFillsFullWidthLeftEdge(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int32{96, 144, 192} {
+		for _, dark := range []bool{false, true} {
+			d := uiGateWindow(dpi, dark)
+			defer d.painter.release()
+			d.paintHover = &d.windowHover
+			d.app.module = moduleHome
+			d.home.target = ""
+			end := time.Now()
+			d.home.mon.History = nil
+			for i := 0; i < 31; i++ {
+				vals := [5]float64{50, 50, 50, 1.2, 0.8}
+				d.home.mon.History = append(d.home.mon.History, homemon.Snapshot{
+					At:     end.Add(time.Duration((i-30)*5) * time.Second),
+					Values: vals,
+				})
+			}
+			plot := box(d.px(12), d.px(16), d.px(336), d.px(120))
+			edge := d.px(400)
+			surface, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Fatal("DIB")
+			}
+			defer surface.release()
+			c := d.painter.col()
+
+			// GDI 稳态净增长检查（含 hover 切换）。
+			d.homePlot(surface.dc, plot, 0, c.Accent)
+			flushIconGDI.Call()
+			before := gdiHandleCount()
+			for i := 0; i < 20; i++ {
+				if i%2 == 0 {
+					d.windowHover.update((plot.Left+plot.Right)/2, (plot.Top+plot.Bottom)/2, true)
+				} else {
+					d.windowHover.update(0, 0, false)
+				}
+				d.painter.fillRect(surface.dc, box(0, 0, edge, edge), c.CardSurface)
+				d.homePlot(surface.dc, plot, 0, c.Accent)
+			}
+			d.windowHover.update(0, 0, false)
+			flushIconGDI.Call()
+			after := gdiHandleCount()
+			if after > before {
+				t.Fatalf("dpi=%d dark=%v homePlot GDI leak: before=%d after=%d", dpi, dark, before, after)
+			}
+
+			d.painter.fillRect(surface.dc, box(0, 0, edge, edge), c.CardSurface)
+			d.homePlot(surface.dc, plot, 0, c.Accent)
+			flushIconGDI.Call()
+			if d.home.plotRects[0] != plot {
+				t.Fatalf("dpi=%d dark=%v plotRects[0]=%+v want full plot %+v", dpi, dark, d.home.plotRects[0], plot)
+			}
+
+			// 最左侧靠近 plot.Left+px(6)、中线附近存在 50% 曲线/渐变墨迹。
+			midY := (plot.Top + plot.Bottom) / 2
+			nonBg := 0
+			for y := midY - d.px(12); y <= midY+d.px(12); y++ {
+				for x := plot.Left + d.px(2); x <= plot.Left+d.px(10); x++ {
+					if pixels[int(y)*int(edge)+int(x)]&0xffffff != c.CardSurface {
+						nonBg++
+					}
+				}
+			}
+			if nonBg < int(d.px(6)) {
+				t.Fatalf("dpi=%d dark=%v curve did not reach left edge (nonBg=%d)", dpi, dark, nonBg)
+			}
+			// 不越界画到 plot.Left 左侧（左侧外 2px 处保持纯背景）。
+			for y := midY - d.px(12); y <= midY+d.px(12); y++ {
+				x := plot.Left - d.px(2)
+				if got := pixels[int(y)*int(edge)+int(x)] & 0xffffff; got != c.CardSurface {
+					t.Fatalf("dpi=%d dark=%v curve bled left of plot.Left: x=%d got=%#x", dpi, dark, x, got)
+				}
+			}
+			// 左上叠画刻度文字实际绘出（c.Muted 字色像素存在）。
+			mutedPx := 0
+			for y := plot.Top + d.px(2); y < plot.Top+d.px(16); y++ {
+				for x := plot.Left + d.px(2); x < plot.Left+d.px(44); x++ {
+					if pixels[int(y)*int(edge)+int(x)]&0xffffff == c.Muted {
+						mutedPx++
+					}
+				}
+			}
+			if mutedPx == 0 {
+				t.Fatalf("dpi=%d dark=%v top-left overlay axis text not drawn", dpi, dark)
+			}
+			t.Logf("dpi=%d dark=%v full-width homePlot left nonBg=%d mutedPx=%d GDI %d->%d", dpi, dark, nonBg, mutedPx, before, after)
 		}
 	}
 }

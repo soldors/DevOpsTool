@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"unicode/utf16"
 	"unsafe"
@@ -101,7 +102,9 @@ const cfUnicodeText = 13
 // setClipboardText 把文本写入 Windows 剪贴板（UTF-16）。失败返回 false。
 // 内存所有权：任一失败分支释放临时 HGLOBAL；SetClipboardData 成功后归系统所有。
 func setClipboardText(owner uintptr, text string) bool {
-	if r, _, _ := procOpenClipboard.Call(owner); r == 0 {
+	// 与异步路径一致只重试获取：外部剪贴板监听/RDP 短暂占用不应导致同步复制立即失败。
+	opened := retryClipboard(func() bool { r, _, _ := procOpenClipboard.Call(owner); return r != 0 }, time.Sleep)
+	if !opened {
 		return false
 	}
 	defer procCloseClipboard.Call()
