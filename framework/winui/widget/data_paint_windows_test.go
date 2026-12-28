@@ -10,6 +10,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/uitest"
 	"golang.org/x/sys/windows"
 )
 
@@ -40,6 +41,27 @@ func TestDataPaintThemes(t *testing.T) {
 			t.Run(fmt.Sprintf("dpi%d/dark%t", dpi, dark), func(t *testing.T) {
 				checkDataPaintTheme(t, dpi, dark)
 			})
+		}
+	}
+}
+
+// TestDataPaintFonts checks the realized faces used by the three text roles,
+// including the CJK-capable face actually selected rather than only the
+// requested font stack.
+func TestDataPaintFonts(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		for _, dark := range []bool{false, true} {
+			f, _ := dataPaintFrame(t, dpi, dark)
+			for _, role := range []gfx.FontRole{gfx.FontBodyBold, gfx.FontBody, gfx.FontTable} {
+				font := f.Fonts.Font(role)
+				if font.Primary == 0 {
+					t.Fatalf("dpi%d dark%t role %d: zero primary font", dpi, dark, role)
+				}
+				spec := gfx.RoleSpec(role)
+				if err := uitest.CheckFont(gfx.ActualFace(font.Primary), spec.Weight, gfx.QualityStandard); err != nil {
+					t.Fatalf("dpi%d dark%t role %d: %v", dpi, dark, role, err)
+				}
+			}
 		}
 	}
 }
