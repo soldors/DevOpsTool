@@ -28,9 +28,12 @@ func TestWinUIExternalConsumer(t *testing.T) {
 	checkChart(t, dir)
 }
 
-func TestExternalMonitor(t *testing.T) {
+func TestExternalMonitor(t *testing.T)  { runExternalView(t, "monitor") }
+func TestExternalControls(t *testing.T) { runExternalView(t, "controls") }
+func runExternalView(t *testing.T, example string) {
+	t.Helper()
 	dir, root := externalModule(t)
-	files, err := filepath.Glob(filepath.Join(root, "examples", "monitor", "*.go"))
+	files, err := filepath.Glob(filepath.Join(root, "examples", example, "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

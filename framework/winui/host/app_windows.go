@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
@@ -53,17 +54,22 @@ type Window struct {
 	view        View
 	dpi         int32
 
-	frame         Frame
-	buffer        *gfx.Surface
-	fonts         *gfx.FontSet
-	raster        gfx.Raster
-	icons         gfx.IconCache
-	input         inputState
-	overlay       overlayState
-	children      map[WidgetID]*childSlot
-	editBrush     uintptr
-	owner, dialog *Window
-	restoreFocus  target
+	frame          Frame
+	buffer         *gfx.Surface
+	fonts          *gfx.FontSet
+	raster         gfx.Raster
+	icons          gfx.IconCache
+	input          inputState
+	overlay        overlayState
+	wake           time.Time
+	children       map[WidgetID]*childSlot
+	editBrush      uintptr
+	owner, dialog  *Window
+	choosingFile   bool
+	closeAfterFile bool
+	clip           textClipboard
+	clipPending    bool
+	restoreFocus   target
 
 	mu    sync.Mutex
 	queue []func()
@@ -103,7 +109,7 @@ func (a *App) Open(o Options, v View) (*Window, error) {
 // OpenModal shows a fixed-size dialog on this loop. Only its owner is
 // disabled. Closing the dialog restores the owner's previous focus.
 func (w *Window) OpenModal(o Options, v View) (*Window, error) {
-	if w.hwnd == 0 || w.dialog != nil {
+	if w.hwnd == 0 || w.dialog != nil || w.choosingFile {
 		return nil, errors.New("winui: modal owner unavailable")
 	}
 	if o.Theme == (gfx.Theme{}) {
@@ -261,6 +267,12 @@ func (w *Window) closeGraphics() {
 }
 
 func (w *Window) detach() {
+	if !w.wake.IsZero() {
+		win32.StopWake(w.hwnd)
+		w.wake = time.Time{}
+	}
+	w.clip = nil
+	w.clipPending = false
 	win32.ReleaseBrush(w.editBrush)
 	w.editBrush = 0
 	w.children = nil
@@ -356,6 +368,17 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return win32.Default(hwnd, msg, wp, lp)
 	}
 	switch msg {
+	case 0x113: // WM_TIMER
+		if wp == win32.WakeID {
+			win32.StopWake(hwnd)
+			w.wake = time.Time{}
+			w.Invalidate()
+			return 0
+		}
+	case 0x7b: // WM_CONTEXTMENU
+		if wp == hwnd && w.contextMenu(lp) {
+			return 0
+		}
 	case 6: // WM_ACTIVATE
 		if wp&0xffff == 0 {
 			w.CloseOverlay()
@@ -372,6 +395,10 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 0
 	case wmRequestClose:
 		if wp == w.token {
+			if w.choosingFile {
+				w.closeAfterFile = true
+				return 0
+			}
 			if dialog := w.dialog; dialog != nil {
 				// Owner shutdown must not reactivate the window being closed.
 				dialog.owner = nil

@@ -197,6 +197,10 @@ func (s *childSlot) hide(w *Window) {
 }
 
 func (w *Window) finishChildren() {
+	cover := w.overlay.bounds
+	if w.overlay.view == nil {
+		cover = w.frame.notice
+	}
 	for _, s := range w.children {
 		if !s.mounted {
 			s.hide(w)
@@ -206,7 +210,7 @@ func (w *Window) finishChildren() {
 		if !s.visible {
 			continue
 		}
-		hole := intersect(s.cut, w.overlay.bounds)
+		hole := intersect(s.cut, cover)
 		if hole.Left >= hole.Right || hole.Top >= hole.Bottom {
 			hole = gfx.Rect{}
 		}

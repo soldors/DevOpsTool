@@ -44,6 +44,11 @@ try {
         $required += @('TestChildEditClipAndDPI','TestChildEditIME','TestChildEditFirstFrame','TestOwnerDialogFocus','TestNativeChildMount',
                        'TestMonitorProcessSource','TestMonitorProcessFilter','TestMonitorProcessWindow','TestMonitorLongInterval','TestMonitorCancelSettings')
         $required += @('TestOverlayChildClip','TestOverlayAnchorIdentity','TestWidgetMenuInput','TestWidgetGeometry','TestWidgetPlotGap','TestMonitorCompactMenu')
+        $required += @('TestDataViewport','TestDataPaintThemes','TestDataPaintClipping','TestDataPaintFonts','TestDataPaintRepeat',
+                       'TestFormInput','TestFormRendering','TestFormSelectLabel','TestFormProgress',
+                       'TestFeedbackPaintLayout','TestFeedbackPaintNarrow','TestFeedbackPaintRepeat','TestFeedbackPaintEmpty','TestFeedbackPaintFonts',
+                       'TestFileDialogContract','TestFileOwnerShutdown','TestClipboardAsync','TestClipboardRetry','TestNoticeChildAndLifetime',
+                       'TestControlsDesk','TestExternalControls','TestClipboardClose')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

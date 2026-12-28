@@ -45,6 +45,7 @@ type Frame struct {
 	input  *inputState
 	window *Window
 	scopes []WidgetID
+	notice gfx.Rect
 }
 
 func (f *Frame) Px(n int32) int32             { return scale(n, f.DPI) }

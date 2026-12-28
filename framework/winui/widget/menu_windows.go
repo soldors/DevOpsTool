@@ -28,6 +28,25 @@ func (items menu) InitialCommand() host.CommandID {
 // OpenMenu snapshots a compact command list. It is owned by w until an
 // item is activated, the menu is dismissed or the anchor disappears.
 func OpenMenu(w *host.Window, anchor host.WidgetID, items []MenuItem) bool {
+	return openMenu(w, anchor, items, nil)
+}
+
+// OpenContextMenu keeps the triggering row as the focus anchor and positions
+// the popup at the client point supplied to host.ContextView.
+func OpenContextMenu(w *host.Window, anchor host.WidgetID, at gfx.Point, items []MenuItem) bool {
+	return openMenu(w, anchor, items, &at)
+}
+
+type contextMenu struct {
+	menu
+	at gfx.Point
+}
+
+func (m contextMenu) DrawOverlay(f *host.Frame, _ gfx.Rect) gfx.Rect {
+	return m.menu.draw(f, gfx.Rect{Left: m.at.X, Right: m.at.X, Top: m.at.Y, Bottom: m.at.Y}, true)
+}
+
+func openMenu(w *host.Window, anchor host.WidgetID, items []MenuItem, point *gfx.Point) bool {
 	if len(items) == 0 {
 		return false
 	}
@@ -41,7 +60,11 @@ func OpenMenu(w *host.Window, anchor host.WidgetID, items []MenuItem) bool {
 			}
 		}
 	}
-	return w.OpenOverlay(anchor, menu(slices.Clone(items)))
+	snapshot := menu(slices.Clone(items))
+	if point != nil {
+		return w.OpenOverlay(anchor, contextMenu{snapshot, *point})
+	}
+	return w.OpenOverlay(anchor, snapshot)
 }
 
 func menuRect(b, a gfx.Rect, width, height, gap int32) gfx.Rect {
@@ -59,6 +82,10 @@ func menuRect(b, a gfx.Rect, width, height, gap int32) gfx.Rect {
 }
 
 func (items menu) DrawOverlay(f *host.Frame, anchor gfx.Rect) gfx.Rect {
+	return items.draw(f, anchor, false)
+}
+
+func (items menu) draw(f *host.Frame, anchor gfx.Rect, context bool) gfx.Rect {
 	c, px := f.Theme, f.Px
 	pad, line := px(5), px(32)
 	width := max(px(144), anchor.Right-anchor.Left)
@@ -66,6 +93,9 @@ func (items menu) DrawOverlay(f *host.Frame, anchor gfx.Rect) gfx.Rect {
 	for _, item := range items {
 		n, _ := font.MeasureText(f.DC, item.Label)
 		width = max(width, n+px(54))
+	}
+	if context && anchor.Left+width <= f.Bounds.Right-px(4) {
+		anchor.Right += width
 	}
 	b := menuRect(inset(f.Bounds, px(4)), anchor, width, 2*pad+line*int32(len(items)), px(5))
 	if b == (gfx.Rect{}) {

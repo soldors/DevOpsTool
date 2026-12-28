@@ -28,7 +28,7 @@ type overlayState struct {
 // OpenOverlay binds the popup to a visible command in the last frame.
 // A window has one popup at a time. Never open one from inside Draw.
 func (w *Window) OpenOverlay(id WidgetID, view Overlay) bool {
-	if id == 0 || view == nil || w.hwnd == 0 || w.dialog != nil || w.overlay.view != nil {
+	if id == 0 || view == nil || w.hwnd == 0 || w.dialog != nil || w.choosingFile || w.overlay.view != nil {
 		return false
 	}
 	for _, r := range w.input.regions {
