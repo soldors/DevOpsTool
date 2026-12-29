@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 
 	"github.com/soldors/winui/uitest"
@@ -181,16 +182,17 @@ func offscreenPaintAPIEnvBulkModal(t *testing.T, d *nativeWindow) {
 	if !d.openAPIEnvBulkEditor() || d.modal.kind != modalAPIEnvBulk || d.modal.apiEnvBulk == nil {
 		t.Fatalf("%s open APIEnvBulk modal failed", offscreenDPIError(d.dpi, d.app.theme.dark))
 	}
-	w, h := d.modal.width, d.modal.height
-	buf, _, ok := newIconBitmap(0, w)
-	if !ok {
-		t.Fatalf("allocate API env bulk modal surface %d", w)
+	snapshotOwnedModal(t, d)
+	img := d.modal.winuiWin.Snapshot()
+	if img == nil {
+		t.Fatalf("%s API env bulk snapshot missing", offscreenDPIError(d.dpi, d.app.theme.dark))
 	}
-	defer buf.release()
-	r := box(0, 0, w, h)
-	d.hits.reset()
-	d.paintAPIEnvBulkModal(buf.dc, r)
-	editR, cancelR, saveR := d.apiEnvBulkLayout()
+	st := d.modal.apiEnvBulk
+	if st == nil || st.edit == 0 {
+		t.Fatalf("%s API env bulk host view not drawn", offscreenDPIError(d.dpi, d.app.theme.dark))
+	}
+	r := box(0, 0, int32(img.Bounds().Dx()), int32(img.Bounds().Dy()))
+	editR, cancelR, saveR := toWapiRect(st.editR), toWapiRect(st.cancelR), toWapiRect(st.saveR)
 	if !offscreenRectInside(editR, r) || !offscreenRectInside(cancelR, r) || !offscreenRectInside(saveR, r) {
 		t.Fatalf("API env bulk layout out of modal: edit=%+v cancel=%+v save=%+v modal=%+v", editR, cancelR, saveR, r)
 	}
@@ -356,22 +358,27 @@ func offscreenPaintAPIEnvBulkModalFromOpen(t *testing.T, d *nativeWindow) {
 	if d.modal.apiEnvBulk == nil || !d.modal.open {
 		t.Fatal("APIEnvBulk modal not open")
 	}
-	w, h := d.modal.width, d.modal.height
-	buf, _, ok := newIconBitmap(0, w)
-	if !ok {
-		t.Fatalf("allocate API env bulk modal surface %d", w)
+	snapshotOwnedModal(t, d)
+	img := d.modal.winuiWin.Snapshot()
+	if img == nil {
+		t.Fatal("APIEnvBulk snapshot missing")
 	}
-	defer buf.release()
-	r := box(0, 0, w, h)
-	d.hits.reset()
-	d.paintAPIEnvBulkModal(buf.dc, r)
-	editR, cancelR, saveR := d.apiEnvBulkLayout()
+	st := d.modal.apiEnvBulk
+	if st.edit == 0 {
+		t.Fatal("APIEnvBulk host edit not mounted")
+	}
+	r := box(0, 0, int32(img.Bounds().Dx()), int32(img.Bounds().Dy()))
+	editR, cancelR, saveR := toWapiRect(st.editR), toWapiRect(st.cancelR), toWapiRect(st.saveR)
 	if !offscreenRectInside(editR, r) || !offscreenRectInside(cancelR, r) || !offscreenRectInside(saveR, r) {
 		t.Fatalf("API env bulk layout out of modal: edit=%+v cancel=%+v save=%+v modal=%+v", editR, cancelR, saveR, r)
 	}
 	if offscreenRectIntersects(editR, cancelR) || offscreenRectIntersects(editR, saveR) || offscreenRectIntersects(cancelR, saveR) {
 		t.Fatalf("API env bulk controls overlap: edit=%+v cancel=%+v save=%+v", editR, cancelR, saveR)
 	}
+}
+
+func toWapiRect(r gfx.Rect) wapi.RECT {
+	return wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right, Bottom: r.Bottom}
 }
 
 func testUIGateOffscreenHandleConvergence(t *testing.T) {

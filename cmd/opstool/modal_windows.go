@@ -353,8 +353,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.schemaCompareClick(x, y)
 	case modalAPIDiff:
 		return d.apiDiffModalClick(x, y)
-	case modalAPIEnvBulk:
-		return d.apiEnvBulkClick(x, y)
 	}
 	return false
 }
@@ -517,7 +515,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
 		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth ||
-			kind == modalRowDetail || kind == modalAPINetwork || kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff || kind == modalAPIEnvBulk
+			kind == modalRowDetail || kind == modalAPINetwork || kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -690,9 +688,6 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.kind == modalAPIDiff {
 			d.modal.apiDiff = nil
 		}
-		if d.modal.kind == modalAPIEnvBulk {
-			d.modal.apiEnvBulk = nil
-		}
 		if d.modal.previewFont != 0 {
 			procDeleteObject.Call(d.modal.previewFont)
 		}
@@ -829,7 +824,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth ||
-		m.kind == modalRowDetail || m.kind == modalAPINetwork || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
+		m.kind == modalRowDetail || m.kind == modalAPINetwork || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -903,9 +898,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalAPIDiff:
 		d.paintAPIDiffModal(dc, r)
-		return
-	case modalAPIEnvBulk:
-		d.paintAPIEnvBulkModal(dc, r)
 		return
 	}
 
@@ -1095,7 +1087,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
 		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
-		m.kind == modalRowDetail || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
+		m.kind == modalRowDetail || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -1146,7 +1138,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
 			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork || d.modal.kind == modalRowDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
-				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars || d.modal.kind == modalAPIEnvBulk {
+				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -1282,7 +1274,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			}
 			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork ||
-				d.modal.kind == modalRowDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff || d.modal.kind == modalAPIEnvBulk ||
+				d.modal.kind == modalRowDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
@@ -1863,10 +1855,6 @@ func (d *nativeWindow) modalAccept() {
 	}
 	if m.kind == modalAPIAuth {
 		d.commitAuthDraft()
-		return
-	}
-	if m.kind == modalAPIEnvBulk {
-		// 多行批量编辑：仅点击「保存」提交，弹窗空白处按 Enter 不静默关闭。
 		return
 	}
 	value := d.modalValue()

@@ -403,33 +403,106 @@ func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	if !d.openAPIEnvBulkEditor() {
 		t.Fatal("openAPIEnvBulkEditor failed")
 	}
-	if d.modal.kind != modalAPIEnvBulk || !d.modal.open || d.modal.apiEnvBulk == nil || d.modal.apiEnvBulk.edit == 0 {
+	h := snapshotOwnedModal(t, d)
+	st := d.modal.apiEnvBulk
+	if d.modal.kind != modalAPIEnvBulk || !d.modal.open || st == nil || st.edit == 0 {
 		t.Fatal("bulk env modal/edit not ready")
 	}
-	st := d.modal.apiEnvBulk
 	wantCue := "每行一个变量，例如：\nBASE_URL=https://api.example.com"
-	if v, ok := flatEdits.Load(st.edit); !ok || v.(flatEditState).cue != wantCue {
-		t.Fatalf("bulk edit cue not installed: %+v ok=%v", v, ok)
+	if st.cue != wantCue || st.font == 0 || flatEditBoundFont(st.edit) != st.font {
+		t.Fatalf("bulk edit cue/font not installed: cue=%q font=%x bound=%x", st.cue, st.font, flatEditBoundFont(st.edit))
+	}
+	if got := nativeEditText(st.edit); got != "BASE_URL=https://old.example.com" {
+		t.Fatalf("bulk edit initial text=%q", got)
+	}
+	if got, _, _ := user32.NewProc("GetFocus").Call(); got != st.edit {
+		t.Fatalf("bulk editor first focus=%x want edit=%x", got, st.edit)
 	}
 
 	// WM_CTLCOLOREDIT 返回与圆角外壳同底色的 modalFieldBrush。
 	surf := testOffscreenSurface(t, d.px(32))
-	if brush := modalProc(d.modal.hwnd, 0x0133, surf.dc, st.edit); brush != d.modalFieldBrush() {
-		t.Fatalf("WM_CTLCOLOREDIT brush=%x want modalFieldBrush=%x", brush, d.modalFieldBrush())
+	if brush := wapi.SendMessageW(h, 0x0133, surf.dc, st.edit); brush == 0 || uintptr(brush) != st.brush {
+		t.Fatalf("WM_CTLCOLOREDIT brush=%x want state brush=%x", brush, st.brush)
 	}
 
-	// 空白处按 Enter（modalAccept 与 WM_KEYDOWN 两条路径）都不得静默关闭弹窗。
-	d.modalAccept()
-	if !d.modal.open || d.modal.kind != modalAPIEnvBulk {
-		t.Fatal("modalAccept closed modalAPIEnvBulk silently")
+	// 编辑区内 Enter 只换行，不提交、不关闭。
+	before := nativeEditText(st.edit)
+	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkReturn, 0)
+	wapi.SendMessageW(st.edit, 0x0102, '\r', 0)
+	if after := nativeEditText(st.edit); after == before || !strings.Contains(after, "\r\n") {
+		t.Fatalf("Enter in bulk editor did not insert newline: %q", after)
 	}
-	modalProc(d.modal.hwnd, 0x0100, vkReturn, 0)
+	// 窗口空白区按 Enter 也不得隐式保存/关闭。
+	wapi.SendMessageW(h, wapi.WM_KEYDOWN, vkReturn, 0)
 	if !d.modal.open || d.modal.kind != modalAPIEnvBulk {
 		t.Fatal("WM_KEYDOWN VK_RETURN closed modalAPIEnvBulk silently")
 	}
-	// Esc 仍可正常关闭。
-	modalProc(d.modal.hwnd, 0x0100, vkEscape, 0)
+
+	// 保存失败：原文保留、内联错误显示、焦点回到编辑区，弹窗不关闭。
+	setNativeEditText(st.edit, "broken\nother=1")
+	clickOwnedModal(t, d, st.saveR)
+	pumpMessages()
+	if !d.modal.open || st.err == "" || !strings.Contains(st.err, "第 1 行") ||
+		!strings.Contains(nativeEditText(st.edit), "broken") {
+		t.Fatalf("invalid save state: open=%v err=%q text=%q", d.modal.open, st.err, nativeEditText(st.edit))
+	}
+	if got, _, _ := user32.NewProc("GetFocus").Call(); got != st.edit {
+		t.Fatalf("invalid save lost edit focus: %x want %x", got, st.edit)
+	}
+	if a.environments[0].vars[0].value != "https://old.example.com" || len(a.environments[0].vars) != 1 {
+		t.Fatalf("invalid save mutated state: %+v", a.environments[0].vars)
+	}
+
+	// 取消不写入。
+	clickOwnedModal(t, d, st.cancelR)
 	if d.modal.open {
-		t.Fatal("Esc should still close modalAPIEnvBulk")
+		t.Fatal("cancel did not close modalAPIEnvBulk")
+	}
+	if a.environments[0].vars[0].value != "https://old.example.com" || len(a.environments[0].vars) != 1 {
+		t.Fatalf("cancel mutated state: %+v", a.environments[0].vars)
+	}
+
+	// 保存成功才应用并关闭；受保护变量继续保留。
+	a.environments[0].vars = append(a.environments[0].vars, apiVar{key: "token", value: "", secret: true, credRef: "cred-token-1"})
+	if !d.openAPIEnvBulkEditor() {
+		t.Fatal("reopen bulk editor failed")
+	}
+	snapshotOwnedModal(t, d)
+	st = d.modal.apiEnvBulk
+	setNativeEditText(st.edit, "BASE_URL=https://new.example.com")
+	clickOwnedModal(t, d, st.saveR)
+	got := a.environments[0].vars
+	if d.modal.open || len(got) != 2 || got[0].key != "BASE_URL" || got[0].value != "https://new.example.com" ||
+		!got[1].secret || got[1].credRef != "cred-token-1" {
+		t.Fatalf("valid save did not apply and close: open=%v vars=%+v", d.modal.open, got)
+	}
+
+	// 重新打开：IME 组合中第一次 Esc 只取消候选，第二次 Esc 关闭。
+	if !d.openAPIEnvBulkEditor() {
+		t.Fatal("reopen bulk editor for IME failed")
+	}
+	snapshotOwnedModal(t, d)
+	st = d.modal.apiEnvBulk
+	wapi.SendMessageW(st.edit, 0x010D, 0, 0) // WM_IME_STARTCOMPOSITION
+	if !st.compose {
+		t.Fatal("IME composition did not start")
+	}
+	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkEscape, 0)
+	if !d.modal.open || st.compose {
+		t.Fatal("first Esc during IME closed or kept composing")
+	}
+	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkEscape, 0)
+	if d.modal.open {
+		t.Fatal("Esc after IME did not close bulk editor")
+	}
+
+	// 重新打开后通过 WM_CLOSE（右上角 × 的系统关闭路径）关闭并清状态。
+	if !d.openAPIEnvBulkEditor() {
+		t.Fatal("reopen bulk editor for close failed")
+	}
+	h = snapshotOwnedModal(t, d)
+	wapi.SendMessageW(h, wmClose, 0, 0)
+	if d.modal.open || d.modal.apiEnvBulk != nil {
+		t.Fatal("WM_CLOSE did not clear bulk editor state")
 	}
 }
