@@ -2,6 +2,7 @@ package widget
 
 import (
 	"os"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -189,5 +190,117 @@ func TestWidgetGeometry(t *testing.T) {
 	}
 	if !s.layout(b, 100000, 30, 9533, 22) || s.Drag(s.thumb+1, true) != 9533 {
 		t.Fatal("stationary thumb moved the list")
+	}
+}
+
+func panelAlphaFrame(t *testing.T, dark bool) (*host.Frame, *gfx.Surface) {
+	t.Helper()
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
+	f := &host.Frame{DPI: 96, Theme: gfx.DefaultTheme(dark), Raster: new(gfx.Raster)}
+	f.Bounds = rect(0, 0, 420, 260)
+	s := gfx.NewDIB(0, f.Bounds.Right, f.Bounds.Bottom)
+	if s == nil {
+		t.Fatal("panel alpha DIB")
+	}
+	t.Cleanup(s.Close)
+	t.Cleanup(f.Raster.Close)
+	f.DC = s.DC()
+	return f, s
+}
+
+func panelAlphaMix(bg, fg gfx.Color, alpha uint8) gfx.Color {
+	a := uint32(alpha)
+	channel := func(shift uint) uint32 {
+		b, f := (uint32(bg)>>shift)&255, (uint32(fg)>>shift)&255
+		premul := (f*a + 127) / 255
+		return premul + (b*(255-a)+127)/255
+	}
+	return gfx.Color(channel(16)<<16 | channel(8)<<8 | channel(0))
+}
+
+func TestPanelAlphaRendering(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		t.Run(name, func(t *testing.T) { checkPanelAlpha(t, dark) })
+	}
+}
+
+func checkPanelAlpha(t *testing.T, dark bool) {
+	f, s := panelAlphaFrame(t, dark)
+	c := f.Theme
+	r := rect(40, 36, 376, 214)
+	const radius = int32(18)
+	width := int(f.Bounds.Right)
+	rgb := func(p uint32) uint32 { return p & 0xffffff }
+	reset := func() {
+		f.Fill(f.Bounds, c.Canvas)
+		gfx.Flush()
+	}
+
+	reset()
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 255)
+	gfx.Flush()
+	wantOpaque := slices.Clone(s.Pixels())
+	reset()
+	Panel(f, r, radius, c.Border, c.CardSurface)
+	gfx.Flush()
+	if !slices.Equal(s.Pixels(), wantOpaque) {
+		t.Fatal("PanelAlpha(255) is not visually equal to Panel")
+	}
+
+	reset()
+	before := slices.Clone(s.Pixels())
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 0)
+	gfx.Flush()
+	if !slices.Equal(s.Pixels(), before) {
+		t.Fatal("PanelAlpha(0) changed pixels")
+	}
+
+	reset()
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 128)
+	gfx.Flush()
+	pix := s.Pixels()
+	wantFill := rgb(uint32(panelAlphaMix(c.Canvas, c.CardSurface, 128)))
+	wantEdge := rgb(uint32(panelAlphaMix(c.Canvas, c.Border, 128)))
+	centerX, centerY := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+	if got := rgb(pix[int(centerY)*width+int(centerX)]); got != wantFill {
+		t.Fatalf("center = %06x, want %06x", got, wantFill)
+	}
+	if got := rgb(pix[int(r.Top)*width+int(centerX)]); got != wantEdge {
+		t.Fatalf("top edge = %06x, want %06x", got, wantEdge)
+	}
+	if got := rgb(pix[int(centerY)*width+int(r.Left)]); got != wantEdge {
+		t.Fatalf("left edge = %06x, want %06x", got, wantEdge)
+	}
+	if got := rgb(pix[int(r.Top)*width+int(r.Left)]); got != rgb(uint32(c.Canvas)) {
+		t.Fatalf("outside corner = %06x, want background %06x", got, rgb(uint32(c.Canvas)))
+	}
+
+	inner := inset(r, 1)
+	inside := 0
+	for y := inner.Top; y < inner.Bottom; y++ {
+		for x := inner.Left; x < inner.Right; x++ {
+			if gfx.Coverage(gfx.RoundedRectDistance(inner, float64(x)+0.5, float64(y)+0.5, radius-1)) != 255 {
+				continue
+			}
+			inside++
+			if got := rgb(pix[int(y)*width+int(x)]); got != wantFill {
+				t.Fatalf("interior (%d,%d) = %06x, want uniform %06x (seam)", x, y, got, wantFill)
+			}
+		}
+	}
+	if inside == 0 {
+		t.Fatal("no full-coverage interior pixels")
+	}
+	for y := r.Top; y < r.Bottom; y++ {
+		for x := r.Left; x < r.Right; x++ {
+			if pix[int(y)*width+int(x)] == 0 {
+				t.Fatalf("black artifact at (%d,%d)", x, y)
+			}
+		}
 	}
 }

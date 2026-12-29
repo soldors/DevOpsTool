@@ -7,6 +7,8 @@
 - 表格新增按主键多选、TSV 复制、列设置保存与恢复、冻结列、水平滚动、拖动换列和自绘单元格。新增 TableView 筛选排序和分页索引、PageLoader 异步请求管理。
 - Window.Activation 提供修饰键和双击信息。自绘控件按需实现 CopyView 处理 Ctrl+C。扩展了 Column、FileDialog 的字段，使用无字段名复合字面量的项目需改为按字段名初始化。
 
+- 新增局部半透明绘制：`gfx.Raster.FillAlpha` / `RoundedAlpha`、`host.Frame.FillAlpha` 与 `widget.PanelAlpha`。圆角按互不重叠的角块与条带绘制，半透明内部无重叠暗缝，alpha 255 保持实色路径。新增 `host.Options.Opacity`、`Window.SetOpacity` / `Opacity` 整窗透明度（0/255 完全不透明，原生子窗随窗口半透明），离线工单示例增加半透明卡片与 100%/88% 切换。
+
 - 修复单行输入框中文占位提示的字体回退。新增可选 `Edit.Submit` 回车命令，输入法确认候选词时不提交。工单备注和监控设置已接入。
 - 文件选窗支持 `FileDialog.Filters` 多组文件类型和 `DefaultExt` 默认后缀。工单示例提供所有文件与文本脚本两组筛选。
 

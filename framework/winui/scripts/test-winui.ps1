@@ -47,6 +47,7 @@ try {
         $required += @('TestDataViewport','TestDataPaintThemes','TestDataPaintClipping','TestDataPaintFonts','TestDataPaintRepeat',
                        'TestFormInput','TestFormRendering','TestFormSelectLabel','TestFormProgress',
                        'TestFeedbackPaintLayout','TestFeedbackPaintNarrow','TestFeedbackPaintRepeat','TestFeedbackPaintEmpty','TestFeedbackPaintFonts',
+                       'TestRasterFillAlphaAndRoundedAlpha','TestWindowOpacityLifecycle','TestPanelAlphaRendering',
                        'TestFileDialogContract','TestFileOwnerShutdown','TestClipboardAsync','TestClipboardRetry','TestNoticeChildAndLifetime',
                        'TestControlsDesk','TestExternalControls','TestClipboardClose')
         $required += @('TestLayoutSplit','TestPageTabLifecycle','TestBarsNavigation')

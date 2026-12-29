@@ -145,6 +145,10 @@ func RoundedRectDistance(r Rect, x, y float64, radius int32) float64
 
 func (r *Raster) Composite(dc uintptr, at Point, mask []byte, w, h int32, from, to Color)
 
+func (r *Raster) FillAlpha(dc uintptr, rect Rect, color Color, alpha uint8)
+
+func (r *Raster) RoundedAlpha(dc uintptr, rect Rect, radius int32, color Color, alpha uint8)
+
 func (r *Raster) FillArea(dc uintptr, rect Rect, color Color, alphaTop float64, tops []float32)
 
 func (r *Raster) Circle(dc uintptr, center Point, radius int32, color Color, stroke float32)
@@ -248,6 +252,8 @@ type Options struct {
 	Width, Height       int32
 	MinWidth, MinHeight int32
 	Theme               gfx.Theme
+
+	Opacity uint8
 }
 
 type View interface {
@@ -268,6 +274,10 @@ func (w *Window) OpenModal(o Options, v View) (*Window, error)
 func (w *Window) DPI() int32
 
 func (w *Window) Done() <-chan struct{}
+
+func (w *Window) Opacity() uint8
+
+func (w *Window) SetOpacity(alpha uint8) bool
 
 func (w *Window) SetTitle(title string) bool
 
@@ -388,6 +398,8 @@ func (f *Frame) Px(n int32) int32
 
 func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
 
+func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
+
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment)
 
 func (f *Frame) ID(key uint64) WidgetID
@@ -486,6 +498,8 @@ func (b *Toolbar) OpenMore(w *host.Window) bool
 
 ~~~go
 func Panel(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color)
+
+func PanelAlpha(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color, alpha uint8)
 
 type Style uint8
 

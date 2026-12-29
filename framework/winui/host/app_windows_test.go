@@ -321,3 +321,83 @@ func TestFrameHitScope(t *testing.T) {
 	}()
 	registerRows(43, 43)
 }
+
+func TestWindowOpacityLifecycle(t *testing.T) {
+	var last *Window
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "opacity", Width: 360, Height: 220}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		last = w
+		if w.Opacity() != 255 {
+			t.Fatalf("default Opacity = %d, want 255", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("default WindowOpacity = (%d,%t), want (255,false)", alpha, layered)
+		}
+		if !w.SetOpacity(180) || w.Opacity() != 180 {
+			t.Fatalf("SetOpacity(180) failed: opacity=%d", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 180 || !layered {
+			t.Fatalf("WindowOpacity after 180 = (%d,%t), want (180,true)", alpha, layered)
+		}
+		if !w.SetOpacity(255) || w.Opacity() != 255 {
+			t.Fatal("SetOpacity(255) failed")
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("WindowOpacity after 255 = (%d,%t), want (255,false)", alpha, layered)
+		}
+		if !w.SetOpacity(180) {
+			t.Fatal("SetOpacity(180) after opaque failed")
+		}
+		if !w.SetOpacity(0) || w.Opacity() != 255 {
+			t.Fatalf("SetOpacity(0) failed: opacity=%d, want 255", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("WindowOpacity after 0 = (%d,%t), want (255,false)", alpha, layered)
+		}
+
+		round := func() {
+			next, err := a.Open(Options{Title: "opacity-initial", Width: 320, Height: 200, Opacity: 200}, &testView{cmd: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next.Opacity() != 200 {
+				t.Fatalf("Options.Opacity: got %d, want 200", next.Opacity())
+			}
+			if alpha, layered := win32.WindowOpacity(next.hwnd); alpha != 200 || !layered {
+				t.Fatalf("initial WindowOpacity = (%d,%t), want (200,true)", alpha, layered)
+			}
+			win32.Destroy(next.hwnd)
+		}
+		round() // warm up lazily created process resources before taking a baseline
+		g, u := count()
+		for range 4 {
+			round()
+		}
+		gg, uu := count()
+		t.Logf("opacity lifecycle GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if g == 0 || u == 0 || gg > g || uu > u {
+			t.Fatalf("window opacity handle leak: GDI %d->%d USER %d->%d", g, gg, u, uu)
+		}
+		w.Close()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last == nil || last.hwnd != 0 {
+		t.Fatal("opacity window did not close")
+	}
+	if last.SetOpacity(180) {
+		t.Fatal("SetOpacity accepted after close")
+	}
+}

@@ -37,6 +37,7 @@ const (
 	more
 	reset
 	editNote
+	opacityDemo
 )
 
 type desk struct {
@@ -51,6 +52,7 @@ type desk struct {
 	bar                                 widget.ScrollBar
 	feedback                            widget.Feedback
 	dark, onlyPending, reverse, compact bool
+	translucent                         bool
 	wheel                               int
 	info                                string
 }
@@ -137,10 +139,15 @@ func (d *desk) Draw(f *host.Frame) {
 	if d.selected() == 0 {
 		style = widget.Disabled
 	}
+	alphaLabel := "整窗 88%"
+	if d.translucent {
+		alphaLabel = "整窗 100%"
+	}
 	d.tools.Draw(f, f.ID(10), d.boxes[2], more, []widget.Tool{
 		{Command: openItem, Label: "查看详情", Style: style | widget.Primary},
 		{Command: copyRow, Label: "复制编号", Style: style},
 		{Command: locate, Label: "粘贴并定位"}, {Command: choose, Label: "选择文件"}, {Command: reset, Label: "重置视图"},
+		{Command: opacityDemo, Label: alphaLabel},
 	})
 	y += px(46)
 	d.tabs.Draw(f, f.ID(11), box(x, y, r, y+px(32)), backTab, nextTab)
@@ -160,6 +167,12 @@ func (d *desk) Draw(f *host.Frame) {
 	left := main.Left
 	widget.Panel(f, side, px(8), c.Border, c.CardSurface)
 	d.tree.Draw(f, f.ID(3), groups, box(x+px(5), y+px(8), side.Right-px(5), z-px(48)))
+	if side.Bottom-side.Top >= px(200) {
+		card := box(side.Left+px(10), side.Bottom-px(58), side.Right-px(10), side.Bottom-px(10))
+		widget.PanelAlpha(f, card, px(8), c.Accent, c.AccentSoft, 168)
+		f.Text(box(card.Left+px(8), card.Top+px(6), card.Right-px(8), card.Top+px(24)), gfx.FontSub, c.AccentText, "半透明卡片 168", gfx.AlignCenter)
+		f.Text(box(card.Left+px(8), card.Top+px(24), card.Right-px(8), card.Bottom-px(4)), gfx.FontSub, c.AccentText, "PanelAlpha", gfx.AlignCenter)
+	}
 	total := d.total()
 	d.list.Draw(f, f.ID(4), table, box(left, y, r-px(14), z-px(42)), d.cols, total, d)
 	d.bar.Draw(f, f.ID(5), scroll, box(r-px(14), y+px(32), r, z-px(42)), total, d.list.Visible, d.list.Offset)
@@ -280,6 +293,15 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		d.dark = !d.dark
 		w.SetTheme(gfx.DefaultTheme(d.dark))
 		return
+	case opacityDemo:
+		if d.translucent {
+			if w.SetOpacity(255) {
+				d.translucent = false
+			}
+		} else if w.SetOpacity(224) {
+			d.translucent = true
+		}
+		return
 	case choose:
 		path, ok, err := w.ChooseFile(host.FileDialog{
 			Title: "选择文件以预览文件名",
@@ -387,6 +409,14 @@ func run(smoke bool) error {
 			d.Activate(w, 0, theme)
 			if w.Snapshot() == nil || d.list.Offset+d.list.Visible != d.total() {
 				return fmt.Errorf("tail layout failed")
+			}
+			d.Activate(w, 0, opacityDemo)
+			if w.Opacity() != 224 || w.Snapshot() == nil {
+				return fmt.Errorf("window opacity demo failed")
+			}
+			d.Activate(w, 0, opacityDemo)
+			if w.Opacity() != 255 {
+				return fmt.Errorf("window opacity reset failed")
 			}
 			d.detail()
 			w.Invalidate()

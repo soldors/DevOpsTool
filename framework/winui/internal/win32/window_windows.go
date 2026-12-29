@@ -48,6 +48,8 @@ var (
 	getCapture       = user.NewProc("GetCapture")
 	releaseCapture   = user.NewProc("ReleaseCapture")
 	keyState         = user.NewProc("GetKeyState")
+	setLayeredAttr   = user.NewProc("SetLayeredWindowAttributes")
+	getLayeredAttr   = user.NewProc("GetLayeredWindowAttributes")
 )
 
 func longProc(prefix string) *windows.LazyProc {
@@ -60,6 +62,66 @@ func longProc(prefix string) *windows.LazyProc {
 // GWLP_USERDATA holds an opaque integer, never a Go pointer.
 func Token(hwnd uintptr) uintptr   { n, _, _ := getData.Call(hwnd, ^uintptr(20)); return n }
 func SetToken(hwnd, token uintptr) { setData.Call(hwnd, ^uintptr(20), token) }
+
+// GWL_EXSTYLE is a negative index, kept as a uintptr like Token's GWLP_USERDATA.
+func getExStyle(hwnd uintptr) uintptr {
+	if hwnd == 0 {
+		return 0
+	}
+	ex, _, _ := getData.Call(hwnd, ^uintptr(19))
+	return ex
+}
+
+const (
+	wsExLayered = uintptr(1 << 19)
+	lwaAlpha    = uintptr(2)
+)
+
+// SetWindowOpacity makes the whole window (including native child windows)
+// uniformly translucent with one layered-window alpha value. Alpha 0 and 255
+// mean fully opaque and restore an ordinary non-layered window so there is no
+// extra composition cost. Values 1..254 require WS_EX_LAYERED and are applied
+// before the window is shown by the host.
+func SetWindowOpacity(hwnd uintptr, alpha uint8) bool {
+	if hwnd == 0 {
+		return false
+	}
+	ex := getExStyle(hwnd)
+	layered := ex&wsExLayered != 0
+	if alpha == 0 || alpha == 255 {
+		if layered {
+			if ok, _, _ := setLayeredAttr.Call(hwnd, 0, 255, lwaAlpha); ok == 0 {
+				return false
+			}
+			setData.Call(hwnd, ^uintptr(19), ex&^wsExLayered)
+		}
+		return getExStyle(hwnd)&wsExLayered == 0
+	}
+	if !layered {
+		setData.Call(hwnd, ^uintptr(19), ex|wsExLayered)
+		if getExStyle(hwnd)&wsExLayered == 0 {
+			return false
+		}
+	}
+	ok, _, _ := setLayeredAttr.Call(hwnd, 0, uintptr(alpha), lwaAlpha)
+	return ok != 0
+}
+
+// WindowOpacity reports the effective layered alpha and whether the window
+// currently carries WS_EX_LAYERED. A non-layered window is fully opaque (255).
+func WindowOpacity(hwnd uintptr) (alpha uint8, layered bool) {
+	if hwnd == 0 || getExStyle(hwnd)&wsExLayered == 0 {
+		return 255, false
+	}
+	var key uint32
+	var value uint8
+	var flags uint32
+	ok, _, _ := getLayeredAttr.Call(hwnd, uintptr(unsafe.Pointer(&key)), uintptr(unsafe.Pointer(&value)), uintptr(unsafe.Pointer(&flags)))
+	if ok == 0 || flags&uint32(lwaAlpha) == 0 {
+		return 255, true
+	}
+	return value, true
+}
 
 // MessageData is valid only during a synchronous callback with pointer lParam.
 func MessageData[T any](lparam uintptr) *T { return *(**T)(unsafe.Pointer(&lparam)) }

@@ -50,6 +50,23 @@ type Frame struct {
 
 func (f *Frame) Px(n int32) int32             { return scale(n, f.DPI) }
 func (f *Frame) Fill(r gfx.Rect, c gfx.Color) { win32.Fill(f.DC, r, c.ColorRef()) }
+
+// FillAlpha paints a solid translucent rectangle clipped to the client bounds.
+// alpha is an 8-bit source opacity: zero is a no-op and 255 is fully opaque.
+func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8) {
+	if f == nil || f.Raster == nil {
+		return
+	}
+	r.Left = max(r.Left, f.Bounds.Left)
+	r.Top = max(r.Top, f.Bounds.Top)
+	r.Right = min(r.Right, f.Bounds.Right)
+	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	f.Raster.FillAlpha(f.DC, r, c, alpha)
+}
+
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment) {
 	f.Fonts.Font(role).DrawText(f.DC, r, ink, s, a)
 }

@@ -36,6 +36,10 @@ type Options struct {
 	Width, Height       int32
 	MinWidth, MinHeight int32
 	Theme               gfx.Theme
+	// Opacity is the whole-window alpha. Both the Go zero value 0 and 255
+	// mean fully opaque, so an omitted field never hides a window. Values
+	// 1..254 are translucent; interactive UI should not go below 32.
+	Opacity uint8
 }
 
 // View is called on the UI thread. Draw only records a frame. Change window
@@ -53,6 +57,7 @@ type Window struct {
 	options     Options
 	view        View
 	dpi         int32
+	opacity     uint8
 
 	frame          Frame
 	buffer         *gfx.Surface
@@ -139,7 +144,7 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if owner != nil {
 		parent = owner.hwnd
 	}
-	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), owner: owner, done: make(chan struct{})}
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), opacity: 255, owner: owner, done: make(chan struct{})}
 	if owner != nil {
 		w.dpi = owner.dpi
 	}
@@ -152,6 +157,9 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if dpi := win32.DPI(h); dpi != w.dpi {
 		w.changeDPI(dpi)
 		win32.Place(h, w.initialBounds())
+	}
+	if o.Opacity != 0 && o.Opacity != 255 && win32.SetWindowOpacity(h, o.Opacity) {
+		w.opacity = o.Opacity
 	}
 	if owner != nil {
 		owner.dialog = w
@@ -188,6 +196,34 @@ func (w *Window) initialBounds() gfx.Rect {
 func (w *Window) px(n int32) int32      { return scale(n, w.dpi) }
 func (w *Window) DPI() int32            { return w.dpi }
 func (w *Window) Done() <-chan struct{} { return w.done }
+
+// Opacity returns the effective whole-window alpha, always 1..255. A window
+// opened without an alpha or after SetOpacity(0/255) reports 255.
+func (w *Window) Opacity() uint8 {
+	if w == nil || w.opacity == 0 {
+		return 255
+	}
+	return w.opacity
+}
+
+// SetOpacity changes the whole-window alpha on the UI thread. Alpha 0 is
+// treated as 255 (fully opaque). It returns false after the window closes or
+// when the native layered-window attribute cannot be applied.
+func (w *Window) SetOpacity(alpha uint8) bool {
+	if w == nil || w.hwnd == 0 || (w.app != nil && w.app.thread != windows.GetCurrentThreadId()) {
+		return false
+	}
+	effective := alpha
+	if effective == 0 {
+		effective = 255
+	}
+	if !win32.SetWindowOpacity(w.hwnd, effective) {
+		return false
+	}
+	w.opacity = effective
+	w.options.Opacity = effective
+	return true
+}
 
 // SetTitle keeps the native caption (task switcher) and painted title in sync.
 func (w *Window) SetTitle(title string) bool {

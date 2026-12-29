@@ -34,6 +34,71 @@ func Panel(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color) {
 	rounded(f, inset(r, 1), radius-1, fill)
 }
 
+// PanelAlpha paints the panel with one shared 8-bit opacity. Fully opaque
+// panels use the ordinary Panel path. Translucent panels draw the inner fill
+// with RoundedAlpha and an antialiased one-pixel ring whose mask excludes the
+// inner shape, so no pixel receives both the edge and fill without overlap.
+func PanelAlpha(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color, alpha uint8) {
+	if f == nil || f.Raster == nil || f.DC == 0 || alpha == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	if alpha == 255 {
+		Panel(f, r, radius, edge, fill)
+		return
+	}
+	radius = min(radius, (r.Right-r.Left)/2, (r.Bottom-r.Top)/2)
+	inner := inset(r, 1)
+	if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
+		f.Raster.RoundedAlpha(f.DC, r, radius, edge, alpha)
+		return
+	}
+	f.Raster.RoundedAlpha(f.DC, inner, max(0, radius-1), fill, alpha)
+	if radius <= 0 {
+		f.Raster.FillAlpha(f.DC, rect(r.Left, r.Top, r.Right, r.Top+1), edge, alpha)
+		f.Raster.FillAlpha(f.DC, rect(r.Left, r.Bottom-1, r.Right, r.Bottom), edge, alpha)
+		f.Raster.FillAlpha(f.DC, rect(r.Left, r.Top+1, r.Left+1, r.Bottom-1), edge, alpha)
+		f.Raster.FillAlpha(f.DC, rect(r.Right-1, r.Top+1, r.Right, r.Bottom-1), edge, alpha)
+		return
+	}
+	alphaRing(f, r, inner, radius, max(0, radius-1), edge, alpha)
+	l, t, x, y := r.Left+radius, r.Top+radius, r.Right-radius, r.Bottom-radius
+	if x > l {
+		f.Raster.FillAlpha(f.DC, rect(l, r.Top, x, r.Top+1), edge, alpha)
+		f.Raster.FillAlpha(f.DC, rect(l, r.Bottom-1, x, r.Bottom), edge, alpha)
+	}
+	if y > t {
+		f.Raster.FillAlpha(f.DC, rect(r.Left, t, r.Left+1, y), edge, alpha)
+		f.Raster.FillAlpha(f.DC, rect(r.Right-1, t, r.Right, y), edge, alpha)
+	}
+}
+
+// alphaRing composites only the rounded panel's one-pixel border in its four
+// corner squares. outerCoverage minus innerCoverage excludes the fill area;
+// straight border strips are painted separately by PanelAlpha.
+func alphaRing(f *host.Frame, outer, inner gfx.Rect, outerRadius, innerRadius int32, color gfx.Color, alpha uint8) {
+	type corner struct{ left, top int32 }
+	corners := [4]corner{
+		{outer.Left, outer.Top}, {outer.Right - outerRadius, outer.Top},
+		{outer.Left, outer.Bottom - outerRadius}, {outer.Right - outerRadius, outer.Bottom - outerRadius},
+	}
+	mask := make([]byte, int(outerRadius)*int(outerRadius))
+	for _, c := range corners {
+		for row := int32(0); row < outerRadius; row++ {
+			for col := int32(0); col < outerRadius; col++ {
+				x, y := float64(c.left+col)+0.5, float64(c.top+row)+0.5
+				oc := uint32(gfx.Coverage(gfx.RoundedRectDistance(outer, x, y, outerRadius)))
+				ic := uint32(gfx.Coverage(gfx.RoundedRectDistance(inner, x, y, innerRadius)))
+				var coverage uint32
+				if oc > ic {
+					coverage = oc - ic
+				}
+				mask[int(row)*int(outerRadius)+int(col)] = byte((coverage*uint32(alpha) + 127) / 255)
+			}
+		}
+		f.Raster.Composite(f.DC, gfx.Point{X: c.left, Y: c.top}, mask, outerRadius, outerRadius, color, color)
+	}
+}
+
 type Style uint8
 
 const (

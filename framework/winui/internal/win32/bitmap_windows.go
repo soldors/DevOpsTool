@@ -129,3 +129,17 @@ func BlendImage(s *Surface, target uintptr, at Point, w, h int32) bool {
 	ok, _, _ := alphaBlend.Call(target, uintptr(at.X), uintptr(at.Y), uintptr(w), uintptr(h), s.dc, 0, 0, uintptr(w), uintptr(h), blend)
 	return ok != 0
 }
+
+// BlendStretch draws a source sub-rectangle (0,0,srcW,srcH) scaled to dst
+// with per-pixel source alpha. It has the same premultiplied Blend contract as
+// BlendImage and is intended for a single premultiplied 1x1 pixel source.
+func BlendStretch(s *Surface, target uintptr, dst Rect, srcW, srcH int32) bool {
+	if s == nil || s.dc == 0 || target == 0 || srcW <= 0 || srcH <= 0 || srcW > s.width || srcH > s.height ||
+		dst.Right <= dst.Left || dst.Bottom <= dst.Top || alphaBlend.Find() != nil {
+		return false
+	}
+	const blend = 255<<16 | 1<<24
+	ok, _, _ := alphaBlend.Call(target, uintptr(dst.Left), uintptr(dst.Top),
+		uintptr(dst.Right-dst.Left), uintptr(dst.Bottom-dst.Top), s.dc, 0, 0, uintptr(srcW), uintptr(srcH), blend)
+	return ok != 0
+}
