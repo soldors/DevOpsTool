@@ -188,7 +188,7 @@ func offscreenPaintAPIEnvBulkModal(t *testing.T, d *nativeWindow) {
 		t.Fatalf("%s API env bulk snapshot missing", offscreenDPIError(d.dpi, d.app.theme.dark))
 	}
 	st := d.modal.apiEnvBulk
-	if st == nil || st.edit == 0 {
+	if st == nil || !st.ready || !wapi.IsWindowVisible(ownedModalEdit(t, d)) {
 		t.Fatalf("%s API env bulk host view not drawn", offscreenDPIError(d.dpi, d.app.theme.dark))
 	}
 	r := box(0, 0, int32(img.Bounds().Dx()), int32(img.Bounds().Dy()))
@@ -364,7 +364,7 @@ func offscreenPaintAPIEnvBulkModalFromOpen(t *testing.T, d *nativeWindow) {
 		t.Fatal("APIEnvBulk snapshot missing")
 	}
 	st := d.modal.apiEnvBulk
-	if st.edit == 0 {
+	if !st.ready || !wapi.IsWindowVisible(ownedModalEdit(t, d)) {
 		t.Fatal("APIEnvBulk host edit not mounted")
 	}
 	r := box(0, 0, int32(img.Bounds().Dx()), int32(img.Bounds().Dy()))

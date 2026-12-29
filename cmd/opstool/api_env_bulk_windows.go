@@ -2,18 +2,11 @@ package main
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
-	"sync"
-	"syscall"
-	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
 	"github.com/soldors/winui/widget"
-	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
-	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
@@ -125,21 +118,14 @@ func (d *nativeWindow) applyBulkEnvText(envID, text string) error {
 type apiEnvBulkModalState struct {
 	d       *nativeWindow
 	envID   string
-	edit    uintptr
+	editor  host.Edit
+	ready   bool
 	editR   gfx.Rect
 	editIn  gfx.Rect
 	cancelR gfx.Rect
 	saveR   gfx.Rect
 	err     string
 	font    uintptr
-	theme   gfx.Theme
-	cue     string
-	child   *host.NativeChild
-	draft   string
-	parent  uintptr
-	brush   uintptr
-	compose bool
-	dpi     int32
 }
 
 const (
@@ -173,179 +159,24 @@ func (d *nativeWindow) openAPIEnvBulkEditor() bool {
 			lines = append(lines, v.key+"="+v.value)
 		}
 	}
-	text := strings.Join(lines, "\n")
-	st := &apiEnvBulkModalState{d: d, envID: env.id,
-		cue:   "每行一个变量，例如：\nBASE_URL=https://api.example.com",
-		draft: strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n"),
-		theme: modalTheme(d.app.theme)}
+	st := &apiEnvBulkModalState{
+		d: d, envID: env.id,
+		editor: host.Edit{
+			Multiline: true, Monospace: true,
+			Placeholder: "每行一个变量，例如：\nBASE_URL=https://api.example.com",
+			Value:       strings.Join(lines, "\r\n"),
+		},
+	}
+	st.editor.RequestFocus()
 	if !d.openWinUIModal(modalAPIEnvBulk, "批量编辑环境变量", 640, 480, st, nil) {
 		return false
 	}
 	d.modal.apiEnvBulk = st
-	if st.edit != 0 {
-		wapi.SetFocus(st.edit)
-	}
 	return true
-}
-
-var apiEnvBulkEditStates sync.Map
-var apiEnvBulkParentStates sync.Map
-var apiEnvBulkEditCallback = syscall.NewCallback(apiEnvBulkEditProc)
-var apiEnvBulkParentCallback = syscall.NewCallback(apiEnvBulkParentProc)
-
-func apiEnvBulkEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
-	if value, ok := apiEnvBulkEditStates.Load(hwnd); ok {
-		st := value.(*apiEnvBulkModalState)
-		switch msg {
-		case 0x010D: // WM_IME_STARTCOMPOSITION
-			st.compose = true
-		case 0x010F: // WM_IME_COMPOSITION: GCS_COMPSTR
-			if lParam&8 != 0 {
-				st.compose = true
-			}
-		case 0x010E: // WM_IME_ENDCOMPOSITION
-			st.compose = false
-		case 0x0100: // WM_KEYDOWN
-			if wParam == vkEscape {
-				if st.compose {
-					cancelNativeIME(hwnd)
-					st.compose = false
-					return 0
-				}
-				if d := st.d; d != nil {
-					d.closeModal()
-				}
-				return 0
-			}
-		}
-		if msg == 0x0082 {
-			apiEnvBulkEditStates.Delete(hwnd)
-		}
-	}
-	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
-	if msg == 0x000F || msg == 0x0318 { // WM_PAINT / WM_PRINTCLIENT
-		if value, ok := apiEnvBulkEditStates.Load(hwnd); ok {
-			st := value.(*apiEnvBulkModalState)
-			if wapi.GetWindowTextLengthW(hwnd) == 0 {
-				dc := wParam
-				if msg == 0x000F {
-					dc = acquireDC(hwnd)
-				}
-				if dc != 0 {
-					st.paintCue(hwnd, dc)
-				}
-				if msg == 0x000F {
-					freeDC(hwnd, dc)
-				}
-			}
-		}
-	}
-	return ret
-}
-
-func (st *apiEnvBulkModalState) paintCue(hwnd, dc uintptr) {
-	if st == nil || st.font == 0 {
-		return
-	}
-	var r wapi.RECT
-	if !wapi.GetClientRect(hwnd, &r) {
-		return
-	}
-	pad := int32((int64(2)*int64(st.dpi) + 48) / 96)
-	r.Left += pad
-	r.Right -= pad
-	r.Top += pad
-	chars, err := windows.UTF16FromString(st.cue)
-	if err != nil || len(chars) <= 1 {
-		return
-	}
-	prev, _, _ := procSelectObject.Call(dc, st.font)
-	setBkMode.Call(dc, 1)
-	setTextColor.Call(dc, colorRef(uint32(st.theme.Muted)))
-	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
-		uintptr(unsafe.Pointer(&r)), dtNoPrefix|dtWordBreak)
-	if prev != 0 {
-		procSelectObject.Call(dc, prev)
-	}
-	runtime.KeepAlive(chars)
-}
-
-func apiEnvBulkParentProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
-	if msg == 0x0133 || msg == 0x0138 { // WM_CTLCOLOREDIT / WM_CTLCOLORSTATIC
-		if value, ok := apiEnvBulkParentStates.Load(hwnd); ok {
-			st := value.(*apiEnvBulkModalState)
-			if lParam == st.edit {
-				setTextColor.Call(wParam, colorRef(uint32(st.theme.Text)))
-				gdiSetBkColor.Call(wParam, colorRef(uint32(st.theme.Search)))
-				if st.brush == 0 {
-					st.brush, _, _ = gdiCreateSolidBr.Call(colorRef(uint32(st.theme.Search)))
-				}
-				return st.brush
-			}
-		}
-	}
-	if msg == 0x0082 { // WM_NCDESTROY
-		if value, ok := apiEnvBulkParentStates.Load(hwnd); ok {
-			st := value.(*apiEnvBulkModalState)
-			if st.brush != 0 {
-				procDeleteObject.Call(st.brush)
-				st.brush = 0
-			}
-			apiEnvBulkParentStates.Delete(hwnd)
-		}
-	}
-	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
-	return ret
-}
-
-func (st *apiEnvBulkModalState) nativeChild() *host.NativeChild {
-	if st.child != nil {
-		return st.child
-	}
-	st.child = &host.NativeChild{
-		Create: func(parent uintptr) (uintptr, error) {
-			h := st.d.createFlatMultilineEdit(parent, xcc.WS_VSCROLL, flatEditCode)
-			if h == 0 {
-				return 0, fmt.Errorf("winui: bulk env edit creation failed")
-			}
-			st.edit, st.parent = h, parent
-			// This window owns its cue painting and host font; keep it out of
-			// the shared flatEdits map so main-window DPI refresh cannot
-			// rebind it to the main painter's code font.
-			flatEdits.Delete(h)
-			if st.font != 0 {
-				wapi.SendMessageW(h, wmSetFont, st.font, 1)
-			}
-			wapi.SendMessageW(h, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(st.draft))))
-			apiEnvBulkEditStates.Store(h, st)
-			if ok, _, _ := editSubclass.Call(h, apiEnvBulkEditCallback, 303, 0); ok == 0 {
-				apiEnvBulkEditStates.Delete(h)
-				wapi.DestroyWindow(h)
-				return 0, fmt.Errorf("winui: bulk env edit subclass failed")
-			}
-			apiEnvBulkParentStates.Store(parent, st)
-			if ok, _, _ := editSubclass.Call(parent, apiEnvBulkParentCallback, 302, 0); ok == 0 {
-				apiEnvBulkParentStates.Delete(parent)
-				return 0, fmt.Errorf("winui: bulk env parent subclass failed")
-			}
-			return h, nil
-		},
-		Layout: func(hwnd uintptr, dpi int32, theme gfx.Theme) {
-			st.theme = theme
-			st.dpi = dpi
-			if st.font != 0 {
-				wapi.SendMessageW(hwnd, wmSetFont, st.font, 1)
-			}
-			r := st.editIn
-			moveWindow.Call(hwnd, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 1)
-		},
-	}
-	return st.child
 }
 
 func (st *apiEnvBulkModalState) Draw(f *host.Frame) {
 	b, px, c := f.Bounds, f.Px, f.Theme
-	st.theme = c
 	st.editR, st.editIn, st.cancelR, st.saveR = apiEnvBulkLayoutFor(b, px)
 	st.font = f.Fonts.Font(gfx.FontMono).Primary
 
@@ -354,20 +185,24 @@ func (st *apiEnvBulkModalState) Draw(f *host.Frame) {
 	f.Text(dialogBox(b.Left+px(24), b.Top+px(28), b.Right-b.Left-px(48), px(20)), gfx.FontSub, c.Muted,
 		"受保护变量（Secret）不在此处展示且保存时自动保留，不会被误删。", gfx.AlignLeft)
 
-	state, err := f.MountChild(f.ID(3), st.nativeChild(), st.editIn, f.Bounds)
+	state, err := f.Edit(f.ID(3), &st.editor, st.editIn, f.Bounds)
+	st.ready = err == nil && st.editIn.Bottom > st.editIn.Top && st.editIn.Right > st.editIn.Left
 	edge := c.Border
 	if state.Focused {
 		edge = c.Accent
 	}
-	_ = err
 	widget.Panel(f, st.editR, px(6), edge, c.Search)
 
-	if st.err != "" {
+	msg, style := st.err, widget.Primary
+	if !st.ready {
+		msg, style = "编辑器不可用，环境变量未更改。请关闭后重新打开。", widget.Disabled
+	}
+	if msg != "" {
 		f.Text(dialogBox(b.Left+px(24), b.Bottom-px(86), b.Right-b.Left-px(48), px(28)), gfx.FontSub, c.Danger,
-			st.err, gfx.AlignLeft)
+			msg, gfx.AlignLeft)
 	}
 	dialogButton(f, apiEnvBulkCancel, st.cancelR, "取消", 0)
-	dialogButton(f, apiEnvBulkSave, st.saveR, "保存", widget.Primary)
+	dialogButton(f, apiEnvBulkSave, st.saveR, "保存", style)
 }
 
 func (st *apiEnvBulkModalState) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
@@ -379,18 +214,14 @@ func (st *apiEnvBulkModalState) Activate(w *host.Window, _ host.WidgetID, cmd ho
 	case apiEnvBulkCancel:
 		d.closeModal()
 	case apiEnvBulkSave:
-		text := ""
-		if st.edit != 0 {
-			text = nativeEditText(st.edit)
+		// An unavailable editor must never be interpreted as an empty draft.
+		if !st.ready {
+			return
 		}
-		if err := d.applyBulkEnvText(st.envID, text); err != nil {
+		if err := d.applyBulkEnvText(st.envID, st.editor.Value); err != nil {
 			st.err = err.Error()
+			st.editor.RequestFocus()
 			w.Invalidate()
-			w.Post(func() {
-				if d.modal.apiEnvBulk == st && st.edit != 0 {
-					wapi.SetFocus(st.edit)
-				}
-			})
 			return
 		}
 		d.closeModal()

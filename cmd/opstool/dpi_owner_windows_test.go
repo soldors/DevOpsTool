@@ -172,11 +172,12 @@ func TestDynamicDPIOpenEnvBulkModal(t *testing.T) {
 	h := snapshotOwnedModal(t, d)
 	w := d.modal.winuiWin
 	st := d.modal.apiEnvBulk
-	if st == nil || st.edit == 0 {
+	edit := ownedModalEdit(t, d)
+	if st == nil || !st.ready || edit == 0 {
 		t.Fatal("missing bulk environment edit")
 	}
 	const draft = "BASE_URL=https://a.test\r\nKEY=1"
-	setNativeEditText(st.edit, draft)
+	setNativeEditText(edit, draft)
 	seenHeight := map[int32]int32{}
 	cycle := func() {
 		for _, dpi := range []int32{144, 192, 96} {
@@ -197,12 +198,12 @@ func TestDynamicDPIOpenEnvBulkModal(t *testing.T) {
 			saveR := box(d.px(640)-d.px(24)-d.px(104), d.px(480)-d.px(50), d.px(104), d.px(30))
 			var r wapi.RECT
 			var origin wapi.POINT
-			if !wapi.GetWindowRect(st.edit, &r) || !wapi.ClientToScreen(h, &origin) {
+			if !wapi.GetWindowRect(edit, &r) || !wapi.ClientToScreen(h, &origin) {
 				t.Fatalf("dpi %d: cannot read edit bounds or modal origin", dpi)
 			}
 			got := box(r.Left-origin.X, r.Top-origin.Y, r.Right-r.Left, r.Bottom-r.Top)
 			if got != editIn {
-				t.Fatalf("dpi %d: edit bounds %v, want %v; shot=%v st.edit=%v st.in=%v editR=%v", dpi, got, editIn, shot.Bounds(), st.editR, st.editIn, editR)
+				t.Fatalf("dpi %d: edit bounds %v, want %v; shot=%v edit=%v st.in=%v editR=%v", dpi, got, editIn, shot.Bounds(), st.editR, st.editIn, editR)
 			}
 			if d.dpi != dpi ||
 				int32(st.editR.Left) != editR.Left || int32(st.editR.Top) != editR.Top || int32(st.editR.Right) != editR.Right || int32(st.editR.Bottom) != editR.Bottom ||
@@ -210,10 +211,10 @@ func TestDynamicDPIOpenEnvBulkModal(t *testing.T) {
 				int32(st.saveR.Left) != saveR.Left || int32(st.saveR.Top) != saveR.Top || int32(st.saveR.Right) != saveR.Right || int32(st.saveR.Bottom) != saveR.Bottom {
 				t.Fatalf("dpi %d: stale bulk editor layout", dpi)
 			}
-			if !wapi.IsWindowVisible(st.edit) || nativeEditText(st.edit) != draft {
+			if !wapi.IsWindowVisible(edit) || nativeEditText(edit) != draft || st.editor.Value != draft {
 				t.Fatalf("dpi %d: edit hidden or unsaved text changed", dpi)
 			}
-			if font := flatEditBoundFont(st.edit); font == 0 || font != st.font || st.font == 0 {
+			if font := flatEditBoundFont(edit); font == 0 || font != st.font || st.font == 0 {
 				t.Fatalf("dpi %d: edit font %x, want state font %x (painter code %x)", dpi, font, st.font, d.painter.code)
 			}
 			if hgt := d.fontLineHeight(st.font); hgt <= 0 || (seenHeight[dpi] != 0 && hgt != seenHeight[dpi]) {

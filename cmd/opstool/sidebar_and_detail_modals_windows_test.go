@@ -357,6 +357,49 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 	checkHandles()
 }
 
+func TestRowDetailScrollKeepsFieldIdentity(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := detailModalWindow(t)
+	defer d.painter.release()
+	defer d.closeModal()
+	old := clipboardWriter
+	defer func() { clipboardWriter = old }()
+	clip := ""
+	clipboardWriter = func(_ uintptr, text string) bool { clip = text; return true }
+	if !d.openRowDetailModal(wideDetailSnapshot(), 0) {
+		t.Fatal("open detail")
+	}
+	h := snapshotOwnedModal(t, d)
+	st := d.modal.rowDetail
+	edit := ownedModalEdit(t, d)
+	r := st.fieldRects[0]
+	pt := uintptr((r.Left+r.Right)/2) | uintptr((r.Top+r.Bottom)/2)<<16
+	wapi.SendMessageW(h, 0x0201, 1, pt)
+	wapi.SendMessageW(h, 0x020A, uintptr(65536-120)<<16, 0)
+	snapshotOwnedModal(t, d)
+	if st.fieldKeys[0] == "c00" {
+		t.Fatal("wheel did not change visible rows")
+	}
+	wapi.SendMessageW(h, 0x0202, 0, pt)
+	if clip != "" {
+		t.Fatalf("release on a different column copied %q", clip)
+	}
+	setNativeEditText(edit, "字段")
+	snapshotOwnedModal(t, d)
+	if st.scroll != 0 || st.fieldKeys[0] != "c00" {
+		t.Fatalf("new filter not at first match: %d", st.scroll)
+	}
+	wapi.SendMessageW(h, 0x020A, uintptr(65536-60)<<16, 0)
+	if st.scroll != 0 {
+		t.Fatal("partial wheel notch was treated as a full step")
+	}
+	wapi.SendMessageW(h, 0x020A, uintptr(65536-60)<<16, 0)
+	if st.scroll != st.step {
+		t.Fatal("partial wheel notches not accumulated")
+	}
+}
+
 func TestRowDetailModalThemesAndDPIs(t *testing.T) {
 	old := gDPI
 	t.Cleanup(func() { gDPI = old })

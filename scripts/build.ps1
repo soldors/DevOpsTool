@@ -108,7 +108,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Icon resource check failed; run go run ./internal/cmd/genicon.' }
         # Use the host architecture for the GDI runtime checks before cross-compiling.
         $env:GOARCH = $null
-        $gate = & $GoExe test -count=1 -v -run '^(TestUIIsolation|TestUISpecGate)$' ./cmd/opstool
+        $modalTests = @('TestAPIEnvBulkEditorUnavailableCannotSave','TestAPIEnvBulkModalEnterGuardAndCue',
+                        'TestDynamicDPIOpenEnvBulkModal','TestRowDetailScrollKeepsFieldIdentity',
+                        'TestRowDetailModalThemesAndDPIs','TestRowDetailModalFiltersWideTableCopiesCellAndJSON')
+        $uiTests = @('TestUIIsolation','TestUISpecGate') + $modalTests
+        $uiPattern = '^(' + ($uiTests -join '|') + ')$'
+        $gate = & $GoExe test -count=1 -v -run $uiPattern ./cmd/opstool
         $gateExitCode = $LASTEXITCODE
         $gate | Write-Output
         if ($gateExitCode -ne 0 -or -not ($gate -match '^--- PASS: TestUIIsolation ') -or -not ($gate -match '^--- PASS: TestUISpecGate ')) {
@@ -117,13 +122,19 @@ try {
         # 32-bit gate: syntax-compiles and exercises the 386-only atomic /
         # struct-layout paths on the host; builds alone cannot catch those.
         $env:GOARCH = '386'
-        $gate386 = & $GoExe test -count=1 -v -run '^(TestUIIsolation|TestUISpecGate|TestCompat386AtomicFieldAlignment|TestCompatWindowsVersionGate)$' ./cmd/opstool
+        $pattern386 = '^(' + ($uiTests -join '|') + '|TestCompat386AtomicFieldAlignment|TestCompatWindowsVersionGate)$'
+        $gate386 = & $GoExe test -count=1 -v -run $pattern386 ./cmd/opstool
         $gate386ExitCode = $LASTEXITCODE
         $gate386 | Write-Output
         if ($gate386ExitCode -ne 0 -or -not ($gate386 -match '^--- PASS: TestUIIsolation ') -or -not ($gate386 -match '^--- PASS: TestUISpecGate ') -or
             -not ($gate386 -match '^=== RUN\s+TestCompat386AtomicFieldAlignment\s*$') -or
             -not ($gate386 -match '^=== RUN\s+TestCompatWindowsVersionGate\s*$')) {
             throw 'The 386 UI specification gate did not pass.'
+        }
+        foreach ($test in $modalTests) {
+            if (!($gate -match "^--- PASS: $test ") -or !($gate386 -match "^--- PASS: $test ")) {
+                throw "Missing dual-architecture modal check: $test"
+            }
         }
         $env:GOARCH = $null
         & $GoExe vet ./... | Out-Host

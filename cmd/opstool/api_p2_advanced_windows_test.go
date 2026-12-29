@@ -384,6 +384,19 @@ func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
 	t.Logf("network browse/save GDI before=%d after=%d", gdiBefore, gdiAfter)
 }
 
+func TestAPIEnvBulkEditorUnavailableCannotSave(t *testing.T) {
+	d := apiUXWindow(t)
+	a := &d.app.api
+	a.environments = []apiEnvironment{{id: "env", name: "测试", vars: []apiVar{{key: "BASE_URL", value: "preserve"}}}}
+	a.activeEnv = 0
+	st := &apiEnvBulkModalState{d: d, envID: "env"}
+	d.modal.apiEnvBulk = st
+	st.Activate(nil, 0, apiEnvBulkSave)
+	if len(a.environments[0].vars) != 1 || a.environments[0].vars[0].value != "preserve" {
+		t.Fatal("unavailable editor erased variables")
+	}
+}
+
 func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -405,31 +418,34 @@ func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	}
 	h := snapshotOwnedModal(t, d)
 	st := d.modal.apiEnvBulk
-	if d.modal.kind != modalAPIEnvBulk || !d.modal.open || st == nil || st.edit == 0 {
+	edit := ownedModalEdit(t, d)
+	if d.modal.kind != modalAPIEnvBulk || !d.modal.open || st == nil || !st.ready || edit == 0 {
 		t.Fatal("bulk env modal/edit not ready")
 	}
 	wantCue := "每行一个变量，例如：\nBASE_URL=https://api.example.com"
-	if st.cue != wantCue || st.font == 0 || flatEditBoundFont(st.edit) != st.font {
-		t.Fatalf("bulk edit cue/font not installed: cue=%q font=%x bound=%x", st.cue, st.font, flatEditBoundFont(st.edit))
+	if st.editor.Placeholder != wantCue || st.font == 0 || flatEditBoundFont(edit) != st.font {
+		t.Fatalf("bulk edit cue/font not installed: cue=%q font=%x bound=%x", st.editor.Placeholder, st.font, flatEditBoundFont(edit))
 	}
-	if got := nativeEditText(st.edit); got != "BASE_URL=https://old.example.com" {
+	if got := nativeEditText(edit); got != "BASE_URL=https://old.example.com" {
 		t.Fatalf("bulk edit initial text=%q", got)
 	}
-	if got, _, _ := user32.NewProc("GetFocus").Call(); got != st.edit {
-		t.Fatalf("bulk editor first focus=%x want edit=%x", got, st.edit)
+	if got, _, _ := user32.NewProc("GetFocus").Call(); got != edit {
+		t.Fatalf("bulk editor first focus=%x want edit=%x", got, edit)
 	}
 
-	// WM_CTLCOLOREDIT 返回与圆角外壳同底色的 modalFieldBrush。
+	// The native edit must share the shell background and reuse its brush.
 	surf := testOffscreenSurface(t, d.px(32))
-	if brush := wapi.SendMessageW(h, 0x0133, surf.dc, st.edit); brush == 0 || uintptr(brush) != st.brush {
-		t.Fatalf("WM_CTLCOLOREDIT brush=%x want state brush=%x", brush, st.brush)
+	brush := wapi.SendMessageW(h, 0x0133, surf.dc, edit)
+	bg, _, _ := gdi32.NewProc("GetBkColor").Call(surf.dc)
+	if brush == 0 || wapi.SendMessageW(h, 0x0133, surf.dc, edit) != brush || uint32(bg) != uint32(modalTheme(d.app.theme).Search.ColorRef()) {
+		t.Fatalf("WM_CTLCOLOREDIT brush=%x background=%x", brush, bg)
 	}
 
 	// 编辑区内 Enter 只换行，不提交、不关闭。
-	before := nativeEditText(st.edit)
-	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkReturn, 0)
-	wapi.SendMessageW(st.edit, 0x0102, '\r', 0)
-	if after := nativeEditText(st.edit); after == before || !strings.Contains(after, "\r\n") {
+	before := nativeEditText(edit)
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkReturn, 0)
+	wapi.SendMessageW(edit, 0x0102, '\r', 0)
+	if after := nativeEditText(edit); after == before || !strings.Contains(after, "\r\n") {
 		t.Fatalf("Enter in bulk editor did not insert newline: %q", after)
 	}
 	// 窗口空白区按 Enter 也不得隐式保存/关闭。
@@ -439,15 +455,15 @@ func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	}
 
 	// 保存失败：原文保留、内联错误显示、焦点回到编辑区，弹窗不关闭。
-	setNativeEditText(st.edit, "broken\nother=1")
+	setNativeEditText(edit, "broken\nother=1")
 	clickOwnedModal(t, d, st.saveR)
 	pumpMessages()
 	if !d.modal.open || st.err == "" || !strings.Contains(st.err, "第 1 行") ||
-		!strings.Contains(nativeEditText(st.edit), "broken") {
-		t.Fatalf("invalid save state: open=%v err=%q text=%q", d.modal.open, st.err, nativeEditText(st.edit))
+		!strings.Contains(nativeEditText(edit), "broken") {
+		t.Fatalf("invalid save state: open=%v err=%q text=%q", d.modal.open, st.err, nativeEditText(edit))
 	}
-	if got, _, _ := user32.NewProc("GetFocus").Call(); got != st.edit {
-		t.Fatalf("invalid save lost edit focus: %x want %x", got, st.edit)
+	if got, _, _ := user32.NewProc("GetFocus").Call(); got != edit {
+		t.Fatalf("invalid save lost edit focus: %x want %x", got, edit)
 	}
 	if a.environments[0].vars[0].value != "https://old.example.com" || len(a.environments[0].vars) != 1 {
 		t.Fatalf("invalid save mutated state: %+v", a.environments[0].vars)
@@ -469,7 +485,8 @@ func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	}
 	snapshotOwnedModal(t, d)
 	st = d.modal.apiEnvBulk
-	setNativeEditText(st.edit, "BASE_URL=https://new.example.com")
+	edit = ownedModalEdit(t, d)
+	setNativeEditText(edit, "BASE_URL=https://new.example.com")
 	clickOwnedModal(t, d, st.saveR)
 	got := a.environments[0].vars
 	if d.modal.open || len(got) != 2 || got[0].key != "BASE_URL" || got[0].value != "https://new.example.com" ||
@@ -483,15 +500,18 @@ func TestAPIEnvBulkModalEnterGuardAndCue(t *testing.T) {
 	}
 	snapshotOwnedModal(t, d)
 	st = d.modal.apiEnvBulk
-	wapi.SendMessageW(st.edit, 0x010D, 0, 0) // WM_IME_STARTCOMPOSITION
-	if !st.compose {
-		t.Fatal("IME composition did not start")
+	edit = ownedModalEdit(t, d)
+	wapi.SendMessageW(edit, 0x010D, 0, 0) // WM_IME_STARTCOMPOSITION
+	before = st.editor.Value
+	setNativeEditText(edit, "pin")
+	if st.editor.Value != before {
+		t.Fatal("IME composition changed the committed draft")
 	}
-	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkEscape, 0)
-	if !d.modal.open || st.compose {
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkEscape, 0)
+	if !d.modal.open || st.editor.Value != before || nativeEditText(edit) != before {
 		t.Fatal("first Esc during IME closed or kept composing")
 	}
-	wapi.SendMessageW(st.edit, wapi.WM_KEYDOWN, vkEscape, 0)
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkEscape, 0)
 	if d.modal.open {
 		t.Fatal("Esc after IME did not close bulk editor")
 	}
