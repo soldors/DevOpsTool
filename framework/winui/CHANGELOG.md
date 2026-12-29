@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增加载与看板图表控件：`Spinner`/`spinnerAt`、`IndeterminateProgress`、`SkeletonRect`/`SkeletonLines` 与 `Style.Loading` 的 `Button` 加载态（`WakeAt` 33ms 相位、无 goroutine、点击禁用）；`Popover`/`OpenPopover`（锚点翻转/钳制、圆角卡片、WithClip、宿主关闭还与焦点）；`BarItem`/`BarChart`（纵横向、自适应/固定峰值、刻度、悬停读数）与 `GaugeRing`（SDF 环形弧、中心标签、DPI）；新增三项双架构测试。
+
 - 新增应用导航壳与容器组件：`SideNav`/`NavRail`（200/56 展开折叠、分组、3px 选中条、Badge、折叠 Tooltip、ScrollView）、顶层 `Drawer`（FillAlpha 遮罩、全屏 dismiss Hit 防穿透、右面板+标题栏+×、内置 ScrollView、Esc）、`Breadcrumb`（流式省略与 overflow 菜单）、顶层 `CommandPalette`（真实 Edit 搜索、子串/子序列过滤、虚拟化列表、↑↓/Enter/Esc）、`Stepper` 四态与 `Card` 标题槽位/body；新增 5 项双架构测试。
 
 - 新增表单与高频复合输入控件：`SearchBox`（放大镜/清空/`WakeAt` 无 goroutine 防抖、`Flush`/`Clear`）、`PathField`（`TextFieldIn` + 等高浏览按钮、`Browse`/`AcceptDrop`）、`MultiSelect`/`TagInput`（胶囊芯片、`+N` 溢出、带勾选菜单、小标签、去重与 `MaxTags`）、`DateRangePicker`/`DateRangeField`（四预设、两次点击自动纠正区间、高亮）、`KeyValueEditor`/`KeyValueRow`（稳定行 ID、逐行输入与增删）以及 `Link`/`ButtonGroup`；新增六项双架构测试。

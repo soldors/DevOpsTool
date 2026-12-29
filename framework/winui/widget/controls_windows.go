@@ -106,6 +106,7 @@ const (
 	Primary
 	Disabled
 	Dropdown
+	Loading
 )
 
 // Button registers a focusable command unless Disabled is set.
@@ -114,8 +115,16 @@ func Button(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, lab
 	c := f.Theme
 	fill, border, ink := c.CardSurface, c.Border, c.Text
 	role := gfx.FontBody
+	loading := style&Loading != 0
 	if style&Disabled != 0 {
 		fill, border, ink = c.Bar, c.SoftBorder, c.DisabledText
+	} else if loading {
+		if style&Primary != 0 {
+			fill = gfx.Mix(c.Primary, c.CardSurface, 0.25)
+			border, ink, role = fill, c.PrimaryText, gfx.FontBodyBold
+		} else {
+			fill, border, ink = c.CardSurface, c.Border, c.Muted
+		}
 	} else {
 		s = f.Hit(id, cmd, r)
 		f.Cursor(r, host.CursorHand)
@@ -141,6 +150,20 @@ func Button(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, lab
 		}
 	}
 	Panel(f, r, f.Px(7), border, fill)
+	if loading {
+		font := f.Fonts.Font(role)
+		tw, _ := font.MeasureText(f.DC, label)
+		sz := min(f.Px(14), max(f.Px(9), (r.Bottom-r.Top)-f.Px(12)))
+		if sz < 1 {
+			sz = f.Px(12)
+		}
+		start := (r.Left+r.Right)/2 - (sz+f.Px(6)+tw)/2
+		start = max(start, r.Left+f.Px(4))
+		cy := (r.Top + r.Bottom) / 2
+		Spinner(f, rect(start, cy-sz/2, start+sz, cy+sz/2), ink)
+		f.Text(rect(start+sz+f.Px(6), r.Top, r.Right, r.Bottom), role, ink, label, gfx.AlignLeft)
+		return s
+	}
 	if style&Dropdown != 0 && r.Right-r.Left >= f.Px(32) {
 		x, y := r.Right-f.Px(15), (r.Top+r.Bottom)/2
 		d := f.Px(7)

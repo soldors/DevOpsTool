@@ -660,6 +660,26 @@ func (b *Breadcrumb) OpenMore(w *host.Window) bool
 func (b *Breadcrumb) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, crumbs []Crumb, moreCmd host.CommandID)
 ~~~
 
+### [charts_windows.go](../widget/charts_windows.go)
+
+~~~go
+type BarItem struct {
+	Label string
+	Value float64
+	Tone  Tone
+}
+
+type BarChart struct {
+	Items      []BarItem
+	Horizontal bool
+	Max        float64
+}
+
+func (b *BarChart) Draw(f *host.Frame, r gfx.Rect)
+
+func GaugeRing(f *host.Frame, r gfx.Rect, fraction float64, centerLabel, subLabel string, tone Tone)
+~~~
+
 ### [containers_windows.go](../widget/containers_windows.go)
 
 ~~~go
@@ -701,6 +721,7 @@ const (
 	Primary
 	Disabled
 	Dropdown
+	Loading
 )
 
 func Button(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label string, style Style) host.State
@@ -1023,6 +1044,18 @@ func (s *Split) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 func (s *Split) Drag(p gfx.Point, start bool) bool
 ~~~
 
+### [loading_windows.go](../widget/loading_windows.go)
+
+~~~go
+func Spinner(f *host.Frame, r gfx.Rect, color gfx.Color)
+
+func IndeterminateProgress(f *host.Frame, r gfx.Rect)
+
+func SkeletonRect(f *host.Frame, r gfx.Rect, radius int32)
+
+func SkeletonLines(f *host.Frame, r gfx.Rect, lines int)
+~~~
+
 ### [menu_windows.go](../widget/menu_windows.go)
 
 ~~~go
@@ -1124,6 +1157,18 @@ type Plot struct {
 }
 
 func (p *Plot) Draw(f *host.Frame, b gfx.Rect, points []PlotPoint, color gfx.Color, marker int)
+~~~
+
+### [popover_windows.go](../widget/popover_windows.go)
+
+~~~go
+type Popover struct {
+	Width, Height int32
+	DrawContent   func(f *host.Frame, body gfx.Rect)
+	Initial       host.CommandID
+}
+
+func OpenPopover(w *host.Window, anchor host.WidgetID, p Popover) bool
 ~~~
 
 ### [scroll_windows.go](../widget/scroll_windows.go)

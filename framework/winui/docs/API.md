@@ -98,6 +98,12 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - `CommandItem{Command, Title, Category, Shortcut}` 与 `CommandPalette{Open, Search, selected, scroll, filtered}`：同样必须作为 **View.Draw 末尾顶层客户端图层**（不能 OpenOverlay）。`Show()` 清空 `Search.Value`、复位并 `Search.RequestFocus()`；`Close()` 关闭。`Draw(f,id,submitCmd,cancelCmd,r,items)` 画 `FillAlpha` 遮罩+顶部居中圆角卡+真实 `TextFieldIn` 搜索框，绑定 `Search.Submit=submitCmd`/`Search.Cancel=cancelCmd`，结果列表按可视区虚拟化并显示右侧 `Shortcut`。过滤为大小写不敏感 `Title`/`Category` 子串或子序列。`SelectedItem()`/`Submit()`（Enter 的 `Search.Submit` 在 Activate 调 Submit 执行并关）、`Move(delta)`、`HandleKey(ev) (host.CommandID,bool)`（↑↓/Esc/Enter fallback）、`Wheel`/`Drag`/`ScrollCommand(id)`。
 - `StepState` 提供 `StepPending`/`StepActive`/`StepDone`/`StepError`；`Step{Title,Subtitle,State,Command}` 与 `Stepper{Steps}` 的 `Draw(f,id,r)` 画圆形编号/√/× 徽章、连接线与标题副标题，只有 `StepDone && Command != 0` 的步骤可点击回退。`Card(f,r,title,subtitle,headerAction) gfx.Rect` 画 `Panel` 外壳、标题/副标题、可选右侧 `headerAction(slot)` 槽位与 1px 分隔线，返回扣除内边距后的 `body` 矩形直接交给内部控件/`Layout`。
 
+### 加载、气泡与图表
+
+- 动画红线：动效只用 `time.Now()` 计算相位，且仅在本帧实际绘制时调用一次 `f.WakeAt(now.Add(33*time.Millisecond))`，不启动 goroutine/ticker，不再绘制即无唤醒。`Spinner(f,r,color)` 画 SDF 抗锯齿旋转点环；`spinnerAt(f,r,color,phase)` 是确定性相位入口。`IndeterminateProgress(f,r)` 画圆角底轨 + 在 `Frame.WithClip` 内滑动的强调色指示段（不越界）。`SkeletonRect(f,r,radius)` 与 `SkeletonLines(f,r,lines)` 为静态低对比占位（末行 65% 宽）。`Style` 新增 `Loading` 位：`Button(..., Primary|Loading)` 不调用 Hit/Cursor，返回零 State（点击不触发），柔化底色并在文案左侧画迷你 Spinner。
+- `Popover{Width, Height, DrawContent, Initial}` 与 `OpenPopover(w,anchor,p) bool`：经 `host.OpenOverlay` 承载纯自绘内容，不能在其中挂原生 Edit。`DrawOverlay` 优先锚点下方左对齐（间距 `f.Px(6)`），下方空间不足向上翻转，左右钳制在客户区并留 `f.Px(4)` 边距，画圆角 `Panel`（1px 边框）与 `f.Px(12)` 内 padding 后以 `f.WithClip(card)` 调 `DrawContent(f, body)`；`Initial` 作为 OverlayFocus 命令。Esc 与点击外部由宿主关闭并恢复锚点焦点。
+- `BarItem{Label, Value, Tone}` 与 `BarChart{Items, Horizontal, Max}` 的 `Draw(f,r)`：纵向/横向柱状图，`Max>0` 固定上限，否则自适应峰值（全零按 1），超过上限的柱夹到满格；4 段刻度网格、按 `Tone` 取语义色、顶部圆角柱、数值标签与分类标签；鼠标在 `f.Inside` 时按 `f.Pointer` 高亮对应柱并在图表顶部显示 `Label  Value` 读数，无额外 GDI。`GaugeRing(f,r,fraction,centerLabel,subLabel,tone)` 用 `Raster.Circle` 画底轨、自建 SDF 环形角度掩码经 `Raster.Composite`（复用 Raster scratch）画从 12 点顺时针扫掠的 `fraction∈[0,1]` 进度弧，环心居中 `centerLabel`（空时显示百分比）与 `subLabel`，支持 96–192 DPI。
+
 ### 模态选择与目录
 
 `widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。
