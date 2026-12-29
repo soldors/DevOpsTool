@@ -79,6 +79,9 @@ func (f *Frame) clipRect() gfx.Rect {
 	return f.Bounds
 }
 
+// ClipBounds returns the current physical viewport, including nested WithClip regions.
+func (f *Frame) ClipBounds() gfx.Rect { return f.clipRect() }
+
 // WithClip narrows both GDI drawing and hit registration to the intersection
 // of the current clip bounds and r, then restores the previous state. It
 // always invokes paint so a fully clipped frame still mounts its children;

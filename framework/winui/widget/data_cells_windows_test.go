@@ -307,6 +307,12 @@ func TestCellSelectionTSVAndCSV(t *testing.T) {
 		t.Fatalf("col 4 only: %q", got)
 	}
 
+	s.setCell(104, 2, 3)
+	empty, err := csv.NewReader(strings.NewReader(exportString(t, &s, src, 5, cols, ExportCSV, false))).ReadAll()
+	if err != nil || len(empty) != 1 || len(empty[0]) != 1 || empty[0][0] != "" {
+		t.Fatalf("single empty field lost its record: %q, %v", empty, err)
+	}
+
 	// No selection never writes even with header=true, regardless of source size.
 	for _, tc := range []struct {
 		src   TableRows
@@ -330,7 +336,9 @@ func TestCellSelectionTSVAndCSV(t *testing.T) {
 		if got := exportString(t, &s, tc.src, tc.total, cols, ExportCSV, true); got != "" {
 			t.Fatal("empty source wrote", got)
 		}
-		s.Clear()
+		if s.Active() {
+			t.Fatal("export kept a stale selection after the data source disappeared")
+		}
 	}
 
 	// Writer failures propagate, nil writer and invalid format are errors.
@@ -530,6 +538,7 @@ type cellPage struct {
 	cmd         host.CommandID
 	total       int
 	box         gfx.Rect
+	clip        gfx.Rect
 	barBox      gfx.Rect
 	visibleCell []TableCell
 	headerHits  int
@@ -556,7 +565,12 @@ func (p *cellPage) Draw(f *host.Frame) {
 		}
 		return false
 	}
-	p.t.Draw(f, f.ID(1), p.cmd, b, p.cols, p.total, p.src)
+	draw := func() { p.t.Draw(f, f.ID(1), p.cmd, b, p.cols, p.total, p.src) }
+	if p.clip == (gfx.Rect{}) {
+		draw()
+	} else {
+		f.WithClip(p.clip, draw)
+	}
 	p.t.PaintCell = prev
 }
 
@@ -611,6 +625,37 @@ func mouseDrag(h uintptr, from, to gfx.Point) {
 	win32.Send(h, 0x200, 1, lparamPt(mid))
 	win32.Send(h, 0x200, 1, lparamPt(to))
 	win32.Send(h, 0x202, 0, lparamPt(to))
+}
+
+func TestTableCellParentClip(t *testing.T) {
+	p := &cellPage{cols: selCols(), cmd: 70, src: newSelGrid(), total: 5}
+	p.t.CellSelection = new(CellSelection)
+	if err := host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{Width: 640, Height: 360}, p)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.Snapshot()
+		first := cellPointForKeys(t, &p.t, 101, 1)
+		last := cellPointForKeys(t, &p.t, 103, 2)
+		p.clip = rect(first.X-1, first.Y-1, last.X+1, last.Y+1)
+		w.Invalidate()
+		w.Snapshot()
+		out := cellPointForKeys(t, &p.t, 104, 2)
+		if p.t.SelectCellAt(p.src, p.total, out, false) || p.t.DragCells(p.src, p.total, out, true) {
+			t.Fatal("clipped cells accepted a press")
+		}
+		if !p.t.DragCells(p.src, p.total, first, true) || !p.t.DragCells(p.src, p.total, out, false) {
+			t.Fatal("visible drag not handled")
+		}
+		if row, col := p.t.CellSelection.Endpoint(); row != 103 || col != 2 {
+			t.Fatalf("drag left parent viewport: %d/%d", row, col)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestTableCellWindowSelectionAndChrome(t *testing.T) {
@@ -1250,7 +1295,7 @@ func BenchmarkCellSelectionLarge(b *testing.B) {
 func BenchmarkTableCellSelectionMillion(b *testing.B) {
 	src := &benchRows{vals: []string{"普通文本", "中文列值"}}
 	cols := []Column{{Key: 1, Label: "名称"}, {Key: 2, Label: "备注"}}
-	tb := Table{line: 28, rows: make(map[host.WidgetID]visibleRow)}
+	tb := Table{line: 28, rows: make(map[host.WidgetID]visibleRow), body: rect(0, 32, 200, 32+20*28)}
 	for j, c := range cols {
 		tb.columns = append(tb.columns, visibleColumn{box: rect(int32(j*100), 32, int32(j*100+100), 32+20*28), key: c.Key, colPos: j})
 	}

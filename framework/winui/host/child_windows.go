@@ -32,6 +32,7 @@ type Edit struct {
 	Submit      CommandID // Enter outside IME composition. Zero disables submission.
 	Cancel      CommandID // Optional Escape override outside IME composition.
 	Navigate    bool      // Forward unmodified Up/Down to KeyView in a single-line search edit.
+	Monospace   bool      // Use this window's code font, including after DPI changes.
 	Multiline   bool      // Enter inserts a newline. Cannot combine with Password or Submit.
 	ReadOnly    bool      // Text can still be selected.
 	Password    bool      // Mask the display only. Value still contains plaintext.
@@ -40,6 +41,13 @@ type Edit struct {
 
 // RequestFocus moves focus to the edit on its next visible frame.
 func (e *Edit) RequestFocus() { e.focus = true }
+
+func (e *Edit) fontRole() gfx.FontRole {
+	if e.Monospace {
+		return gfx.FontMono
+	}
+	return gfx.FontBody
+}
 
 type childSlot struct {
 	id                        WidgetID
@@ -157,7 +165,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 	s.mounted = true
 	cut := intersect(intersect(box, viewport), f.clipRect())
 	if e != nil {
-		if font := f.Fonts.Font(gfx.FontBody).Primary; font != s.font {
+		if font := f.Fonts.Font(e.fontRole()).Primary; font != s.font {
 			win32.Send(s.hwnd, wmSetFont, font, 0)
 			s.font = font
 			s.refresh = true
@@ -235,9 +243,12 @@ func (w *Window) finishChildren() {
 			s.writing = true
 			s.hide(w)
 			win32.Destroy(s.hwnd)
-			continue
 		}
-		if !s.visible {
+	}
+	// A replacement may request focus in this frame. Destroy stale children
+	// first so map iteration order cannot trigger an early focus-loss publish.
+	for _, s := range w.children {
+		if !s.mounted || !s.visible {
 			continue
 		}
 		hole := intersect(s.cut, cover)
@@ -350,9 +361,15 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 			return 0
 		case 27:
 			if s.composing {
+				// Cancellation can synchronously send END/EN_CHANGE. Keep both
+				// the model and the native EDIT at the last committed value.
+				s.writing = true
 				win32.CancelIME(h)
 				s.composing = false
-				s.publish(w)
+				if win32.ControlText(h) != s.last {
+					win32.SetText(h, s.last)
+				}
+				s.writing = false
 				win32.Refresh(h)
 			} else if cmd := s.edit.Cancel; cmd != 0 {
 				if w.dialog == nil && !w.choosingFile && w.overlay.view == nil {
@@ -386,6 +403,10 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 	}
 	ret := win32.ChildDefault(h, msg, wp, lp)
 	switch msg {
+	case 0x000c: // WM_SETTEXT does not always send EN_CHANGE for multiline EDIT.
+		if ret != 0 && s.mode.Multiline {
+			s.publish(w)
+		}
 	case 0x10e, wmKillFocus: // WM_IME_ENDCOMPOSITION, or native focus transfer
 		s.composing = false
 		s.publish(w)
@@ -399,14 +420,17 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 			if dc != 0 {
 				r := win32.Client(h)
 				r.Left += w.px(2)
-				if s.mode.Multiline {
-					r.Bottom = min(r.Bottom, r.Top+w.px(20))
-				}
 				font := gfx.Font{Primary: s.font}
 				if w.fonts != nil {
-					font = w.fonts.Font(gfx.FontBody)
+					font = w.fonts.Font(s.edit.fontRole())
 				}
-				font.DrawText(dc, r, w.options.Theme.Muted, s.placeholder, gfx.AlignLeft)
+				if s.mode.Multiline {
+					r.Top += w.px(2)
+					r.Right -= w.px(2)
+					font.DrawWrapped(dc, r, w.options.Theme.Muted, s.placeholder)
+				} else {
+					font.DrawText(dc, r, w.options.Theme.Muted, s.placeholder, gfx.AlignLeft)
+				}
 				if msg == wmPaint {
 					win32.ReleaseDC(h, dc)
 				}

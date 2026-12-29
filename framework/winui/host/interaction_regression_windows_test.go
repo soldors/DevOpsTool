@@ -6,6 +6,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
+	"github.com/soldors/winui/uitest"
 )
 
 func TestEditIMECompositionLifecycle(t *testing.T) {
@@ -45,8 +46,8 @@ func TestEditIMECompositionLifecycle(t *testing.T) {
 			t.Fatal("Tab stole focus during composition")
 		}
 		win32.Send(h, wmKeyDown, 27, 0)
-		if s.composing || p.calls != 0 {
-			t.Fatal("first Escape did not only cancel composition")
+		if s.composing || p.calls != 0 || v.e.Value != "旧值" || win32.ControlText(h) != "旧值" {
+			t.Fatalf("Escape published cancelled pre-edit: model=%q text=%q", v.e.Value, win32.ControlText(h))
 		}
 
 		win32.Send(h, 0x10d, 0, 0)
@@ -102,10 +103,44 @@ func TestEditIMECompositionLifecycle(t *testing.T) {
 	})
 }
 
+func TestEditMultilineMonoAndPlaceholder(t *testing.T) {
+	withEdit(t, func(w *Window, v *editPage, _ uintptr) {
+		v.e = Edit{Multiline: true, Monospace: true, Placeholder: "第一行\nKEY=1"}
+		for _, dpi := range []int32{96, 144, 192} {
+			w.changeDPI(dpi)
+			s := v.redraw(t, w)
+			if got := win32.Send(s.hwnd, 0x31, 0, 0); got == 0 || got != w.fonts.Font(gfx.FontMono).Primary {
+				t.Fatalf("wrong mono font at %d DPI", dpi)
+			}
+			img := w.Snapshot()
+			if img == nil {
+				t.Fatal("missing snapshot")
+			}
+			ink := func(y0, y1 int32) bool {
+				for y := y0; y < y1; y++ {
+					for x := v.box.Left + w.px(2); x < v.box.Left+w.px(86); x++ {
+						c := img.RGBAAt(int(x), int(v.box.Top+y))
+						if gfx.RGB(c.R, c.G, c.B) != w.options.Theme.Search {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			if !ink(w.px(3), w.px(15)) || !ink(w.px(21), w.px(36)) {
+				t.Fatalf("missing multiline cue at %d DPI", dpi)
+			}
+			if !win32.SetText(s.hwnd, "A=1\r\nB=2") || v.e.Value != "A=1\r\nB=2" {
+				t.Fatal("multiline model missed WM_SETTEXT")
+			}
+			win32.SetText(s.hwnd, "")
+		}
+	})
+}
+
 type tabChainPage struct {
 	e0, e1               Edit
 	id0, id1, btnID      WidgetID
-	button               gfx.Rect
 	show0, show1         bool
 	showButton, disabled bool
 	clicks               int
@@ -114,22 +149,22 @@ type tabChainPage struct {
 func (v *tabChainPage) Draw(f *Frame) {
 	if v.show0 {
 		v.id0 = f.ID(1)
-		_, _ = f.Edit(v.id0, &v.e0, fBounds(20, 50, 220, 74), f.Bounds)
+		_, _ = f.Edit(v.id0, &v.e0, fBounds(f, 20, 50, 220, 74), f.Bounds)
 	}
 	if v.show1 {
 		v.id1 = f.ID(2)
-		_, _ = f.Edit(v.id1, &v.e1, fBounds(20, 82, 220, 106), f.Bounds)
+		_, _ = f.Edit(v.id1, &v.e1, fBounds(f, 20, 82, 220, 106), f.Bounds)
 	}
 	if v.showButton && !v.disabled {
 		v.btnID = f.ID(3)
-		f.Hit(v.btnID, 5, fBounds(20, 114, 160, 144))
+		f.Hit(v.btnID, 5, fBounds(f, 20, 114, 160, 144))
 	}
 }
 
 func (v *tabChainPage) Activate(*Window, WidgetID, CommandID) { v.clicks++ }
 
-func fBounds(x, y, r, b int32) gfx.Rect {
-	return gfx.Rect{Left: x, Top: y, Right: r, Bottom: b}
+func fBounds(f *Frame, x, y, r, b int32) gfx.Rect {
+	return gfx.Rect{Left: f.Px(x), Top: f.Px(y), Right: f.Px(r), Bottom: f.Px(b)}
 }
 
 func TestEditTabOrderHiddenRemoved(t *testing.T) {
@@ -142,6 +177,7 @@ func TestEditTabOrderHiddenRemoved(t *testing.T) {
 		defer w.Close()
 		v.e0.RequestFocus()
 		w.Invalidate()
+		w.changeDPI(192)
 		if w.Snapshot() == nil {
 			t.Fatal("missing tab frame")
 		}
@@ -230,7 +266,7 @@ func (v *overlayRouteView) Draw(f *Frame) {
 		return
 	}
 	v.id = f.ID(1)
-	v.rect = fBounds(30, 60, 220, 100)
+	v.rect = fBounds(f, 30, 60, 220, 100)
 	f.Fill(v.rect, f.Theme.CardSurface)
 	f.Hit(v.id, 7, v.rect)
 }
@@ -242,7 +278,7 @@ type routingOverlay struct {
 }
 
 func (o *routingOverlay) DrawOverlay(f *Frame, anchor gfx.Rect) gfx.Rect {
-	o.cover = fBounds(20, 50, 240, 130)
+	o.cover = fBounds(f, 20, 50, 240, 130)
 	f.Hit(f.ID(1), o.cmd, o.cover)
 	return o.cover
 }
@@ -255,6 +291,8 @@ func TestOverlayBlocksUnderlyingAndRestoresFocus(t *testing.T) {
 			return err
 		}
 		defer w.Close()
+		w.changeDPI(192)
+		w.Invalidate()
 		if w.Snapshot() == nil {
 			t.Fatal("missing route frame")
 		}
@@ -321,7 +359,7 @@ func (p *timedNoticePage) Draw(f *Frame) {
 
 func TestFocusedEditNoticeTimeoutAndClipRestore(t *testing.T) {
 	withEdit(t, func(w *Window, v *editPage, h uintptr) {
-		p := &timedNoticePage{editPage: v, until: time.Now().Add(40 * time.Millisecond), show: true}
+		p := &timedNoticePage{editPage: v, until: time.Now().Add(time.Second), show: true}
 		w.view = p
 		v.e.RequestFocus()
 		s := v.redraw(t, w)
@@ -331,10 +369,10 @@ func TestFocusedEditNoticeTimeoutAndClipRestore(t *testing.T) {
 		if w.wake != p.until {
 			t.Fatalf("notice wake=%v want=%v", w.wake, p.until)
 		}
-		time.Sleep(55 * time.Millisecond)
+		p.until = time.Now().Add(-time.Second)
 		win32.Send(w.hwnd, 0x113, win32.WakeID, 0)
-		s = v.redraw(t, w)
-		if p.show || s.hole != (gfx.Rect{}) || win32.Focus() != h || w.children[v.id].hwnd != h {
+		win32.Update(w.hwnd)
+		if !w.wake.IsZero() || p.show || s.hole != (gfx.Rect{}) || win32.Focus() != h || w.children[v.id].hwnd != h {
 			t.Fatalf("timeout restore: show=%v hole=%+v focus=%x", p.show, s.hole, win32.Focus())
 		}
 	})
@@ -365,14 +403,17 @@ func TestDualWindowInputIsolation30Rounds(t *testing.T) {
 			t.Helper()
 			for n, w := range []*Window{w1, w2} {
 				pg := []*editPage{p1, p2}[n]
-				pg.skip = i%2 == n%2
+				pg.skip = true
 				w.Invalidate()
-				w.Snapshot()
+				if w.Snapshot() == nil || len(w.children) != 0 {
+					t.Fatalf("round %d window %d did not unmount", i, n)
+				}
 				pg.skip = false
 				w.Invalidate()
 				w.Snapshot()
-				if len(w.children) != 1 || win32.ControlText(w.children[pg.id].hwnd) != pg.e.Value {
-					t.Fatalf("round %d window %d remount value=%q want %q", i, n, win32.ControlText(w.children[pg.id].hwnd), pg.e.Value)
+				child := w.children[pg.id]
+				if len(w.children) != 1 || child == nil || win32.ControlText(child.hwnd) != pg.e.Value {
+					t.Fatalf("round %d window %d failed to restore %q", i, n, pg.e.Value)
 				}
 				if n == 0 && i%3 == 0 {
 					anchor := w.input.regions[len(w.input.regions)-1].who
@@ -407,17 +448,27 @@ func TestDualWindowInputIsolation30Rounds(t *testing.T) {
 		for i := 0; i < 3; i++ {
 			round(i)
 		}
-		g0, u0 := childHandles()
+		// Let native text services finish their asynchronous initialization
+		// before measurement. Never wait or relax the per-round limits after it.
+		baseG, baseU, err := uitest.StableHandleBaseline(func() (int, int) {
+			g, u := childHandles()
+			return int(g), int(u)
+		})
+		if err != nil {
+			return err
+		}
+		g0, u0 := uintptr(baseG), uintptr(baseU)
 		for i := 3; i < 33; i++ {
 			round(i)
 			g, u := childHandles()
-			if g > g0 || u > u0 {
+			if g == 0 || u == 0 || g > g0 || u > u0 {
 				t.Fatalf("round %d handles GDI %d->%d USER %d->%d (baseline %d/%d)", i, g0, g, u0, u, g0, u0)
 			}
 			if p1.e.Value != "窗口甲-未提交" || p2.e.Value != "窗口乙-未提交" {
 				t.Fatalf("round %d text crossed: %q %q", i, p1.e.Value, p2.e.Value)
 			}
 		}
+		assertHandles(t, g0, u0)
 		return nil
 	})
 	if err != nil {

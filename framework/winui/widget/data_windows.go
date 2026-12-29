@@ -221,7 +221,9 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		t.rows = make(map[host.WidgetID]visibleRow, end-first)
 	}
 	scope := host.HashID(id, 2)
-	t.body = rect(t.columns[0].box.Left, top, t.columns[len(t.columns)-1].box.Right, top+int32(end-first)*line)
+	clip := f.ClipBounds()
+	t.body = rect(max(clip.Left, t.columns[0].box.Left), max(clip.Top, top),
+		min(clip.Right, t.columns[len(t.columns)-1].box.Right), min(clip.Bottom, top+int32(end-first)*line))
 	loR, loC, hiR, hiC, hasRange := t.CellSelection.highlightBounds(src, total, cols)
 	selRow := func(i int) bool { return hasRange && i >= loR && i <= hiR }
 	selCol := func(p int) bool { return p >= loC && p <= hiC }

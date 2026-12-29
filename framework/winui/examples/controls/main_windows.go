@@ -149,7 +149,7 @@ func (d *desk) Draw(f *host.Frame) {
 		style = widget.Disabled
 	}
 	cellStyle := widget.Style(0)
-	if !d.cellMode || !d.cells.Active() {
+	if d.tabs.Active != queue || !d.cellMode || !d.cells.Active() {
 		cellStyle = widget.Disabled
 	}
 	alphaLabel := "整窗 88%"
@@ -226,6 +226,9 @@ func (d *desk) Wheel(_ gfx.Point, delta int) {
 func (d *desk) Context(w *host.Window, id host.WidgetID, c host.CommandID, p gfx.Point) {
 	if d.cellMode && c == table {
 		if k := d.list.Row(id); k != 0 {
+			if !d.cells.Active() && !d.list.SelectCellAt(d, d.total(), p, false) {
+				return
+			}
 			widget.OpenContextMenu(w, id, p, []widget.MenuItem{
 				{Command: copyCells, Label: "复制选区 TSV"},
 				{Command: copyCellsCSV, Label: "复制选区 CSV"},
@@ -443,7 +446,9 @@ func (d *desk) copyCells(w *host.Window, format widget.ExportFormat) {
 			d.feedback.Toast(w, fmt.Sprintf("已复制 %d×%d 选区", rows, ncols), false)
 		}
 	}
-	report(w.CopyText(text, report))
+	if err := w.CopyText(text, report); err != nil {
+		report(err)
+	}
 }
 func (d *desk) selected() uint64 {
 	if d.tabs.Active >= 100 {

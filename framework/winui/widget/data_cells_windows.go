@@ -183,7 +183,7 @@ func visibleColRange(cols []Column, keyA, keyB uint64) (lo, hi int, ok bool) {
 // cellAtPoint resolves a physical client point against the most recent Draw.
 // Frozen columns and clipped columns have non-overlapping boxes in t.columns.
 func (t *Table) cellAtPoint(pt gfx.Point) (r visibleRow, colKey uint64, ok bool) {
-	if t == nil || t.line <= 0 {
+	if t == nil || t.line <= 0 || pt.X < t.body.Left || pt.X >= t.body.Right || pt.Y < t.body.Top || pt.Y >= t.body.Bottom {
 		return visibleRow{}, 0, false
 	}
 	inCol := false
@@ -261,7 +261,7 @@ func (t *Table) SelectCellAt(src TableRows, total int, pt gfx.Point, shift bool)
 // any direction clamps to the drawn body so edge/corner drags reach the last
 // visible cell and column. Moves never scan all rows.
 func (t *Table) DragCells(src TableRows, total int, pt gfx.Point, start bool) bool {
-	return t.dragCells(src, total, pt, start, win32.Shift())
+	return t.dragCells(src, total, pt, start, start && win32.Shift())
 }
 
 func (t *Table) dragCells(src TableRows, total int, pt gfx.Point, start, shift bool) bool {
@@ -323,7 +323,7 @@ func (t *Table) dragCells(src TableRows, total int, pt gfx.Point, start, shift b
 // row or visible endpoint column is missing it clears the selection, writes
 // nothing and returns nil. Any writer failure is returned immediately.
 func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Column, format ExportFormat, header bool) error {
-	if !s.Active() || src == nil || total <= 0 {
+	if !s.Revalidate(src, total, cols) {
 		return nil
 	}
 	if w == nil {
@@ -331,9 +331,6 @@ func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Colu
 	}
 	if format != ExportTSV && format != ExportCSV {
 		return errors.New("winui: unsupported export format")
-	}
-	if !s.Revalidate(src, total, cols) {
-		return nil
 	}
 	loC, hiC, ok := visibleColRange(cols, s.anchorCol, s.activeCol)
 	if !ok {
@@ -361,7 +358,9 @@ func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Colu
 	}
 	bw := bufio.NewWriter(w)
 	writeField := func(text string) error {
-		if !strings.ContainsAny(text, special) {
+		// A blank CSV line is skipped by readers such as encoding/csv.
+		// Quote a single empty field to preserve the selected record.
+		if !(format == ExportCSV && len(indices) == 1 && text == "") && !strings.ContainsAny(text, special) {
 			_, err := bw.WriteString(text)
 			return err
 		}

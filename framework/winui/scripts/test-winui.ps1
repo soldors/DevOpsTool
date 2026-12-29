@@ -70,6 +70,12 @@ try {
         $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
         $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
         $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')
+        $required += @('TestEditIMECompositionLifecycle','TestEditTabOrderHiddenRemoved','TestOverlayBlocksUnderlyingAndRestoresFocus',
+                       'TestFocusedEditNoticeTimeoutAndClipRestore','TestDualWindowInputIsolation30Rounds','TestEditMultilineMonoAndPlaceholder')
+        $required += @('TestCellSelectionZeroValueAndDirections','TestCellSelectionShiftDragAndStaleHighlight','TestCellSelectionTSVAndCSV',
+                       'TestCellSelectionSortFilterAndRevalidate','TestCellSelectionColumnsHiddenMovedAndReordered',
+                       'TestTableCellWindowSelectionAndChrome','TestTableCellRowModeCompatibility','TestTableCellFrozenScrollAndLastVisible',
+                       'TestTableCellMillionRowVirtualization','TestTableCellThemesDPIAndHandles','TestTableCellParentClip','TestControlsCellSelectionExample')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

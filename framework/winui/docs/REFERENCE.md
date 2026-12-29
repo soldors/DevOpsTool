@@ -382,6 +382,7 @@ type Edit struct {
 	Submit      CommandID
 	Cancel      CommandID
 	Navigate    bool
+	Monospace   bool
 	Multiline   bool
 	ReadOnly    bool
 	Password    bool
@@ -473,6 +474,8 @@ func (f *Frame) Px(n int32) int32
 func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
 
 func (f *Frame) Backdrop() Backdrop
+
+func (f *Frame) ClipBounds() gfx.Rect
 
 func (f *Frame) WithClip(r gfx.Rect, paint func())
 
