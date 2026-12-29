@@ -122,12 +122,19 @@ const (
 
 // Text restores all DC state it changes. DT_CALCRECT only measures.
 func Text(dc, font uintptr, r Rect, color COLORREF, s string, flags uintptr) int32 {
+	_, height := TextSize(dc, font, r, color, s, flags)
+	return height
+}
+
+// TextSize also returns the width chosen by DT_CALCRECT. A long token
+// without a line break can exceed the requested wrapping width.
+func TextSize(dc, font uintptr, r Rect, color COLORREF, s string, flags uintptr) (int32, int32) {
 	if dc == 0 || s == "" {
-		return 0
+		return 0, 0
 	}
 	chars, err := windows.UTF16FromString(s)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	prev, _, _ := syscall.SyscallN(selectObject.Addr(), dc, font)
 	var bk, ink uintptr
@@ -146,5 +153,5 @@ func Text(dc, font uintptr, r Rect, color COLORREF, s string, flags uintptr) int
 		syscall.SyscallN(selectObject.Addr(), dc, prev)
 	}
 	runtime.KeepAlive(chars)
-	return r.Bottom - r.Top
+	return r.Right - r.Left, r.Bottom - r.Top
 }

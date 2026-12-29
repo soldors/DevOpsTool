@@ -112,8 +112,9 @@ func (g *gallery) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start 
 		}
 	}
 	if cmd == opacitySliderCmd {
-		if g.opacitySlider.Drag(p.X, start) && g.window != nil {
-			g.window.SetOpacity(uint8(g.opacitySlider.Value))
+		if g.opacitySlider.Drag(p.X, start) && g.window != nil && !g.window.SetOpacity(uint8(g.opacitySlider.Value)) {
+			g.opacitySlider.Value = float64(g.window.Opacity())
+			g.toast.Toast(g.window, "当前环境无法调整窗口透明度", true)
 		}
 		return true
 	}

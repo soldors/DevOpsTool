@@ -48,10 +48,13 @@ type Options struct {
 	Theme               gfx.Theme
 	// Opacity is the whole-window alpha. Both the Go zero value 0 and 255
 	// mean fully opaque, so an omitted field never hides a window. Values
-	// 1..254 are translucent; interactive UI should not go below 32.
+	// 1..254 are translucent; interactive UI should generally stay at or above 128.
 	Opacity uint8
 	// Backdrop selects an optional system backdrop. Zero is BackdropNone.
 	Backdrop Backdrop
+	// BackdropTint blends the theme page color into an active system
+	// backdrop, including the caption. Zero leaves the material untouched.
+	BackdropTint uint8
 	// TopMost places the window in the always-on-top band at open.
 	TopMost bool
 	// IconICO supplies optional .ico bytes for the large and small window icons.

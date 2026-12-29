@@ -15,6 +15,9 @@ import (
 // OpenMessage presents one to three actions. Only a button invokes choose,
 // with its zero-based index on the UI thread before the modal closes.
 func OpenMessage(owner *host.Window, title, text string, buttons []string, choose func(int)) (*host.Window, error) {
+	if owner == nil || owner.DPI() <= 0 {
+		return nil, errors.New("winui: expected a message owner")
+	}
 	if len(buttons) < 1 || len(buttons) > 3 || strings.ContainsRune(text, 0) {
 		return nil, errors.New("winui: expected message text and one to three actions")
 	}
@@ -24,14 +27,28 @@ func OpenMessage(owner *host.Window, title, text string, buttons []string, choos
 		}
 	}
 	v := &messageView{text: host.Edit{Value: text, Multiline: true, ReadOnly: true}, buttons: slices.Clone(buttons), choose: choose}
-	return owner.OpenModal(host.Options{Title: title, Width: 420, Height: 240}, v)
+	// Measure before creating the HWND to avoid a resize on first paint.
+	const width = 420
+	dpi := owner.DPI()
+	fonts := gfx.NewFontSet(dpi, gfx.QualityStandard)
+	bodyW := (width - 32) * dpi / 96
+	tw, th := fonts.Font(gfx.FontBody).WrappedSize(0, text, bodyW)
+	fonts.Close()
+	// Caption, margins, actions and a little breathing room for the text.
+	height := int32(min(320, max(160, 38+32+44+12+(int64(th)*96+int64(dpi)-1)/int64(dpi))))
+	if tw > bodyW {
+		height = 240
+	}
+	return owner.OpenModal(host.Options{Title: title, Width: width, Height: height}, v)
 }
 
 type messageView struct {
-	text    host.Edit
-	buttons []string
-	choose  func(int)
-	closed  bool
+	text                       host.Edit
+	buttons                    []string
+	choose                     func(int)
+	closed                     bool
+	measuredDPI, measuredWidth int32
+	textW, textH               int32
 }
 
 func (v *messageView) Draw(f *host.Frame) {
@@ -40,8 +57,19 @@ func (v *messageView) Draw(f *host.Frame) {
 	b = inset(b, px(16))
 	msg := b
 	msg.Bottom -= px(44)
-	if _, err := TextField(f, f.ID(1), &v.text, msg); err != nil {
+	// Recheck the real client area after work-area clamping or a DPI change.
+	available := msg.Right - msg.Left
+	if v.measuredDPI != f.DPI || v.measuredWidth != available {
+		v.measuredDPI, v.measuredWidth = f.DPI, available
+		v.textW, v.textH = f.Fonts.Font(gfx.FontBody).WrappedSize(f.DC, v.text.Value, available)
+	}
+	if v.textW <= available && v.textH <= msg.Bottom-msg.Top && v.textH > 0 {
+		msg.Top += (msg.Bottom - msg.Top - v.textH) / 2
 		f.TextWrapped(msg, gfx.FontBody, f.Theme.Text, v.text.Value)
+	} else if v.text.Value != "" {
+		if _, err := TextField(f, f.ID(1), &v.text, msg); err != nil {
+			f.TextWrapped(msg, gfx.FontBody, f.Theme.Text, v.text.Value)
+		}
 	}
 	gap := px(8)
 	width := min(px(116), (b.Right-b.Left+gap)/int32(len(v.buttons))-gap)

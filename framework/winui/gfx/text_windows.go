@@ -184,17 +184,24 @@ func (f Font) paragraph(text string) uintptr {
 }
 
 func (f Font) WrappedHeight(dc uintptr, text string, width int32) int32 {
+	_, h := f.WrappedSize(dc, text, width)
+	return h
+}
+
+// WrappedSize measures a paragraph using DrawWrapped's line breaking.
+// Unbreakable spans can produce a width larger than the available space.
+func (f Font) WrappedSize(dc uintptr, text string, width int32) (int32, int32) {
 	if width <= 0 || text == "" || f.Primary == 0 {
-		return 0
+		return 0, 0
 	}
 	if dc == 0 {
 		dc = win32.ScreenDC()
 		if dc == 0 {
-			return 0
+			return 0, 0
 		}
 		defer win32.ReleaseScreenDC(dc)
 	}
-	return win32.Text(dc, f.paragraph(text), Rect{Right: width}, 0, text, win32.Wrap|win32.CalcRect)
+	return win32.TextSize(dc, f.paragraph(text), Rect{Right: width}, 0, text, win32.Wrap|win32.CalcRect)
 }
 
 func (f Font) DrawWrapped(dc uintptr, rect Rect, color Color, text string) {

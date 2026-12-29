@@ -52,6 +52,7 @@ try {
                        'TestControlsDesk','TestExternalControls','TestClipboardClose')
         $required += @('TestLayoutSplit','TestPageTabLifecycle','TestBarsNavigation')
         $required += @('TestControlsNotes','TestPublicReference')
+        $required += @('TestModalFrameAndBackdropTint','TestMessageFitsAndOverflow','TestComboBoxFocusedEditToastFirstPaint','TestGalleryPaletteFormAndFeedback')
         $required += @('TestChildEditPlaceholder','TestChildEditSubmit')
         $required += @('TestActivationAndCopy','TestGallery','TestExternalGallery')
         $required += @('TestBackdropFallbackContract','TestBackdropAlphaSurfaceAndText','TestBackdropSwitchAndThemeSyncNoLeak')

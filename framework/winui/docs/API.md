@@ -103,7 +103,7 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 
 ### 导航壳与容器
 
-- `NavItem{Command, Group, Label, Icon, DrawIcon, Badge, Disabled}` 与 `SideNav{Collapsed, scroll}`：`Width(f)` 给推荐宽度（展开 `f.Px(200)`、折叠 `f.Px(56)`）；`Draw(f,id,toggleCmd,scrollCmd,r,items,active,feedback)` 画分组标题、`Theme.AccentSoft` 选中底 + 左侧 3px 圆角指示条、右侧 `Badge` 与纵滚 `ScrollView`（`Wheel`/`Drag` 方法转发）。顶部与底部折叠按钮共享 `toggleCmd`，在 `Activate` 调 `Handle(cmd,toggleCmd)`/`Toggle()`；展开态保留图标并为右侧徽章留出间距，折叠态居中图标并用传入的 `Feedback.Tooltip` 注册完整 `Label`（调用方随后 `Feedback.Draw`）。`NavRail` 是 `SideNav` 的别名。
+- `NavItem{Command, Group, Label, Icon, DrawIcon, Badge, Disabled}` 与 `SideNav{Collapsed, scroll}`：`Width(f)` 给推荐宽度（展开 `f.Px(200)`、折叠 `f.Px(56)`）；`Draw(f,id,toggleCmd,scrollCmd,r,items,active,feedback)` 画分组标题、`Theme.AccentSoft` 选中底 + 左侧 3px 圆角指示条、右侧 `Badge` 与纵滚 `ScrollView`（`Wheel`/`Drag` 方法转发）。仅顶部保留一个折叠按钮，折叠后居中。按钮使用 `toggleCmd`，在 `Activate` 调 `Handle(cmd,toggleCmd)`/`Toggle()`；展开态保留图标并为右侧徽章留出间距，折叠态居中图标并用传入的 `Feedback.Tooltip` 注册完整 `Label`（调用方随后 `Feedback.Draw`）。`NavRail` 是 `SideNav` 的别名。
 - `Drawer{Open, Title, Width, scroll, ContentHeight}` 必须作为 **View.Draw 末尾的顶层客户端图层** 绘制，不要放进 `host.OpenOverlay`（其只支持纯自绘，不能挂原生 Edit）。`Draw(f,id,closeCmd,bounds,body)` 用 `f.FillAlpha` 压暗，先登记全屏 dismiss Hit（`closeCmd`）再给面板登记阻挡 Hit；右侧实色面板宽 `min(f.Px(Width<=0?420:Width), boundsW-f.Px(48))`，有标题栏、右上 `×` 与带 `ScrollView` 的内容区，`body(f, content, viewport)` 用 `TextFieldIn(...,viewport)` 可挂原生 Edit/KeyValueEditor。Open 时调用方把底层 `TextFieldIn` 的 viewport 置空以防穿模。`HandleKey(ev)` 对 Esc 置 Open=false，供 KeyView 返回值；`Wheel`/`Drag`/`ScrollCommand(id)` 支持滚动条。
 - `Crumb{Command, Label}` 与 `Breadcrumb`：`Draw(f,id,r,crumbs,moreCmd)` 以 `>` 横向流式排版，末级用 `FontBodyBold` 且不可点，其余层级悬停高亮并手型；放不下时保留首项及末尾 1–2 项，中间进入 `overflow []MenuItem`，`…` 以 `moreID` 登记 `moreCmd`；在 `Activate` 收到 `moreCmd` 时调用 `OpenMore(w)` 经 `OpenMenu` 弹出被折叠路径。普通层级直接用其 `Command` 命中。
 - `CommandItem{Command, Title, Category, Shortcut}` 与 `CommandPalette{Open, Search, selected, scroll, filtered}`：同样必须作为 **View.Draw 末尾顶层客户端图层**（不能 OpenOverlay）。`Show()` 清空 `Search.Value`、复位并 `Search.RequestFocus()`；`Close()` 关闭。`Draw(f,id,submitCmd,cancelCmd,r,items)` 画 `FillAlpha` 遮罩+顶部居中圆角卡+真实 `TextFieldIn` 搜索框，绑定 `Search.Submit=submitCmd`/`Search.Cancel=cancelCmd`，结果列表按可视区虚拟化并显示右侧 `Shortcut`。过滤为大小写不敏感 `Title`/`Category` 子串或子序列。`SelectedItem()`/`Submit()`（Enter 的 `Search.Submit` 在 Activate 调 Submit 执行并关）、`Move(delta)`、`HandleKey(ev) (host.CommandID,bool)`（↑↓/Esc/Enter fallback）、`Wheel`/`Drag`/`ScrollCommand(id)`。
@@ -143,7 +143,7 @@ func (v *view) Key(w *host.Window, key host.KeyEvent) bool {
 
 ### 模态选择与目录
 
-`widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。
+`widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。消息框按正文测量高度，短文本直接绘制，超高或不可折行的超宽正文使用可滚动、可复制的只读输入框。所有模态窗保留 1 个物理像素的主题边框，系统阴影遵循 Windows 设置。
 
 `w.ChooseFolder(title)` 返回文件系统目录路径、确认标志和错误。优先使用 IFileDialog 选择已有文件系统目录。仅在 COM 不可用或创建失败时改用 SHBrowseForFolderW，后者受 MAX_PATH 限制。取消 IFileDialog 不再弹出其他窗口。
 
@@ -179,11 +179,13 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 ## 绘图与资源
 
 - 使用窗口 Theme 的语义颜色。gfx.Rect 的 Left、Top、Right、Bottom 与 gfx.Point 的 X、Y 均为 int32 物理像素，右边和下边不包含在命中区域内。Color 以 RGB 表示，调用 Windows API 时通过 ColorRef 转换。无需导入内部 win32 包。
-- Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
+- Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。用 `Font.WrappedSize(dc, text, width)` 测量折行后的宽、高，无法折行的长单词可能超过可用宽度。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
 - 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。
 - `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
 - `gfx.NewImage(image.Image)` 将任意标准库图像（调用方可用 image/png、image/jpeg、image/gif 解码）转为预乘 BGRA 的 32 位 top-down DIB，`Width`/`Height`/`Draw(dc,dst)` 支持透明与缩放，`Close` 释放 GDI 句柄；`Frame.Image(r,img)` 会裁剪到当前可见客户区。
-- 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 32；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
-- 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭、远程桌面无合成或隔离桌面会自动静默回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
+- 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 128；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
+- 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭或当前桌面不支持合成时会自动回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
+- `host.Options.BackdropTint` 指定材质背景上主题底色 PageCanvas 的不透明度（0–255）。0 保留原始材质，255 完全覆盖材质。此选项覆盖标题栏与客户区，不改变文字、控件或整窗的不透明度。Gallery 使用 168，实色回退时忽略此选项。
+- 测试可用 `uitest.StableHandleBaseline` 传入进程级 GDI、USER 计数函数。只在预热后、正式测量前等待基线稳定。3 秒内无法收敛时返回错误，测量后直接读取计数，禁止重试到通过。
 - 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

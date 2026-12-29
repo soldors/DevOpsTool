@@ -225,6 +225,8 @@ func (f Font) DrawText(dc uintptr, rect Rect, color Color, text string, align Al
 
 func (f Font) WrappedHeight(dc uintptr, text string, width int32) int32
 
+func (f Font) WrappedSize(dc uintptr, text string, width int32) (int32, int32)
+
 func (f Font) DrawWrapped(dc uintptr, rect Rect, color Color, text string)
 ~~~
 
@@ -294,6 +296,8 @@ type Options struct {
 	Opacity uint8
 
 	Backdrop Backdrop
+
+	BackdropTint uint8
 
 	TopMost bool
 

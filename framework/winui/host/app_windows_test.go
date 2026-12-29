@@ -1163,3 +1163,71 @@ func TestDropViewAndShowHideLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestModalFrameAndBackdropTint(t *testing.T) {
+	err := Run(func(a *App) error {
+		v := &testView{cmd: 1}
+		w, err := a.Open(Options{Width: 450, Height: 330, BackdropTint: 168}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		style := func(h uintptr) uintptr {
+			s, _, _ := user32.NewProc("GetClassLongW").Call(h, ^uintptr(25)) // GCL_STYLE
+			return s
+		}
+		const shadow = 1 << 17
+		if style(w.hwnd)&shadow != 0 {
+			t.Fatal("shadow applied to main class")
+		}
+		for _, dark := range []bool{false, true} {
+			theme := gfx.DefaultTheme(dark)
+			w.SetTheme(theme)
+			// Force the compositing path even on desktops without DWM.
+			w.effectiveBackdrop = BackdropAcrylic
+			w.Invalidate()
+			win32.Update(w.hwnd)
+			gfx.Flush()
+			pix := w.buffer.Pixels()
+			stride := w.buffer.Width()
+			want := uint32(168)<<24 | uint32(gfx.Mix(0, theme.PageCanvas, 168.0/255))
+			if pix[stride+1] != want || pix[(w.buffer.Height()-2)*stride+1] != want {
+				t.Fatal("tint missing from caption or client", dark)
+			}
+			w.effectiveBackdrop = BackdropNone
+			w.Invalidate()
+			win32.Update(w.hwnd)
+			gfx.Flush()
+			if got := w.buffer.Pixels()[(w.buffer.Height()-2)*stride+1] & 0xffffff; got != uint32(theme.PageCanvas) {
+				t.Fatalf("tinted solid background: %x", got)
+			}
+			d, err := w.OpenModal(Options{Width: 360, Height: 220}, &testView{cmd: 1})
+			if err != nil {
+				return err
+			}
+			if style(d.hwnd)&shadow == 0 {
+				t.Fatal("missing popup class shadow")
+			}
+			for _, dpi := range []int32{96, 120, 144, 168, 192} {
+				win32.Send(d.hwnd, wmDPI, uintptr(dpi), 0)
+				win32.Update(d.hwnd)
+				gfx.Flush()
+				p := d.buffer.Pixels()
+				width, height := int(d.buffer.Width()), int(d.buffer.Height())
+				for _, i := range []int{0, width - 1, width*height - 1, width * (height - 1), width * (height / 2), width*(height/2+1) - 1} {
+					if got := p[i] & 0xffffff; got != uint32(theme.BorderStrong) {
+						t.Fatalf("dark=%v dpi=%d edge %d got %x", dark, dpi, i, got)
+					}
+				}
+				if got := p[(height-2)*width+1] & 0xffffff; got != uint32(theme.PageCanvas) {
+					t.Fatal("modal edge wider than one physical pixel")
+				}
+			}
+			win32.Send(d.hwnd, wmRequestClose, d.token, 0)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

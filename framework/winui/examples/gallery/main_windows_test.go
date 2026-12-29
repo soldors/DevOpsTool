@@ -9,6 +9,7 @@ import (
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
 func TestMain(m *testing.M) { os.Exit(host.RunChecks(0, m.Run)) }
@@ -144,5 +145,107 @@ func TestGallery(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGalleryPaletteFormAndFeedback(t *testing.T) {
+	for _, size := range [][2]int32{{540, 542}, {980, 686}, {980, 800}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			err := host.Run(func(a *host.App) error {
+				g := newGallery()
+				g.page = palette
+				w, err := a.Open(host.Options{Width: size[0], Height: size[1]}, g)
+				if err != nil {
+					return err
+				}
+				defer w.Close()
+				g.window = w
+				for _, dark := range []bool{false, true} {
+					if dark {
+						g.Activate(w, 0, theme)
+					}
+					img := w.Snapshot()
+					if img == nil {
+						t.Fatal("missing palette frame")
+					}
+					c := gfx.DefaultTheme(dark)
+					// All five tiles must share a row of solid interior pixels.
+					found := false
+					for y := 0; y < img.Bounds().Dy() && !found; y++ {
+						x := 0
+						for _, ink := range []gfx.Color{c.Accent, c.Success, c.Warning, c.Danger, c.Text} {
+							run := 0
+							for x < img.Bounds().Dx() {
+								p := img.RGBAAt(x, y)
+								x++
+								if gfx.RGB(p.R, p.G, p.B) != ink {
+									run = 0
+									continue
+								}
+								run++
+								if run >= 20 {
+									break
+								}
+							}
+							if run < 20 {
+								break
+							}
+							if ink == c.Text {
+								found = true
+							}
+						}
+					}
+					if !found {
+						t.Fatalf("missing swatch strip (dark=%v)", dark)
+					}
+				}
+				g.Drag(0, opacitySliderCmd, gfx.Point{}, true)
+				if g.opacitySlider.Min != 128 || w.Opacity() < 128 {
+					t.Fatal("unsafe opacity")
+				}
+				g.Drag(0, opacitySliderCmd, gfx.Point{X: 30000}, true)
+				if w.Opacity() != 255 {
+					t.Fatal("cannot restore opacity")
+				}
+				show := func(cmd host.CommandID) {
+					g.Activate(w, 0, cmd)
+					w.Invalidate()
+					if w.Snapshot() == nil || g.editErr != nil {
+						t.Fatal("gallery frame", cmd, g.editErr)
+					}
+				}
+				show(choice)
+				g.city.Query.Value = "231"
+				show(search)
+				if g.toast == (widget.Feedback{}) {
+					t.Fatal("no feedback")
+				}
+				show(table)
+				if g.toast != (widget.Feedback{}) {
+					t.Fatal("toast persisted across pages")
+				}
+				show(form)
+				for i := range 2 {
+					if i == 1 {
+						g.user.Value = "测试"
+						g.number.Edit.Value = "11"
+					}
+					g.Wheel(gfx.Point{X: g.formView.Left + 1, Y: g.formView.Top + 1}, -12000)
+					w.Invalidate()
+					w.Snapshot()
+					if g.formScroll.Offset <= 0 {
+						t.Fatal("failed to scroll form")
+					}
+					show(submit)
+					if g.fields[i].Err == nil || g.formScroll.Offset != 0 || g.validationBottom <= 0 || g.validationBottom > g.formView.Bottom-g.formView.Top {
+						t.Fatalf("field %d not revealed: %v offset=%d", i, g.fields[i].Err, g.formScroll.Offset)
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

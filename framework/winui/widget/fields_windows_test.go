@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
 	"github.com/soldors/winui/internal/win32"
 )
@@ -134,6 +135,68 @@ func TestComboBox(t *testing.T) {
 		v.combo.Query.Value = "absent"
 		if v.combo.Open(w, v.menu) {
 			t.Fatal("opened empty results")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type comboToastPage struct {
+	combo    ComboBox
+	feedback Feedback
+	button   gfx.Point
+	err      error
+}
+
+func (v *comboToastPage) Draw(f *host.Frame) {
+	b := rect(f.Px(10), f.Px(50), f.Px(310), f.Px(86))
+	v.button = gfx.Point{X: b.Right - f.Px(17), Y: (b.Top + b.Bottom) / 2}
+	v.err = v.combo.Draw(f, f.ID(1), 1, b, f.Bounds)
+	v.feedback.Draw(f)
+}
+
+func (v *comboToastPage) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	if cmd == 1 && !v.combo.Open(w, []MenuItem{{Command: 2, Label: "杭州"}}) {
+		v.feedback.Toast(w, "未找到匹配项", true)
+	}
+}
+
+func TestComboBoxFocusedEditToastFirstPaint(t *testing.T) {
+	err := host.Run(func(a *host.App) error {
+		v := &comboToastPage{}
+		v.combo.Query.RequestFocus()
+		w, err := a.Open(host.Options{Width: 380, Height: 260}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		h := win32.Active()
+		edits := scrollEditHandles(h)
+		if v.err != nil || len(edits) != 1 || win32.Focus() != edits[0] {
+			t.Fatal("expected a focused native edit", v.err)
+		}
+		for _, r := range "231" {
+			win32.Send(edits[0], 0x102, uintptr(r), 0)
+		}
+		win32.Update(h)
+		if v.combo.Query.Value != "231" {
+			t.Fatal(v.combo.Query.Value)
+		}
+		point := uintptr(v.button.X) | uintptr(v.button.Y)<<16
+		win32.Send(h, 0x201, 1, point)
+		win32.Update(h)
+		win32.Send(h, 0x202, 0, point)
+		// Snapshot only drains pending paint. No mouse move, page change or
+		// additional invalidation should be required after release.
+		img := w.Snapshot()
+		if img == nil || v.feedback.message == "" {
+			t.Fatal("absent no-match notification")
+		}
+		p := img.RGBAAt(img.Bounds().Dx()/2, img.Bounds().Dy()-int(19*w.DPI()/96))
+		if got := gfx.RGB(p.R, p.G, p.B); got != gfx.DefaultTheme(false).DangerBg {
+			t.Fatalf("missing first-frame toast: %x", got)
 		}
 		return nil
 	})

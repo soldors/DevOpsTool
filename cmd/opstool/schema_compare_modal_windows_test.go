@@ -246,8 +246,7 @@ func TestSchemaCompareModalLifecycleFilterAndGDINoLeak(t *testing.T) {
 	}
 
 	// 3 open/close cycles: all native EDIT children destroyed and GDI does not grow.
-	runtime.GC()
-	beforeGDI := gdiHandleCount()
+	checkHandles := modalHandleBaseline(t)
 	for i := 0; i < 3; i++ {
 		if !d.openSchemaCompareModal(schemaCompareTestPrefill()) {
 			t.Fatalf("cycle %d open failed", i)
@@ -268,12 +267,7 @@ func TestSchemaCompareModalLifecycleFilterAndGDINoLeak(t *testing.T) {
 			t.Fatalf("cycle %d modal window leaked: %#x", i, hwnd)
 		}
 	}
-	runtime.GC()
-	afterGDI := gdiHandleCount()
-	if afterGDI > beforeGDI {
-		t.Fatalf("schema compare modal GDI grew: before=%d after=%d", beforeGDI, afterGDI)
-	}
-	t.Logf("schema compare modal 3 cycles GDI before=%d after=%d", beforeGDI, afterGDI)
+	checkHandles()
 }
 
 func sessionTextForSchemaCompareTest(s *session) string {

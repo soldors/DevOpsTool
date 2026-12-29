@@ -192,8 +192,7 @@ func TestAPINetworkModalMTLSAndRedirectGDINoLeak(t *testing.T) {
 		d.openAPINetworkModal()
 		d.closeModal()
 	}
-	runtime.GC()
-	before := gdiHandleCount()
+	before, _ := stableModalHandleCounts(t)
 	for i := 0; i < 3; i++ {
 		d.openAPINetworkModal()
 		if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI.certEdit == 0 {
@@ -268,7 +267,7 @@ func TestAPINetworkModalShortHeightScrollClipsEdits(t *testing.T) {
 		t.Fatalf("WM_MOUSEWHEEL did not route to apiNetworkModalWheel: scrollY=%d want %d", d.modal.networkScrollY, d.px(28))
 	}
 	flushIconGDI.Call()
-	gdiBefore := gdiHandleCount()
+	gdiBefore, _ := stableModalHandleCounts(t)
 	for i := 0; i < 20; i++ {
 		d.apiNetworkModalWheel(-120)
 		d.paintAPINetworkModal(surf.dc, box(0, 0, shortW, shortH))
@@ -343,7 +342,7 @@ func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
 	surf := testOffscreenSurface(t, max(l.certBrowse.Right, l.keyBrowse.Bottom+d.px(80)))
 	d.paintAPINetworkModal(surf.dc, box(0, 0, l.certBrowse.Right+d.px(80), l.keyBrowse.Bottom+d.px(80)))
 	flushIconGDI.Call()
-	gdiBefore := gdiHandleCount()
+	gdiBefore, _ := stableModalHandleCounts(t)
 
 	clickBrowse := func(get func() wapi.RECT, name string) {
 		for i := 0; i < 20; i++ {

@@ -78,6 +78,7 @@ const (
 
 type gallery struct {
 	page                                    host.CommandID
+	pageGeneration                          uint64
 	dark, locked, cityDesc, reverse, breaks bool
 	accent                                  gfx.Accent
 	backdrop, backdropEffective             host.Backdrop
@@ -87,6 +88,7 @@ type gallery struct {
 	company, contact, email, address        host.Edit
 	formScroll                              widget.ScrollView
 	formView                                gfx.Rect
+	validationBottom                        int32
 	window                                  *host.Window
 	opacitySlider                           widget.Slider
 	pager                                   widget.Pager
@@ -117,7 +119,7 @@ func newGallery() *gallery {
 	g.contact = host.Edit{Placeholder: "联系人"}
 	g.email = host.Edit{Placeholder: "name@example.com"}
 	g.address = host.Edit{Placeholder: "收货或办公地址"}
-	g.opacitySlider = widget.Slider{Min: 32, Max: 255, Step: 1, Value: 255}
+	g.opacitySlider = widget.Slider{Min: 128, Max: 255, Step: 1, Value: 255}
 	g.pager = widget.Pager{Page: 1, PageSize: 1000}
 	g.fields = []widget.Field{{Edit: &g.user, Required: true}, {Edit: &g.number.Edit, Required: true, Validate: g.number.Validate}}
 	g.city.Query.Placeholder = "输入城市名后按回车"
@@ -198,11 +200,20 @@ func (g *gallery) Draw(f *host.Frame) {
 	widget.Switch(f, f.ID(uint64(theme)), theme, box(r-px(86), t, r, t+px(32)), "深色", g.dark, false)
 	t += px(39)
 	if z-t >= px(411) {
-		f.Text(box(l, t, r, t+px(24)), gfx.FontBody, c.Muted, p.hint, gfx.AlignLeft)
+		hintInk := c.Muted
+		if f.Backdrop() != host.BackdropNone {
+			hintInk = c.Text
+		}
+		f.Text(box(l, t, r, t+px(24)), gfx.FontBody, hintInk, p.hint, gfx.AlignLeft)
 		t += px(38)
 	}
 	// Preserve the entire preview before spending spare height on source.
-	codeH := min(px(198), max(px(42), z-t-px(242)))
+	previewMin := px(242)
+	if g.page == palette {
+		// Keep both tab strips, all swatches, status and slider above the code.
+		previewMin = px(310)
+	}
+	codeH := min(px(198), max(px(42), z-t-previewMin))
 	split := z - codeH - pad
 	widget.Panel(f, box(l, t, r, split), px(10), c.CardBorder, c.CardSurface)
 	x, end := l+px(18), r-px(18)
@@ -232,7 +243,11 @@ func (g *gallery) Draw(f *host.Frame) {
 }
 
 func (g *gallery) copy(w *host.Window, text string) {
+	generation := g.pageGeneration
 	done := func(err error) {
+		if generation != g.pageGeneration {
+			return
+		}
 		if err != nil {
 			g.toast.Toast(w, err.Error(), true)
 		} else {
@@ -247,6 +262,10 @@ func (g *gallery) copy(w *host.Window, text string) {
 func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID) {
 	g.window = w
 	if cmd >= buttons && cmd < pages {
+		if g.page != cmd {
+			g.pageGeneration++
+			g.toast = widget.Feedback{}
+		}
 		g.editing = 0
 		g.page = cmd
 		return
@@ -272,7 +291,7 @@ func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID)
 func run(smoke bool) error {
 	return host.Run(func(a *host.App) error {
 		g := newGallery()
-		w, err := a.Open(host.Options{Title: "WinUI  ·  控件展示", Width: 980, Height: 686, MinWidth: 540, MinHeight: 542}, g)
+		w, err := a.Open(host.Options{Title: "WinUI  ·  控件展示", Width: 980, Height: 686, MinWidth: 540, MinHeight: 542, BackdropTint: 168}, g)
 		if err != nil {
 			return err
 		}

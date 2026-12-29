@@ -294,7 +294,17 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		effectiveBackdrop: w.effectiveBackdrop, alphaSurface: w.buffer}
 	if w.effectiveBackdrop != BackdropNone && w.buffer != nil {
 		gfx.Flush()
-		clear(w.buffer.Pixels())
+		// Initialize the premultiplied DIB before chrome and controls.
+		// Tinting the background preserves text and child edit opacity.
+		pixels := w.buffer.Pixels()
+		if a := w.options.BackdropTint; a != 0 {
+			base := uint32(a)<<24 | uint32(gfx.Mix(0, f.Theme.PageCanvas, float64(a)/255))
+			for i := range pixels {
+				pixels[i] = base
+			}
+		} else {
+			clear(pixels)
+		}
 	} else {
 		f.Fill(b, f.Theme.PageCanvas)
 	}
@@ -312,6 +322,14 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	if len(f.scopes) != 1 {
 		panic("winui: unbalanced PushID")
 	}
+	if w.modal() {
+		// One physical pixel, including the caption, above any view fill.
+		edge := f.Theme.BorderStrong
+		f.Fill(gfx.Rect{Right: b.Right, Bottom: 1}, edge)
+		f.Fill(gfx.Rect{Top: b.Bottom - 1, Right: b.Right, Bottom: b.Bottom}, edge)
+		f.Fill(gfx.Rect{Right: 1, Bottom: b.Bottom}, edge)
+		f.Fill(gfx.Rect{Left: b.Right - 1, Right: b.Right, Bottom: b.Bottom}, edge)
+	}
 	w.finishChildren()
 	w.finishInput()
 	if w.buffer != nil {
@@ -327,7 +345,7 @@ func (w *Window) chrome(f *Frame) {
 		f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
 		f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
 	} else {
-		// Leave the title background transparent for the system material and
+		// Keep the title background on the same material as the client and
 		// keep only a subtle separator. Frame.Text paints readable alpha text.
 		f.Raster.FillAlpha(f.DC, gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border, 96)
 	}

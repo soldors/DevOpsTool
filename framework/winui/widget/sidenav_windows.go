@@ -71,8 +71,8 @@ func sideNavContentHeight(f *host.Frame, items []NavItem, collapsed bool) int32 
 	return h
 }
 
-// Draw paints the vertical navigation shell. toggleCmd is shared by the top
-// and bottom collapse buttons; the caller toggles Collapsed in Activate (or
+// Draw paints the vertical navigation shell. toggleCmd controls the single
+// header button; the caller toggles Collapsed in Activate (or
 // calls Handle). feedback, when non-nil, registers collapsed icon tooltips
 // and the caller must call its Draw at frame end.
 func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd host.CommandID, r gfx.Rect, items []NavItem, active host.CommandID, feedback *Feedback) {
@@ -82,7 +82,7 @@ func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd hos
 	c, px := f.Theme, f.Px
 	f.Fill(r, c.SidebarSurface)
 	f.Fill(rect(r.Right-1, r.Top, r.Right, r.Bottom), c.Border)
-	headerH, footerH := px(46), px(42)
+	headerH := px(46)
 	if !s.Collapsed {
 		f.Text(rect(r.Left+px(16), r.Top+px(10), r.Right-px(48), r.Top+px(36)), gfx.FontBodyBold, c.Text, "导航", gfx.AlignLeft)
 	}
@@ -91,15 +91,13 @@ func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd hos
 		label := "«"
 		if s.Collapsed {
 			label = "»"
+			width := min(px(32), r.Right-r.Left)
+			top.Left = r.Left + (r.Right-r.Left-width)/2
+			top.Right = top.Left + width
 		}
 		Button(f, host.HashID(id, 9001), toggleCmd, top, label, 0)
-		label = "« 收起"
-		if s.Collapsed {
-			label = "展开 »"
-		}
-		Button(f, host.HashID(id, 9002), toggleCmd, rect(r.Left+px(8), r.Bottom-px(36), r.Right-px(8), r.Bottom-px(6)), label, 0)
 	}
-	list := rect(r.Left, r.Top+headerH, r.Right, max(r.Top+headerH, r.Bottom-footerH))
+	list := rect(r.Left, r.Top+headerH, r.Right, r.Bottom)
 	if list.Bottom <= list.Top {
 		return
 	}

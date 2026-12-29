@@ -103,8 +103,16 @@ func TestSideNavExpandCollapseAndBadge(t *testing.T) {
 		win32.Send(h, 0x201, 0, bp)
 		win32.Send(h, 0x202, 0, bp)
 		w.Snapshot()
-		if v.nav.Collapsed || v.width != wide {
-			t.Fatal("bottom toggle did not expand")
+		if !v.nav.Collapsed || len(v.got) != 1 {
+			t.Fatal("obsolete footer still toggles navigation")
+		}
+		// The left edge of a centered 32 DIP button is 12 DIP into the rail.
+		tp = uintptr(v.r.Left+13*w.DPI()/96) | uintptr(v.topPoint.Y)<<16
+		win32.Send(h, 0x201, 0, tp)
+		win32.Send(h, 0x202, 0, tp)
+		w.Snapshot()
+		if v.nav.Collapsed || v.width != wide || len(v.got) != 2 {
+			t.Fatal("centered header toggle did not expand")
 		}
 
 		items := make([]NavItem, 30)

@@ -362,8 +362,7 @@ func TestConnModalScrollGDIStable(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		cycle()
 	}
-	runtime.GC()
-	before := gdiHandleCount()
+	before, _ := stableModalHandleCounts(t)
 	for i := 0; i < 10; i++ {
 		cycle()
 	}

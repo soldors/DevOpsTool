@@ -138,7 +138,10 @@ type windowClass struct {
 	smallIcon                     uintptr
 }
 
-const className = "Soldors.WinUI.Host.1"
+const (
+	className      = "Soldors.WinUI.Host.1"
+	modalClassName = "Soldors.WinUI.Modal.1"
+)
 
 func Register(callback any) error {
 	name, _ := windows.UTF16PtrFromString(className)
@@ -152,6 +155,13 @@ func Register(callback any) error {
 	if id, _, err := registerClass.Call(uintptr(unsafe.Pointer(&c))); id == 0 {
 		return err
 	}
+	// Owned popups alone request the system shadow. The user can disable
+	// shadows, so the host also paints a theme border inside the client area.
+	c.name, _ = windows.UTF16PtrFromString(modalClassName)
+	c.style |= 1 << 17 // CS_DROPSHADOW
+	if id, _, err := registerClass.Call(uintptr(unsafe.Pointer(&c))); id == 0 {
+		return err
+	}
 	return nil
 }
 
@@ -160,7 +170,11 @@ func Create(title string, token uintptr, bounds Rect, owner uintptr) (uintptr, e
 	if err != nil {
 		return 0, err
 	}
-	name, _ := windows.UTF16PtrFromString(className)
+	class := className
+	if owner != 0 {
+		class = modalClassName
+	}
+	name, _ := windows.UTF16PtrFromString(class)
 	instance, _, _ := module.Call(0)
 	// WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
 	var ex uintptr

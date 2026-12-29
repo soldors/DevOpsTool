@@ -68,7 +68,7 @@ func TestFormModalCorners(t *testing.T) {
 				}
 				check()
 				if dpi == 96 && !dark {
-					before := gdiHandleCount()
+					before, _ := stableModalHandleCounts(t)
 					for i := 0; i < 10; i++ {
 						check()
 					}

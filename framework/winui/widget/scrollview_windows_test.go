@@ -7,6 +7,7 @@ import (
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
 	"github.com/soldors/winui/internal/win32"
+	"github.com/soldors/winui/uitest"
 	"golang.org/x/sys/windows"
 )
 
@@ -246,12 +247,12 @@ func scrollVisible(h uintptr) bool {
 	return n != 0
 }
 
-func scrollHandleCounts() (uintptr, uintptr) {
+func scrollHandleCounts() (int, int) {
 	gfx.Flush()
 	get := windows.NewLazySystemDLL("user32.dll").NewProc("GetGuiResources")
 	g, _, _ := get.Call(^uintptr(0), 0)
 	u, _, _ := get.Call(^uintptr(0), 1)
-	return g, u
+	return int(g), int(u)
 }
 
 func TestScrollViewClipsChildEditAndNoLeak(t *testing.T) {
@@ -328,7 +329,10 @@ func TestScrollViewClipsChildEditAndNoLeak(t *testing.T) {
 			redraw(far)
 			redraw(0)
 		}
-		g0, u0 := scrollHandleCounts()
+		g0, u0, err := uitest.StableHandleBaseline(scrollHandleCounts)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for i := 0; i < 30; i++ {
 			switch i % 3 {
 			case 0:

@@ -117,27 +117,23 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 		if g.backdrop != host.BackdropNone && g.backdropEffective == host.BackdropNone {
 			status = "当前环境已自动降级为实色"
 		}
-		if b.Bottom-b.Top < px(300) {
-			t += px(42)
-			widget.Tabs(f, f.ID(2), box(l, t, r, t+px(34)), []widget.Tab{{Command: backdropSolid, Label: "默认实色"}, {Command: backdropMica, Label: "云母 Mica"}, {Command: backdropAcrylic, Label: "亚克力 Acrylic"}}, backdropCmd)
-			t += px(40)
-			f.Text(box(l, t, r, t+px(26)), gfx.FontSub, c.Muted, status, gfx.AlignLeft)
-			t += px(30)
-			f.Text(box(l, t, l+px(148), t+px(28)), gfx.FontBody, c.Text, fmt.Sprintf("整窗透明度：%.0f%%", g.opacitySlider.Value*100/255), gfx.AlignLeft)
-			g.opacitySlider.Draw(f, f.ID(21), opacitySliderCmd, box(l+px(152), t, r, t+px(28)))
-			return
+		// Reduce gaps and swatch height together on short windows.
+		roomy := b.Bottom-b.Top >= px(270)
+		swatchHeight := min(px(42), max(px(16), b.Bottom-b.Top-px(186)))
+		t += px(42)
+		if roomy {
+			t += px(14)
 		}
-		t += px(56)
 		for i, v := range []struct {
 			ink  gfx.Color
 			name string
 		}{{c.Accent, "Accent"}, {c.Success, "Success"}, {c.Warning, "Warning"}, {c.Danger, "Danger"}, {c.Text, "Text"}} {
 			width := (r - l + px(8)) / 5
 			x := l + int32(i)*width
-			widget.Panel(f, box(x, t, x+width-px(8), t+px(42)), px(7), v.ink, v.ink)
-			f.Text(box(x, t+px(45), x+width-px(8), t+px(72)), gfx.FontTableMono, c.Muted, v.name, gfx.AlignCenter)
+			widget.Panel(f, box(x, t, x+width-px(8), t+swatchHeight), px(7), v.ink, v.ink)
+			f.Text(box(x, t+swatchHeight+px(3), x+width-px(8), t+swatchHeight+px(28)), gfx.FontTableMono, c.Muted, v.name, gfx.AlignCenter)
 		}
-		t += px(78)
+		t += swatchHeight + px(34)
 		widget.Tabs(f, f.ID(2), box(l, t, r, t+px(34)), []widget.Tab{{Command: backdropSolid, Label: "默认实色"}, {Command: backdropMica, Label: "云母 Mica"}, {Command: backdropAcrylic, Label: "亚克力 Acrylic"}}, backdropCmd)
 		t += px(42)
 		f.Text(box(l, t, r, t+px(26)), gfx.FontSub, c.Muted, status, gfx.AlignLeft)
@@ -159,16 +155,24 @@ func (g *gallery) drawForm(f *host.Frame, b gfx.Rect) {
 				g.editErr = err
 			}
 		}
-		f.Text(box(l, t, l+px(54), t+px(32)), gfx.FontBody, c.Text, "名称", gfx.AlignLeft)
+		nameInk, numberInk, hintInk := c.Text, c.Text, c.Muted
+		hint := "允许范围   1 – 10"
+		if err := g.fields[0].Err; err != nil {
+			nameInk, hintInk, hint = c.Danger, c.Danger, "名称 · "+err.Error()
+		} else if err := g.fields[1].Err; err != nil {
+			numberInk, hintInk, hint = c.Danger, c.Danger, "数量 · "+err.Error()
+		}
+		f.Text(box(l, t, l+px(54), t+px(32)), gfx.FontBody, nameInk, "名称", gfx.AlignLeft)
 		field(1, &g.user, box(l+px(52), t, mid-px(6), t+px(32)))
 		f.Text(box(mid+px(6), t, mid+px(56), t+px(32)), gfx.FontBody, c.Text, "密码", gfx.AlignLeft)
 		field(2, &g.password, box(mid+px(58), t, r, t+px(32)))
 		t += px(40)
-		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "数量", gfx.AlignLeft)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, numberInk, "数量", gfx.AlignLeft)
 		if err := g.number.Draw(f, f.ID(3), less, more, box(l+px(52), t, mid-px(6), t+px(32))); err != nil {
 			g.editErr = err
 		}
-		f.Text(box(mid+px(6), t, r, t+px(32)), gfx.FontSub, c.Muted, "允许范围   1 – 10", gfx.AlignLeft)
+		f.Text(box(mid+px(6), t, r, t+px(32)), gfx.FontSub, hintInk, hint, gfx.AlignLeft)
+		g.validationBottom = t + px(32) - content.Top
 		t += px(40)
 		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "公司", gfx.AlignLeft)
 		field(7, &g.company, box(l+px(52), t, r, t+px(32)))
@@ -185,13 +189,6 @@ func (g *gallery) drawForm(f *host.Frame, b gfx.Rect) {
 		field(4, &g.notes, box(l+px(52), t, r, t+px(72)))
 		t += px(80)
 		widget.Button(f, f.ID(5), submit, box(r-px(92), t, r, t+px(32)), "校验表单", widget.Primary)
-		for i, entry := range g.fields {
-			if entry.Err != nil {
-				msg := []string{"名称", "数量"}[i] + " · " + entry.Err.Error()
-				f.Text(box(l, t+px(40), r-px(105), t+px(40)+px(24)), gfx.FontBody, c.Danger, msg, gfx.AlignLeft)
-				break
-			}
-		}
 	})
 }
 
@@ -252,6 +249,11 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case submit:
 		if widget.ValidateForm(g.fields) {
 			g.toast.Toast(w, "表单校验通过", false)
+		} else {
+			// Both validated fields and their inline explanation share the
+			// first two rows. Reveal them before the requested edit takes focus.
+			g.formScroll.EnsureVisible(0, g.validationBottom)
+			g.toast.Toast(w, "", false)
 		}
 	case search:
 		if !g.city.Open(w, g.cities()) {

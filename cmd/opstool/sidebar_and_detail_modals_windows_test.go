@@ -7,10 +7,37 @@ import (
 	"testing"
 	"time"
 
+	"github.com/soldors/winui/uitest"
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/sqlstore"
 )
+
+// Wait only while idle, before the first measured open. Retain strict
+// before/after comparisons even when native edit initialization is delayed.
+func stableModalHandleCounts(t *testing.T) (int, int) {
+	t.Helper()
+	runtime.GC()
+	g, u, err := uitest.StableHandleBaseline(func() (int, int) { return gdiHandleCount(), userHandleCount() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g, u
+}
+
+func modalHandleBaseline(t *testing.T) func() {
+	t.Helper()
+	g, u := stableModalHandleCounts(t)
+	return func() {
+		t.Helper()
+		runtime.GC()
+		gg, uu := gdiHandleCount(), userHandleCount()
+		t.Logf("modal GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if gg <= 0 || uu <= 0 || gg > g || uu > u {
+			t.Fatalf("unexpected modal handles: GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		}
+	}
+}
 
 func detailModalWindow(t *testing.T) *nativeWindow {
 	t.Helper()
@@ -195,20 +222,14 @@ func TestDepsModalOpensRefreshesCopiesAndClosesCleanly(t *testing.T) {
 			t.Fatal("deps close did not reset Active/open")
 		}
 	}
-	runtime.GC()
-	before := gdiHandleCount()
+	checkHandles := modalHandleBaseline(t)
 	for i := 0; i < 3; i++ {
 		d.deps = dependencyState{Active: true, Object: "sales.orders", ReferencedBy: rows, DependsOn: rows[:3]}
 		d.openDepsModal()
 		snapshotOwnedModal(t, d)
 		d.closeModal()
 	}
-	runtime.GC()
-	after := gdiHandleCount()
-	if after > before {
-		t.Fatalf("deps modal GDI grew: before=%d after=%d", before, after)
-	}
-	t.Logf("deps modal GDI before=%d after=%d", before, after)
+	checkHandles()
 }
 
 func wideDetailSnapshot() *resultSnapshot {
@@ -285,8 +306,7 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 	if wapi.IsWindow(st.filterEdit) {
 		t.Fatal("row detail filter EDIT leaked after close")
 	}
-	runtime.GC()
-	before := gdiHandleCount()
+	checkHandles := modalHandleBaseline(t)
 	for i := 0; i < 5; i++ {
 		if !d.openRowDetailModal(snapshot, 0) {
 			t.Fatal("row detail reopen failed")
@@ -298,12 +318,7 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 			t.Fatal("row detail EDIT leaked in cycle")
 		}
 	}
-	runtime.GC()
-	after := gdiHandleCount()
-	if after > before {
-		t.Fatalf("row detail modal GDI grew: before=%d after=%d", before, after)
-	}
-	t.Logf("row detail modal GDI before=%d after=%d", before, after)
+	checkHandles()
 }
 
 func TestRowDetailModalEnterInFilterDoesNotClose(t *testing.T) {
@@ -427,8 +442,7 @@ func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 	if len(d.app.sessions) != beforeN+1 || d.app.currentSession().text != h.sql {
 		t.Fatalf("new tab not opened: n=%d text=%q", len(d.app.sessions), d.app.currentSession().text)
 	}
-	runtime.GC()
-	before := gdiHandleCount()
+	checkHandles := modalHandleBaseline(t)
 	for i := 0; i < 3; i++ {
 		d.showExplorerHistoryDetail(s, 0)
 		if !d.modal.open || d.modal.kind != modalHistoryDetail {
@@ -437,10 +451,5 @@ func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 		snapshotOwnedModal(t, d)
 		d.closeModal()
 	}
-	runtime.GC()
-	after := gdiHandleCount()
-	if after > before {
-		t.Fatalf("history detail modal GDI grew: before=%d after=%d", before, after)
-	}
-	t.Logf("history detail modal GDI before=%d after=%d", before, after)
+	checkHandles()
 }
