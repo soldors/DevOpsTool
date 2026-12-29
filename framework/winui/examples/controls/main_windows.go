@@ -38,7 +38,14 @@ const (
 	reset
 	editNote
 	opacityDemo
+	rowMode
+	cellMode
+	copyCells
+	copyCellsCSV
 )
+
+// maxCopyCells bounds clipboard copies so a million-row selection never builds a huge string.
+const maxCopyCells = 4096
 
 type desk struct {
 	notes                               map[uint64]string
@@ -51,6 +58,8 @@ type desk struct {
 	cols                                []widget.Column
 	bar                                 widget.ScrollBar
 	feedback                            widget.Feedback
+	cells                               widget.CellSelection
+	cellMode                            bool
 	dark, onlyPending, reverse, compact bool
 	translucent                         bool
 	wheel                               int
@@ -139,6 +148,10 @@ func (d *desk) Draw(f *host.Frame) {
 	if d.selected() == 0 {
 		style = widget.Disabled
 	}
+	cellStyle := widget.Style(0)
+	if !d.cellMode || !d.cells.Active() {
+		cellStyle = widget.Disabled
+	}
 	alphaLabel := "整窗 88%"
 	if d.translucent {
 		alphaLabel = "整窗 100%"
@@ -146,6 +159,7 @@ func (d *desk) Draw(f *host.Frame) {
 	d.tools.Draw(f, f.ID(10), d.boxes[2], more, []widget.Tool{
 		{Command: openItem, Label: "查看详情", Style: style | widget.Primary},
 		{Command: copyRow, Label: "复制编号", Style: style},
+		{Command: copyCells, Label: "复制选区", Style: cellStyle},
 		{Command: locate, Label: "粘贴并定位"}, {Command: choose, Label: "选择文件"}, {Command: reset, Label: "重置视图"},
 		{Command: opacityDemo, Label: alphaLabel},
 	})
@@ -161,7 +175,10 @@ func (d *desk) Draw(f *host.Frame) {
 	widget.CheckBox(f, f.ID(13), pending, box(x+px(148), y, x+px(267), y+px(32)), "仅待处理", d.onlyPending, false)
 	widget.Radio(f, f.ID(14), asc, box(x+px(277), y, x+px(365), y+px(32)), "升序", !d.reverse, false)
 	widget.Radio(f, f.ID(15), desc, box(x+px(370), y, x+px(459), y+px(32)), "降序", d.reverse, false)
+	widget.Radio(f, f.ID(17), rowMode, box(x+px(470), y, x+px(556), y+px(32)), "行模式", !d.cellMode, false)
+	widget.Radio(f, f.ID(18), cellMode, box(x+px(560), y, x+px(646), y+px(32)), "单元格", d.cellMode, false)
 	d.feedback.Tooltip(f, f.ID(12), box(x, y, x+px(128), y+px(32)), "切换模拟工单数量，按需绘制可见行")
+	d.feedback.Tooltip(f, f.ID(18), box(x+px(560), y, x+px(646), y+px(32)), "单元格模式：拖拽或 Shift 框选，最多复制 4096 格")
 	y += px(46)
 	side, main := d.panes.Draw(f, f.ID(16), splitPanels, box(x, y, r, z-px(42)), widget.Horizontal)
 	left := main.Left
@@ -190,7 +207,13 @@ func (d *desk) Drag(id host.WidgetID, c host.CommandID, p gfx.Point, start bool)
 		d.list.Offset = d.bar.Drag(p.Y, start)
 		return true
 	}
-	return c == table && d.list.Resize(d.cols, id, p.X, start)
+	if c != table {
+		return false
+	}
+	if d.list.Resize(d.cols, id, p.X, start) {
+		return true
+	}
+	return d.list.DragCells(d, d.total(), p, start)
 }
 func (d *desk) Wheel(_ gfx.Point, delta int) {
 	if d.tabs.Active != queue {
@@ -201,6 +224,15 @@ func (d *desk) Wheel(_ gfx.Point, delta int) {
 	d.wheel %= 120
 }
 func (d *desk) Context(w *host.Window, id host.WidgetID, c host.CommandID, p gfx.Point) {
+	if d.cellMode && c == table {
+		if k := d.list.Row(id); k != 0 {
+			widget.OpenContextMenu(w, id, p, []widget.MenuItem{
+				{Command: copyCells, Label: "复制选区 TSV"},
+				{Command: copyCellsCSV, Label: "复制选区 CSV"},
+			})
+		}
+		return
+	}
 	if k := d.list.Row(id); c == table && k != 0 {
 		d.list.Selected = k
 		widget.OpenContextMenu(w, id, p, []widget.MenuItem{{Command: openItem, Label: "查看详情"}, {Command: copyRow, Label: "复制编号"}, {Command: locate, Label: "粘贴并定位"}})
@@ -261,18 +293,38 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		d.cols[1].Width = 120
 		d.cols[2].Width = 112
 	case table:
-		if key := d.list.Row(id); key != 0 {
-			d.list.Selected = key
-			if w.Activation().Double {
-				_, err := d.openNote(w)
-				report(err)
+		if !d.cellMode {
+			if key := d.list.Row(id); key != 0 {
+				d.list.Selected = key
+				if w.Activation().Double {
+					_, err := d.openNote(w)
+					report(err)
+				}
+				return
 			}
-			return
 		}
 		if d.list.Header(id) != 1 {
 			return
 		}
 		d.reverse = !d.reverse
+	case rowMode, cellMode:
+		d.cellMode = c == cellMode
+		d.cells.Clear()
+		if d.cellMode {
+			d.list.CellSelection = &d.cells
+			d.info = "单元格模式：拖拽或 Shift 框选，Ctrl+C 复制小选区（最多 4096 格）"
+		} else {
+			d.list.CellSelection = nil
+			d.info = "行模式：单击选择行，双击编辑备注，右键复制编号"
+		}
+		return
+	case copyCells, copyCellsCSV:
+		format := widget.ExportTSV
+		if c == copyCellsCSV {
+			format = widget.ExportCSV
+		}
+		d.copyCells(w, format)
+		return
 	case groups:
 		if k := d.tree.Node(id); k != 0 {
 			d.tree.Selected = k
@@ -346,6 +398,52 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 	if d.reverse {
 		d.cols[0].Sort = -1
 	}
+	if d.cellMode {
+		// Sort, filter, group, source-size and reset changes pass through here.
+		d.cells.Revalidate(d, d.total(), d.cols)
+	}
+}
+
+// Copy implements host.CopyView for Ctrl+C in cell mode.
+func (d *desk) Copy(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	if cmd == table && d.cellMode {
+		d.copyCells(w, widget.ExportTSV)
+	}
+}
+
+func (d *desk) cellCopyText(format widget.ExportFormat) (string, int, int, error) {
+	s := d.list.CellSelection
+	if s == nil || !s.Active() {
+		return "", 0, 0, fmt.Errorf("请先框选单元格")
+	}
+	if !s.Revalidate(d, d.total(), d.cols) {
+		return "", 0, 0, fmt.Errorf("选区端点已不在当前数据或可见列中")
+	}
+	rows, ncols := s.Size(d.cols)
+	if rows <= 0 || ncols <= 0 || rows > maxCopyCells || ncols > maxCopyCells || rows*ncols > maxCopyCells {
+		return "", rows, ncols, fmt.Errorf("选区过大（%d×%d），请缩小到 %d 格以内再复制", rows, ncols, maxCopyCells)
+	}
+	var b strings.Builder
+	if err := s.Write(&b, d, d.total(), d.cols, format, true); err != nil {
+		return "", rows, ncols, fmt.Errorf("生成选区文本失败: %w", err)
+	}
+	return b.String(), rows, ncols, nil
+}
+
+func (d *desk) copyCells(w *host.Window, format widget.ExportFormat) {
+	text, rows, ncols, err := d.cellCopyText(format)
+	if err != nil {
+		d.feedback.Toast(w, err.Error(), true)
+		return
+	}
+	report := func(e error) {
+		if e != nil {
+			d.feedback.Toast(w, "复制选区失败: "+e.Error(), true)
+		} else {
+			d.feedback.Toast(w, fmt.Sprintf("已复制 %d×%d 选区", rows, ncols), false)
+		}
+	}
+	report(w.CopyText(text, report))
 }
 func (d *desk) selected() uint64 {
 	if d.tabs.Active >= 100 {

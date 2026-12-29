@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 虚拟表格新增可选矩形单元格选区与流式导出：调用方持有零值 `CellSelection` 并通过 `Table.CellSelection` 指针启用，`nil` 保持原行选择、Ctrl/Shift 多选、编辑与 `Table.TSV` 语义不变。选区仅按稳定非零行列键保存单个矩形锚点/活动端点（常数空间，不复用 `RowSelection.keys`），支持单击、Shift+单击、四方向鼠标拖动与越界边缘钳制，不抢占表头排序/调宽/重排或滚动条；提供 `Clear`/`Active`/`Anchor`/`Endpoint`/`Size`、`SelectCellAt`（物理点选中/延伸）、`DragCells`（`DragView` 转发）、数据或列变化时显式调用的 `Revalidate`（端点缺失安全清空），以及对 `io.Writer` 流式输出 TSV/CSV（可选表头、CRLF、保留原始文本、`Write` 前自动重校验、返回 writer 错误、不操作剪贴板）的 `Write` 与 `ExportTSV`/`ExportCSV`。`examples/controls` 提供行/单元格模式切换与小选区异步复制（上限 4096 格保护、失败回报）。
 - 模态窗统一绘制主题边框并请求系统阴影。OpenMessage 按正文自适应高度，只在溢出时挂载只读输入框。新增 Font.WrappedSize 测量折行范围。
 - 新增 Options.BackdropTint，按当前主题为玻璃背景着色。侧栏只保留顶部折叠按钮，折叠后居中。
 - Gallery 默认和窄窗口均显示五个色块，整窗不透明度下限提高到约 50%。校验失败自动定位到首个错误字段，切页清除旧提示。
