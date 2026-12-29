@@ -80,6 +80,16 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - `Section{Command, Title, Summary, Expanded}` 与 `SectionHeader(f,id,s,r)` 提供可点击折叠分组头：按 `Expanded` 切换 chevron 方向，可选右侧 `Summary` 摘要。`SectionHeader` 只绘制并返回 `host.State`；点击后在 `Activate` 收到 `Command` 时由调用方翻转 `s.Expanded`，搭配 `ScrollView`/`Layout` 显示或隐藏分组内容。
 - `PageLoader.Loading()` 报告最新请求是否仍在等待 fetch 或 UI 投递（窗口关闭后为 false，不依赖取消 goroutine 修改状态）。`Pager.Loading` 可据它设置；Loading 期间 `Handle` 不翻页且 `Draw` 禁用翻页按钮。
 
+### 复合输入控件
+
+- `SearchBox{Edit, Delay}` 是带防抖的搜索框。`Draw(f,id,clearCmd,r,viewport) (changed bool, err error)` 用 `f.Edit` 挂载输入框（同一 `id`）并在左侧画放大镜；有值且 `clearCmd != 0` 时右侧画 × 并登记 `host.HashID(id,2)`/`clearCmd`。文本变化会重置防抖起点并调用 `f.WakeAt(now+Delay)`（`Delay <= 0` 默认 250ms，零后台 goroutine）；只有到期后文本与 `committed` 不同才更新 `committed` 并返回 `changed=true`。调用方把 `Edit.Submit` 设为提交命令并在 Activate 中调用 `Flush() (string, bool)` 可跳过防抖；`Clear() bool` 清空 `Edit.Value`、已提交值与防抖状态并请求焦点。
+- `PathField{Edit, ButtonLabel, Folder, Dialog}`：`Draw(f,id,browseCmd,r,viewport) error` 在左侧用 `TextFieldIn`（`host.HashID(id,1)`）挂载输入框，右侧放等高次按钮（`id`，默认文字「浏览…」）。`Browse(w) (string,bool,error)` 按 `Folder` 调用 `ChooseFolder` 或 `ChooseFile`，成功才回填 `Edit.Value`；`w == nil` 返回错误且不改值。`AcceptDrop(paths)` 供 `DropView` 把首个路径填入（会 trim 校验）。
+- `TagChip{Label, Text, Command}` 描述单项胶囊（`Text` 为 `Label` 别名）。`MultiSelect{Items []MenuItem, Placeholder, Disabled}` 的 `Draw(f,id,cmd,r) host.State` 画选中芯片，芯片命中 `host.HashID(id,Command)` 并使用该 `Command` 作切换命令；放不下时右侧折叠显示 `+N`，空选择显示 `Placeholder`。`Open(w) bool` 用 `OpenMenu` 传入带 `Checked` 的当前列表（必须先在 Draw 后，anchor 已记录）；`Toggle(cmd) bool` 切换可用项并返回是否变化；`Selected() []host.CommandID` 返回已勾选命令。
+- `TagInput{Tags []string, Edit host.Edit, MaxTags int}`：`Draw(f,id,submitCmd,r,viewport) error` 画芯片行并在末尾挂内联 `host.Edit`（`Edit.Submit = submitCmd`，widget id 为 `host.HashID(id,1)`，芯片命中为 `tagCommand(id, 标签)`）。在 Activate 收到 submitCmd 时调用 `Commit()`：用 `Add(text) bool` 做 `TrimSpace`、拒绝空串/重复/超过 `MaxTags`，成功才清空 `Edit.Value`；`Remove(cmd) bool` 用芯片命令删除对应标签。
+- `DateRange{Start, End time.Time}` 是本地日期零点闭区间并保证 `!End.Before(Start)`。`OpenDateRangePicker(owner, initial, choose) (*host.Window, error)` 打开模态：顶部四个预设「今天」「近 7 天」「近 30 天」「本月」（本月为 1 日至今天），月导航，两次点击日期确定起止（第二次早于第一次自动交换），区间内 `Theme.AccentSoft`、首尾 `Theme.Primary` 高亮；仅「应用」调用 `choose`. `DateRangeField(f,id,cmd,r,v,placeholder,disabled) host.State` 画表单触发框，空范围显示 `placeholder`，禁用无 hit。
+- `KeyValueRow{ID, Enabled, Key, Value}` 的 `ID` 是稳定主键（不能用行号）。`KeyValueEditor{Rows}` 的 `Draw(f,id,addCmd,toggleCmd,deleteCmd,r,viewport) error` 逐行画 CheckBox + `Key`/`Value` `TextFieldIn` + 右侧「删除」按钮，底部「+ 添加行」；`f.PushID(row.ID)/f.PopID()` 隔离行内控件，Draw 建立 `Row(id) uint64` 的命中到行主键映射。`Toggle(rowID)`、`Remove(rowID)`/`Delete(rowID)` 操作状态，`Add() uint64` 生成不复用的新 ID，`Height(f)` 供 `ScrollView` 内容高度。
+- `Link(f,id,cmd,r,label,disabled) host.State` 用主题强调色文字；悬停或聚焦显示 1px 下划线并登记手型光标，禁用态零 State 不登记命中。`ButtonGroup(f,group,r,items []Tab,active host.CommandID)` 画外圆角、内部每界仅一条 1px 共用分隔线的紧凑相连按钮组；`active` 项用强调柔底高亮，每段命令由 `host.HashID(group,uint64(tab.Command))` 注册。
+
 ### 模态选择与目录
 
 `widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。

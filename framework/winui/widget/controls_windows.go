@@ -202,3 +202,111 @@ func textField(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Re
 	Panel(f, intersectField(r, viewport), px(7), edge, c.Search)
 	return s, err
 }
+
+// Link paints an accent-coloured inline action. Hover or focus shows a one
+// pixel underline and a hand cursor; disabled links register no hit.
+func Link(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label string, disabled bool) host.State {
+	if f == nil || r.Right <= r.Left || r.Bottom <= r.Top {
+		return host.State{}
+	}
+	var s host.State
+	if !disabled && id != 0 && cmd != 0 {
+		s = f.Hit(id, cmd, r)
+		f.Cursor(r, host.CursorHand)
+	}
+	c := f.Theme
+	ink := c.AccentText
+	if disabled {
+		ink = c.DisabledText
+	} else if s.Pressed {
+		ink = c.AccentPressed
+	} else if s.Hovered || s.Focused {
+		ink = c.Accent
+	}
+	font := f.Fonts.Font(gfx.FontBody)
+	w, line := font.MeasureText(f.DC, label)
+	top := r.Top + max(0, (r.Bottom-r.Top-line)/2)
+	f.Text(rect(r.Left, top, r.Right, top+line), gfx.FontBody, ink, label, gfx.AlignLeft)
+	if !disabled && (s.Hovered || s.Focused) {
+		u := min(w, r.Right-r.Left)
+		if u > 0 {
+			y := min(r.Bottom-1, top+line-1)
+			if y >= r.Top {
+				f.Fill(rect(r.Left, y, r.Left+u, y+1), ink)
+			}
+		}
+	}
+	return s
+}
+
+func buttonGroupFill(f *host.Frame, seg gfx.Rect, index, n int, radius int32, color gfx.Color) {
+	if n == 1 {
+		rounded(f, seg, radius, color)
+		return
+	}
+	switch index {
+	case 0:
+		rounded(f, seg, radius, color)
+		f.Fill(rect(seg.Left+radius, seg.Top, seg.Right, seg.Bottom), color)
+	case n - 1:
+		rounded(f, seg, radius, color)
+		f.Fill(rect(seg.Left, seg.Top, seg.Right-radius, seg.Bottom), color)
+	default:
+		f.Fill(seg, color)
+	}
+}
+
+// ButtonGroup draws compact connected segmented buttons with a shared outer
+// rounded outline and one separator per boundary. Each command is a stable
+// local key within group.
+func ButtonGroup(f *host.Frame, group host.WidgetID, r gfx.Rect, items []Tab, active host.CommandID) {
+	if f == nil || len(items) == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	c, px := f.Theme, f.Px
+	radius := min(px(7), min((r.Right-r.Left)/2, (r.Bottom-r.Top)/2))
+	rounded(f, r, radius, c.Border)
+	inner := inset(r, 1)
+	if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
+		return
+	}
+	rounded(f, inner, max(0, radius-1), c.CardSurface)
+	n := int32(len(items))
+	width := inner.Right - inner.Left
+	innerRadius := max(0, radius-1)
+	for i, item := range items {
+		x0 := inner.Left + width*int32(i)/n
+		x1 := inner.Left + width*int32(i+1)/n
+		seg := rect(x0, inner.Top, x1, inner.Bottom)
+		if seg.Right <= seg.Left {
+			continue
+		}
+		var st host.State
+		if item.Command != 0 {
+			st = f.Hit(host.HashID(group, uint64(item.Command)), item.Command, seg)
+			f.Cursor(seg, host.CursorHand)
+		}
+		isActive := active != 0 && item.Command == active
+		var fill gfx.Color
+		if isActive {
+			fill = c.AccentSoft
+		} else if st.Hovered || st.Focused {
+			fill = c.Hover
+		}
+		if st.Pressed {
+			fill = c.Pressed
+		}
+		if fill != 0 {
+			buttonGroupFill(f, seg, i, int(n), innerRadius, fill)
+		}
+		role, ink := gfx.FontBody, c.Text
+		if isActive || st.Hovered || st.Focused {
+			role, ink = gfx.FontBodyBold, c.AccentText
+		}
+		f.Text(seg, role, ink, item.Label, gfx.AlignCenter)
+	}
+	for i := int32(1); i < n; i++ {
+		x := inner.Left + width*i/n
+		f.Fill(rect(x, inner.Top, x+1, inner.Bottom), c.Border)
+	}
+}

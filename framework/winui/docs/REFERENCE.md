@@ -669,6 +669,10 @@ type Tab struct {
 func Tabs(f *host.Frame, group host.WidgetID, r gfx.Rect, tabs []Tab, active host.CommandID)
 
 func TextField(f *host.Frame, id host.WidgetID, e *host.Edit, r gfx.Rect) (host.State, error)
+
+func Link(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label string, disabled bool) host.State
+
+func ButtonGroup(f *host.Frame, group host.WidgetID, r gfx.Rect, items []Tab, active host.CommandID)
 ~~~
 
 ### [data_columns_windows.go](../widget/data_columns_windows.go)
@@ -780,6 +784,18 @@ func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) boo
 func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, cols []Column, total int, src TableRows)
 ~~~
 
+### [daterange_windows.go](../widget/daterange_windows.go)
+
+~~~go
+type DateRange struct {
+	Start, End time.Time
+}
+
+func OpenDateRangePicker(owner *host.Window, initial DateRange, choose func(DateRange)) (*host.Window, error)
+
+func DateRangeField(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, v DateRange, placeholder string, disabled bool) host.State
+~~~
+
 ### [dialogs_windows.go](../widget/dialogs_windows.go)
 
 ~~~go
@@ -851,6 +867,65 @@ func Switch(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, lab
 func Progress(f *host.Frame, r gfx.Rect, fraction float64)
 
 func Select(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, items []MenuItem, placeholder string, disabled bool) host.State
+~~~
+
+### [inputs_windows.go](../widget/inputs_windows.go)
+
+~~~go
+type SearchBox struct {
+	Edit  host.Edit
+	Delay time.Duration
+	// contains filtered or unexported fields
+}
+
+func (s *SearchBox) Draw(f *host.Frame, id host.WidgetID, clearCmd host.CommandID, r, viewport gfx.Rect) (changed bool, err error)
+
+func (s *SearchBox) Flush() (string, bool)
+
+func (s *SearchBox) Clear() bool
+
+type PathField struct {
+	Edit        host.Edit
+	ButtonLabel string
+	Folder      bool
+	Dialog      host.FileDialog
+}
+
+func (p *PathField) Draw(f *host.Frame, id host.WidgetID, browseCmd host.CommandID, r, viewport gfx.Rect) error
+
+func (p *PathField) Browse(w *host.Window) (string, bool, error)
+
+func (p *PathField) AcceptDrop(paths []string) bool
+~~~
+
+### [kv_windows.go](../widget/kv_windows.go)
+
+~~~go
+type KeyValueRow struct {
+	ID      uint64
+	Enabled bool
+	Key     host.Edit
+	Value   host.Edit
+}
+
+type KeyValueEditor struct {
+	Rows []KeyValueRow
+	// contains filtered or unexported fields
+}
+
+func (e *KeyValueEditor) Height(f *host.Frame) int32
+
+func (e *KeyValueEditor) Add() uint64
+
+func (e *KeyValueEditor) Toggle(id uint64) bool
+
+func (e *KeyValueEditor) Remove(id uint64) bool
+
+func (e *KeyValueEditor) Delete(id uint64) bool
+
+func (e *KeyValueEditor) Row(id host.WidgetID) uint64
+
+func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd, deleteCmd host.CommandID, r, viewport gfx.Rect) error
 ~~~
 
 ### [layout_windows.go](../widget/layout_windows.go)
@@ -1025,6 +1100,46 @@ type StatusItem struct {
 }
 
 func StatusBar(f *host.Frame, r gfx.Rect, items []StatusItem)
+~~~
+
+### [tags_windows.go](../widget/tags_windows.go)
+
+~~~go
+type TagChip struct {
+	Label   string
+	Text    string
+	Command host.CommandID
+}
+
+type MultiSelect struct {
+	Items       []MenuItem
+	Placeholder string
+	Disabled    bool
+	// contains filtered or unexported fields
+}
+
+func (m *MultiSelect) Selected() []host.CommandID
+
+func (m *MultiSelect) Toggle(cmd host.CommandID) bool
+
+func (m *MultiSelect) Open(w *host.Window) bool
+
+func (m *MultiSelect) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect) host.State
+
+type TagInput struct {
+	Tags    []string
+	Edit    host.Edit
+	MaxTags int
+	// contains filtered or unexported fields
+}
+
+func (t *TagInput) Add(text string) bool
+
+func (t *TagInput) Commit() bool
+
+func (t *TagInput) Remove(cmd host.CommandID) bool
+
+func (t *TagInput) Draw(f *host.Frame, id host.WidgetID, submitCmd host.CommandID, r, viewport gfx.Rect) error
 ~~~
 
 ### [tree_windows.go](../widget/tree_windows.go)

@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增表单与高频复合输入控件：`SearchBox`（放大镜/清空/`WakeAt` 无 goroutine 防抖、`Flush`/`Clear`）、`PathField`（`TextFieldIn` + 等高浏览按钮、`Browse`/`AcceptDrop`）、`MultiSelect`/`TagInput`（胶囊芯片、`+N` 溢出、带勾选菜单、小标签、去重与 `MaxTags`）、`DateRangePicker`/`DateRangeField`（四预设、两次点击自动纠正区间、高亮）、`KeyValueEditor`/`KeyValueRow`（稳定行 ID、逐行输入与增删）以及 `Link`/`ButtonGroup`；新增六项双架构测试。
+
 - 新增后台 API 业务页高频控件：`widget.Tone` 与 `Badge`/`Alert`/`EmptyState`/`StatusBar`（语义令牌、折行正文、可关闭/可重试、默认省略）、`Pager`（1-based 分页状态、TotalPages/Offset/Clamp/Handle、Loading 防重复提交、窄窗自适应）、`Slider`（轨道/进度/圆钮、Drag 坐标映射与 Step 吸附、StepBy、禁用态）、`Section` 与 `SectionHeader` 折叠分组头；补齐 `PageLoader.Loading()`。Gallery 主题色板接入透明度 Slider、虚拟表格底部挂 Pager、消息页展示 Badge/Alert/EmptyState/StatusBar；新增三项双架构测试。
 
 - 新增桌面特色能力：`host.DropView` 文件拖入（`DragAcceptFiles`/`WM_DROPFILES`/`DragFinish`）、`host.Tray` 系统托盘（`NewTray`/`SetTooltip`/`SetIconICO`/`Notify`/`Close`、TaskbarCreated 重建、detach 自动清理）与 `Window.Hide`/`Show`、`gfx.Image` 预乘 DIB 图像及 `Frame.Image`；新增三项双架构测试。

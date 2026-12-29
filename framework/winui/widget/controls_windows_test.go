@@ -304,3 +304,102 @@ func checkPanelAlpha(t *testing.T, dark bool) {
 		}
 	}
 }
+
+type controlsExtrasPage struct {
+	linkState, disabledState host.State
+	linkR, disabledR         gfx.Rect
+	groupR                   gfx.Rect
+	active                   host.CommandID
+	got                      []host.CommandID
+}
+
+func (p *controlsExtrasPage) Draw(f *host.Frame) {
+	px := f.Px
+	p.linkR = rect(px(12), px(40), px(180), px(66))
+	p.disabledR = rect(px(12), px(70), px(180), px(96))
+	p.linkState = Link(f, f.ID(1), 61, p.linkR, "查看文档", false)
+	p.disabledState = Link(f, f.ID(2), 62, p.disabledR, "禁用链接", true)
+	p.groupR = rect(px(12), px(120), px(390), px(154))
+	ButtonGroup(f, f.ID(3), p.groupR, []Tab{{71, "日志"}, {72, "指标"}, {73, "告警"}}, p.active)
+}
+
+func (p *controlsExtrasPage) Activate(_ *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	p.got = append(p.got, cmd)
+	if cmd >= 71 && cmd <= 73 {
+		p.active = cmd
+	}
+}
+
+func TestLinkAndButtonGroupRendering(t *testing.T) {
+	v := &controlsExtrasPage{active: 71}
+	err := host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{Width: 440, Height: 300}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.SetTheme(gfx.DefaultTheme(false))
+		w.Invalidate()
+		snap := w.Snapshot()
+		if snap == nil || v.disabledState != (host.State{}) {
+			t.Fatalf("initial extras frame: disabled=%+v", v.disabledState)
+		}
+		h := win32.Active()
+		if h == 0 {
+			t.Fatal("missing active extras window")
+		}
+		center := func(r gfx.Rect) gfx.Point {
+			return gfx.Point{X: (r.Left + r.Right) / 2, Y: (r.Top + r.Bottom) / 2}
+		}
+		hover := center(v.linkR)
+		hp := uintptr(hover.X) | uintptr(hover.Y)<<16
+		win32.Send(h, 0x200, 0, hp)
+		snap = w.Snapshot()
+		if snap == nil || !v.linkState.Hovered {
+			t.Fatalf("link hover state = %+v", v.linkState)
+		}
+		win32.Send(h, 0x201, 0, hp)
+		win32.Send(h, 0x202, 0, hp)
+		w.Snapshot()
+		if !slices.Contains(v.got, host.CommandID(61)) {
+			t.Fatal("link click did not activate")
+		}
+		dp := center(v.disabledR)
+		dpt := uintptr(dp.X) | uintptr(dp.Y)<<16
+		win32.Send(h, 0x201, 0, dpt)
+		win32.Send(h, 0x202, 0, dpt)
+		w.Snapshot()
+		if slices.Contains(v.got, host.CommandID(62)) {
+			t.Fatal("disabled link activated")
+		}
+
+		inner := inset(v.groupR, 1)
+		gp := gfx.Point{X: inner.Left + (inner.Right-inner.Left)/2, Y: (inner.Top + inner.Bottom) / 2}
+		gpt := uintptr(gp.X) | uintptr(gp.Y)<<16
+		win32.Send(h, 0x201, 0, gpt)
+		win32.Send(h, 0x202, 0, gpt)
+		snap = w.Snapshot()
+		if v.active != 72 || !slices.Contains(v.got, host.CommandID(72)) {
+			t.Fatalf("button group click active=%d got=%v", v.active, v.got)
+		}
+		c := gfx.DefaultTheme(false)
+		y := inner.Top + 3*int32(w.DPI())/96
+		if got := formPixel(snap, gp.X, y); got != c.AccentSoft {
+			t.Fatalf("active button group background = %06x want %06x", got, c.AccentSoft)
+		}
+		width := inner.Right - inner.Left
+		for i := int32(1); i < 3; i++ {
+			x := inner.Left + width*i/3
+			if got := formPixel(snap, x, y); got != c.Border {
+				t.Fatalf("separator %d at %d = %06x want %06x", i, x, got, c.Border)
+			}
+			if got := formPixel(snap, x-1, y); got == c.Border {
+				t.Fatalf("double separator at %d", x-1)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -59,6 +59,7 @@ try {
         $required += @('TestScrollViewClipAndWheelDrag','TestScrollViewClipsChildEditAndNoLeak')
         $required += @('TestImagePremulBlendAndNoLeak','TestTrayStructABIAndTruncation','TestDropViewAndShowHideLifecycle')
         $required += @('TestStatusComponentsThemeAndDPI','TestPagerBoundsAndLoading','TestSliderDragAndStep')
+        $required += @('TestSearchBoxDebounceAndClear','TestPathFieldLayoutAndBrowseGuard','TestMultiSelectAndTagInput','TestDateRangePresetsAndOrder','TestKeyValueEditorStableRowIDs','TestLinkAndButtonGroupRendering')
         $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
         $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
         $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')
