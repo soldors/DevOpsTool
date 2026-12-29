@@ -54,12 +54,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 			d.apiAuthRelayoutEdits()
 		case modalAPINetwork:
 			d.apiNetworkRelayoutEdits(m.hwnd)
-		case modalAPIEnvBulk:
-			if st := m.apiEnvBulk; st != nil && st.edit != 0 {
-				editR, cancelR, saveR := d.apiEnvBulkLayout()
-				st.editR, st.cancelR, st.saveR = editR, cancelR, saveR
-				d.layoutFlatMultiLineEdit(st.edit, editR)
-			}
 		case modalProcDebug:
 			d.procLayoutEdits()
 		case modalSafeUpdate:
@@ -71,11 +65,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 				for i, e := range st.edits {
 					d.layoutFlatSingleLineEdit(e, st.editShells[i], flatEditUI, 0)
 				}
-			}
-		case modalRowDetail:
-			if st := m.rowDetail; st != nil {
-				st.filterShell = d.rowDetailModalLayout().filterShell
-				st.filterInner = d.layoutFlatSingleLineEdit(st.filterEdit, st.filterShell, flatEditUI, 0)
 			}
 		case modalScopeFilter:
 			l := d.scopeFilterLayoutOf()

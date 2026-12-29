@@ -169,45 +169,71 @@ func TestDynamicDPIOpenEnvBulkModal(t *testing.T) {
 		t.Fatal("openAPIEnvBulkEditor failed")
 	}
 	defer d.closeModal()
+	h := snapshotOwnedModal(t, d)
+	w := d.modal.winuiWin
 	st := d.modal.apiEnvBulk
 	if st == nil || st.edit == 0 {
 		t.Fatal("missing bulk environment edit")
 	}
 	const draft = "BASE_URL=https://a.test\r\nKEY=1"
 	setNativeEditText(st.edit, draft)
+	seenHeight := map[int32]int32{}
 	cycle := func() {
 		for _, dpi := range []int32{144, 192, 96} {
 			d.onDpiChanged(uintptr(dpi), 0)
-			editR, cancelR, saveR := d.apiEnvBulkLayout()
+			var bounds wapi.RECT
+			if !wapi.GetWindowRect(h, &bounds) {
+				t.Fatalf("dpi %d: cannot read modal bounds", dpi)
+			}
+			wapi.MoveWindow(h, bounds.Left, bounds.Top, d.px(640), d.px(480), false)
+			wapi.SendMessageW(h, 0x02E0, uintptr(dpi)|uintptr(dpi)<<16, 0)
+			shot := w.Snapshot()
+			if w.DPI() != dpi || shot == nil {
+				t.Fatalf("dpi %d: host window did not accept DPI", dpi)
+			}
+			editR := box(d.px(24), d.px(38)+d.px(56), d.px(640)-d.px(48), d.px(480)-d.px(190))
+			editIn := insetRect(editR, d.px(6), d.px(6))
+			cancelR := box(d.px(640)-d.px(24)-d.px(76)-d.px(8)-d.px(104), d.px(480)-d.px(50), d.px(76), d.px(30))
+			saveR := box(d.px(640)-d.px(24)-d.px(104), d.px(480)-d.px(50), d.px(104), d.px(30))
 			var r wapi.RECT
 			var origin wapi.POINT
-			if !wapi.GetWindowRect(st.edit, &r) || !wapi.ClientToScreen(d.modal.hwnd, &origin) {
+			if !wapi.GetWindowRect(st.edit, &r) || !wapi.ClientToScreen(h, &origin) {
 				t.Fatalf("dpi %d: cannot read edit bounds or modal origin", dpi)
 			}
 			got := box(r.Left-origin.X, r.Top-origin.Y, r.Right-r.Left, r.Bottom-r.Top)
-			if want := insetRect(editR, d.px(6), d.px(6)); got != want {
-				t.Fatalf("dpi %d: edit bounds %v, want %v", dpi, got, want)
+			if got != editIn {
+				t.Fatalf("dpi %d: edit bounds %v, want %v; shot=%v st.edit=%v st.in=%v editR=%v", dpi, got, editIn, shot.Bounds(), st.editR, st.editIn, editR)
 			}
-			if d.dpi != dpi || st.editR != editR || st.cancelR != cancelR || st.saveR != saveR {
+			if d.dpi != dpi ||
+				int32(st.editR.Left) != editR.Left || int32(st.editR.Top) != editR.Top || int32(st.editR.Right) != editR.Right || int32(st.editR.Bottom) != editR.Bottom ||
+				int32(st.cancelR.Left) != cancelR.Left || int32(st.cancelR.Top) != cancelR.Top || int32(st.cancelR.Right) != cancelR.Right || int32(st.cancelR.Bottom) != cancelR.Bottom ||
+				int32(st.saveR.Left) != saveR.Left || int32(st.saveR.Top) != saveR.Top || int32(st.saveR.Right) != saveR.Right || int32(st.saveR.Bottom) != saveR.Bottom {
 				t.Fatalf("dpi %d: stale bulk editor layout", dpi)
 			}
 			if !wapi.IsWindowVisible(st.edit) || nativeEditText(st.edit) != draft {
 				t.Fatalf("dpi %d: edit hidden or unsaved text changed", dpi)
 			}
-			if font := flatEditBoundFont(st.edit); font == 0 || font != d.painter.code {
-				t.Fatalf("dpi %d: edit font %v, want %v", dpi, font, d.painter.code)
+			if font := flatEditBoundFont(st.edit); font == 0 || font != st.font || st.font == 0 {
+				t.Fatalf("dpi %d: edit font %x, want state font %x (painter code %x)", dpi, font, st.font, d.painter.code)
+			}
+			if hgt := d.fontLineHeight(st.font); hgt <= 0 || (seenHeight[dpi] != 0 && hgt != seenHeight[dpi]) {
+				t.Fatalf("dpi %d: bad mono font height %d (seen %d)", dpi, hgt, seenHeight[dpi])
+			} else {
+				seenHeight[dpi] = hgt
 			}
 		}
 		flushIconGDI.Call()
 	}
-	cycle()
-	before := gdiHandleCount()
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 3; i++ {
 		cycle()
 	}
-	after := gdiHandleCount()
-	t.Logf("bulk environment DPI GDI %d -> %d", before, after)
-	if before <= 0 || after <= 0 || after > before {
-		t.Fatal("invalid or growing GDI handle count")
+	beforeG, beforeU := stableModalHandleCounts(t)
+	for i := 0; i < 10; i++ {
+		cycle()
+	}
+	afterG, afterU := gdiHandleCount(), userHandleCount()
+	t.Logf("bulk environment DPI GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
+	if beforeG <= 0 || beforeU <= 0 || afterG > beforeG || afterU > beforeU {
+		t.Fatal("invalid or growing bulk environment DPI handles")
 	}
 }
