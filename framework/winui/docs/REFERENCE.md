@@ -660,6 +660,30 @@ func (b *Breadcrumb) OpenMore(w *host.Window) bool
 func (b *Breadcrumb) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, crumbs []Crumb, moreCmd host.CommandID)
 ~~~
 
+### [cardgrid_windows.go](../widget/cardgrid_windows.go)
+
+~~~go
+type CardGrid struct {
+	MinCardWidth int32
+	CardHeight   int32
+	Gap          int32
+	Offset       int32
+	// contains filtered or unexported fields
+}
+
+func (c *CardGrid) Cols() int
+
+func (c *CardGrid) VisibleRange(total int) (int, int)
+
+func (c *CardGrid) Wheel(pt gfx.Point, delta int) bool
+
+func (c *CardGrid) Drag(y int32, start bool) bool
+
+func (c *CardGrid) EnsureVisible(index int)
+
+func (c *CardGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, total int, drawCard func(index int, cardRect gfx.Rect))
+~~~
+
 ### [charts_windows.go](../widget/charts_windows.go)
 
 ~~~go
@@ -1171,6 +1195,59 @@ type Popover struct {
 func OpenPopover(w *host.Window, anchor host.WidgetID, p Popover) bool
 ~~~
 
+### [propgrid_windows.go](../widget/propgrid_windows.go)
+
+~~~go
+type PropKind uint8
+
+const (
+	PropReadOnly PropKind = iota
+	PropText
+	PropNumber
+	PropBool
+	PropSelect
+)
+
+type Property struct {
+	Key       uint64
+	Group     string
+	Label     string
+	Kind      PropKind
+	TextValue string
+	Edit      *host.Edit
+	Number    *NumberEdit
+	Checked   bool
+	Items     []MenuItem
+	Disabled  bool
+}
+
+type PropertyGrid struct {
+	Properties    []Property
+	Split         Split
+	SplitCommand  host.CommandID
+	ScrollCommand host.CommandID
+	NumberDec     host.CommandID
+	NumberInc     host.CommandID
+	// contains filtered or unexported fields
+}
+
+func (p *PropertyGrid) Key(id host.WidgetID) uint64
+
+func (p *PropertyGrid) Group(id host.WidgetID) string
+
+func (p *PropertyGrid) ToggleGroup(group string) bool
+
+func (p *PropertyGrid) Wheel(pt gfx.Point, delta int) bool
+
+func (p *PropertyGrid) ScrollDrag(y int32, start bool) bool
+
+func (p *PropertyGrid) SplitDrag(id host.WidgetID, cmd host.CommandID, pt gfx.Point, start bool) bool
+
+func (p *PropertyGrid) OpenSelect(w *host.Window, id host.WidgetID) bool
+
+func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
 ### [scroll_windows.go](../widget/scroll_windows.go)
 
 ~~~go
@@ -1349,4 +1426,38 @@ func (t *Tree) Count() int
 func (t *Tree) Node(id host.WidgetID) uint64
 
 func (t *Tree) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
+### [treetable_windows.go](../widget/treetable_windows.go)
+
+~~~go
+type TreeTableNode struct {
+	Key      uint64
+	Depth    int
+	Expanded bool
+	HasChild bool
+}
+
+type TreeTableRows interface {
+	CellText(key uint64, column uint64) string
+}
+
+type TreeTable struct {
+	Table
+	// contains filtered or unexported fields
+}
+
+func (t *TreeTable) Reset(nodes []TreeTableNode) error
+
+func (t *TreeTable) Count() int
+
+func (t *TreeTable) Toggle(key uint64) bool
+
+func (t *TreeTable) Node(id host.WidgetID) uint64
+
+func (t *TreeTable) Rows() TableRows
+
+func (t *TreeTable) Wheel(pt gfx.Point, delta int) bool
+
+func (t *TreeTable) Draw(f *host.Frame, id host.WidgetID, cmd, toggleCmd host.CommandID, b gfx.Rect, cols []Column, src TreeTableRows)
 ~~~

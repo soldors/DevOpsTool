@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增三大专业结构视图：`TreeTable`（`TreeTableNode`/`TreeTableRows`、平坦可见索引、首列缩进+独立 toggle 热区、复用 Table 头/Resize/横向/RowSelection）、`PropertyGrid`（分组折叠、Split 标签列拖宽、PropReadOnly/Text/Number/Bool/Select、PushID(prop.Key) 子 Edit 裁剪）、`CardGrid`（响应式 cols、虚拟可见区间回调、Wheel/Drag/EnsureVisible）；新增三项双架构测试。
+
 - 新增加载与看板图表控件：`Spinner`/`spinnerAt`、`IndeterminateProgress`、`SkeletonRect`/`SkeletonLines` 与 `Style.Loading` 的 `Button` 加载态（`WakeAt` 33ms 相位、无 goroutine、点击禁用）；`Popover`/`OpenPopover`（锚点翻转/钳制、圆角卡片、WithClip、宿主关闭还与焦点）；`BarItem`/`BarChart`（纵横向、自适应/固定峰值、刻度、悬停读数）与 `GaugeRing`（SDF 环形弧、中心标签、DPI）；新增三项双架构测试。
 
 - 新增应用导航壳与容器组件：`SideNav`/`NavRail`（200/56 展开折叠、分组、3px 选中条、Badge、折叠 Tooltip、ScrollView）、顶层 `Drawer`（FillAlpha 遮罩、全屏 dismiss Hit 防穿透、右面板+标题栏+×、内置 ScrollView、Esc）、`Breadcrumb`（流式省略与 overflow 菜单）、顶层 `CommandPalette`（真实 Edit 搜索、子串/子序列过滤、虚拟化列表、↑↓/Enter/Esc）、`Stepper` 四态与 `Card` 标题槽位/body；新增 5 项双架构测试。
