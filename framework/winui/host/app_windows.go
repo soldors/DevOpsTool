@@ -30,12 +30,35 @@ type App struct {
 	exiting bool
 }
 
+// Backdrop selects an optional whole-window system background material.
+// BackdropNone is the zero value and keeps the original solid rendering path.
+type Backdrop = win32.Backdrop
+
+const (
+	BackdropNone    = win32.BackdropNone
+	BackdropMica    = win32.BackdropMica
+	BackdropAcrylic = win32.BackdropAcrylic
+)
+
 // Options dimensions are logical pixels at 96 DPI.
 type Options struct {
 	Title               string
 	Width, Height       int32
 	MinWidth, MinHeight int32
 	Theme               gfx.Theme
+	// Opacity is the whole-window alpha. Both the Go zero value 0 and 255
+	// mean fully opaque, so an omitted field never hides a window. Values
+	// 1..254 are translucent; interactive UI should not go below 32.
+	Opacity uint8
+	// Backdrop selects an optional system backdrop. Zero is BackdropNone.
+	Backdrop Backdrop
+	// TopMost places the window in the always-on-top band at open.
+	TopMost bool
+	// IconICO supplies optional .ico bytes for the large and small window icons.
+	IconICO []byte
+	// Placement optionally supplies a physical screen rectangle and restore
+	// state. It is clamped to the nearest connected monitor work area.
+	Placement *Placement
 }
 
 // View is called on the UI thread. Draw only records a frame. Change window
@@ -48,11 +71,14 @@ type View interface {
 // Window owns all drawing and interaction state. Only Done and Post may be
 // called from background goroutines. A closed Window cannot be reopened.
 type Window struct {
-	app         *App
-	token, hwnd uintptr
-	options     Options
-	view        View
-	dpi         int32
+	app               *App
+	token, hwnd       uintptr
+	options           Options
+	view              View
+	dpi               int32
+	opacity           uint8
+	backdrop          Backdrop
+	effectiveBackdrop Backdrop
 
 	frame                    Frame
 	buffer                   *gfx.Surface
@@ -64,12 +90,16 @@ type Window struct {
 	wake                     time.Time
 	children                 map[WidgetID]*childSlot
 	editBrush                uintptr
+	iconLarge                uintptr
+	iconSmall                uintptr
 	owner, dialog            *Window
 	choosingFile             bool
 	closeAfterFile           bool
 	clip                     textClipboard
 	clipPending              bool
 	restoreFocus             target
+	trays                    []*Tray
+	traySeq                  uint32
 	externalOwner, prevFocus uintptr
 	onClose                  func()
 
@@ -152,12 +182,22 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 	if o.Theme == (gfx.Theme{}) {
 		o.Theme = gfx.DefaultTheme(false)
 	}
+	if o.Placement != nil {
+		p := *o.Placement
+		if p.Width <= 0 {
+			p.Width = o.Width
+		}
+		if p.Height <= 0 {
+			p.Height = o.Height
+		}
+		o.Placement = &p
+	}
 	token := nextToken.Add(1)
 	parent := external
 	if owner != nil {
 		parent = owner.hwnd
 	}
-	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), owner: owner, externalOwner: external, done: make(chan struct{})}
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), opacity: 255, owner: owner, externalOwner: external, done: make(chan struct{})}
 	if owner != nil {
 		w.dpi = owner.dpi
 	}
@@ -171,6 +211,24 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 		w.changeDPI(dpi)
 		win32.Place(h, w.initialBounds())
 	}
+	if o.Opacity != 0 && o.Opacity != 255 && win32.SetWindowOpacity(h, o.Opacity) {
+		w.opacity = o.Opacity
+	}
+	if o.Backdrop != BackdropNone {
+		w.SetBackdrop(o.Backdrop)
+	}
+	if len(o.IconICO) > 0 {
+		if err := w.SetIconICO(o.IconICO); err != nil {
+			win32.Destroy(h)
+			return nil, err
+		}
+	}
+	if o.TopMost {
+		w.SetTopMost(true)
+	}
+	if _, ok := v.(DropView); ok {
+		win32.AcceptFiles(h, true)
+	}
 	if owner != nil {
 		owner.dialog = w
 		w.restoreFocus = owner.input.focus
@@ -183,12 +241,20 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 		w.onClose = onClose
 		win32.Enable(parent, false)
 	}
-	win32.Show(h, 1)
+	show := uintptr(1)
+	if o.Placement != nil && o.Placement.Maximized {
+		show = 3 // SW_SHOWMAXIMIZED
+	}
+	win32.Show(h, show)
 	win32.Update(h)
 	return w, nil
 }
 
 func (w *Window) initialBounds() gfx.Rect {
+	if w.options.Placement != nil {
+		p := clampPlacement(*w.options.Placement)
+		return gfx.Rect{Left: p.Left, Top: p.Top, Right: p.Left + p.Width, Bottom: p.Top + p.Height}
+	}
 	anchor := w.hwnd
 	if w.owner != nil {
 		anchor = w.owner.hwnd
@@ -213,6 +279,80 @@ func (w *Window) px(n int32) int32      { return scale(n, w.dpi) }
 func (w *Window) DPI() int32            { return w.dpi }
 func (w *Window) Done() <-chan struct{} { return w.done }
 
+// Opacity returns the effective whole-window alpha, always 1..255. A window
+// opened without an alpha or after SetOpacity(0/255) reports 255.
+func (w *Window) Opacity() uint8 {
+	if w == nil || w.opacity == 0 {
+		return 255
+	}
+	return w.opacity
+}
+
+// SetOpacity changes the whole-window alpha on the UI thread. Alpha 0 is
+// treated as 255 (fully opaque). It returns false after the window closes or
+// when the native layered-window attribute cannot be applied.
+func (w *Window) SetOpacity(alpha uint8) bool {
+	if w == nil || w.hwnd == 0 || (w.app != nil && w.app.thread != windows.GetCurrentThreadId()) {
+		return false
+	}
+	effective := alpha
+	if effective == 0 {
+		effective = 255
+	}
+	if !win32.SetWindowOpacity(w.hwnd, effective) {
+		return false
+	}
+	w.opacity = effective
+	w.options.Opacity = effective
+	return true
+}
+
+// Backdrop returns the backdrop requested for this window.
+func (w *Window) Backdrop() Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	return w.backdrop
+}
+
+// EffectiveBackdrop returns the backdrop currently in effect. It is
+// BackdropNone when the system or desktop cannot provide the requested one.
+func (w *Window) EffectiveBackdrop() Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	return w.effectiveBackdrop
+}
+
+func (w *Window) applyBackdrop() Backdrop {
+	if w == nil || w.hwnd == 0 {
+		if w != nil {
+			w.effectiveBackdrop = BackdropNone
+		}
+		return BackdropNone
+	}
+	w.effectiveBackdrop = win32.ApplyBackdrop(w.hwnd, w.backdrop, w.options.Theme.IsDark())
+	return w.effectiveBackdrop
+}
+
+// SetBackdrop requests a system backdrop on the UI thread and returns the
+// material actually in effect. Unsupported environments silently return
+// BackdropNone; the requested value remains observable through Backdrop().
+func (w *Window) SetBackdrop(kind Backdrop) Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	if kind != BackdropMica && kind != BackdropAcrylic {
+		kind = BackdropNone
+	}
+	w.backdrop = kind
+	got := w.applyBackdrop()
+	if w.hwnd != 0 {
+		w.Invalidate()
+	}
+	return got
+}
+
 // SetTitle keeps the native caption (task switcher) and painted title in sync.
 func (w *Window) SetTitle(title string) bool {
 	if w.hwnd == 0 || !win32.SetText(w.hwnd, title) {
@@ -234,6 +374,9 @@ func (w *Window) SetTheme(t gfx.Theme) {
 		s.refresh = true
 	}
 	w.icons.Close()
+	if w.backdrop != BackdropNone {
+		w.applyBackdrop()
+	}
 	w.Invalidate()
 }
 func (w *Window) Invalidate() {
@@ -305,8 +448,24 @@ func (w *Window) detach() {
 	}
 	w.clip = nil
 	w.clipPending = false
+	if trays := w.trays; len(trays) != 0 {
+		w.trays = nil
+		for _, t := range trays {
+			if t != nil {
+				t.Close()
+			}
+		}
+	}
 	win32.ReleaseBrush(w.editBrush)
 	w.editBrush = 0
+	if w.iconLarge != 0 {
+		win32.DestroyIcon(w.iconLarge)
+		w.iconLarge = 0
+	}
+	if w.iconSmall != 0 {
+		win32.DestroyIcon(w.iconSmall)
+		w.iconSmall = 0
+	}
 	w.children = nil
 	if o := w.owner; o != nil && o.dialog == w {
 		o.dialog = nil
@@ -368,28 +527,33 @@ func (w *Window) changeDPI(n int32) {
 }
 
 const (
-	wmSize           = 5
-	wmKillFocus      = 8
-	wmPaint          = 15
-	wmClose          = 16
-	wmErase          = 20
-	wmCancel         = 31
-	wmMinMax         = 36
-	wmNCCreate       = 0x81
-	wmNCDestroy      = 0x82
-	wmNCCalc         = 0x83
-	wmNCHit          = 0x84
-	wmCaptionDouble  = 0xa3
-	wmKeyDown        = 0x100
-	wmMoveMouse      = 0x200
-	wmDown           = 0x201
-	wmUp             = 0x202
-	wmDouble         = 0x203
-	wmCaptureChanged = 0x215
-	wmLeave          = 0x2a3
-	wmDPI            = 0x2e0
-	wmTasks          = 0x8001
-	wmRequestClose   = 0x8002
+	wmSize                  = 5
+	wmKillFocus             = 8
+	wmPaint                 = 15
+	wmClose                 = 16
+	wmErase                 = 20
+	wmCancel                = 31
+	wmMinMax                = 36
+	wmNCCreate              = 0x81
+	wmNCDestroy             = 0x82
+	wmNCCalc                = 0x83
+	wmNCHit                 = 0x84
+	wmCaptionDouble         = 0xa3
+	wmKeyDown               = 0x100
+	wmSysKeyDown            = 0x104
+	wmMoveMouse             = 0x200
+	wmDown                  = 0x201
+	wmUp                    = 0x202
+	wmDouble                = 0x203
+	wmCaptureChanged        = 0x215
+	wmLeave                 = 0x2a3
+	wmDPI                   = 0x2e0
+	wmDwmCompositionChanged = 0x31e
+	wmSetCursor             = 0x20
+	wmDropFiles             = 0x233
+	wmTray                  = 0x8003
+	wmTasks                 = 0x8001
+	wmRequestClose          = 0x8002
 )
 
 func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
@@ -417,6 +581,10 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 	if w.hwnd != hwnd {
 		return win32.Default(hwnd, msg, wp, lp)
 	}
+	if msg != 0 && msg == uintptr(win32.TaskbarCreatedMessage()) {
+		w.readdTrays()
+		return 0
+	}
 	switch msg {
 	case 0x113: // WM_TIMER
 		if wp == win32.WakeID {
@@ -439,9 +607,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case wmClose:
-		// A synchronous WM_CLOSE can arrive while GetMessage is waiting.
-		// Complete it via the queue so the last window always wakes the pump.
-		w.Close()
+		// User-initiated close: CloseView may veto it. Window.Close() remains
+		// the programmatic path and posts wmRequestClose directly.
+		w.requestUserClose()
 		return 0
 	case wmRequestClose:
 		if wp == w.token {
@@ -522,6 +690,30 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		}
 		w.Invalidate()
 		return 0
+	case wmDwmCompositionChanged:
+		if w.backdrop != BackdropNone {
+			w.applyBackdrop()
+			w.Invalidate()
+		}
+		return 0
+	case wmDropFiles:
+		paths, pt := win32.ReadDroppedFiles(wp)
+		if w.dialog == nil && !w.choosingFile {
+			if v, ok := w.view.(DropView); ok {
+				v.Drop(w, paths, pt)
+				w.Invalidate()
+			}
+		}
+		return 0
+	case wmTray:
+		w.handleTrayMessage(uint32(wp), lp)
+		return 0
+	case wmSetCursor:
+		if lp&0xffff == 1 { // HTCLIENT
+			w.applyCursor()
+			return 1
+		}
+		return win32.Default(hwnd, msg, wp, lp)
 	case wmNCHit:
 		if w.overlay.view != nil {
 			return 1 // HTCLIENT, including the drag strip
@@ -541,7 +733,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.drain()
 		}
 		return 0
-	case wmMoveMouse, wmDown, wmDouble, wmUp, wmLeave, wmCaptureChanged, wmCancel, wmKillFocus, wmKeyDown:
+	case wmMoveMouse, wmDown, wmDouble, wmUp, wmLeave, wmCaptureChanged, wmCancel, wmKillFocus, wmKeyDown, wmSysKeyDown:
 		if w.handleInput(msg, wp, lp) {
 			return 0
 		}

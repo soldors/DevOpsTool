@@ -10,6 +10,19 @@
 4. 从后台线程只调用 Window.Post 和 Done。Post 返回 false 表示队列满或已关闭。生产者应合并更新或限速，Done 关闭后停止。过期投递需要核对请求代次。窗口关闭时未执行的回调会丢弃。不可在 UI 线程等待依赖 Post 的后台任务。
 5. 切换主题用 SetTheme。OpenModal 只禁用所属窗口，沿用同一消息循环。通过 App.Open 或 Window.OpenModal 创建的窗口由 Close 异步请求关闭。关闭按钮、Esc、所有者先关闭均须允许用户放弃草稿。参考 [备注编辑器](../examples/controls/note_windows.go)。
 
+## 键盘、窗口与光标
+
+- `KeyView.Key(w, KeyEvent)` 处理未消费的按键。浮层、输入法组合和已聚焦的原生编辑框优先。Tab 移动焦点，Enter 和空格优先激活当前控件，Esc 先取消按压，再交给视图，未消费时尝试关闭模态窗。Ctrl+C 优先交给 CopyView。可读取 `Key`、`Ctrl`、`Shift`、`Alt`、`Repeat`。Alt+字母支持系统键消息，Alt+F4、Alt+空格保留给系统。
+- `Edit.Navigate` 默认为 false。单行搜索框设为 true 后，非组合期的无修饰 ↑↓ 可由 KeyView 接收。命令面板已启用。普通编辑框保留原生方向键及复制粘贴操作。
+- `CloseView.CanClose(w)` 拦截用户主动关闭（标题栏关闭按钮、Alt+F4、WM_CLOSE），返回 false 保持窗口；`Window.Close()` 是程序化关闭并绕过拦截。文件选窗或已打开模态子窗时 WM_CLOSE 不直接关闭主窗。
+- `Frame.Cursor(r, Cursor)` 按绘制顺序登记客户区光标区，后登记覆盖先登记；拖拽捕获期间保持按下时的光标。`Cursor` 提供 Arrow/Hand/IBeam/SizeWE/SizeNS，非客户区缩放边框仍由系统处理。
+- `Options.TopMost`、`Window.SetTopMost(top)` / `TopMost()` 切换置顶带；`Options.IconICO` 与 `Window.SetIconICO(data)` 从 .ico 字节加载并设置大/小图标，旧句柄由宿主释放，无效数据返回错误且不改状态。
+- `Placement` 使用物理屏幕坐标与窗口外框尺寸（`Maximized` 保留还原矩形）。`Options.Placement` 打开时会钳制到最近连接监视器的工作区，`Maximized` 以 `SW_SHOWMAXIMIZED` 展示；`Window.Placement()` 通过 `GetWindowPlacement` 返回还原矩形。
+- 实现 `DropView.Drop(w, paths, point)` 的窗口打开时自动 `DragAcceptFiles`；Explorer 投下的 Unicode 路径（支持超长）与客户区物理像素落点在 `WM_DROPFILES` 中交付，`DragFinish` 必定执行，文件选窗/模态期间不回调。
+- `Frame.WithClip` 对图片与背景材质文字保留原布局，只绘制视口内的像素。直接向 DIB 合成文字时，可用 `gfx.Raster.TextAlphaClipped` 分别传入布局矩形和裁剪矩形。
+- `Window.NewTray(TrayOptions{Tooltip, IconICO, OnEvent})` 为托盘图标持有独立资源。创建失败会返回错误，只有成功后才应隐藏主窗。单击在松开时触发一次，双击后的最后一次松开不再派发单击。Explorer 重启时自动重新注册，若所有图标都恢复失败则显示隐藏的窗口，未附着时更新和通知返回错误。窗口关闭时自动释放托盘资源。隔离桌面测试使用内存模拟。
+- `Window.Hide()` 和 `Show()` 保留最大化状态。最小化时 Show 恢复窗口。
+
 ## 布局和输入
 
 | 需求 | 调用与约束 |
@@ -18,6 +31,7 @@
 | 拖动 | 实现 DragView，仅在匹配分隔条、列分隔线或滚动条命令时返回 true。start 表示重新抓取，捕获丢失后可能没有结束回调。Split、Table、ScrollBar 各自保持独立状态。 |
 | 列表与树 | ListRange 返回半开区间，仅含完整行。Table 按视口请求 RowKey 和 CellText，列宽和排序由调用方管理。Tree.Reset 需要根深度为零的前序数组，子层最多加一。Toggle 仅改变有子项的节点。 |
 | 滚轮 | WheelView 收到物理客户区坐标与有符号增量。每 120 单位一格，应累计不足一格的余量。打开菜单时由浮层接收导航。 |
+| 滚动容器 | 每个滚动区域持有一个 `widget.ScrollView`；`Draw(f,id,barCmd,r,contentHeight,body)` 在右侧预留 `f.Px(12)` 滚动条并把平移后的 content 与 viewport 传入 body。`Wheel` 每 120 单位一步且保留余量，`Drag` 代理内部 ScrollBar，`EnsureVisible` 让 `content.Top` 相对坐标的项完整可见，内容变短/窗口变高自动钳回。滚动内的 TextField 用 `widget.TextFieldIn(...,viewport)`；`Frame.WithClip` 同时裁剪 GDI、Hit 与原生 Edit，完全滚出的 Edit 自动隐藏而不被销毁。 |
 | 表单 | Button、Select、Radio、CheckBox 和 Switch 返回 State，使用 Activate 改变业务状态。Progress 接受 0 到 1 的比例。TextField 每帧传同一个 Edit 指针，检查返回错误。组合输入完成后读取 Value。 |
 | 自定义子窗 | NativeChild.Create 返回初始隐藏、父子关系正确的 HWND。Layout 在布局变化时接收 DPI 和 Theme。Frame.MountChild 逐帧登记并指定裁剪视口。实例按所属窗口持有，卸载后不再使用原 HWND。 |
 | 多标签 | 短列表用 Tabs。可关闭页面用 TabBar，分别分配选择、关闭、前翻和后翻命令，调用 Handle。页面数据与页面生命周期由业务维护，有未保存数据时可先拦截关闭命令。 |
@@ -66,7 +80,64 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 
 弹窗按所有者 DPI 和所在显示器工作区定位，仅禁用该所有者。Esc、标题栏关闭按钮和 `Window.Close` 都可关闭弹窗。外部挂接窗口在 UI 线程同步处理 Close，系统文件选择器打开时延迟到选择器返回。销毁时重新启用所有者，前台允许时恢复之前的焦点，清除路由与绘图资源后在 UI 线程回调 `onClose` 一次。调用方可在回调中释放视图状态。
 
-自绘视图可实现 `host.KeyView` 的 `KeyDown(*host.Window, uint32) bool` 处理虚拟键，例如翻页与定位到末行。返回 true 消费按键并触发重绘。浮层与原生输入框优先处理键盘输入，输入法组合中的 Esc 不关闭窗口。
+自绘视图可实现 `host.KeyDownView` 的 `KeyDown(*host.Window, uint32) bool` 预处理普通按键。浮层与组合输入优先，返回 true 会拦截后续默认行为并重绘。旧版实现 KeyDown 的视图仍可直接使用。若旧代码显式声明了 `host.KeyView` 类型并依赖 KeyDown，请将类型名改为 `host.KeyDownView`。需要修饰键时实现 `host.KeyView.Key`。
+
+### 状态、分页与调节
+
+- `widget.Tone` 提供 `ToneNeutral`/`ToneAccent`/`ToneSuccess`/`ToneWarning`/`ToneDanger`。`Badge(f,r,label,tone,dot)` 画圆角胶囊徽章（可带左侧语义圆点），返回实际占用物理宽度以便同一行流式排布；它同时裁剪到 r 的宽度。
+- `Alert(f,id,closeCmd,r,title,body,tone)` 是内联告警横幅：左侧语义色竖条、柔和语义底色、标题与自动折行正文；`closeCmd != 0` 时右上角登记可点击关闭按钮（`id` + `closeCmd`）。`EmptyState(f,id,actionCmd,r,title,detail,actionLabel)` 居中显示空态/错误重试占位，仅当 `actionCmd != 0 && actionLabel != ""` 才画动作按钮。`StatusBar(f,r,items)` 是底部高密度状态栏：顶部 1px 分隔线、`Theme.Bar` 底色、左右对齐分区；`StatusItem{Text, Label, Tone, Dot, Right, Align, Width}` 的 `Text` 为 `Label` 的别名，`Dot` 画语义圆点，`Right` 或 `Align == gfx.AlignRight` 归右侧，`Width > 0` 覆盖自然宽度。文案超宽由原生省略号裁切，窄窗按自然宽度比例收缩不溢出。
+- `Pager{Page, PageSize, Total, Loading}` 的 `Page` 从 1 开始，`PageSize <= 0` 视为 20。`TotalPages()` 空数据至少返回 1；`Offset()` 返回 `(Page-1)*PageSize`（先按页数钳制）；`Clamp()` 规范化 Page/PageSize/Total；`Handle(cmd,prevCmd,nextCmd)` 在启用且未 Loading 时翻页并返回 Page 是否变化。`Draw(f,id,prevCmd,nextCmd,r)` 左侧显示“共 N 条 · 第 X / Y 页”（Loading 时附“加载中…”），右侧为上一页/下一页按钮：首页禁上一页、末页禁下一页、Loading 禁用两者；窄窗缩按钮并在剩余矩形用省略号截断文案，不叠字。
+- `Slider{Min, Max, Step, Value, Disabled}` 是连续单值控件。`Draw(f,id,cmd,r)` 画圆角轨道、已选进度填充和抗锯齿圆钮，非禁用时登记 Hit 与手型光标并返回 `host.State`（悬停/焦点高亮）；`Drag(x,start)` 把客户区 x 映射到轨道 `[Min,Max]`、按 `Step` 吸附并钳制，值变化返回 true；`StepBy(delta)` 按步长增减（`Step <= 0` 时用 1）。可在 `Activate`/`KeyView` 中把左右键映射到 `StepBy(-1/+1)`。
+- `Section{Command, Title, Summary, Expanded}` 与 `SectionHeader(f,id,s,r)` 提供可点击折叠分组头：按 `Expanded` 切换 chevron 方向，可选右侧 `Summary` 摘要。`SectionHeader` 只绘制并返回 `host.State`；点击后在 `Activate` 收到 `Command` 时由调用方翻转 `s.Expanded`，搭配 `ScrollView`/`Layout` 显示或隐藏分组内容。
+- `PageLoader.Loading()` 报告最新请求是否仍在等待 fetch 或 UI 投递（窗口关闭后为 false，不依赖取消 goroutine 修改状态）。`Pager.Loading` 可据它设置；Loading 期间 `Handle` 不翻页且 `Draw` 禁用翻页按钮。
+
+### 复合输入控件
+
+- `SearchBox{Edit, Delay}` 是带防抖的搜索框。`Draw(f,id,clearCmd,r,viewport) (changed bool, err error)` 用 `f.Edit` 挂载输入框（同一 `id`）并在左侧画放大镜；有值且 `clearCmd != 0` 时右侧画 × 并登记 `host.HashID(id,2)`/`clearCmd`。文本变化会重置防抖起点并调用 `f.WakeAt(now+Delay)`（`Delay <= 0` 默认 250ms，零后台 goroutine）；只有到期后文本与 `committed` 不同才更新 `committed` 并返回 `changed=true`。调用方把 `Edit.Submit` 设为提交命令并在 Activate 中调用 `Flush() (string, bool)` 可跳过防抖；`Clear() bool` 清空 `Edit.Value`、已提交值与防抖状态并请求焦点。
+- `PathField{Edit, ButtonLabel, Folder, Dialog}`：`Draw(f,id,browseCmd,r,viewport) error` 在左侧用 `TextFieldIn`（`host.HashID(id,1)`）挂载输入框，右侧放等高次按钮（`id`，默认文字「浏览…」）。`Browse(w) (string,bool,error)` 按 `Folder` 调用 `ChooseFolder` 或 `ChooseFile`，成功才回填 `Edit.Value`；`w == nil` 返回错误且不改值。`AcceptDrop(paths)` 供 `DropView` 把首个路径填入（会 trim 校验）。
+- `TagChip{Label, Text, Command}` 描述单项胶囊（`Text` 为 `Label` 别名）。`MultiSelect{Items []MenuItem, Placeholder, Disabled}` 的 `Draw(f,id,cmd,r) host.State` 画选中芯片，芯片命中 `host.HashID(id,Command)` 并使用该 `Command` 作切换命令；放不下时右侧折叠显示 `+N`，空选择显示 `Placeholder`。`Open(w) bool` 用 `OpenMenu` 传入带 `Checked` 的当前列表（必须先在 Draw 后，anchor 已记录）；`Toggle(cmd) bool` 切换可用项并返回是否变化；`Selected() []host.CommandID` 返回已勾选命令。
+- `TagInput{Tags []string, Edit host.Edit, MaxTags int}`：`Draw(f,id,submitCmd,r,viewport) error` 画芯片行并在末尾挂内联 `host.Edit`（`Edit.Submit = submitCmd`，widget id 为 `host.HashID(id,1)`，芯片命中为 `tagCommand(id, 标签)`）。在 Activate 收到 submitCmd 时调用 `Commit()`：用 `Add(text) bool` 做 `TrimSpace`、拒绝空串/重复/超过 `MaxTags`，成功才清空 `Edit.Value`；`Remove(cmd) bool` 用芯片命令删除对应标签。
+- `DateRange{Start, End time.Time}` 是本地日期零点闭区间并保证 `!End.Before(Start)`。`OpenDateRangePicker(owner, initial, choose) (*host.Window, error)` 打开模态：顶部四个预设「今天」「近 7 天」「近 30 天」「本月」（本月为 1 日至今天），月导航，两次点击日期确定起止（第二次早于第一次自动交换），区间内 `Theme.AccentSoft`、首尾 `Theme.Primary` 高亮；仅「应用」调用 `choose`. `DateRangeField(f,id,cmd,r,v,placeholder,disabled) host.State` 画表单触发框，空范围显示 `placeholder`，禁用无 hit。
+- `KeyValueRow{ID, Enabled, Key, Value}` 的 `ID` 是稳定主键（不能用行号）。`KeyValueEditor{Rows}` 的 `Draw(f,id,addCmd,toggleCmd,deleteCmd,r,viewport) error` 逐行画 CheckBox + `Key`/`Value` `TextFieldIn` + 右侧「删除」按钮，底部「+ 添加行」；`f.PushID(row.ID)/f.PopID()` 隔离行内控件，Draw 建立 `Row(id) uint64` 的命中到行主键映射。`Toggle(rowID)`、`Remove(rowID)`/`Delete(rowID)` 操作状态，`Add() uint64` 生成不复用的新 ID，`Height(f)` 供 `ScrollView` 内容高度。
+- `Link(f,id,cmd,r,label,disabled) host.State` 用主题强调色文字；悬停或聚焦显示 1px 下划线并登记手型光标，禁用态零 State 不登记命中。`ButtonGroup(f,group,r,items []Tab,active host.CommandID)` 画外圆角、内部每界仅一条 1px 共用分隔线的紧凑相连按钮组；`active` 项用强调柔底高亮，每段命令由 `host.HashID(group,uint64(tab.Command))` 注册。
+
+### 导航壳与容器
+
+- `NavItem{Command, Group, Label, Icon, DrawIcon, Badge, Disabled}` 与 `SideNav{Collapsed, scroll}`：`Width(f)` 给推荐宽度（展开 `f.Px(200)`、折叠 `f.Px(56)`）；`Draw(f,id,toggleCmd,scrollCmd,r,items,active,feedback)` 画分组标题、`Theme.AccentSoft` 选中底 + 左侧 3px 圆角指示条、右侧 `Badge` 与纵滚 `ScrollView`（`Wheel`/`Drag` 方法转发）。顶部与底部折叠按钮共享 `toggleCmd`，在 `Activate` 调 `Handle(cmd,toggleCmd)`/`Toggle()`；折叠态居中图标并用传入的 `Feedback.Tooltip` 注册完整 `Label`（调用方随后 `Feedback.Draw`）。`NavRail` 是 `SideNav` 的别名。
+- `Drawer{Open, Title, Width, scroll, ContentHeight}` 必须作为 **View.Draw 末尾的顶层客户端图层** 绘制，不要放进 `host.OpenOverlay`（其只支持纯自绘，不能挂原生 Edit）。`Draw(f,id,closeCmd,bounds,body)` 用 `f.FillAlpha` 压暗，先登记全屏 dismiss Hit（`closeCmd`）再给面板登记阻挡 Hit；右侧实色面板宽 `min(f.Px(Width<=0?420:Width), boundsW-f.Px(48))`，有标题栏、右上 `×` 与带 `ScrollView` 的内容区，`body(f, content, viewport)` 用 `TextFieldIn(...,viewport)` 可挂原生 Edit/KeyValueEditor。Open 时调用方把底层 `TextFieldIn` 的 viewport 置空以防穿模。`HandleKey(ev)` 对 Esc 置 Open=false，供 KeyView 返回值；`Wheel`/`Drag`/`ScrollCommand(id)` 支持滚动条。
+- `Crumb{Command, Label}` 与 `Breadcrumb`：`Draw(f,id,r,crumbs,moreCmd)` 以 `>` 横向流式排版，末级用 `FontBodyBold` 且不可点，其余层级悬停高亮并手型；放不下时保留首项及末尾 1–2 项，中间进入 `overflow []MenuItem`，`…` 以 `moreID` 登记 `moreCmd`；在 `Activate` 收到 `moreCmd` 时调用 `OpenMore(w)` 经 `OpenMenu` 弹出被折叠路径。普通层级直接用其 `Command` 命中。
+- `CommandItem{Command, Title, Category, Shortcut}` 与 `CommandPalette{Open, Search, selected, scroll, filtered}`：同样必须作为 **View.Draw 末尾顶层客户端图层**（不能 OpenOverlay）。`Show()` 清空 `Search.Value`、复位并 `Search.RequestFocus()`；`Close()` 关闭。`Draw(f,id,submitCmd,cancelCmd,r,items)` 画 `FillAlpha` 遮罩+顶部居中圆角卡+真实 `TextFieldIn` 搜索框，绑定 `Search.Submit=submitCmd`/`Search.Cancel=cancelCmd`，结果列表按可视区虚拟化并显示右侧 `Shortcut`。过滤为大小写不敏感 `Title`/`Category` 子串或子序列。`SelectedItem()`/`Submit()`（Enter 的 `Search.Submit` 在 Activate 调 Submit 执行并关）、`Move(delta)`、`HandleKey(ev) (host.CommandID,bool)`（↑↓/Esc/Enter fallback）、`Wheel`/`Drag`/`ScrollCommand(id)`。
+
+命令面板的搜索框会开启 `Edit.Navigate`。视图可以这样接收上下键并处理选中的命令。搜索框的回车和取消仍通过 `Activate` 中对应的提交和取消命令处理。
+
+```go
+func (v *view) Key(w *host.Window, key host.KeyEvent) bool {
+    cmd, handled := v.palette.HandleKey(key)
+    if handled && cmd != 0 {
+        v.execute(w, cmd)
+    }
+    return handled
+}
+```
+
+- `StepState` 提供 `StepPending`/`StepActive`/`StepDone`/`StepError`；`Step{Title,Subtitle,State,Command}` 与 `Stepper{Steps}` 的 `Draw(f,id,r)` 画圆形编号/√/× 徽章、连接线与标题副标题，只有 `StepDone && Command != 0` 的步骤可点击回退。`Card(f,r,title,subtitle,headerAction) gfx.Rect` 画 `Panel` 外壳、标题/副标题、可选右侧 `headerAction(slot)` 槽位与 1px 分隔线，返回扣除内边距后的 `body` 矩形直接交给内部控件/`Layout`。
+
+### 加载、气泡与图表
+
+- 动画红线：动效只用 `time.Now()` 计算相位，且仅在本帧实际绘制时调用一次 `f.WakeAt(now.Add(33*time.Millisecond))`，不启动 goroutine/ticker，不再绘制即无唤醒。`Spinner(f,r,color)` 画 SDF 抗锯齿旋转点环；`spinnerAt(f,r,color,phase)` 是确定性相位入口。`IndeterminateProgress(f,r)` 画圆角底轨 + 在 `Frame.WithClip` 内滑动的强调色指示段（不越界）。`SkeletonRect(f,r,radius)` 与 `SkeletonLines(f,r,lines)` 为静态低对比占位（末行 65% 宽）。`Style` 新增 `Loading` 位：`Button(..., Primary|Loading)` 不调用 Hit/Cursor，返回零 State（点击不触发），柔化底色并在文案左侧画迷你 Spinner。
+- `Popover{Width, Height, DrawContent, Initial}` 与 `OpenPopover(w,anchor,p) bool`：经 `host.OpenOverlay` 承载纯自绘内容，不能在其中挂原生 Edit。`DrawOverlay` 优先锚点下方左对齐（间距 `f.Px(6)`），下方空间不足向上翻转，左右钳制在客户区并留 `f.Px(4)` 边距，画圆角 `Panel`（1px 边框）与 `f.Px(12)` 内 padding 后以 `f.WithClip(card)` 调 `DrawContent(f, body)`；`Initial` 作为 OverlayFocus 命令。Esc 与点击外部由宿主关闭并恢复锚点焦点。
+- `BarItem{Label, Value, Tone}` 与 `BarChart{Items, Horizontal, Max}` 的 `Draw(f,r)`：纵向/横向柱状图，`Max>0` 固定上限，否则自适应峰值（全零按 1），超过上限的柱夹到满格；4 段刻度网格、按 `Tone` 取语义色、顶部圆角柱、数值标签与分类标签；鼠标在 `f.Inside` 时按 `f.Pointer` 高亮对应柱并在图表顶部显示 `Label  Value` 读数，无额外 GDI。`GaugeRing(f,r,fraction,centerLabel,subLabel,tone)` 用 `Raster.Circle` 画底轨、自建 SDF 环形角度掩码经 `Raster.Composite`（复用 Raster scratch）画从 12 点顺时针扫掠的 `fraction∈[0,1]` 进度弧，环心居中 `centerLabel`（空时显示百分比）与 `subLabel`，支持 96–192 DPI。
+
+### 结构视图
+
+- `TreeTableNode{Key, Depth, Expanded, HasChild}` 以前序深度描述树；`TreeTableRows.CellText(key, column)` 按主键取文本。`TreeTable` 嵌入 `Table`（可用 `Selection`/`Selected`、`Offset`/`Visible`、`Horizontal`、`ScrollX`、`Resize(cols,id,x,start)`、`SelectRow(id, tt.Rows(), tt.Count(), ctrl, shift)`、`TSV`、`CellRect` 等）；`Reset(nodes) error` 校验并重建平坦可见索引，`Toggle(key) bool` 翻转有子节点并重建（`HasChild` 支持异步懒加载），`Count()`、`Node(id host.WidgetID) uint64`、`Rows() TableRows`、`Wheel(pt,delta)`。`Draw(f,id,cmd,toggleCmd,b,cols,src)` 复用 `Table.Draw` 表头/列宽拖拽/横向滚动/主键多选，首列用 PaintCell 画缩进 + chevron + 缩进文本，箭头用独立 `toggleCmd`（`Node` 可解析）和 `CursorHand` 命中。
+- `PropKind` 为 `PropReadOnly`/`PropText`/`PropNumber`/`PropBool`/`PropSelect`；`Property{Key,Group,Label,Kind,TextValue,Edit,Number,Checked,Items,Disabled}` 稳定主键。`PropertyGrid{Properties,Split,SplitCommand,ScrollCommand,NumberDec,NumberInc}` 的 `Draw(f,id,cmd,b)` 在 `ScrollView` 内用 `Split.Draw(...,Horizontal)` 分标签/值两列（`Split.Fraction` 可拖），分组按序聚类、`ToggleGroup(group)` 折展（按组名保存），逐行 `f.PushID(prop.Key)/PopID()` 隔离子控件；`Key(id)` 解析命中属性、`Group(id)` 解析组头，`OpenSelect(w,id)` 弹出 PropSelect 菜单，`SplitDrag(id,cmd,pt,start)`/`Wheel`/`ScrollDrag` 转发交互。`PropNumber` 用 `NumberDec`/`NumberInc` 命令（零时按 cmd+1/+2）。
+- `CardGrid{MinCardWidth,CardHeight,Gap,Offset,bar,view,cols}`：`MinCardWidth/CardHeight/Gap` 默认 240/132/12 逻辑像素；`Draw(f,id,cmd,r,total,drawCard)` 按可用宽度算 `cols=max(1,(viewW+gap)/(minW+gap))` 与均匀卡宽，内容超视口时让出 `f.Px(12)` 滚动条并重算；只对 `VisibleRange(total)` 的 `[first,end)` 调 `drawCard(index,cardRect)`（10 万卡仅画可见部分）。`Cols()`、`VisibleRange(total)`、`Wheel(pt,delta)`、`Drag(y,start)`、`EnsureVisible(index)` 按物理像素 `Offset` 工作。
+
+### 日志与差异视图
+
+- `LogLevel` 为 `LogInfo`/`LogDebug`/`LogWarn`/`LogError`；`LogEntry{Time,Level,Text}`，`LogSource.Len()/At(index)` 按索引延迟取行。`LogView{Follow,ShowLineNo,Highlight,Offset,OffsetX,Anchor,Active,bar,view,visible,wheel}` 的 `Draw(f,id,cmd,b,src)` 用 `gfx.FontMono` 仅经 `ListRange` 读取可见行：可选行号沟槽、时间、`INF`/`DBG`/`WRN`/`ERR` 级别短标（主题语义色）、正文和 `Highlight` 所有不区分大小写命中的柔和背景块。`Follow` 在新日志到达时贴底；`Wheel(pt,delta)` 向上滚即把 `Follow=false`，滚回末屏或 `ScrollToBottom()` 恢复；`Drag(y,start)` 滚条、`Click(id,shift)` 单击/Shift 连选，`SelectedText(src)` 用换行连接选中 `Text`，`Key(host.KeyEvent)` 支持 ↑↓/PageUp/PageDown/Home/End。
+- `DiffOp` 为 `DiffEqual`/`DiffInsert`/`DiffDelete`/`DiffModify`；`DiffLine{Op,LeftNo,RightNo,LeftText,RightText}`（`<=0` 行号为空占位）；`DiffMode` 为 `DiffSideBySide`/`DiffUnified`。`ComputeDiff(left,right) []DiffLine` 做纯 Go 行级 LCS：先裁剪公共前后缀，仅在中段按 `diffMaxCells` 上限 DP，超出 guard 回退线性删+增；随后把紧邻连续删+增自动配对成 `DiffModify`。`DiffView{Lines,Mode,Offset,OffsetX,Anchor,Active,...}` 的 `Draw(f,id,cmd,b)` 支持双栏（共用同一垂直 Offset、中间 1px 线、删 `DangerBg`/增 `SuccessBg`/改 `WarningBg`、左右行号）与统一单栏（`-`/`+`/` ` 前缀；改行 `~` 左右连写）；`HunkCount()/NextHunk()/PrevHunk()` 对非 Equal 连续块循环跳转并把目标块滚到靠上、左缘以 Accent 标示；`Wheel`/`Drag`/`Click`/`SelectedText`/`Reset` 和横向 `OffsetX` 查看长行。
 
 ### 模态选择与目录
 
@@ -108,4 +179,9 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 - 使用窗口 Theme 的语义颜色。gfx.Rect 的 Left、Top、Right、Bottom 与 gfx.Point 的 X、Y 均为 int32 物理像素，右边和下边不包含在命中区域内。Color 以 RGB 表示，调用 Windows API 时通过 ColorRef 转换。无需导入内部 win32 包。
 - Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
+- 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。
+- `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
+- `gfx.NewImage(image.Image)` 将任意标准库图像（调用方可用 image/png、image/jpeg、image/gif 解码）转为预乘 BGRA 的 32 位 top-down DIB，`Width`/`Height`/`Draw(dc,dst)` 支持透明与缩放，`Close` 释放 GDI 句柄；`Frame.Image(r,img)` 会裁剪到当前可见客户区。
+- 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 32；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
+- 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭、远程桌面无合成或隔离桌面会自动静默回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
 - 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

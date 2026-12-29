@@ -47,12 +47,24 @@ try {
         $required += @('TestDataViewport','TestDataPaintThemes','TestDataPaintClipping','TestDataPaintFonts','TestDataPaintRepeat',
                        'TestFormInput','TestFormRendering','TestFormSelectLabel','TestFormProgress',
                        'TestFeedbackPaintLayout','TestFeedbackPaintNarrow','TestFeedbackPaintRepeat','TestFeedbackPaintEmpty','TestFeedbackPaintFonts',
+                       'TestRasterFillAlphaAndRoundedAlpha','TestWindowOpacityLifecycle','TestPanelAlphaRendering',
                        'TestFileDialogContract','TestFileDialogMultiSelect','TestFileDialogIsolation','TestFolderFallback','TestFileOwnerShutdown','TestClipboardAsync','TestClipboardRetry','TestNoticeChildAndLifetime',
                        'TestControlsDesk','TestExternalControls','TestClipboardClose')
         $required += @('TestLayoutSplit','TestPageTabLifecycle','TestBarsNavigation')
         $required += @('TestControlsNotes','TestPublicReference')
         $required += @('TestChildEditPlaceholder','TestChildEditSubmit')
         $required += @('TestActivationAndCopy','TestGallery','TestExternalGallery')
+        $required += @('TestBackdropFallbackContract','TestBackdropAlphaSurfaceAndText','TestBackdropSwitchAndThemeSyncNoLeak')
+        $required += @('TestWindowKeyViewAndCloseIntercept','TestWindowCursorTopMostIconAndPlacement')
+        $required += @('TestScrollViewClipAndWheelDrag','TestScrollViewClipsChildEditAndNoLeak')
+        $required += @('TestImagePremulBlendAndNoLeak','TestTrayStructABIAndTruncation','TestDropViewAndShowHideLifecycle')
+        $required += @('TestTrayFailuresClickAndRestore','TestFrameClipTextAndImage','TestKeyDispatchModalAndSystem')
+        $required += @('TestStatusComponentsThemeAndDPI','TestPagerBoundsAndLoading','TestSliderDragAndStep')
+        $required += @('TestSearchBoxDebounceAndClear','TestPathFieldLayoutAndBrowseGuard','TestMultiSelectAndTagInput','TestDateRangePresetsAndOrder','TestKeyValueEditorStableRowIDs','TestLinkAndButtonGroupRendering')
+        $required += @('TestSideNavExpandCollapseAndBadge','TestDrawerBackdropClipAndNestedEdit','TestBreadcrumbOverflowMenu','TestCommandPaletteFilterNavigateAndExecute','TestStepperStatesAndCardBodyRect')
+        $required += @('TestLoadingSpinnerProgressSkeletonAndButtonLoading','TestPopoverFlipPlacementAndOverlayClip','TestBarChartAndGaugeRingThemesAndDPI')
+        $required += @('TestTreeTableHierarchyVirtualAndResize','TestPropertyGridGroupsSplitAndChildEdits','TestCardGridResponsiveColsAndVirtualRange')
+        $required += @('TestLogViewVirtualTailHighlightAndSelection','TestComputeDiffAndDiffViewModes')
         $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
         $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
         $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')

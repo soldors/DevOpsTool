@@ -4,6 +4,9 @@ import (
 	"math"
 	"runtime"
 	"testing"
+
+	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
 )
 
 func TestColorOrderAndThemeValue(t *testing.T) {
@@ -88,5 +91,101 @@ func TestSDFCoverage(t *testing.T) {
 	box := Rect{Right: 30, Bottom: 20}
 	if RoundedRectDistance(box, 0, 0, 4) <= 0 || RoundedRectDistance(box, 15, 10, 4) >= 0 {
 		t.Fatal("rounded rect")
+	}
+}
+
+func alphaRGB(p uint32) uint32 { return p & 0xffffff }
+
+func TestRasterFillAlphaAndRoundedAlpha(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	const width, height = 64, 48
+	dst := NewDIB(0, width, height)
+	if dst == nil {
+		t.Fatal("alpha DIB")
+	}
+	defer dst.Close()
+	var r Raster
+	defer r.Close()
+	bg, fg := Color(0x203040), Color(0x336699)
+	full := Rect{Right: width, Bottom: height}
+	reset := func() {
+		win32.Fill(dst.DC(), full, bg.ColorRef())
+		Flush()
+	}
+	const blended = uint32(0x2a4b6d) // exact 0x336699 over 0x203040 at alpha 128
+
+	reset()
+	r.FillAlpha(dst.DC(), Rect{Left: 5, Top: 5, Right: 20, Bottom: 20}, fg, 0)
+	Flush()
+	if got := alphaRGB(dst.Pixels()[10*width+10]); got != alphaRGB(uint32(bg)) {
+		t.Fatalf("alpha 0 changed destination: %06x", got)
+	}
+	r.FillAlpha(dst.DC(), Rect{Left: 5, Top: 5, Right: 20, Bottom: 20}, fg, 255)
+	Flush()
+	if got := alphaRGB(dst.Pixels()[10*width+10]); got != alphaRGB(uint32(fg)) {
+		t.Fatalf("alpha 255 not opaque: %06x", got)
+	}
+
+	reset()
+	r.FillAlpha(dst.DC(), Rect{Left: 5, Top: 5, Right: 20, Bottom: 20}, fg, 128)
+	Flush()
+	if got := alphaRGB(dst.Pixels()[10*width+10]); got != blended {
+		t.Fatalf("FillAlpha center = %06x, want %06x", got, blended)
+	}
+	if got := alphaRGB(dst.Pixels()[4*width+4]); got != alphaRGB(uint32(bg)) {
+		t.Fatalf("FillAlpha outside changed: %06x", got)
+	}
+
+	rr := Rect{Left: 8, Top: 6, Right: 50, Bottom: 38}
+	const radius = int32(7)
+	reset()
+	r.RoundedAlpha(dst.DC(), rr, radius, fg, 128)
+	Flush()
+	inside, outside := 0, 0
+	for y := rr.Top; y < rr.Bottom; y++ {
+		for x := rr.Left; x < rr.Right; x++ {
+			cov := Coverage(RoundedRectDistance(rr, float64(x)+0.5, float64(y)+0.5, radius))
+			got := alphaRGB(dst.Pixels()[int(y)*width+int(x)])
+			switch cov {
+			case 255:
+				inside++
+				if got != blended {
+					t.Fatalf("interior (%d,%d) = %06x, want uniform %06x (seam)", x, y, got, blended)
+				}
+			case 0:
+				outside++
+				if got != alphaRGB(uint32(bg)) {
+					t.Fatalf("outside corner (%d,%d) = %06x, want background %06x", x, y, got, alphaRGB(uint32(bg)))
+				}
+			}
+		}
+	}
+	if inside == 0 || outside == 0 {
+		t.Fatalf("unexpected coverage split: inside=%d outside=%d", inside, outside)
+	}
+	// The four corners and all three internal strips are separate nonoverlap
+	// regions; these pixels touch those seams and must stay the same RGB.
+	for _, p := range []Point{{X: 15, Y: 12}, {X: 15, Y: 13}, {X: 14, Y: 13}, {X: 20, Y: 13}, {X: 20, Y: 30}, {X: 14, Y: 30}} {
+		if got := alphaRGB(dst.Pixels()[int(p.Y)*width+int(p.X)]); got != blended {
+			t.Fatalf("seam pixel %+v = %06x, want %06x", p, got, blended)
+		}
+	}
+
+	draw := func() {
+		r.RoundedAlpha(dst.DC(), rr, radius, fg, 128)
+		r.FillAlpha(dst.DC(), Rect{Left: 22, Top: 20, Right: 42, Bottom: 30}, fg, 64)
+		Flush()
+	}
+	get := windows.NewLazySystemDLL("user32.dll").NewProc("GetGuiResources")
+	draw()
+	before, _, _ := get.Call(^uintptr(0), 0)
+	for range 30 {
+		draw()
+	}
+	after, _, _ := get.Call(^uintptr(0), 0)
+	t.Logf("30 alpha repaints: GDI %d -> %d", before, after)
+	if before == 0 || after == 0 || after > before {
+		t.Fatalf("GDI handle growth after warmup: %d -> %d", before, after)
 	}
 }

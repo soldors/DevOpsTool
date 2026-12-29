@@ -31,6 +31,7 @@ type Edit struct {
 	Placeholder string
 	Submit      CommandID // Enter outside IME composition. Zero disables submission.
 	Cancel      CommandID // Optional Escape override outside IME composition.
+	Navigate    bool      // Forward unmodified Up/Down to KeyView in a single-line search edit.
 	Multiline   bool      // Enter inserts a newline. Cannot combine with Password or Submit.
 	ReadOnly    bool      // Text can still be selected.
 	Password    bool      // Mask the display only. Value still contains plaintext.
@@ -154,7 +155,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		w.children[id] = s
 	}
 	s.mounted = true
-	cut := intersect(intersect(box, viewport), f.Bounds)
+	cut := intersect(intersect(box, viewport), f.clipRect())
 	if e != nil {
 		if font := f.Fonts.Font(gfx.FontBody).Primary; font != s.font {
 			win32.Send(s.hwnd, wmSetFont, font, 0)
@@ -329,6 +330,10 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 		if lp&8 != 0 {
 			s.composing = true
 		} // GCS_COMPSTR
+	case wmSysKeyDown:
+		if !s.composing && !win32.Control() && w.systemShortcut(wp, lp) {
+			return 0
+		}
 	case wmKeyDown:
 		switch wp {
 		case 9:
@@ -351,7 +356,7 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 					w.activate(target{id: s.id, command: cmd})
 				}
 			} else if w.modal() {
-				w.Close()
+				w.requestUserClose()
 			} else if !s.mode.ReadOnly && !s.mode.Multiline {
 				win32.SetText(h, "")
 			}
@@ -364,6 +369,11 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 			if cmd := s.edit.Submit; cmd != 0 && w.dialog == nil && !w.choosingFile && w.overlay.view == nil {
 				w.activate(target{id: s.id, command: cmd})
 			}
+			return 0
+		}
+		navigate := s.edit.Navigate && !s.mode.Multiline && (wp == 38 || wp == 40) &&
+			!win32.Shift() && !win32.Control() && !win32.Alt()
+		if !s.composing && (navigate || editDefersToKeyView(wp)) && w.dispatchKeyView(wp, lp) {
 			return 0
 		}
 	case 0x102: // WM_CHAR

@@ -247,9 +247,7 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 		}
 	}
 
-	for i := 0; i < 2; i++ {
-		cycle()
-	}
+	warmAPIEditCycles(cycle)
 	runtime.GC()
 	before := gdiHandleCount()
 	for i := 0; i < 5; i++ {

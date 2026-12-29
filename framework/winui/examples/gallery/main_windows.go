@@ -61,15 +61,29 @@ const (
 	indigo
 	blue
 	green
+	backdropSolid
+	backdropMica
+	backdropAcrylic
+	scrollForm
+	opacitySliderCmd
+	pagerPrev
+	pagerNext
 )
 
 type gallery struct {
 	page                                    host.CommandID
 	dark, locked, cityDesc, reverse, breaks bool
 	accent                                  gfx.Accent
+	backdrop, backdropEffective             host.Backdrop
 	progress                                int
 	toast                                   widget.Feedback
 	user, password, notes                   host.Edit
+	company, contact, email, address        host.Edit
+	formScroll                              widget.ScrollView
+	formView                                gfx.Rect
+	window                                  *host.Window
+	opacitySlider                           widget.Slider
+	pager                                   widget.Pager
 	number                                  widget.NumberEdit
 	fields                                  []widget.Field
 	city                                    widget.ComboBox
@@ -91,6 +105,12 @@ func newGallery() *gallery {
 	g.password = host.Edit{Placeholder: "仅输入演示文本", Password: true, Submit: submit}
 	g.number = widget.NumberEdit{Edit: host.Edit{Value: "3", Submit: submit}, Min: 1, Max: 10}
 	g.notes = host.Edit{Multiline: true, Placeholder: "支持多行中文输入，回车换行"}
+	g.company = host.Edit{Placeholder: "公司或项目名称"}
+	g.contact = host.Edit{Placeholder: "联系人"}
+	g.email = host.Edit{Placeholder: "name@example.com"}
+	g.address = host.Edit{Placeholder: "收货或办公地址"}
+	g.opacitySlider = widget.Slider{Min: 32, Max: 255, Step: 1, Value: 255}
+	g.pager = widget.Pager{Page: 1, PageSize: 1000}
 	g.fields = []widget.Field{{Edit: &g.user, Required: true}, {Edit: &g.number.Edit, Required: true, Validate: g.number.Validate}}
 	g.city.Query.Placeholder = "输入城市名后按回车"
 	g.table.Selection = &widget.RowSelection{}
@@ -148,7 +168,9 @@ func (g *gallery) side(f *host.Frame, b gfx.Rect) {
 
 func (g *gallery) Draw(f *host.Frame) {
 	b, c, px := f.Bounds, f.Theme, f.Px
-	f.Fill(b, c.WorkspaceSurface)
+	if f.Backdrop() == host.BackdropNone {
+		f.Fill(b, c.WorkspaceSurface)
+	}
 	p := catalog[g.page-buttons]
 	compact := b.Right-b.Left < px(770) || b.Bottom-b.Top < px(474)
 	pad := px(24)
@@ -215,6 +237,7 @@ func (g *gallery) copy(w *host.Window, text string) {
 }
 
 func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID) {
+	g.window = w
 	if cmd >= buttons && cmd < pages {
 		g.editing = 0
 		g.page = cmd
@@ -230,6 +253,7 @@ func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case theme:
 		g.dark = !g.dark
 		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
+		g.backdropEffective = w.EffectiveBackdrop()
 	case copyCode:
 		g.copy(w, catalog[g.page-buttons].code)
 	default:
@@ -241,8 +265,12 @@ func run(smoke bool) error {
 	return host.Run(func(a *host.App) error {
 		g := newGallery()
 		w, err := a.Open(host.Options{Title: "WinUI  ·  控件展示", Width: 980, Height: 686, MinWidth: 540, MinHeight: 542}, g)
-		if err != nil || !smoke {
+		if err != nil {
 			return err
+		}
+		g.window = w
+		if !smoke {
+			return nil
 		}
 		defer w.Close()
 		for range 2 {

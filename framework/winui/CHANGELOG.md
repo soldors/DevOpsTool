@@ -3,16 +3,38 @@
 ## 未发布
 
 - 新增 `host.OpenOwnedModal`，在现有 Win32 UI 线程挂接模态窗口，管理所有者禁用、关闭还焦与销毁回调。此类窗口的 Close 默认同步处理。
-- 新增可选 `host.KeyView`，自绘视图可处理方向键、翻页与确认等操作。
+- 合并键盘事件接口。保留 KeyDown 的预处理顺序，原先显式引用旧接口的代码使用 `host.KeyDownView`。新增的 `host.KeyView.Key` 接收修饰键，`Edit.Navigate` 允许命令面板搜索框转交上下方向键。
+- 修复托盘注册失败、图标句柄失效、单击重复派发、隐藏后丢失最大化状态及 Alt 快捷键遗漏。修复材质文字和图片裁剪、分页溢出和日志 Unicode 高亮偏移。
 
 - 新增 `Window.ChooseFiles` 和外部 HWND 入口 `ChooseFileForOwner`、`ChooseFilesForOwner`、`ChooseFolderForOwner`。目录选择优先 IFileDialog，保留旧版 Shell 回退。隔离测试桌面拒绝全部交互式选窗。
 - 保存文件可用 `FileDialog.NoOverwritePrompt` 关闭系统覆盖提示。默认后缀 `*` 不再追加到文件名。多选超过缓冲区时返回可识别的 0x3003 错误。
 - 新增 `PageLoader.Loading()`，在 UI 线程查询当前页请求是否仍在等待交付。
+- 新增两大高性能专业文本视图：`LogView`/`LogLevel`/`LogEntry`/`LogSource`（20 万行仅读可见行、等宽字体+行号+时间+级别短标、关键字背景高亮、Follow 吸底/上滚暂停/回底恢复、Click/Shift 连选 `SelectedText`、KeyView 导航）与 `DiffView`/`DiffLine`/`ComputeDiff`（前后缀裁剪+受限 LCS 大文本保护、相邻删增自动 DiffModify、双栏/统一模式、HunkCount/NextHunk/PrevHunk 循环、Wheel/Drag/选中复制）；新增两项双架构测试。
+
+- 新增三大专业结构视图：`TreeTable`（`TreeTableNode`/`TreeTableRows`、平坦可见索引、首列缩进+独立 toggle 热区、复用 Table 头/Resize/横向/RowSelection）、`PropertyGrid`（分组折叠、Split 标签列拖宽、PropReadOnly/Text/Number/Bool/Select、PushID(prop.Key) 子 Edit 裁剪）、`CardGrid`（响应式 cols、虚拟可见区间回调、Wheel/Drag/EnsureVisible）；新增三项双架构测试。
+
+- 新增加载与看板图表控件：`Spinner`/`spinnerAt`、`IndeterminateProgress`、`SkeletonRect`/`SkeletonLines` 与 `Style.Loading` 的 `Button` 加载态（`WakeAt` 33ms 相位、无 goroutine、点击禁用）；`Popover`/`OpenPopover`（锚点翻转/钳制、圆角卡片、WithClip、宿主关闭还与焦点）；`BarItem`/`BarChart`（纵横向、自适应/固定峰值、刻度、悬停读数）与 `GaugeRing`（SDF 环形弧、中心标签、DPI）；新增三项双架构测试。
+
+- 新增应用导航壳与容器组件：`SideNav`/`NavRail`（200/56 展开折叠、分组、3px 选中条、Badge、折叠 Tooltip、ScrollView）、顶层 `Drawer`（FillAlpha 遮罩、全屏 dismiss Hit 防穿透、右面板+标题栏+×、内置 ScrollView、Esc）、`Breadcrumb`（流式省略与 overflow 菜单）、顶层 `CommandPalette`（真实 Edit 搜索、子串/子序列过滤、虚拟化列表、↑↓/Enter/Esc）、`Stepper` 四态与 `Card` 标题槽位/body；新增 5 项双架构测试。
+
+- 新增表单与高频复合输入控件：`SearchBox`（放大镜/清空/`WakeAt` 无 goroutine 防抖、`Flush`/`Clear`）、`PathField`（`TextFieldIn` + 等高浏览按钮、`Browse`/`AcceptDrop`）、`MultiSelect`/`TagInput`（胶囊芯片、`+N` 溢出、带勾选菜单、小标签、去重与 `MaxTags`）、`DateRangePicker`/`DateRangeField`（四预设、两次点击自动纠正区间、高亮）、`KeyValueEditor`/`KeyValueRow`（稳定行 ID、逐行输入与增删）以及 `Link`/`ButtonGroup`；新增六项双架构测试。
+
+- 新增后台 API 业务页高频控件：`widget.Tone` 与 `Badge`/`Alert`/`EmptyState`/`StatusBar`（语义令牌、折行正文、可关闭/可重试、默认省略）、`Pager`（1-based 分页状态、TotalPages/Offset/Clamp/Handle、Loading 防重复提交、窄窗自适应）、`Slider`（轨道/进度/圆钮、Drag 坐标映射与 Step 吸附、StepBy、禁用态）、`Section` 与 `SectionHeader` 折叠分组头；补齐 `PageLoader.Loading()`。Gallery 主题色板接入透明度 Slider、虚拟表格底部挂 Pager、消息页展示 Badge/Alert/EmptyState/StatusBar；新增三项双架构测试。
+
+- 新增桌面特色能力：`host.DropView` 文件拖入（`DragAcceptFiles`/`WM_DROPFILES`/`DragFinish`）、`host.Tray` 系统托盘（`NewTray`/`SetTooltip`/`SetIconICO`/`Notify`/`Close`、TaskbarCreated 重建、detach 自动清理）与 `Window.Hide`/`Show`、`gfx.Image` 预乘 DIB 图像及 `Frame.Image`；新增三项双架构测试。
+
+- 新增 `widget.ScrollView` 垂直滚动容器与 `widget.TextFieldIn`，支持轮/条拖拽、`EnsureVisible`、内容变短自动回弹；`host.Frame.WithClip` 用 GDI SaveDC/IntersectClipRect/RestoreDC 可嵌套裁剪绘制、Hit 与原生 Edit 的视口，滚出自动隐藏不销毁；Gallery 表单页接入长表单。
+
+- 补齐 P0 宿主交互：`host.KeyView`/`KeyEvent` 通用键盘路由与 `win32.Alt`，`host.CloseView` 用户关窗拦截，`Frame.Cursor` 动态光标与 `WM_SETCURSOR`（Split/Table/Button 登记），窗口 `IconICO`、`TopMost`、`Placement` 及多屏工作区钳制/最大化。新增两项双架构测试。
+
+- 新增可选系统背景材质 `host.Options.Backdrop`、`Window.SetBackdrop` / `Backdrop` / `EffectiveBackdrop`：Win11 22H2+ 用 `DWMWA_SYSTEMBACKDROP_TYPE` 支持 Mica/Acrylic，Win10 1803+ 用 `SetWindowCompositionAttribute` 模糊，Win7、DWM 关闭、远程桌面或隔离桌面自动回退 `BackdropNone`。材质生效时维护 32 位 DIB Alpha 并修复 GDI 文字发虚，Snapshot 按 PageCanvas 合成；Gallery 主题色板可切换材质并显示实际生效状态。
 
 - 新增 [WinUI Gallery](examples/gallery) 八页交互示例，包含窄窗导航、主题切换、代码复制、城市单元格编辑以及独立模块消费测试。
 - 输入框支持只读、多行、密码遮罩和 Esc 命令。补齐表单校验、数字步进、搜索下拉、确认框、日期时间选择与系统目录选择。修复多行输入框快照右边缘的黑条。
 - 表格新增按主键多选、TSV 复制、列设置保存与恢复、冻结列、水平滚动、拖动换列和自绘单元格。新增 TableView 筛选排序和分页索引、PageLoader 异步请求管理。
 - Window.Activation 提供修饰键和双击信息。自绘控件按需实现 CopyView 处理 Ctrl+C。扩展了 Column、FileDialog 的字段，使用无字段名复合字面量的项目需改为按字段名初始化。
+
+- 新增局部半透明绘制：`gfx.Raster.FillAlpha` / `RoundedAlpha`、`host.Frame.FillAlpha` 与 `widget.PanelAlpha`。圆角按互不重叠的角块与条带绘制，半透明内部无重叠暗缝，alpha 255 保持实色路径。新增 `host.Options.Opacity`、`Window.SetOpacity` / `Opacity` 整窗透明度（0/255 完全不透明，原生子窗随窗口半透明），离线工单示例增加半透明卡片与 100%/88% 切换。
 
 - 修复单行输入框中文占位提示的字体回退。新增可选 `Edit.Submit` 回车命令，输入法确认候选词时不提交。工单备注和监控设置已接入。
 - 文件选窗支持 `FileDialog.Filters` 多组文件类型和 `DefaultExt` 默认后缀。工单示例提供所有文件与文本脚本两组筛选。

@@ -82,6 +82,19 @@ func TestGallery(t *testing.T) {
 		if g.accent != gfx.Green || !g.dark {
 			return fmt.Errorf("theme")
 		}
+		cmd(palette)
+		for _, c := range []host.CommandID{backdropMica, backdropAcrylic, backdropSolid} {
+			want := host.BackdropMica
+			if c == backdropAcrylic {
+				want = host.BackdropAcrylic
+			} else if c == backdropSolid {
+				want = host.BackdropNone
+			}
+			cmd(c)
+			if w.Backdrop() != want || g.backdropEffective != w.EffectiveBackdrop() || w.Snapshot() == nil {
+				return fmt.Errorf("backdrop command %d: requested=%d effective=%d", c, w.Backdrop(), w.EffectiveBackdrop())
+			}
+		}
 		g.toast.Toast(w, "", false)
 		for _, p := range catalog {
 			cmd(p.cmd)

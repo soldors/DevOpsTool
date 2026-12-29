@@ -194,6 +194,7 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 			hit.Right = r.Right - f.Px(7)
 			c.grip = host.HashID(key, 2)
 			st := f.Hit(c.grip, cmd, rect(hit.Right, b.Top, r.Right, top))
+			f.Cursor(rect(hit.Right, b.Top, r.Right, top), host.CursorSizeWE)
 			ink := f.Theme.BorderStrong
 			if st.Hovered || st.Focused || st.Pressed {
 				ink = f.Theme.Accent

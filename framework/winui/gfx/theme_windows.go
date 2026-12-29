@@ -72,6 +72,14 @@ func NewTheme(dark bool, accent Accent) Theme {
 	return t
 }
 
+// IsDark reports whether the theme's page canvas is darker than mid-grey.
+// Hosts use it to synchronize native backdrop tint attributes with Theme.
+func (t Theme) IsDark() bool {
+	c := t.PageCanvas
+	r, g, b := uint32(c>>16)&255, uint32(c>>8)&255, uint32(c)&255
+	return 299*r+587*g+114*b < 128*1000
+}
+
 func surfaces(dark bool) Theme {
 	if dark {
 		return Theme{

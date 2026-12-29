@@ -1,14 +1,18 @@
 package host
 
 import (
+	"encoding/binary"
 	"errors"
-	"golang.org/x/sys/windows"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
 )
 
 type testView struct {
@@ -396,18 +400,8 @@ func TestOpenOwnedModalLifecycleAndFocusRestore(t *testing.T) {
 			t.Fatalf("cycle %d focus=%x want=%x calls=%d", i, win32.Focus(), child, calls)
 		}
 	}
-	// Repeated activation can lazily initialize Windows input services.
-	for i := range 20 {
-		cycle(i)
-	}
-	g, u := childHandles()
-	for i := range 20 {
-		cycle(i)
-	}
-	assertHandles(t, g, u)
-
-	// Esc belongs to the overlay or the ongoing composition before the
-	// modal. Run after the handle measurement to keep IME startup separate.
+	// Exercise native EDIT focus and composition before measuring handles.
+	// Otherwise lazy initialization may spill into the next test's baseline.
 	page := &editPage{e: Edit{Value: "未保存"}}
 	page.e.RequestFocus()
 	dialog, openErr := OpenOwnedModal(h, opts, page, nil)
@@ -435,5 +429,726 @@ func TestOpenOwnedModalLifecycleAndFocusRestore(t *testing.T) {
 	win32.Send(edit.hwnd, wmKeyDown, 27, 0)
 	if dialog.hwnd != 0 || !win32.Enabled(h) || win32.Focus() != child {
 		t.Fatal("edit Esc did not close and restore focus")
+	}
+
+	for i := range 20 {
+		cycle(i)
+		time.Sleep(60 * time.Millisecond)
+	}
+	g, u := childHandles()
+	for i := range 20 {
+		cycle(i)
+	}
+	assertHandles(t, g, u)
+}
+
+func TestWindowOpacityLifecycle(t *testing.T) {
+	var last *Window
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "opacity", Width: 360, Height: 220}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		last = w
+		if w.Opacity() != 255 {
+			t.Fatalf("default Opacity = %d, want 255", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("default WindowOpacity = (%d,%t), want (255,false)", alpha, layered)
+		}
+		if !w.SetOpacity(180) || w.Opacity() != 180 {
+			t.Fatalf("SetOpacity(180) failed: opacity=%d", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 180 || !layered {
+			t.Fatalf("WindowOpacity after 180 = (%d,%t), want (180,true)", alpha, layered)
+		}
+		if !w.SetOpacity(255) || w.Opacity() != 255 {
+			t.Fatal("SetOpacity(255) failed")
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("WindowOpacity after 255 = (%d,%t), want (255,false)", alpha, layered)
+		}
+		if !w.SetOpacity(180) {
+			t.Fatal("SetOpacity(180) after opaque failed")
+		}
+		if !w.SetOpacity(0) || w.Opacity() != 255 {
+			t.Fatalf("SetOpacity(0) failed: opacity=%d, want 255", w.Opacity())
+		}
+		if alpha, layered := win32.WindowOpacity(w.hwnd); alpha != 255 || layered {
+			t.Fatalf("WindowOpacity after 0 = (%d,%t), want (255,false)", alpha, layered)
+		}
+
+		round := func() {
+			next, err := a.Open(Options{Title: "opacity-initial", Width: 320, Height: 200, Opacity: 200}, &testView{cmd: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next.Opacity() != 200 {
+				t.Fatalf("Options.Opacity: got %d, want 200", next.Opacity())
+			}
+			if alpha, layered := win32.WindowOpacity(next.hwnd); alpha != 200 || !layered {
+				t.Fatalf("initial WindowOpacity = (%d,%t), want (200,true)", alpha, layered)
+			}
+			win32.Destroy(next.hwnd)
+		}
+		round() // warm up lazily created process resources before taking a baseline
+		g, u := count()
+		for range 4 {
+			round()
+		}
+		gg, uu := count()
+		t.Logf("opacity lifecycle GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if g == 0 || u == 0 || gg > g || uu > u {
+			t.Fatalf("window opacity handle leak: GDI %d->%d USER %d->%d", g, gg, u, uu)
+		}
+		w.Close()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last == nil || last.hwnd != 0 {
+		t.Fatal("opacity window did not close")
+	}
+	if last.SetOpacity(180) {
+		t.Fatal("SetOpacity accepted after close")
+	}
+}
+
+type backdropAlphaProbeView struct {
+	seen                  Backdrop
+	card, textCard, glass gfx.Rect
+}
+
+func (v *backdropAlphaProbeView) Draw(f *Frame) {
+	v.seen = f.Backdrop()
+	if v.seen == BackdropNone {
+		return
+	}
+	b := f.Bounds
+	v.card = gfx.Rect{Left: b.Left + 12, Top: b.Top + 16, Right: b.Left + 200, Bottom: b.Top + 90}
+	v.textCard = gfx.Rect{Left: v.card.Left + 10, Top: v.card.Top + 20, Right: v.card.Right - 10, Bottom: v.card.Top + 54}
+	v.glass = gfx.Rect{Left: b.Left + 12, Top: v.card.Bottom + 20, Right: b.Left + 240, Bottom: v.card.Bottom + 52}
+	f.Fill(v.card, 0x336699)
+	f.Text(v.textCard, gfx.FontBody, 0xffffff, "Card Text", gfx.AlignLeft)
+	f.Text(v.glass, gfx.FontBody, 0x00ff00, "Glass Text", gfx.AlignLeft)
+}
+
+func (*backdropAlphaProbeView) Activate(*Window, WidgetID, CommandID) {}
+
+func TestBackdropAlphaSurfaceAndText(t *testing.T) {
+	var v backdropAlphaProbeView
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "backdrop-alpha", Width: 430, Height: 300}, &v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		if w.Backdrop() != BackdropNone || w.EffectiveBackdrop() != BackdropNone || v.seen != BackdropNone {
+			t.Fatal("default window is not flat solid")
+		}
+		// Isolated test desktops degrade to BackdropNone; force the internal
+		// alpha path directly so its pixel contract is exercised offscreen.
+		w.effectiveBackdrop = BackdropMica
+		w.Invalidate()
+		win32.Update(w.hwnd)
+		if v.seen != BackdropMica {
+			t.Fatalf("view did not observe forced backdrop: %v", v.seen)
+		}
+		if w.buffer == nil {
+			t.Fatal("missing alpha buffer")
+		}
+		pix := w.buffer.Pixels()
+		width, height := int(w.buffer.Width()), int(w.buffer.Height())
+		if pix[(height-2)*width+2] != 0 {
+			t.Fatalf("untouched glass area = %08x, want A=0 RGB=0", pix[(height-2)*width+2])
+		}
+		const card = uint32(0xff336699)
+		if got := pix[int(v.card.Top+4)*width+int(v.card.Left+4)]; got != card {
+			t.Fatalf("opaque Fill pixel = %08x, want %08x", got, card)
+		}
+		changed := 0
+		for y := v.textCard.Top; y < v.textCard.Bottom; y++ {
+			for x := v.textCard.Left; x < v.textCard.Right; x++ {
+				p := pix[int(y)*width+int(x)]
+				if p == card {
+					continue
+				}
+				changed++
+				if p>>24 != 255 {
+					t.Fatalf("card text pixel (%d,%d) alpha=%d, want 255", x, y, p>>24)
+				}
+				if p&0xffffff == 0 {
+					t.Fatalf("card text pixel (%d,%d) is black", x, y)
+				}
+			}
+		}
+		if changed == 0 {
+			t.Fatal("card text is not visible")
+		}
+		visible, strong := 0, 0
+		for y := v.glass.Top; y < v.glass.Bottom; y++ {
+			for x := v.glass.Left; x < v.glass.Right; x++ {
+				p := pix[int(y)*width+int(x)]
+				a := p >> 24
+				if a == 0 {
+					continue
+				}
+				visible++
+				if a >= 200 {
+					strong++
+				}
+				wantG := (uint32(255)*a + 127) / 255
+				if p>>16&255 != 0 || p&255 != 0 || (p>>8)&255 != wantG {
+					t.Fatalf("glass text pixel (%d,%d) = %08x does not match green ink at alpha %d", x, y, p, a)
+				}
+			}
+		}
+		if visible == 0 || strong == 0 {
+			t.Fatalf("glass text invisible or too faint: visible=%d strong=%d", visible, strong)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBackdropSwitchAndThemeSyncNoLeak(t *testing.T) {
+	if !gfx.DefaultTheme(true).IsDark() || gfx.DefaultTheme(false).IsDark() {
+		t.Fatal("Theme.IsDark mismatch")
+	}
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "backdrop-switch", Width: 360, Height: 220}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		cycle := func(i int) {
+			for j, kind := range []Backdrop{BackdropNone, BackdropMica, BackdropAcrylic} {
+				got := w.SetBackdrop(kind)
+				if w.Backdrop() != kind || w.EffectiveBackdrop() != got || (got != BackdropNone && got != kind) {
+					t.Fatalf("backdrop request %d -> %d, actual %d", kind, w.Backdrop(), got)
+				}
+				w.SetTheme(gfx.DefaultTheme((i+j)%2 == 0))
+				win32.Send(w.hwnd, wmDwmCompositionChanged, 0, 0)
+				win32.Update(w.hwnd)
+			}
+		}
+		cycle(0) // warm up DWM attributes and text coverage scratch resources
+		g, u := count()
+		for i := 1; i <= 20; i++ {
+			cycle(i)
+		}
+		gg, uu := count()
+		t.Logf("backdrop switch 20 rounds: GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if gg > g || uu > u {
+			t.Fatalf("backdrop switch handle growth: GDI %d->%d USER %d->%d", g, gg, u, uu)
+		}
+		w.SetBackdrop(BackdropNone)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type p0KeyCloseView struct {
+	id            WidgetID
+	events        []KeyEvent
+	handled       map[uint32]bool
+	copies        int
+	canClose      bool
+	canCloseCalls int
+}
+
+func (v *p0KeyCloseView) Draw(f *Frame) {
+	v.id = f.ID(1)
+	f.Hit(v.id, 1, f.Bounds)
+}
+func (*p0KeyCloseView) Activate(*Window, WidgetID, CommandID) {}
+func (v *p0KeyCloseView) Key(_ *Window, e KeyEvent) bool {
+	v.events = append(v.events, e)
+	return v.handled[e.Key]
+}
+func (v *p0KeyCloseView) Copy(_ *Window, id WidgetID, c CommandID) {
+	if id == v.id && c == 1 {
+		v.copies++
+	}
+}
+func (v *p0KeyCloseView) CanClose(*Window) bool {
+	v.canCloseCalls++
+	return v.canClose
+}
+
+func TestWindowKeyViewAndCloseIntercept(t *testing.T) {
+	v := &p0KeyCloseView{handled: map[uint32]bool{'S': true, 38: true}}
+	var w *Window
+	err := Run(func(a *App) error {
+		var err error
+		w, err = a.Open(Options{Title: "key-close", Width: 320, Height: 220}, v)
+		if err != nil {
+			return err
+		}
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		if len(v.events) != 1 || v.events[0] != (KeyEvent{Key: 'S'}) {
+			t.Fatalf("KeyView shortcut: %+v", v.events)
+		}
+		win32.Send(w.hwnd, wmKeyDown, 38, 1<<30)
+		if len(v.events) != 2 || v.events[1].Key != 38 || !v.events[1].Repeat {
+			t.Fatalf("KeyView repeat arrow: %+v", v.events)
+		}
+		win32.Send(w.hwnd, wmKeyDown, 'Q', 0)
+		if len(v.events) != 3 || v.events[2].Key != 'Q' {
+			t.Fatalf("KeyView fallback: %+v", v.events)
+		}
+		before := len(v.events)
+		win32.Send(w.hwnd, wmKeyDown, 9, 0) // Tab built-in focus traversal
+		if len(v.events) != before || w.input.focus.id != v.id {
+			t.Fatalf("Tab reached KeyView or did not focus: %d %+v", len(v.events), w.input.focus)
+		}
+		if !w.copyShortcut(true, false) || v.copies != 1 || len(v.events) != before {
+			t.Fatal("CopyView lost priority")
+		}
+		if !w.OpenOverlay(v.id, &testOverlay{}) {
+			t.Fatal("overlay anchor missing")
+		}
+		before = len(v.events)
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		if len(v.events) != before {
+			t.Fatal("overlay key leaked to KeyView")
+		}
+		w.CloseOverlay()
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		w.choosingFile = false
+		if len(v.events) != before {
+			t.Fatal("choosingFile reached KeyView")
+		}
+		savedDialog := w.dialog
+		w.dialog = &Window{}
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		w.dialog = savedDialog
+		if len(v.events) != before {
+			t.Fatal("dialog reached KeyView")
+		}
+
+		if v.canCloseCalls != 0 {
+			t.Fatal("CanClose called before user close")
+		}
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		if v.canCloseCalls != 1 || w.hwnd == 0 {
+			t.Fatal("WM_CLOSE was not intercepted")
+		}
+		w.activate(target{caption: closeButton})
+		if v.canCloseCalls != 2 || w.hwnd == 0 {
+			t.Fatal("caption close was not intercepted")
+		}
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		w.choosingFile = false
+		if v.canCloseCalls != 2 {
+			t.Fatal("choosingFile did not stop WM_CLOSE")
+		}
+		v.canClose = true
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w == nil || w.hwnd != 0 {
+		t.Fatal("allowed WM_CLOSE did not close")
+	}
+
+	bypass := &p0KeyCloseView{}
+	err = Run(func(a *App) error {
+		win, err := a.Open(Options{Title: "close-bypass", Width: 280, Height: 180}, bypass)
+		if err != nil {
+			return err
+		}
+		win.Close()
+		return nil
+	})
+	if err != nil || bypass.canCloseCalls != 0 {
+		t.Fatalf("Window.Close bypassed CloseView: %v calls=%d", err, bypass.canCloseCalls)
+	}
+}
+
+type p0CursorView struct {
+	wide, inner gfx.Rect
+}
+
+func (v *p0CursorView) Draw(f *Frame) {
+	b := f.Bounds
+	v.wide = gfx.Rect{Left: b.Left + 20, Top: b.Top + 20, Right: b.Left + 140, Bottom: b.Top + 90}
+	v.inner = gfx.Rect{Left: b.Left + 48, Top: b.Top + 32, Right: b.Left + 90, Bottom: b.Top + 68}
+	f.Cursor(v.wide, CursorSizeWE)
+	f.Cursor(v.inner, CursorHand)
+}
+func (*p0CursorView) Activate(*Window, WidgetID, CommandID) {}
+
+func testICO(sizes ...int) []byte {
+	n := len(sizes)
+	blobs := make([][]byte, n)
+	total := 6 + 16*n
+	for i, s := range sizes {
+		h := make([]byte, 40)
+		binary.LittleEndian.PutUint32(h[0:], 40)
+		binary.LittleEndian.PutUint32(h[4:], uint32(s))
+		binary.LittleEndian.PutUint32(h[8:], uint32(s*2))
+		binary.LittleEndian.PutUint16(h[12:], 1)
+		binary.LittleEndian.PutUint16(h[14:], 32)
+		pix := make([]byte, s*s*4)
+		for p := 0; p < s*s; p++ {
+			pix[p*4], pix[p*4+1], pix[p*4+2], pix[p*4+3] = byte(p*3), byte(p*5), byte(p*7), 255
+		}
+		binary.LittleEndian.PutUint32(h[20:], uint32(len(pix)))
+		mask := make([]byte, ((s+31)/32)*4*s)
+		blob := append(h, pix...)
+		blob = append(blob, mask...)
+		blobs[i] = blob
+		total += len(blob)
+	}
+	out := make([]byte, total)
+	binary.LittleEndian.PutUint16(out[2:], 1)
+	binary.LittleEndian.PutUint16(out[4:], uint16(n))
+	off := 6 + 16*n
+	for i, s := range sizes {
+		e := 6 + i*16
+		out[e], out[e+1] = byte(s), byte(s)
+		if s == 256 {
+			out[e], out[e+1] = 0, 0
+		}
+		binary.LittleEndian.PutUint16(out[e+4:], 1)
+		binary.LittleEndian.PutUint16(out[e+6:], 32)
+		binary.LittleEndian.PutUint32(out[e+8:], uint32(len(blobs[i])))
+		binary.LittleEndian.PutUint32(out[e+12:], uint32(off))
+		copy(out[off:], blobs[i])
+		off += len(blobs[i])
+	}
+	return out
+}
+
+func TestWindowCursorTopMostIconAndPlacement(t *testing.T) {
+	cv := &p0CursorView{}
+	ico := testICO(16, 32, 48)
+	if err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "cursor-top", Width: 360, Height: 240}, cv)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p := gfx.Point{X: cv.inner.Left + 2, Y: cv.inner.Top + 2}
+		if got := w.input.cursorAt(p); got != CursorHand {
+			t.Fatalf("last cursor zone = %d, want Hand", got)
+		}
+		if got := w.input.cursorAt(gfx.Point{X: cv.wide.Left + 2, Y: cv.wide.Top + 2}); got != CursorSizeWE {
+			t.Fatalf("outer cursor zone = %d, want SizeWE", got)
+		}
+		w.input.point, w.input.inside = p, true
+		if got := win32.Send(w.hwnd, wmSetCursor, w.hwnd, 1); got != 1 {
+			t.Fatalf("WM_SETCURSOR client = %d, want 1", got)
+		}
+		getCursor := user32.NewProc("GetCursor")
+		loadCursor := user32.NewProc("LoadCursorW")
+		want, _, _ := loadCursor.Call(0, 32649)
+		if got, _, _ := getCursor.Call(); got != want {
+			t.Fatalf("cur hand handle=%x want %x", got, want)
+		}
+		if got := win32.Send(w.hwnd, wmSetCursor, w.hwnd, 10); got == 1 {
+			t.Fatal("non-client WM_SETCURSOR was swallowed")
+		}
+		if w.TopMost() {
+			t.Fatal("new window topmost by default")
+		}
+		w.SetTopMost(true)
+		if !w.TopMost() || !win32.IsTopMost(w.hwnd) {
+			t.Fatal("SetTopMost(true) failed")
+		}
+		w.SetTopMost(false)
+		if w.TopMost() {
+			t.Fatal("SetTopMost(false) failed")
+		}
+		if err := w.SetIconICO(ico); err != nil || w.iconLarge == 0 || w.iconSmall == 0 {
+			t.Fatalf("SetIconICO valid: %v %x %x", err, w.iconLarge, w.iconSmall)
+		}
+		large, small := w.iconLarge, w.iconSmall
+		if err := w.SetIconICO([]byte("not an ico")); err == nil || w.iconLarge != large || w.iconSmall != small {
+			t.Fatal("invalid SetIconICO changed state")
+		}
+		if err := w.SetIconICO(ico); err != nil {
+			t.Fatal("replace valid icon", err)
+		}
+		if w.iconLarge == large || w.iconSmall == small {
+			t.Fatal("replacement did not load new handles")
+		}
+		oldCount := len(a.windows)
+		if bad, err := a.Open(Options{Title: "bad-icon", Width: 200, Height: 160, IconICO: []byte("bad")}, cv); err == nil || bad != nil {
+			t.Fatal("invalid Options.IconICO accepted")
+		}
+		if len(a.windows) != oldCount {
+			t.Fatal("invalid Options.IconICO leaked window")
+		}
+		top, err := a.Open(Options{Title: "topmost-initial", Width: 220, Height: 160, TopMost: true}, cv)
+		if err != nil {
+			return err
+		}
+		if !top.TopMost() {
+			t.Fatal("Options.TopMost was not applied at open")
+		}
+		win32.Destroy(top.hwnd)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Run(func(a *App) error {
+		_, work := win32.WorkArea(0)
+		width, height := int32(320), int32(220)
+		pl := Placement{Left: work.Left + max(0, (work.Right-work.Left-width)/2), Top: work.Top + max(0, (work.Bottom-work.Top-height)/2), Width: width, Height: height}
+		w, err := a.Open(Options{Title: "placement", Placement: &pl}, cv)
+		if err != nil {
+			return err
+		}
+		got := w.Placement()
+		if got.Left != pl.Left || got.Top != pl.Top || got.Width != width || got.Height != height || got.Maximized {
+			t.Fatalf("valid Placement read %+v from %+v", got, pl)
+		}
+		w.Close()
+		bad := Placement{Left: work.Left - 100000, Top: work.Top - 100000, Width: width, Height: height}
+		wc, err := a.Open(Options{Title: "placement-clamp", Placement: &bad}, cv)
+		if err != nil {
+			return err
+		}
+		_, wcWork := win32.WorkArea(wc.hwnd)
+		clamped := wc.Placement()
+		if clamped.Left < wcWork.Left || clamped.Top < wcWork.Top ||
+			clamped.Left+clamped.Width > wcWork.Right || clamped.Top+clamped.Height > wcWork.Bottom {
+			t.Fatalf("off-screen Placement not clamped: %+v in %+v", clamped, wcWork)
+		}
+		wc.Close()
+		maxim := pl
+		maxim.Maximized = true
+		wm, err := a.Open(Options{Title: "placement-max", Placement: &maxim}, cv)
+		if err != nil {
+			return err
+		}
+		gotMax := wm.Placement()
+		if !win32.Zoomed(wm.hwnd) || !gotMax.Maximized || gotMax.Width != width || gotMax.Height != height {
+			t.Fatalf("maximized placement = %+v zoomed=%t", gotMax, win32.Zoomed(wm.hwnd))
+		}
+		wm.Close()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	round := func(a *App) error {
+		w, err := a.Open(Options{Title: "icon-round", Width: 260, Height: 180, IconICO: ico}, cv)
+		if err != nil {
+			return err
+		}
+		if w.iconLarge == 0 || w.iconSmall == 0 {
+			return errors.New("icon handles missing")
+		}
+		w.SetTopMost(true)
+		win32.Destroy(w.hwnd)
+		return nil
+	}
+	beforeG, beforeU := uintptr(0), uintptr(0)
+	if err := Run(func(a *App) error {
+		if err := round(a); err != nil {
+			return err
+		}
+		beforeG, beforeU = count()
+		for range 4 {
+			if err := round(a); err != nil {
+				return err
+			}
+		}
+		afterG, afterU := count()
+		t.Logf("icon lifecycle handles: GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
+		if afterG > beforeG || afterU > beforeU {
+			return errors.New("icon lifecycle leaked GDI/USER handles")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type dropLifecycleView struct {
+	drops  int
+	paths  []string
+	pt     gfx.Point
+	events []TrayEvent
+}
+
+func (*dropLifecycleView) Draw(*Frame)                           {}
+func (*dropLifecycleView) Activate(*Window, WidgetID, CommandID) {}
+func (v *dropLifecycleView) Drop(_ *Window, paths []string, pt gfx.Point) {
+	v.drops++
+	v.paths = append([]string(nil), paths...)
+	v.pt = pt
+}
+
+func makeTestDropHDROP(t *testing.T, paths []string, pt gfx.Point) uintptr {
+	t.Helper()
+	var units []uint16
+	for _, p := range paths {
+		units = append(units, utf16.Encode([]rune(p))...)
+		units = append(units, 0)
+	}
+	units = append(units, 0)
+	size := 20 + 2*len(units)
+	kernel := windows.NewLazySystemDLL("kernel32.dll")
+	alloc := kernel.NewProc("GlobalAlloc")
+	lock := kernel.NewProc("GlobalLock")
+	unlock := kernel.NewProc("GlobalUnlock")
+	h, _, _ := alloc.Call(0x42, uintptr(size)) // GHND
+	if h == 0 {
+		t.Fatal("GlobalAlloc HDROP failed")
+	}
+	p, _, _ := lock.Call(h)
+	if p == 0 {
+		t.Fatal("GlobalLock HDROP failed")
+	}
+	ptr := *(*unsafe.Pointer)(unsafe.Pointer(&p))
+	buf := unsafe.Slice((*byte)(ptr), size)
+	binary.LittleEndian.PutUint32(buf[0:], 20)
+	binary.LittleEndian.PutUint32(buf[4:], uint32(pt.X))
+	binary.LittleEndian.PutUint32(buf[8:], uint32(pt.Y))
+	binary.LittleEndian.PutUint32(buf[16:], 1) // fWide
+	for i, u := range units {
+		binary.LittleEndian.PutUint16(buf[20+i*2:], u)
+	}
+	unlock.Call(h)
+	return h
+}
+
+func TestDropViewAndShowHideLifecycle(t *testing.T) {
+	v := &dropLifecycleView{}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "drop-life", Width: 380, Height: 260}, v)
+		if err != nil {
+			return err
+		}
+		if !win32.AcceptsFiles(w.hwnd) {
+			t.Fatal("DropView did not call AcceptFiles")
+		}
+		if !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("new window not visible")
+		}
+		w.Hide()
+		if win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Hide kept window visible")
+		}
+		w.Show()
+		if !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Show did not show window")
+		}
+		win32.Show(w.hwnd, 6) // SW_MINIMIZE
+		if !win32.IsIconic(w.hwnd) {
+			t.Fatal("window did not minimize")
+		}
+		w.Show()
+		if win32.IsIconic(w.hwnd) || !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Show did not restore minimized window")
+		}
+
+		long := `D:\very-long\` + strings.Repeat("longdir\\", 40) + `file.txt`
+		paths := []string{`C:\临时\报告.txt`, long}
+		pt := gfx.Point{X: 37, Y: 58}
+		win32.Send(w.hwnd, wmDropFiles, makeTestDropHDROP(t, paths, pt), 0)
+		if v.drops != 1 || len(v.paths) != 2 || v.paths[0] != paths[0] || v.paths[1] != paths[1] || v.pt != pt {
+			t.Fatalf("DropView received %d %v %+v", v.drops, v.paths, v.pt)
+		}
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmDropFiles, makeTestDropHDROP(t, paths, pt), 0)
+		w.choosingFile = false
+		if v.drops != 1 {
+			t.Fatal("Drop during choosingFile reached view")
+		}
+
+		get := windows.NewLazySystemDLL("user32.dll").NewProc("GetGuiResources")
+		count := func() (uintptr, uintptr) {
+			gfx.Flush()
+			g, _, _ := get.Call(^uintptr(0), 0)
+			u, _, _ := get.Call(^uintptr(0), 1)
+			return g, u
+		}
+		warm, err := w.NewTray(TrayOptions{Tooltip: "warm", IconICO: testICO(16, 32)})
+		if err != nil {
+			t.Fatal("warm NewTray", err)
+		}
+		warm.Close()
+		g0, u0 := count()
+		tray, err := w.NewTray(TrayOptions{Tooltip: "初始提示", IconICO: testICO(16, 32), OnEvent: func(_ *Window, ev TrayEvent) {
+			v.events = append(v.events, ev)
+		}})
+		if err != nil || tray == nil || tray.id == 0 || tray.icon == 0 || len(w.trays) != 1 {
+			t.Fatalf("NewTray: %v %+v", err, tray)
+		}
+		if err := tray.SetTooltip("更新提示"); err != nil {
+			t.Fatal("SetTooltip", err)
+		}
+		if err := tray.SetIconICO(testICO(16)); err != nil {
+			t.Fatal("SetIconICO", err)
+		}
+		if err := tray.Notify("标题", "正文"); err != nil {
+			t.Fatal("Notify", err)
+		}
+		win32.Send(w.hwnd, wmTray, uintptr(tray.id), 0x203)
+		win32.Send(w.hwnd, wmTray, uintptr(tray.id), 0x205)
+		if len(v.events) != 2 || v.events[0] != TrayDoubleClick || v.events[1] != TrayContextMenu {
+			t.Fatalf("tray events = %v", v.events)
+		}
+		tray.Close()
+		if !tray.closed || len(w.trays) != 0 || tray.SetTooltip("x") == nil {
+			t.Fatal("Tray.Close did not clear state")
+		}
+		g1, u1 := count()
+		if g1 > g0 || u1 > u0 {
+			t.Fatalf("tray lifecycle handles GDI %d->%d USER %d->%d", g0, g1, u0, u1)
+		}
+		tray2, err := w.NewTray(TrayOptions{Tooltip: "detach", IconICO: testICO(16)})
+		if err != nil {
+			t.Fatal("second NewTray", err)
+		}
+		win32.Destroy(w.hwnd)
+		if !tray2.closed || len(w.trays) != 0 {
+			t.Fatal("detach did not close unclosed tray")
+		}
+		g2, u2 := count()
+		if g2 > g0 || u2 > u0 {
+			t.Fatalf("detach tray handles GDI %d->%d USER %d->%d", g0, g2, u0, u2)
+		}
+		t.Logf("tray handles: baseline GDI %d USER %d, closed GDI %d USER %d", g0, u0, g1, u1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

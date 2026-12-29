@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -328,6 +329,16 @@ func TestAPISSHRouteClearsProxyURLForMutualExclusion(t *testing.T) {
 	}
 }
 
+// Windows may initialize text services asynchronously on first EDIT focus.
+// Exercise the same focus/visibility transitions before both API handle tests.
+// Measurement is independent and still requires zero net growth.
+func warmAPIEditCycles(cycle func()) {
+	for range 10 {
+		cycle()
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -400,17 +411,22 @@ func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
 		gdiWarm()
 		d.closeModal()
 	}
-	flushIconGDI.Call()
-	gdiBefore := gdiHandleCount()
-	for i := 0; i < 6; i++ {
+	cycle := func() {
 		a.proxyURL, a.sshRoute = "", ""
 		d.openAPINetworkModal()
 		d.apiNetworkSetMode("proxy")
 		d.apiNetworkSetMode("ssh")
 		d.closeModal()
 	}
+	warmAPIEditCycles(cycle)
+	flushIconGDI.Call()
+	gdiBefore := gdiHandleCount()
+	for range 6 {
+		cycle()
+	}
 	flushIconGDI.Call()
 	gdiAfter := gdiHandleCount()
+	t.Logf("network modal GDI before=%d after=%d", gdiBefore, gdiAfter)
 	if gdiAfter > gdiBefore {
 		t.Fatalf("network modal cycles GDI growth: before=%d after=%d", gdiBefore, gdiAfter)
 	}

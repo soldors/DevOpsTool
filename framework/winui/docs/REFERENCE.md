@@ -6,6 +6,14 @@
 
 ## gfx
 
+### [alpha_text_windows.go](../gfx/alpha_text_windows.go)
+
+~~~go
+func (r *Raster) TextAlpha(dst *Surface, font Font, rect Rect, ink Color, text string, align Alignment) bool
+
+func (r *Raster) TextAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string, align Alignment) bool
+~~~
+
 ### [font_windows.go](../gfx/font_windows.go)
 
 ~~~go
@@ -130,6 +138,24 @@ func (c *IconCache) Close()
 func (c *IconCache) Draw(dc uintptr, r Rect, id IconID, ink Color, paint func(uintptr, Rect, Color))
 ~~~
 
+### [image_windows.go](../gfx/image_windows.go)
+
+~~~go
+type Image struct {
+	// contains filtered or unexported fields
+}
+
+func NewImage(src image.Image) (*Image, error)
+
+func (img *Image) Width() int32
+
+func (img *Image) Height() int32
+
+func (img *Image) Close()
+
+func (img *Image) Draw(dc uintptr, dst Rect) bool
+~~~
+
 ### [raster_windows.go](../gfx/raster_windows.go)
 
 ~~~go
@@ -144,6 +170,10 @@ func Coverage(dist float64) uint8
 func RoundedRectDistance(r Rect, x, y float64, radius int32) float64
 
 func (r *Raster) Composite(dc uintptr, at Point, mask []byte, w, h int32, from, to Color)
+
+func (r *Raster) FillAlpha(dc uintptr, rect Rect, color Color, alpha uint8)
+
+func (r *Raster) RoundedAlpha(dc uintptr, rect Rect, radius int32, color Color, alpha uint8)
 
 func (r *Raster) FillArea(dc uintptr, rect Rect, color Color, alphaTop float64, tops []float32)
 
@@ -229,6 +259,8 @@ func DefaultTheme(dark bool) Theme
 
 func NewTheme(dark bool, accent Accent) Theme
 
+func (t Theme) IsDark() bool
+
 func RGB(r, g, b byte) Color
 
 func Mix(a, b Color, t float64) Color
@@ -243,11 +275,29 @@ type App struct {
 	// contains filtered or unexported fields
 }
 
+type Backdrop = win32.Backdrop
+
+const (
+	BackdropNone    = win32.BackdropNone
+	BackdropMica    = win32.BackdropMica
+	BackdropAcrylic = win32.BackdropAcrylic
+)
+
 type Options struct {
 	Title               string
 	Width, Height       int32
 	MinWidth, MinHeight int32
 	Theme               gfx.Theme
+
+	Opacity uint8
+
+	Backdrop Backdrop
+
+	TopMost bool
+
+	IconICO []byte
+
+	Placement *Placement
 }
 
 type View interface {
@@ -270,6 +320,16 @@ func OpenOwnedModal(ownerHWND uintptr, o Options, v View, onClose func()) (*Wind
 func (w *Window) DPI() int32
 
 func (w *Window) Done() <-chan struct{}
+
+func (w *Window) Opacity() uint8
+
+func (w *Window) SetOpacity(alpha uint8) bool
+
+func (w *Window) Backdrop() Backdrop
+
+func (w *Window) EffectiveBackdrop() Backdrop
+
+func (w *Window) SetBackdrop(kind Backdrop) Backdrop
 
 func (w *Window) SetTitle(title string) bool
 
@@ -309,6 +369,7 @@ type Edit struct {
 	Placeholder string
 	Submit      CommandID
 	Cancel      CommandID
+	Navigate    bool
 	Multiline   bool
 	ReadOnly    bool
 	Password    bool
@@ -399,7 +460,17 @@ func (f *Frame) Px(n int32) int32
 
 func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
 
+func (f *Frame) Backdrop() Backdrop
+
+func (f *Frame) WithClip(r gfx.Rect, paint func())
+
+func (f *Frame) Cursor(r gfx.Rect, c Cursor)
+
+func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
+
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment)
+
+func (f *Frame) Image(r gfx.Rect, img *gfx.Image)
 
 func (f *Frame) ID(key uint64) WidgetID
 
@@ -422,13 +493,40 @@ type Activation struct {
 
 func (w *Window) Activation() Activation
 
-type KeyView interface {
+type KeyDownView interface {
 	KeyDown(*Window, uint32) bool
+}
+
+type KeyEvent struct {
+	Key                      uint32
+	Ctrl, Shift, Alt, Repeat bool
+}
+
+type KeyView interface {
+	Key(*Window, KeyEvent) bool
 }
 
 type CopyView interface {
 	Copy(*Window, WidgetID, CommandID)
 }
+
+type CloseView interface {
+	CanClose(*Window) bool
+}
+
+type DropView interface {
+	Drop(*Window, []string, gfx.Point)
+}
+
+type Cursor = win32.Cursor
+
+const (
+	CursorArrow  Cursor = win32.CursorArrow
+	CursorHand   Cursor = win32.CursorHand
+	CursorIBeam  Cursor = win32.CursorIBeam
+	CursorSizeWE Cursor = win32.CursorSizeWE
+	CursorSizeNS Cursor = win32.CursorSizeNS
+)
 
 type DragView interface {
 	Drag(WidgetID, CommandID, gfx.Point, bool) bool
@@ -461,7 +559,73 @@ func (w *Window) CloseOverlay()
 func (w *Window) Snapshot() *image.RGBA
 ~~~
 
+### [tray_windows.go](../host/tray_windows.go)
+
+~~~go
+type TrayEvent uint8
+
+const (
+	TrayClick TrayEvent = iota + 1
+	TrayDoubleClick
+	TrayContextMenu
+)
+
+type TrayOptions struct {
+	Tooltip string
+	IconICO []byte
+	OnEvent func(w *Window, ev TrayEvent)
+}
+
+type Tray struct {
+	// contains filtered or unexported fields
+}
+
+func (w *Window) NewTray(o TrayOptions) (*Tray, error)
+
+func (t *Tray) SetTooltip(s string) error
+
+func (t *Tray) SetIconICO(data []byte) error
+
+func (t *Tray) Notify(title, body string) error
+
+func (t *Tray) Close()
+~~~
+
+### [window_extra_windows.go](../host/window_extra_windows.go)
+
+~~~go
+type Placement struct {
+	Left, Top, Width, Height int32
+	Maximized                bool
+}
+
+func (w *Window) Placement() Placement
+
+func (w *Window) SetTopMost(top bool)
+
+func (w *Window) TopMost() bool
+
+func (w *Window) Hide()
+
+func (w *Window) Show()
+
+func (w *Window) SetIconICO(data []byte) error
+~~~
+
 ## widget
+
+### [accordion_windows.go](../widget/accordion_windows.go)
+
+~~~go
+type Section struct {
+	Command  host.CommandID
+	Title    string
+	Summary  string
+	Expanded bool
+}
+
+func SectionHeader(f *host.Frame, id host.WidgetID, s Section, r gfx.Rect) host.State
+~~~
 
 ### [bars_windows.go](../widget/bars_windows.go)
 
@@ -497,10 +661,100 @@ func (b *Toolbar) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, more host.Co
 func (b *Toolbar) OpenMore(w *host.Window) bool
 ~~~
 
+### [breadcrumb_windows.go](../widget/breadcrumb_windows.go)
+
+~~~go
+type Crumb struct {
+	Command host.CommandID
+	Label   string
+}
+
+type Breadcrumb struct {
+	// contains filtered or unexported fields
+}
+
+func (b *Breadcrumb) OpenMore(w *host.Window) bool
+
+func (b *Breadcrumb) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, crumbs []Crumb, moreCmd host.CommandID)
+~~~
+
+### [cardgrid_windows.go](../widget/cardgrid_windows.go)
+
+~~~go
+type CardGrid struct {
+	MinCardWidth int32
+	CardHeight   int32
+	Gap          int32
+	Offset       int32
+	// contains filtered or unexported fields
+}
+
+func (c *CardGrid) Cols() int
+
+func (c *CardGrid) VisibleRange(total int) (int, int)
+
+func (c *CardGrid) Wheel(pt gfx.Point, delta int) bool
+
+func (c *CardGrid) Drag(y int32, start bool) bool
+
+func (c *CardGrid) EnsureVisible(index int)
+
+func (c *CardGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, total int, drawCard func(index int, cardRect gfx.Rect))
+~~~
+
+### [charts_windows.go](../widget/charts_windows.go)
+
+~~~go
+type BarItem struct {
+	Label string
+	Value float64
+	Tone  Tone
+}
+
+type BarChart struct {
+	Items      []BarItem
+	Horizontal bool
+	Max        float64
+}
+
+func (b *BarChart) Draw(f *host.Frame, r gfx.Rect)
+
+func GaugeRing(f *host.Frame, r gfx.Rect, fraction float64, centerLabel, subLabel string, tone Tone)
+~~~
+
+### [containers_windows.go](../widget/containers_windows.go)
+
+~~~go
+type StepState uint8
+
+const (
+	StepPending StepState = iota
+	StepActive
+	StepDone
+	StepError
+)
+
+type Step struct {
+	Title, Subtitle string
+	State           StepState
+	Command         host.CommandID
+}
+
+type Stepper struct {
+	Steps []Step
+}
+
+func (s *Stepper) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect)
+
+func Card(f *host.Frame, r gfx.Rect, title, subtitle string, headerAction func(slot gfx.Rect)) gfx.Rect
+~~~
+
 ### [controls_windows.go](../widget/controls_windows.go)
 
 ~~~go
 func Panel(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color)
+
+func PanelAlpha(f *host.Frame, r gfx.Rect, radius int32, edge, fill gfx.Color, alpha uint8)
 
 type Style uint8
 
@@ -509,6 +763,7 @@ const (
 	Primary
 	Disabled
 	Dropdown
+	Loading
 )
 
 func Button(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label string, style Style) host.State
@@ -521,6 +776,10 @@ type Tab struct {
 func Tabs(f *host.Frame, group host.WidgetID, r gfx.Rect, tabs []Tab, active host.CommandID)
 
 func TextField(f *host.Frame, id host.WidgetID, e *host.Edit, r gfx.Rect) (host.State, error)
+
+func Link(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label string, disabled bool) host.State
+
+func ButtonGroup(f *host.Frame, group host.WidgetID, r gfx.Rect, items []Tab, active host.CommandID)
 ~~~
 
 ### [data_columns_windows.go](../widget/data_columns_windows.go)
@@ -632,12 +891,105 @@ func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) boo
 func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, cols []Column, total int, src TableRows)
 ~~~
 
+### [daterange_windows.go](../widget/daterange_windows.go)
+
+~~~go
+type DateRange struct {
+	Start, End time.Time
+}
+
+func OpenDateRangePicker(owner *host.Window, initial DateRange, choose func(DateRange)) (*host.Window, error)
+
+func DateRangeField(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, v DateRange, placeholder string, disabled bool) host.State
+~~~
+
 ### [dialogs_windows.go](../widget/dialogs_windows.go)
 
 ~~~go
 func OpenMessage(owner *host.Window, title, text string, buttons []string, choose func(int)) (*host.Window, error)
 
 func OpenDatePicker(owner *host.Window, initial time.Time, clock bool, choose func(time.Time)) (*host.Window, error)
+~~~
+
+### [diffview_windows.go](../widget/diffview_windows.go)
+
+~~~go
+type DiffOp uint8
+
+const (
+	DiffEqual DiffOp = iota
+	DiffInsert
+	DiffDelete
+	DiffModify
+)
+
+type DiffLine struct {
+	Op        DiffOp
+	LeftNo    int
+	RightNo   int
+	LeftText  string
+	RightText string
+}
+
+type DiffMode uint8
+
+const (
+	DiffSideBySide DiffMode = iota
+	DiffUnified
+)
+
+func ComputeDiff(left, right string) []DiffLine
+
+type DiffView struct {
+	Lines   []DiffLine
+	Mode    DiffMode
+	Offset  int
+	OffsetX int32
+	Anchor  int
+	Active  int
+	// contains filtered or unexported fields
+}
+
+func (v *DiffView) HunkCount() int
+
+func (v *DiffView) NextHunk() bool
+
+func (v *DiffView) PrevHunk() bool
+
+func (v *DiffView) Reset(lines []DiffLine)
+
+func (v *DiffView) Click(id host.WidgetID, shift bool) bool
+
+func (v *DiffView) SelectedText() string
+
+func (v *DiffView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *DiffView) Drag(y int32, start bool) bool
+
+func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
+### [drawer_windows.go](../widget/drawer_windows.go)
+
+~~~go
+type Drawer struct {
+	Open  bool
+	Title string
+	Width int32
+
+	ContentHeight int32
+	// contains filtered or unexported fields
+}
+
+func (d *Drawer) ScrollCommand(id host.WidgetID) host.CommandID
+
+func (d *Drawer) Wheel(pt gfx.Point, delta int) bool
+
+func (d *Drawer) Drag(y int32, start bool) bool
+
+func (d *Drawer) HandleKey(ev host.KeyEvent) bool
+
+func (d *Drawer) Draw(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, bounds gfx.Rect, body func(f *host.Frame, content, viewport gfx.Rect))
 ~~~
 
 ### [feedback_windows.go](../widget/feedback_windows.go)
@@ -705,6 +1057,65 @@ func Progress(f *host.Frame, r gfx.Rect, fraction float64)
 func Select(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, items []MenuItem, placeholder string, disabled bool) host.State
 ~~~
 
+### [inputs_windows.go](../widget/inputs_windows.go)
+
+~~~go
+type SearchBox struct {
+	Edit  host.Edit
+	Delay time.Duration
+	// contains filtered or unexported fields
+}
+
+func (s *SearchBox) Draw(f *host.Frame, id host.WidgetID, clearCmd host.CommandID, r, viewport gfx.Rect) (changed bool, err error)
+
+func (s *SearchBox) Flush() (string, bool)
+
+func (s *SearchBox) Clear() bool
+
+type PathField struct {
+	Edit        host.Edit
+	ButtonLabel string
+	Folder      bool
+	Dialog      host.FileDialog
+}
+
+func (p *PathField) Draw(f *host.Frame, id host.WidgetID, browseCmd host.CommandID, r, viewport gfx.Rect) error
+
+func (p *PathField) Browse(w *host.Window) (string, bool, error)
+
+func (p *PathField) AcceptDrop(paths []string) bool
+~~~
+
+### [kv_windows.go](../widget/kv_windows.go)
+
+~~~go
+type KeyValueRow struct {
+	ID      uint64
+	Enabled bool
+	Key     host.Edit
+	Value   host.Edit
+}
+
+type KeyValueEditor struct {
+	Rows []KeyValueRow
+	// contains filtered or unexported fields
+}
+
+func (e *KeyValueEditor) Height(f *host.Frame) int32
+
+func (e *KeyValueEditor) Add() uint64
+
+func (e *KeyValueEditor) Toggle(id uint64) bool
+
+func (e *KeyValueEditor) Remove(id uint64) bool
+
+func (e *KeyValueEditor) Delete(id uint64) bool
+
+func (e *KeyValueEditor) Row(id host.WidgetID) uint64
+
+func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd, deleteCmd host.CommandID, r, viewport gfx.Rect) error
+~~~
+
 ### [layout_windows.go](../widget/layout_windows.go)
 
 ~~~go
@@ -731,6 +1142,67 @@ type Split struct {
 func (s *Split) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, a Axis) (gfx.Rect, gfx.Rect)
 
 func (s *Split) Drag(p gfx.Point, start bool) bool
+~~~
+
+### [loading_windows.go](../widget/loading_windows.go)
+
+~~~go
+func Spinner(f *host.Frame, r gfx.Rect, color gfx.Color)
+
+func IndeterminateProgress(f *host.Frame, r gfx.Rect)
+
+func SkeletonRect(f *host.Frame, r gfx.Rect, radius int32)
+
+func SkeletonLines(f *host.Frame, r gfx.Rect, lines int)
+~~~
+
+### [logview_windows.go](../widget/logview_windows.go)
+
+~~~go
+type LogLevel uint8
+
+const (
+	LogInfo LogLevel = iota
+	LogDebug
+	LogWarn
+	LogError
+)
+
+type LogEntry struct {
+	Time  string
+	Level LogLevel
+	Text  string
+}
+
+type LogSource interface {
+	Len() int
+	At(index int) LogEntry
+}
+
+type LogView struct {
+	Follow     bool
+	ShowLineNo bool
+	Highlight  string
+	Offset     int
+	OffsetX    int32
+	Anchor     int
+	Active     int
+	// contains filtered or unexported fields
+}
+
+func (v *LogView) ScrollToBottom()
+
+func (v *LogView) Click(id host.WidgetID, shift bool) bool
+
+func (v *LogView) SelectedText(src LogSource) string
+
+func (v *LogView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *LogView) Drag(y int32, start bool) bool
+
+func (v *LogView) Key(ev host.KeyEvent) bool
+
+func (v *LogView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, src LogSource)
 ~~~
 
 ### [menu_windows.go](../widget/menu_windows.go)
@@ -763,6 +1235,64 @@ func (p *PageLoader) Load(w *host.Window, offset, limit int,
 	apply func(TableRows, int, error)) bool
 ~~~
 
+### [pager_windows.go](../widget/pager_windows.go)
+
+~~~go
+type Pager struct {
+	Page     int
+	PageSize int
+	Total    int
+	Loading  bool
+}
+
+func (p *Pager) TotalPages() int
+
+func (p *Pager) Clamp()
+
+func (p *Pager) Offset() int
+
+func (p *Pager) Handle(cmd, prevCmd, nextCmd host.CommandID) bool
+
+func (p *Pager) Draw(f *host.Frame, id host.WidgetID, prevCmd, nextCmd host.CommandID, r gfx.Rect)
+~~~
+
+### [palette_windows.go](../widget/palette_windows.go)
+
+~~~go
+type CommandItem struct {
+	Command  host.CommandID
+	Title    string
+	Category string
+	Shortcut string
+}
+
+type CommandPalette struct {
+	Open   bool
+	Search host.Edit
+	// contains filtered or unexported fields
+}
+
+func (p *CommandPalette) ScrollCommand(id host.WidgetID) host.CommandID
+
+func (p *CommandPalette) Wheel(pt gfx.Point, delta int) bool
+
+func (p *CommandPalette) Drag(y int32, start bool) bool
+
+func (p *CommandPalette) Show()
+
+func (p *CommandPalette) Close()
+
+func (p *CommandPalette) SelectedItem() (CommandItem, bool)
+
+func (p *CommandPalette) Submit() (CommandItem, bool)
+
+func (p *CommandPalette) Move(delta int) bool
+
+func (p *CommandPalette) HandleKey(ev host.KeyEvent) (host.CommandID, bool)
+
+func (p *CommandPalette) Draw(f *host.Frame, id host.WidgetID, submitCmd, cancelCmd host.CommandID, r gfx.Rect, items []CommandItem)
+~~~
+
 ### [plot_windows.go](../widget/plot_windows.go)
 
 ~~~go
@@ -778,6 +1308,71 @@ type Plot struct {
 func (p *Plot) Draw(f *host.Frame, b gfx.Rect, points []PlotPoint, color gfx.Color, marker int)
 ~~~
 
+### [popover_windows.go](../widget/popover_windows.go)
+
+~~~go
+type Popover struct {
+	Width, Height int32
+	DrawContent   func(f *host.Frame, body gfx.Rect)
+	Initial       host.CommandID
+}
+
+func OpenPopover(w *host.Window, anchor host.WidgetID, p Popover) bool
+~~~
+
+### [propgrid_windows.go](../widget/propgrid_windows.go)
+
+~~~go
+type PropKind uint8
+
+const (
+	PropReadOnly PropKind = iota
+	PropText
+	PropNumber
+	PropBool
+	PropSelect
+)
+
+type Property struct {
+	Key       uint64
+	Group     string
+	Label     string
+	Kind      PropKind
+	TextValue string
+	Edit      *host.Edit
+	Number    *NumberEdit
+	Checked   bool
+	Items     []MenuItem
+	Disabled  bool
+}
+
+type PropertyGrid struct {
+	Properties    []Property
+	Split         Split
+	SplitCommand  host.CommandID
+	ScrollCommand host.CommandID
+	NumberDec     host.CommandID
+	NumberInc     host.CommandID
+	// contains filtered or unexported fields
+}
+
+func (p *PropertyGrid) Key(id host.WidgetID) uint64
+
+func (p *PropertyGrid) Group(id host.WidgetID) string
+
+func (p *PropertyGrid) ToggleGroup(group string) bool
+
+func (p *PropertyGrid) Wheel(pt gfx.Point, delta int) bool
+
+func (p *PropertyGrid) ScrollDrag(y int32, start bool) bool
+
+func (p *PropertyGrid) SplitDrag(id host.WidgetID, cmd host.CommandID, pt gfx.Point, start bool) bool
+
+func (p *PropertyGrid) OpenSelect(w *host.Window, id host.WidgetID) bool
+
+func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
 ### [scroll_windows.go](../widget/scroll_windows.go)
 
 ~~~go
@@ -788,6 +1383,147 @@ type ScrollBar struct {
 func (s *ScrollBar) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, track gfx.Rect, total, visible, offset int)
 
 func (s *ScrollBar) Drag(y int32, start bool) int
+~~~
+
+### [scrollview_windows.go](../widget/scrollview_windows.go)
+
+~~~go
+type ScrollView struct {
+	Offset int32
+	// contains filtered or unexported fields
+}
+
+func (s *ScrollView) Draw(f *host.Frame, id host.WidgetID, barCmd host.CommandID, r gfx.Rect, contentHeight int32, body func(content, viewport gfx.Rect))
+
+func (s *ScrollView) Wheel(pt gfx.Point, delta int, stepPx int32) bool
+
+func (s *ScrollView) Drag(y int32, start bool) bool
+
+func (s *ScrollView) EnsureVisible(itemTop, itemBottom int32)
+
+func TextFieldIn(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Rect) (host.State, error)
+~~~
+
+### [sidenav_windows.go](../widget/sidenav_windows.go)
+
+~~~go
+type NavItem struct {
+	Command  host.CommandID
+	Group    string
+	Label    string
+	Icon     gfx.Glyph
+	DrawIcon func(f *host.Frame, r gfx.Rect, ink gfx.Color)
+	Badge    string
+	Disabled bool
+}
+
+type SideNav struct {
+	Collapsed bool
+	// contains filtered or unexported fields
+}
+
+type NavRail = SideNav
+
+func (s *SideNav) Width(f *host.Frame) int32
+
+func (s *SideNav) Toggle() bool
+
+func (s *SideNav) Handle(cmd, toggleCmd host.CommandID) bool
+
+func (s *SideNav) Wheel(pt gfx.Point, delta int) bool
+
+func (s *SideNav) Drag(y int32, start bool) bool
+
+func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd host.CommandID, r gfx.Rect, items []NavItem, active host.CommandID, feedback *Feedback)
+~~~
+
+### [slider_windows.go](../widget/slider_windows.go)
+
+~~~go
+type Slider struct {
+	Min, Max, Step float64
+	Value          float64
+	Disabled       bool
+	// contains filtered or unexported fields
+}
+
+func (s *Slider) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect) host.State
+
+func (s *Slider) Drag(x int32, start bool) bool
+
+func (s *Slider) StepBy(delta int) bool
+~~~
+
+### [status_windows.go](../widget/status_windows.go)
+
+~~~go
+type Tone uint8
+
+const (
+	ToneNeutral Tone = iota
+	ToneAccent
+	ToneSuccess
+	ToneWarning
+	ToneDanger
+)
+
+func Badge(f *host.Frame, r gfx.Rect, label string, tone Tone, dot bool) int32
+
+func Alert(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, r gfx.Rect, title, body string, tone Tone)
+
+func EmptyState(f *host.Frame, id host.WidgetID, actionCmd host.CommandID, r gfx.Rect, title, detail, actionLabel string)
+
+type StatusItem struct {
+	Text  string
+	Label string
+	Tone  Tone
+	Dot   bool
+	Right bool
+	Align gfx.Alignment
+	Width int32
+}
+
+func StatusBar(f *host.Frame, r gfx.Rect, items []StatusItem)
+~~~
+
+### [tags_windows.go](../widget/tags_windows.go)
+
+~~~go
+type TagChip struct {
+	Label   string
+	Text    string
+	Command host.CommandID
+}
+
+type MultiSelect struct {
+	Items       []MenuItem
+	Placeholder string
+	Disabled    bool
+	// contains filtered or unexported fields
+}
+
+func (m *MultiSelect) Selected() []host.CommandID
+
+func (m *MultiSelect) Toggle(cmd host.CommandID) bool
+
+func (m *MultiSelect) Open(w *host.Window) bool
+
+func (m *MultiSelect) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect) host.State
+
+type TagInput struct {
+	Tags    []string
+	Edit    host.Edit
+	MaxTags int
+	// contains filtered or unexported fields
+}
+
+func (t *TagInput) Add(text string) bool
+
+func (t *TagInput) Commit() bool
+
+func (t *TagInput) Remove(cmd host.CommandID) bool
+
+func (t *TagInput) Draw(f *host.Frame, id host.WidgetID, submitCmd host.CommandID, r, viewport gfx.Rect) error
 ~~~
 
 ### [tree_windows.go](../widget/tree_windows.go)
@@ -815,4 +1551,38 @@ func (t *Tree) Count() int
 func (t *Tree) Node(id host.WidgetID) uint64
 
 func (t *Tree) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
+### [treetable_windows.go](../widget/treetable_windows.go)
+
+~~~go
+type TreeTableNode struct {
+	Key      uint64
+	Depth    int
+	Expanded bool
+	HasChild bool
+}
+
+type TreeTableRows interface {
+	CellText(key uint64, column uint64) string
+}
+
+type TreeTable struct {
+	Table
+	// contains filtered or unexported fields
+}
+
+func (t *TreeTable) Reset(nodes []TreeTableNode) error
+
+func (t *TreeTable) Count() int
+
+func (t *TreeTable) Toggle(key uint64) bool
+
+func (t *TreeTable) Node(id host.WidgetID) uint64
+
+func (t *TreeTable) Rows() TableRows
+
+func (t *TreeTable) Wheel(pt gfx.Point, delta int) bool
+
+func (t *TreeTable) Draw(f *host.Frame, id host.WidgetID, cmd, toggleCmd host.CommandID, b gfx.Rect, cols []Column, src TreeTableRows)
 ~~~

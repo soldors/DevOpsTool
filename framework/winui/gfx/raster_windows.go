@@ -1,6 +1,10 @@
 package gfx
 
-import "math"
+import (
+	"math"
+
+	"github.com/soldors/winui/internal/win32"
+)
 
 // Raster owns its offscreen DIB and shape cache on one UI thread. A window
 // can discard it at any time. The zero value is ready for use.
@@ -119,6 +123,81 @@ func (r *Raster) Composite(dc uintptr, at Point, mask []byte, w, h int32, from, 
 		return
 	}
 	r.scratch.Blend(dc, at, w, h)
+}
+
+// FillAlpha blends one solid color into rect with an 8-bit source opacity.
+// Opaque fills take the regular zero-overhead path; partial fills use one
+// premultiplied scratch pixel stretched by AlphaBlend, so no per-pixel loop
+// or extra GDI object is needed regardless of the rectangle's area.
+func (r *Raster) FillAlpha(dc uintptr, rect Rect, color Color, alpha uint8) {
+	if dc == 0 || alpha == 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top {
+		return
+	}
+	if int64(rect.Right)-int64(rect.Left) > math.MaxInt32 || int64(rect.Bottom)-int64(rect.Top) > math.MaxInt32 {
+		return
+	}
+	if alpha == 255 {
+		win32.Fill(dc, rect, color.ColorRef())
+		return
+	}
+	if !r.ensure(dc, 1, 1) {
+		return
+	}
+	red, green, blue := uint32(color>>16)&255, uint32(color>>8)&255, uint32(color)&255
+	a := uint32(alpha)
+	r.scratch.Pixels()[0] = a<<24 | ((red*a+127)/255)<<16 | ((green*a+127)/255)<<8 | (blue*a+127)/255
+	win32.BlendStretch(r.scratch, dc, rect, 1, 1)
+	win32.Flush()
+}
+
+// RoundedAlpha blends a rounded rectangle at one opacity. Its geometry is
+// partitioned into four antialiased corner squares and up to three disjoint
+// interior strips. No pixel is blended twice, so partial opacity cannot form a
+// darker cross at the corner seams. The corner mask uses the same SDF as
+// RoundedRectDistance and scales its coverage by alpha before one composite.
+func (r *Raster) RoundedAlpha(dc uintptr, rect Rect, radius int32, color Color, alpha uint8) {
+	if dc == 0 || alpha == 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top {
+		return
+	}
+	w64, h64 := int64(rect.Right)-int64(rect.Left), int64(rect.Bottom)-int64(rect.Top)
+	if w64 <= 0 || h64 <= 0 || w64 > math.MaxInt32 || h64 > math.MaxInt32 {
+		return
+	}
+	w, h := int32(w64), int32(h64)
+	radius = min(radius, w/2, h/2)
+	if radius <= 0 {
+		r.FillAlpha(dc, rect, color, alpha)
+		return
+	}
+	if !validMask(radius, radius) {
+		// Avoid an unbounded temporary mask on degenerate huge radii.
+		return
+	}
+	l, t, x, y := rect.Left+radius, rect.Top+radius, rect.Right-radius, rect.Bottom-radius
+	corners := [4]Rect{
+		{Left: rect.Left, Top: rect.Top, Right: l, Bottom: t},
+		{Left: x, Top: rect.Top, Right: rect.Right, Bottom: t},
+		{Left: rect.Left, Top: y, Right: l, Bottom: rect.Bottom},
+		{Left: x, Top: y, Right: rect.Right, Bottom: rect.Bottom},
+	}
+	mask := make([]byte, int(radius)*int(radius))
+	for _, corner := range corners {
+		for row := int32(0); row < radius; row++ {
+			for col := int32(0); col < radius; col++ {
+				dist := RoundedRectDistance(rect, float64(corner.Left+col)+0.5, float64(corner.Top+row)+0.5, radius)
+				cov := uint32(Coverage(dist))
+				mask[int(row)*int(radius)+int(col)] = byte((cov*uint32(alpha) + 127) / 255)
+			}
+		}
+		r.Composite(dc, Point{X: corner.Left, Y: corner.Top}, mask, radius, radius, color, color)
+	}
+	if x > l {
+		r.FillAlpha(dc, Rect{Left: l, Top: rect.Top, Right: x, Bottom: t}, color, alpha)
+		r.FillAlpha(dc, Rect{Left: l, Top: y, Right: x, Bottom: rect.Bottom}, color, alpha)
+	}
+	if y > t {
+		r.FillAlpha(dc, Rect{Left: rect.Left, Top: t, Right: rect.Right, Bottom: y}, color, alpha)
+	}
 }
 
 // FillArea composites a vertical alpha gradient area under a curve

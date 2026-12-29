@@ -42,16 +42,179 @@ type Frame struct {
 	Pointer gfx.Point
 	Inside  bool
 
-	input  *inputState
-	window *Window
-	scopes []WidgetID
-	notice gfx.Rect
+	input             *inputState
+	window            *Window
+	scopes            []WidgetID
+	notice            gfx.Rect
+	effectiveBackdrop Backdrop
+	alphaSurface      *gfx.Surface
+	clip              gfx.Rect
+	clipped           bool
 }
 
-func (f *Frame) Px(n int32) int32             { return scale(n, f.DPI) }
-func (f *Frame) Fill(r gfx.Rect, c gfx.Color) { win32.Fill(f.DC, r, c.ColorRef()) }
+func (f *Frame) Px(n int32) int32 { return scale(n, f.DPI) }
+func (f *Frame) Fill(r gfx.Rect, c gfx.Color) {
+	if f != nil && f.effectiveBackdrop != BackdropNone {
+		if target := f.alphaTarget(); target != nil {
+			f.fillOpaque(target, r, c)
+			return
+		}
+	}
+	win32.Fill(f.DC, r, c.ColorRef())
+}
+
+// Backdrop reports the system backdrop currently in effect for this window.
+// A view can leave its root surface untouched only while this is non-zero.
+func (f *Frame) Backdrop() Backdrop {
+	if f == nil {
+		return BackdropNone
+	}
+	return f.effectiveBackdrop
+}
+
+func (f *Frame) clipRect() gfx.Rect {
+	if f.clipped {
+		return f.clip
+	}
+	return f.Bounds
+}
+
+// WithClip narrows both GDI drawing and hit registration to the intersection
+// of the current clip bounds and r, then restores the previous state. It
+// always invokes paint so a fully clipped frame still mounts its children;
+// otherwise finishChildren would destroy native edits during a scroll.
+func (f *Frame) WithClip(r gfx.Rect, paint func()) {
+	if f == nil || paint == nil {
+		return
+	}
+	oldClip, oldClipped := f.clip, f.clipped
+	next := intersect(f.clipRect(), r)
+	saved := 0
+	if f.DC != 0 {
+		saved = win32.SaveDC(f.DC)
+		if saved != 0 {
+			win32.IntersectClipRect(f.DC, next)
+		}
+	}
+	f.clip, f.clipped = next, true
+	defer func() {
+		f.clip, f.clipped = oldClip, oldClipped
+		if saved != 0 {
+			win32.RestoreDC(f.DC, saved)
+		}
+	}()
+	paint()
+}
+
+// Cursor records a client-area cursor zone for the current frame. Later
+// registrations cover earlier ones, like Hit; an active drag keeps the cursor
+// captured at pointer down.
+func (f *Frame) Cursor(r gfx.Rect, c Cursor) {
+	if f == nil || f.input == nil {
+		return
+	}
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Top = max(r.Top, clip.Top)
+	r.Right = min(r.Right, clip.Right)
+	r.Bottom = min(r.Bottom, clip.Bottom)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	f.input.cursors = append(f.input.cursors, cursorRegion{r: r, c: c})
+}
+
+func (f *Frame) alphaTarget() *gfx.Surface {
+	if f == nil {
+		return nil
+	}
+	if f.alphaSurface != nil {
+		return f.alphaSurface
+	}
+	if f.window != nil {
+		return f.window.buffer
+	}
+	return nil
+}
+
+func (f *Frame) fillOpaque(s *gfx.Surface, r gfx.Rect, c gfx.Color) {
+	if s == nil {
+		return
+	}
+	if f.clipped {
+		r = intersect(r, f.clip)
+	}
+	w, h := int64(s.Width()), int64(s.Height())
+	left, top := max(int64(r.Left), 0), max(int64(r.Top), 0)
+	right, bottom := min(int64(r.Right), w), min(int64(r.Bottom), h)
+	if right <= left || bottom <= top {
+		return
+	}
+	gfx.Flush()
+	pixels := s.Pixels()
+	value := uint32(255)<<24 | uint32(c)&(1<<24-1)
+	for y := top; y < bottom; y++ {
+		row := int(y) * int(w)
+		for x := left; x < right; x++ {
+			pixels[row+int(x)] = value
+		}
+	}
+}
+
+// FillAlpha paints a solid translucent rectangle clipped to the client bounds.
+// alpha is an 8-bit source opacity: zero is a no-op and 255 is fully opaque.
+func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8) {
+	if f == nil || f.Raster == nil {
+		return
+	}
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Top = max(r.Top, clip.Top)
+	r.Right = min(r.Right, clip.Right)
+	r.Bottom = min(r.Bottom, clip.Bottom)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	if f.effectiveBackdrop != BackdropNone {
+		if target := f.alphaTarget(); target != nil && alpha == 255 {
+			f.fillOpaque(target, r, c)
+			return
+		}
+	}
+	f.Raster.FillAlpha(f.DC, r, c, alpha)
+}
+
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment) {
-	f.Fonts.Font(role).DrawText(f.DC, r, ink, s, a)
+	font := f.Fonts.Font(role)
+	if f.effectiveBackdrop != BackdropNone && f.Raster != nil {
+		clip := r
+		if f.clipped {
+			clip = f.clip
+		}
+		if target := f.alphaTarget(); target != nil && f.Raster.TextAlphaClipped(target, font, r, clip, ink, s, a) {
+			return
+		}
+	}
+	font.DrawText(f.DC, r, ink, s, a)
+}
+
+// Image draws scaled bitmaps into the current visible client clip. Callers
+// choose the destination rectangle in physical pixels (use f.Px for logical
+// sizes at high DPI).
+func (f *Frame) Image(r gfx.Rect, img *gfx.Image) {
+	if f == nil || img == nil {
+		return
+	}
+	visible := intersect(f.clipRect(), r)
+	if visible.Right <= visible.Left || visible.Bottom <= visible.Top {
+		return
+	}
+	// Preserve the source-to-destination mapping while cropping the output.
+	if !f.clipped && visible != r {
+		f.WithClip(visible, func() { img.Draw(f.DC, r) })
+		return
+	}
+	img.Draw(f.DC, r)
 }
 
 func (f *Frame) ID(key uint64) WidgetID { return HashID(f.scopes[len(f.scopes)-1], key) }
@@ -70,10 +233,11 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 		panic("winui: zero widget or command")
 	}
 	f.reserve(id)
-	r.Left = max(r.Left, f.Bounds.Left)
-	r.Right = min(r.Right, f.Bounds.Right)
-	r.Top = max(r.Top, f.Bounds.Top)
-	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Right = min(r.Right, clip.Right)
+	r.Top = max(r.Top, clip.Top)
+	r.Bottom = min(r.Bottom, clip.Bottom)
 	if r.Left >= r.Right || r.Top >= r.Bottom {
 		return State{}
 	}
@@ -107,8 +271,14 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	}
 	f := &w.frame
 	*f = Frame{DC: dc, Bounds: b, DPI: w.dpi, Theme: w.options.Theme, Fonts: w.fonts, Raster: &w.raster, Icons: &w.icons,
-		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
-	f.Fill(b, f.Theme.PageCanvas)
+		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token)),
+		effectiveBackdrop: w.effectiveBackdrop, alphaSurface: w.buffer}
+	if w.effectiveBackdrop != BackdropNone && w.buffer != nil {
+		gfx.Flush()
+		clear(w.buffer.Pixels())
+	} else {
+		f.Fill(b, f.Theme.PageCanvas)
+	}
 	f.Bounds.Top = min(w.px(38), b.Bottom)
 	w.input.blocked = w.overlay.view != nil
 	if w.input.blocked {
@@ -134,8 +304,14 @@ func (w *Window) chrome(f *Frame) {
 	c := f.Theme
 	h := f.Bounds.Top
 	right := f.Bounds.Right
-	f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
-	f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
+	if w.effectiveBackdrop == BackdropNone {
+		f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
+		f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
+	} else {
+		// Leave the title background transparent for the system material and
+		// keep only a subtle separator. Frame.Text paints readable alpha text.
+		f.Raster.FillAlpha(f.DC, gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border, 96)
+	}
 	for _, id := range [...]caption{closeButton, maxButton, minButton} {
 		if w.modal() && id != closeButton {
 			break

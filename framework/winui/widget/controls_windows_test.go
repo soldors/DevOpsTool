@@ -2,6 +2,7 @@ package widget
 
 import (
 	"os"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -189,5 +190,216 @@ func TestWidgetGeometry(t *testing.T) {
 	}
 	if !s.layout(b, 100000, 30, 9533, 22) || s.Drag(s.thumb+1, true) != 9533 {
 		t.Fatal("stationary thumb moved the list")
+	}
+}
+
+func panelAlphaFrame(t *testing.T, dark bool) (*host.Frame, *gfx.Surface) {
+	t.Helper()
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
+	f := &host.Frame{DPI: 96, Theme: gfx.DefaultTheme(dark), Raster: new(gfx.Raster)}
+	f.Bounds = rect(0, 0, 420, 260)
+	s := gfx.NewDIB(0, f.Bounds.Right, f.Bounds.Bottom)
+	if s == nil {
+		t.Fatal("panel alpha DIB")
+	}
+	t.Cleanup(s.Close)
+	t.Cleanup(f.Raster.Close)
+	f.DC = s.DC()
+	return f, s
+}
+
+func panelAlphaMix(bg, fg gfx.Color, alpha uint8) gfx.Color {
+	a := uint32(alpha)
+	channel := func(shift uint) uint32 {
+		b, f := (uint32(bg)>>shift)&255, (uint32(fg)>>shift)&255
+		premul := (f*a + 127) / 255
+		return premul + (b*(255-a)+127)/255
+	}
+	return gfx.Color(channel(16)<<16 | channel(8)<<8 | channel(0))
+}
+
+func TestPanelAlphaRendering(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		t.Run(name, func(t *testing.T) { checkPanelAlpha(t, dark) })
+	}
+}
+
+func checkPanelAlpha(t *testing.T, dark bool) {
+	f, s := panelAlphaFrame(t, dark)
+	c := f.Theme
+	r := rect(40, 36, 376, 214)
+	const radius = int32(18)
+	width := int(f.Bounds.Right)
+	rgb := func(p uint32) uint32 { return p & 0xffffff }
+	reset := func() {
+		f.Fill(f.Bounds, c.Canvas)
+		gfx.Flush()
+	}
+
+	reset()
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 255)
+	gfx.Flush()
+	wantOpaque := slices.Clone(s.Pixels())
+	reset()
+	Panel(f, r, radius, c.Border, c.CardSurface)
+	gfx.Flush()
+	if !slices.Equal(s.Pixels(), wantOpaque) {
+		t.Fatal("PanelAlpha(255) is not visually equal to Panel")
+	}
+
+	reset()
+	before := slices.Clone(s.Pixels())
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 0)
+	gfx.Flush()
+	if !slices.Equal(s.Pixels(), before) {
+		t.Fatal("PanelAlpha(0) changed pixels")
+	}
+
+	reset()
+	PanelAlpha(f, r, radius, c.Border, c.CardSurface, 128)
+	gfx.Flush()
+	pix := s.Pixels()
+	wantFill := rgb(uint32(panelAlphaMix(c.Canvas, c.CardSurface, 128)))
+	wantEdge := rgb(uint32(panelAlphaMix(c.Canvas, c.Border, 128)))
+	centerX, centerY := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+	if got := rgb(pix[int(centerY)*width+int(centerX)]); got != wantFill {
+		t.Fatalf("center = %06x, want %06x", got, wantFill)
+	}
+	if got := rgb(pix[int(r.Top)*width+int(centerX)]); got != wantEdge {
+		t.Fatalf("top edge = %06x, want %06x", got, wantEdge)
+	}
+	if got := rgb(pix[int(centerY)*width+int(r.Left)]); got != wantEdge {
+		t.Fatalf("left edge = %06x, want %06x", got, wantEdge)
+	}
+	if got := rgb(pix[int(r.Top)*width+int(r.Left)]); got != rgb(uint32(c.Canvas)) {
+		t.Fatalf("outside corner = %06x, want background %06x", got, rgb(uint32(c.Canvas)))
+	}
+
+	inner := inset(r, 1)
+	inside := 0
+	for y := inner.Top; y < inner.Bottom; y++ {
+		for x := inner.Left; x < inner.Right; x++ {
+			if gfx.Coverage(gfx.RoundedRectDistance(inner, float64(x)+0.5, float64(y)+0.5, radius-1)) != 255 {
+				continue
+			}
+			inside++
+			if got := rgb(pix[int(y)*width+int(x)]); got != wantFill {
+				t.Fatalf("interior (%d,%d) = %06x, want uniform %06x (seam)", x, y, got, wantFill)
+			}
+		}
+	}
+	if inside == 0 {
+		t.Fatal("no full-coverage interior pixels")
+	}
+	for y := r.Top; y < r.Bottom; y++ {
+		for x := r.Left; x < r.Right; x++ {
+			if pix[int(y)*width+int(x)] == 0 {
+				t.Fatalf("black artifact at (%d,%d)", x, y)
+			}
+		}
+	}
+}
+
+type controlsExtrasPage struct {
+	linkState, disabledState host.State
+	linkR, disabledR         gfx.Rect
+	groupR                   gfx.Rect
+	active                   host.CommandID
+	got                      []host.CommandID
+}
+
+func (p *controlsExtrasPage) Draw(f *host.Frame) {
+	px := f.Px
+	p.linkR = rect(px(12), px(40), px(180), px(66))
+	p.disabledR = rect(px(12), px(70), px(180), px(96))
+	p.linkState = Link(f, f.ID(1), 61, p.linkR, "查看文档", false)
+	p.disabledState = Link(f, f.ID(2), 62, p.disabledR, "禁用链接", true)
+	p.groupR = rect(px(12), px(120), px(390), px(154))
+	ButtonGroup(f, f.ID(3), p.groupR, []Tab{{71, "日志"}, {72, "指标"}, {73, "告警"}}, p.active)
+}
+
+func (p *controlsExtrasPage) Activate(_ *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	p.got = append(p.got, cmd)
+	if cmd >= 71 && cmd <= 73 {
+		p.active = cmd
+	}
+}
+
+func TestLinkAndButtonGroupRendering(t *testing.T) {
+	v := &controlsExtrasPage{active: 71}
+	err := host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{Width: 440, Height: 300}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.SetTheme(gfx.DefaultTheme(false))
+		w.Invalidate()
+		snap := w.Snapshot()
+		if snap == nil || v.disabledState != (host.State{}) {
+			t.Fatalf("initial extras frame: disabled=%+v", v.disabledState)
+		}
+		h := win32.Active()
+		if h == 0 {
+			t.Fatal("missing active extras window")
+		}
+		center := func(r gfx.Rect) gfx.Point {
+			return gfx.Point{X: (r.Left + r.Right) / 2, Y: (r.Top + r.Bottom) / 2}
+		}
+		hover := center(v.linkR)
+		hp := uintptr(hover.X) | uintptr(hover.Y)<<16
+		win32.Send(h, 0x200, 0, hp)
+		snap = w.Snapshot()
+		if snap == nil || !v.linkState.Hovered {
+			t.Fatalf("link hover state = %+v", v.linkState)
+		}
+		win32.Send(h, 0x201, 0, hp)
+		win32.Send(h, 0x202, 0, hp)
+		w.Snapshot()
+		if !slices.Contains(v.got, host.CommandID(61)) {
+			t.Fatal("link click did not activate")
+		}
+		dp := center(v.disabledR)
+		dpt := uintptr(dp.X) | uintptr(dp.Y)<<16
+		win32.Send(h, 0x201, 0, dpt)
+		win32.Send(h, 0x202, 0, dpt)
+		w.Snapshot()
+		if slices.Contains(v.got, host.CommandID(62)) {
+			t.Fatal("disabled link activated")
+		}
+
+		inner := inset(v.groupR, 1)
+		gp := gfx.Point{X: inner.Left + (inner.Right-inner.Left)/2, Y: (inner.Top + inner.Bottom) / 2}
+		gpt := uintptr(gp.X) | uintptr(gp.Y)<<16
+		win32.Send(h, 0x201, 0, gpt)
+		win32.Send(h, 0x202, 0, gpt)
+		snap = w.Snapshot()
+		if v.active != 72 || !slices.Contains(v.got, host.CommandID(72)) {
+			t.Fatalf("button group click active=%d got=%v", v.active, v.got)
+		}
+		c := gfx.DefaultTheme(false)
+		y := inner.Top + 3*int32(w.DPI())/96
+		if got := formPixel(snap, gp.X, y); got != c.AccentSoft {
+			t.Fatalf("active button group background = %06x want %06x", got, c.AccentSoft)
+		}
+		width := inner.Right - inner.Left
+		for i := int32(1); i < 3; i++ {
+			x := inner.Left + width*i/3
+			if got := formPixel(snap, x, y); got != c.Border {
+				t.Fatalf("separator %d at %d = %06x want %06x", i, x, got, c.Border)
+			}
+			if got := formPixel(snap, x-1, y); got == c.Border {
+				t.Fatalf("double separator at %d", x-1)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
