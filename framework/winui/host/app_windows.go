@@ -30,6 +30,16 @@ type App struct {
 	exiting bool
 }
 
+// Backdrop selects an optional whole-window system background material.
+// BackdropNone is the zero value and keeps the original solid rendering path.
+type Backdrop = win32.Backdrop
+
+const (
+	BackdropNone    = win32.BackdropNone
+	BackdropMica    = win32.BackdropMica
+	BackdropAcrylic = win32.BackdropAcrylic
+)
+
 // Options dimensions are logical pixels at 96 DPI.
 type Options struct {
 	Title               string
@@ -40,6 +50,8 @@ type Options struct {
 	// mean fully opaque, so an omitted field never hides a window. Values
 	// 1..254 are translucent; interactive UI should not go below 32.
 	Opacity uint8
+	// Backdrop selects an optional system backdrop. Zero is BackdropNone.
+	Backdrop Backdrop
 }
 
 // View is called on the UI thread. Draw only records a frame. Change window
@@ -52,12 +64,14 @@ type View interface {
 // Window owns all drawing and interaction state. Only Done and Post may be
 // called from background goroutines. A closed Window cannot be reopened.
 type Window struct {
-	app         *App
-	token, hwnd uintptr
-	options     Options
-	view        View
-	dpi         int32
-	opacity     uint8
+	app               *App
+	token, hwnd       uintptr
+	options           Options
+	view              View
+	dpi               int32
+	opacity           uint8
+	backdrop          Backdrop
+	effectiveBackdrop Backdrop
 
 	frame          Frame
 	buffer         *gfx.Surface
@@ -161,6 +175,9 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if o.Opacity != 0 && o.Opacity != 255 && win32.SetWindowOpacity(h, o.Opacity) {
 		w.opacity = o.Opacity
 	}
+	if o.Backdrop != BackdropNone {
+		w.SetBackdrop(o.Backdrop)
+	}
 	if owner != nil {
 		owner.dialog = w
 		w.restoreFocus = owner.input.focus
@@ -225,6 +242,52 @@ func (w *Window) SetOpacity(alpha uint8) bool {
 	return true
 }
 
+// Backdrop returns the backdrop requested for this window.
+func (w *Window) Backdrop() Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	return w.backdrop
+}
+
+// EffectiveBackdrop returns the backdrop currently in effect. It is
+// BackdropNone when the system or desktop cannot provide the requested one.
+func (w *Window) EffectiveBackdrop() Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	return w.effectiveBackdrop
+}
+
+func (w *Window) applyBackdrop() Backdrop {
+	if w == nil || w.hwnd == 0 {
+		if w != nil {
+			w.effectiveBackdrop = BackdropNone
+		}
+		return BackdropNone
+	}
+	w.effectiveBackdrop = win32.ApplyBackdrop(w.hwnd, w.backdrop, w.options.Theme.IsDark())
+	return w.effectiveBackdrop
+}
+
+// SetBackdrop requests a system backdrop on the UI thread and returns the
+// material actually in effect. Unsupported environments silently return
+// BackdropNone; the requested value remains observable through Backdrop().
+func (w *Window) SetBackdrop(kind Backdrop) Backdrop {
+	if w == nil {
+		return BackdropNone
+	}
+	if kind != BackdropMica && kind != BackdropAcrylic {
+		kind = BackdropNone
+	}
+	w.backdrop = kind
+	got := w.applyBackdrop()
+	if w.hwnd != 0 {
+		w.Invalidate()
+	}
+	return got
+}
+
 // SetTitle keeps the native caption (task switcher) and painted title in sync.
 func (w *Window) SetTitle(title string) bool {
 	if w.hwnd == 0 || !win32.SetText(w.hwnd, title) {
@@ -246,6 +309,9 @@ func (w *Window) SetTheme(t gfx.Theme) {
 		s.refresh = true
 	}
 	w.icons.Close()
+	if w.backdrop != BackdropNone {
+		w.applyBackdrop()
+	}
 	w.Invalidate()
 }
 func (w *Window) Invalidate() {
@@ -354,28 +420,29 @@ func (w *Window) changeDPI(n int32) {
 }
 
 const (
-	wmSize           = 5
-	wmKillFocus      = 8
-	wmPaint          = 15
-	wmClose          = 16
-	wmErase          = 20
-	wmCancel         = 31
-	wmMinMax         = 36
-	wmNCCreate       = 0x81
-	wmNCDestroy      = 0x82
-	wmNCCalc         = 0x83
-	wmNCHit          = 0x84
-	wmCaptionDouble  = 0xa3
-	wmKeyDown        = 0x100
-	wmMoveMouse      = 0x200
-	wmDown           = 0x201
-	wmUp             = 0x202
-	wmDouble         = 0x203
-	wmCaptureChanged = 0x215
-	wmLeave          = 0x2a3
-	wmDPI            = 0x2e0
-	wmTasks          = 0x8001
-	wmRequestClose   = 0x8002
+	wmSize                  = 5
+	wmKillFocus             = 8
+	wmPaint                 = 15
+	wmClose                 = 16
+	wmErase                 = 20
+	wmCancel                = 31
+	wmMinMax                = 36
+	wmNCCreate              = 0x81
+	wmNCDestroy             = 0x82
+	wmNCCalc                = 0x83
+	wmNCHit                 = 0x84
+	wmCaptionDouble         = 0xa3
+	wmKeyDown               = 0x100
+	wmMoveMouse             = 0x200
+	wmDown                  = 0x201
+	wmUp                    = 0x202
+	wmDouble                = 0x203
+	wmCaptureChanged        = 0x215
+	wmLeave                 = 0x2a3
+	wmDPI                   = 0x2e0
+	wmDwmCompositionChanged = 0x31e
+	wmTasks                 = 0x8001
+	wmRequestClose          = 0x8002
 )
 
 func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
@@ -503,6 +570,12 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			win32.Place(hwnd, *win32.MessageData[gfx.Rect](lp))
 		}
 		w.Invalidate()
+		return 0
+	case wmDwmCompositionChanged:
+		if w.backdrop != BackdropNone {
+			w.applyBackdrop()
+			w.Invalidate()
+		}
 		return 0
 	case wmNCHit:
 		if w.overlay.view != nil {

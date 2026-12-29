@@ -84,6 +84,26 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 			widget.Panel(f, box(x, t, x+width-px(8), t+px(42)), px(7), v.ink, v.ink)
 			f.Text(box(x, t+px(45), x+width-px(8), t+px(72)), gfx.FontTableMono, c.Muted, v.name, gfx.AlignCenter)
 		}
+		t += px(78)
+		backdropCmd := backdropSolid
+		if g.backdrop == host.BackdropMica {
+			backdropCmd = backdropMica
+		} else if g.backdrop == host.BackdropAcrylic {
+			backdropCmd = backdropAcrylic
+		}
+		widget.Tabs(f, f.ID(2), box(l, t, r, t+px(34)), []widget.Tab{{Command: backdropSolid, Label: "默认实色"}, {Command: backdropMica, Label: "云母 Mica"}, {Command: backdropAcrylic, Label: "亚克力 Acrylic"}}, backdropCmd)
+		t += px(42)
+		status := "实际生效：默认实色"
+		switch g.backdropEffective {
+		case host.BackdropMica:
+			status = "实际生效：云母 Mica"
+		case host.BackdropAcrylic:
+			status = "实际生效：亚克力 Acrylic"
+		}
+		if g.backdrop != host.BackdropNone && g.backdropEffective == host.BackdropNone {
+			status = "当前环境已自动降级为实色"
+		}
+		f.Text(box(l, t, r, t+px(26)), gfx.FontSub, c.Muted, status, gfx.AlignLeft)
 	}
 }
 
@@ -238,6 +258,16 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case indigo, blue, green:
 		g.accent = gfx.Accent(cmd - indigo)
 		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
+		g.backdropEffective = w.EffectiveBackdrop()
+	case backdropSolid, backdropMica, backdropAcrylic:
+		kind := host.BackdropNone
+		if cmd == backdropMica {
+			kind = host.BackdropMica
+		} else if cmd == backdropAcrylic {
+			kind = host.BackdropAcrylic
+		}
+		g.backdrop = kind
+		g.backdropEffective = w.SetBackdrop(kind)
 	default:
 		if g.page == navigation {
 			g.tabs.Handle(cmd)

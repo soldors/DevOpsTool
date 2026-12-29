@@ -401,3 +401,148 @@ func TestWindowOpacityLifecycle(t *testing.T) {
 		t.Fatal("SetOpacity accepted after close")
 	}
 }
+
+type backdropAlphaProbeView struct {
+	seen                  Backdrop
+	card, textCard, glass gfx.Rect
+}
+
+func (v *backdropAlphaProbeView) Draw(f *Frame) {
+	v.seen = f.Backdrop()
+	if v.seen == BackdropNone {
+		return
+	}
+	b := f.Bounds
+	v.card = gfx.Rect{Left: b.Left + 12, Top: b.Top + 16, Right: b.Left + 200, Bottom: b.Top + 90}
+	v.textCard = gfx.Rect{Left: v.card.Left + 10, Top: v.card.Top + 20, Right: v.card.Right - 10, Bottom: v.card.Top + 54}
+	v.glass = gfx.Rect{Left: b.Left + 12, Top: v.card.Bottom + 20, Right: b.Left + 240, Bottom: v.card.Bottom + 52}
+	f.Fill(v.card, 0x336699)
+	f.Text(v.textCard, gfx.FontBody, 0xffffff, "Card Text", gfx.AlignLeft)
+	f.Text(v.glass, gfx.FontBody, 0x00ff00, "Glass Text", gfx.AlignLeft)
+}
+
+func (*backdropAlphaProbeView) Activate(*Window, WidgetID, CommandID) {}
+
+func TestBackdropAlphaSurfaceAndText(t *testing.T) {
+	var v backdropAlphaProbeView
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "backdrop-alpha", Width: 430, Height: 300}, &v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		if w.Backdrop() != BackdropNone || w.EffectiveBackdrop() != BackdropNone || v.seen != BackdropNone {
+			t.Fatal("default window is not flat solid")
+		}
+		// Isolated test desktops degrade to BackdropNone; force the internal
+		// alpha path directly so its pixel contract is exercised offscreen.
+		w.effectiveBackdrop = BackdropMica
+		w.Invalidate()
+		win32.Update(w.hwnd)
+		if v.seen != BackdropMica {
+			t.Fatalf("view did not observe forced backdrop: %v", v.seen)
+		}
+		if w.buffer == nil {
+			t.Fatal("missing alpha buffer")
+		}
+		pix := w.buffer.Pixels()
+		width, height := int(w.buffer.Width()), int(w.buffer.Height())
+		if pix[(height-2)*width+2] != 0 {
+			t.Fatalf("untouched glass area = %08x, want A=0 RGB=0", pix[(height-2)*width+2])
+		}
+		const card = uint32(0xff336699)
+		if got := pix[int(v.card.Top+4)*width+int(v.card.Left+4)]; got != card {
+			t.Fatalf("opaque Fill pixel = %08x, want %08x", got, card)
+		}
+		changed := 0
+		for y := v.textCard.Top; y < v.textCard.Bottom; y++ {
+			for x := v.textCard.Left; x < v.textCard.Right; x++ {
+				p := pix[int(y)*width+int(x)]
+				if p == card {
+					continue
+				}
+				changed++
+				if p>>24 != 255 {
+					t.Fatalf("card text pixel (%d,%d) alpha=%d, want 255", x, y, p>>24)
+				}
+				if p&0xffffff == 0 {
+					t.Fatalf("card text pixel (%d,%d) is black", x, y)
+				}
+			}
+		}
+		if changed == 0 {
+			t.Fatal("card text is not visible")
+		}
+		visible, strong := 0, 0
+		for y := v.glass.Top; y < v.glass.Bottom; y++ {
+			for x := v.glass.Left; x < v.glass.Right; x++ {
+				p := pix[int(y)*width+int(x)]
+				a := p >> 24
+				if a == 0 {
+					continue
+				}
+				visible++
+				if a >= 200 {
+					strong++
+				}
+				wantG := (uint32(255)*a + 127) / 255
+				if p>>16&255 != 0 || p&255 != 0 || (p>>8)&255 != wantG {
+					t.Fatalf("glass text pixel (%d,%d) = %08x does not match green ink at alpha %d", x, y, p, a)
+				}
+			}
+		}
+		if visible == 0 || strong == 0 {
+			t.Fatalf("glass text invisible or too faint: visible=%d strong=%d", visible, strong)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBackdropSwitchAndThemeSyncNoLeak(t *testing.T) {
+	if !gfx.DefaultTheme(true).IsDark() || gfx.DefaultTheme(false).IsDark() {
+		t.Fatal("Theme.IsDark mismatch")
+	}
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "backdrop-switch", Width: 360, Height: 220}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		cycle := func(i int) {
+			for j, kind := range []Backdrop{BackdropNone, BackdropMica, BackdropAcrylic} {
+				got := w.SetBackdrop(kind)
+				if w.Backdrop() != kind || w.EffectiveBackdrop() != got || (got != BackdropNone && got != kind) {
+					t.Fatalf("backdrop request %d -> %d, actual %d", kind, w.Backdrop(), got)
+				}
+				w.SetTheme(gfx.DefaultTheme((i+j)%2 == 0))
+				win32.Send(w.hwnd, wmDwmCompositionChanged, 0, 0)
+				win32.Update(w.hwnd)
+			}
+		}
+		cycle(0) // warm up DWM attributes and text coverage scratch resources
+		g, u := count()
+		for i := 1; i <= 20; i++ {
+			cycle(i)
+		}
+		gg, uu := count()
+		t.Logf("backdrop switch 20 rounds: GDI %d -> %d USER %d -> %d", g, gg, u, uu)
+		if gg > g || uu > u {
+			t.Fatalf("backdrop switch handle growth: GDI %d->%d USER %d->%d", g, gg, u, uu)
+		}
+		w.SetBackdrop(BackdropNone)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

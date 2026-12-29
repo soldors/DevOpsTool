@@ -22,9 +22,19 @@ func (w *Window) Snapshot() *image.RGBA {
 	}
 	gfx.Flush()
 	img := image.NewRGBA(image.Rect(0, 0, int(s.Width()), int(s.Height())))
+	activeBackdrop := w.effectiveBackdrop != BackdropNone
+	page := w.options.Theme.PageCanvas
 	for i, p := range s.Pixels() {
 		b := img.Pix[i*4:][:4]
-		b[0], b[1], b[2], b[3] = byte(p>>16), byte(p>>8), byte(p), 255
+		if !activeBackdrop {
+			b[0], b[1], b[2], b[3] = byte(p>>16), byte(p>>8), byte(p), 255
+			continue
+		}
+		alpha := uint32(p >> 24)
+		b[0] = byte(((p >> 16) & 255) + ((uint32(page>>16) & 255) * (255 - alpha) / 255))
+		b[1] = byte(((p >> 8) & 255) + ((uint32(page>>8) & 255) * (255 - alpha) / 255))
+		b[2] = byte((p & 255) + ((uint32(page) & 255) * (255 - alpha) / 255))
+		b[3] = 255
 	}
 	// WS_CLIPCHILDREN leaves the parent DIB without the edit. Ask the edit
 	// itself to print, then copy only the portion inside its viewport.

@@ -42,14 +42,67 @@ type Frame struct {
 	Pointer gfx.Point
 	Inside  bool
 
-	input  *inputState
-	window *Window
-	scopes []WidgetID
-	notice gfx.Rect
+	input             *inputState
+	window            *Window
+	scopes            []WidgetID
+	notice            gfx.Rect
+	effectiveBackdrop Backdrop
+	alphaSurface      *gfx.Surface
 }
 
-func (f *Frame) Px(n int32) int32             { return scale(n, f.DPI) }
-func (f *Frame) Fill(r gfx.Rect, c gfx.Color) { win32.Fill(f.DC, r, c.ColorRef()) }
+func (f *Frame) Px(n int32) int32 { return scale(n, f.DPI) }
+func (f *Frame) Fill(r gfx.Rect, c gfx.Color) {
+	if f != nil && f.effectiveBackdrop != BackdropNone {
+		if target := f.alphaTarget(); target != nil {
+			f.fillOpaque(target, r, c)
+			return
+		}
+	}
+	win32.Fill(f.DC, r, c.ColorRef())
+}
+
+// Backdrop reports the system backdrop currently in effect for this window.
+// A view can leave its root surface untouched only while this is non-zero.
+func (f *Frame) Backdrop() Backdrop {
+	if f == nil {
+		return BackdropNone
+	}
+	return f.effectiveBackdrop
+}
+
+func (f *Frame) alphaTarget() *gfx.Surface {
+	if f == nil {
+		return nil
+	}
+	if f.alphaSurface != nil {
+		return f.alphaSurface
+	}
+	if f.window != nil {
+		return f.window.buffer
+	}
+	return nil
+}
+
+func (f *Frame) fillOpaque(s *gfx.Surface, r gfx.Rect, c gfx.Color) {
+	if s == nil {
+		return
+	}
+	w, h := int64(s.Width()), int64(s.Height())
+	left, top := max(int64(r.Left), 0), max(int64(r.Top), 0)
+	right, bottom := min(int64(r.Right), w), min(int64(r.Bottom), h)
+	if right <= left || bottom <= top {
+		return
+	}
+	gfx.Flush()
+	pixels := s.Pixels()
+	value := uint32(255)<<24 | uint32(c)&(1<<24-1)
+	for y := top; y < bottom; y++ {
+		row := int(y) * int(w)
+		for x := left; x < right; x++ {
+			pixels[row+int(x)] = value
+		}
+	}
+}
 
 // FillAlpha paints a solid translucent rectangle clipped to the client bounds.
 // alpha is an 8-bit source opacity: zero is a no-op and 255 is fully opaque.
@@ -64,11 +117,23 @@ func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8) {
 	if r.Right <= r.Left || r.Bottom <= r.Top {
 		return
 	}
+	if f.effectiveBackdrop != BackdropNone {
+		if target := f.alphaTarget(); target != nil && alpha == 255 {
+			f.fillOpaque(target, r, c)
+			return
+		}
+	}
 	f.Raster.FillAlpha(f.DC, r, c, alpha)
 }
 
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment) {
-	f.Fonts.Font(role).DrawText(f.DC, r, ink, s, a)
+	font := f.Fonts.Font(role)
+	if f.effectiveBackdrop != BackdropNone && f.Raster != nil {
+		if target := f.alphaTarget(); target != nil && f.Raster.TextAlpha(target, font, r, ink, s, a) {
+			return
+		}
+	}
+	font.DrawText(f.DC, r, ink, s, a)
 }
 
 func (f *Frame) ID(key uint64) WidgetID { return HashID(f.scopes[len(f.scopes)-1], key) }
@@ -124,8 +189,14 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	}
 	f := &w.frame
 	*f = Frame{DC: dc, Bounds: b, DPI: w.dpi, Theme: w.options.Theme, Fonts: w.fonts, Raster: &w.raster, Icons: &w.icons,
-		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token))}
-	f.Fill(b, f.Theme.PageCanvas)
+		Pointer: w.input.point, Inside: w.input.inside, window: w, input: &w.input, scopes: append(f.scopes[:0], WidgetID(w.token)),
+		effectiveBackdrop: w.effectiveBackdrop, alphaSurface: w.buffer}
+	if w.effectiveBackdrop != BackdropNone && w.buffer != nil {
+		gfx.Flush()
+		clear(w.buffer.Pixels())
+	} else {
+		f.Fill(b, f.Theme.PageCanvas)
+	}
 	f.Bounds.Top = min(w.px(38), b.Bottom)
 	w.input.blocked = w.overlay.view != nil
 	if w.input.blocked {
@@ -151,8 +222,14 @@ func (w *Window) chrome(f *Frame) {
 	c := f.Theme
 	h := f.Bounds.Top
 	right := f.Bounds.Right
-	f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
-	f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
+	if w.effectiveBackdrop == BackdropNone {
+		f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
+		f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
+	} else {
+		// Leave the title background transparent for the system material and
+		// keep only a subtle separator. Frame.Text paints readable alpha text.
+		f.Raster.FillAlpha(f.DC, gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border, 96)
+	}
 	for _, id := range [...]caption{closeButton, maxButton, minButton} {
 		if w.owner != nil && id != closeButton {
 			break

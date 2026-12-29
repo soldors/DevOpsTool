@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增可选系统背景材质 `host.Options.Backdrop`、`Window.SetBackdrop` / `Backdrop` / `EffectiveBackdrop`：Win11 22H2+ 用 `DWMWA_SYSTEMBACKDROP_TYPE` 支持 Mica/Acrylic，Win10 1803+ 用 `SetWindowCompositionAttribute` 模糊，Win7、DWM 关闭、远程桌面或隔离桌面自动回退 `BackdropNone`。材质生效时维护 32 位 DIB Alpha 并修复 GDI 文字发虚，Snapshot 按 PageCanvas 合成；Gallery 主题色板可切换材质并显示实际生效状态。
+
 - 新增 [WinUI Gallery](examples/gallery) 八页交互示例，包含窄窗导航、主题切换、代码复制、城市单元格编辑以及独立模块消费测试。
 - 输入框支持只读、多行、密码遮罩和 Esc 命令。补齐表单校验、数字步进、搜索下拉、确认框、日期时间选择与系统目录选择。修复多行输入框快照右边缘的黑条。
 - 表格新增按主键多选、TSV 复制、列设置保存与恢复、冻结列、水平滚动、拖动换列和自绘单元格。新增 TableView 筛选排序和分页索引、PageLoader 异步请求管理。

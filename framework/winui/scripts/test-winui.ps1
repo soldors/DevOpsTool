@@ -54,6 +54,7 @@ try {
         $required += @('TestControlsNotes','TestPublicReference')
         $required += @('TestChildEditPlaceholder','TestChildEditSubmit')
         $required += @('TestActivationAndCopy','TestGallery','TestExternalGallery')
+        $required += @('TestBackdropFallbackContract','TestBackdropAlphaSurfaceAndText','TestBackdropSwitchAndThemeSyncNoLeak')
         $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
         $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
         $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')

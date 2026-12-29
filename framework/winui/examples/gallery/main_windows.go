@@ -61,12 +61,16 @@ const (
 	indigo
 	blue
 	green
+	backdropSolid
+	backdropMica
+	backdropAcrylic
 )
 
 type gallery struct {
 	page                                    host.CommandID
 	dark, locked, cityDesc, reverse, breaks bool
 	accent                                  gfx.Accent
+	backdrop, backdropEffective             host.Backdrop
 	progress                                int
 	toast                                   widget.Feedback
 	user, password, notes                   host.Edit
@@ -148,7 +152,9 @@ func (g *gallery) side(f *host.Frame, b gfx.Rect) {
 
 func (g *gallery) Draw(f *host.Frame) {
 	b, c, px := f.Bounds, f.Theme, f.Px
-	f.Fill(b, c.WorkspaceSurface)
+	if f.Backdrop() == host.BackdropNone {
+		f.Fill(b, c.WorkspaceSurface)
+	}
 	p := catalog[g.page-buttons]
 	compact := b.Right-b.Left < px(770) || b.Bottom-b.Top < px(474)
 	pad := px(24)
@@ -230,6 +236,7 @@ func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case theme:
 		g.dark = !g.dark
 		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
+		g.backdropEffective = w.EffectiveBackdrop()
 	case copyCode:
 		g.copy(w, catalog[g.page-buttons].code)
 	default:

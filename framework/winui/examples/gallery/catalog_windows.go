@@ -44,8 +44,9 @@ g.table.Draw(f, f.ID(1), rows, r,
 points[5].Break = true
 g.plot.Draw(f, r, points, f.Theme.Accent, marker)
 // marker 传 -1 可关闭标记`},
-	{palette, "主题色板", "Theme  /  Accent", "选择强调色会立即更新整个窗口。搭配右上角的深色开关查看效果。", `// Activate
+	{palette, "主题色板", "Theme  /  Backdrop", "选择强调色会立即更新整个窗口。下方可切换系统毛玻璃材质并查看实际生效状态。", `// Activate
 w.SetTheme(gfx.NewTheme(g.dark, gfx.Green))
+w.SetBackdrop(host.BackdropMica)
 f.Fill(r, f.Theme.CardSurface)
 f.Text(r, gfx.FontBody, f.Theme.Text,
     "正文", gfx.AlignLeft)`},

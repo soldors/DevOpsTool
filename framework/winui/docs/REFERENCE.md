@@ -6,6 +6,12 @@
 
 ## gfx
 
+### [alpha_text_windows.go](../gfx/alpha_text_windows.go)
+
+~~~go
+func (r *Raster) TextAlpha(dst *Surface, font Font, rect Rect, ink Color, text string, align Alignment) bool
+~~~
+
 ### [font_windows.go](../gfx/font_windows.go)
 
 ~~~go
@@ -233,6 +239,8 @@ func DefaultTheme(dark bool) Theme
 
 func NewTheme(dark bool, accent Accent) Theme
 
+func (t Theme) IsDark() bool
+
 func RGB(r, g, b byte) Color
 
 func Mix(a, b Color, t float64) Color
@@ -247,6 +255,14 @@ type App struct {
 	// contains filtered or unexported fields
 }
 
+type Backdrop = win32.Backdrop
+
+const (
+	BackdropNone    = win32.BackdropNone
+	BackdropMica    = win32.BackdropMica
+	BackdropAcrylic = win32.BackdropAcrylic
+)
+
 type Options struct {
 	Title               string
 	Width, Height       int32
@@ -254,6 +270,8 @@ type Options struct {
 	Theme               gfx.Theme
 
 	Opacity uint8
+
+	Backdrop Backdrop
 }
 
 type View interface {
@@ -278,6 +296,12 @@ func (w *Window) Done() <-chan struct{}
 func (w *Window) Opacity() uint8
 
 func (w *Window) SetOpacity(alpha uint8) bool
+
+func (w *Window) Backdrop() Backdrop
+
+func (w *Window) EffectiveBackdrop() Backdrop
+
+func (w *Window) SetBackdrop(kind Backdrop) Backdrop
 
 func (w *Window) SetTitle(title string) bool
 
@@ -397,6 +421,8 @@ type Frame struct {
 func (f *Frame) Px(n int32) int32
 
 func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
+
+func (f *Frame) Backdrop() Backdrop
 
 func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
 
