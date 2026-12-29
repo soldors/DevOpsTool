@@ -230,6 +230,9 @@ func (w *Window) finishChildren() {
 	}
 	for _, s := range w.children {
 		if !s.mounted {
+			// Destruction notifies focus/IME synchronously; never publish the
+			// transient pre-edit text over the committed model while unmounting.
+			s.writing = true
 			s.hide(w)
 			win32.Destroy(s.hwnd)
 			continue
