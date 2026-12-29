@@ -20,7 +20,13 @@ func wrapTextByMeasure(text string, maxW int32, trimCR bool, measure func(string
 		for start := 0; start < len(runes); {
 			// Binary-search the largest fitting prefix, reserving at least
 			// one rune of progress for this line.
-			lo, hi := start+1, len(runes)
+			// Bound each probe to the current line. Repeatedly measuring
+			// half the remaining SQL is quadratic on a long single line.
+			lo, hi := start+1, start+min(64, len(runes)-start)
+			for hi < len(runes) && measure(string(runes[start:hi])) <= maxW {
+				lo = hi
+				hi += min(hi-start, len(runes)-hi)
+			}
 			for lo < hi {
 				mid := (lo + hi + 1) / 2
 				if measure(string(runes[start:mid])) <= maxW {

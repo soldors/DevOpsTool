@@ -189,6 +189,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 					host: host.host, port: host.port, algorithm: info.Algorithm, fingerprint: info.Fingerprint,
 				}
 				cur.status = sshAwaitTrust
+				b.d.presentHostKey()
 				b.d.invalidateSSHOutput()
 			case sshcfg.TrustConfirmed:
 				// 已信任且指纹匹配：直接进入握手连接。
@@ -208,6 +209,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 				// 暫存 token 供确认使用（放在 host 上）。
 				b.d.sshPendingToken[cur.id] = string(pending.Token)
 				cur.status = sshAwaitTrust
+				b.d.presentHostKey()
 				b.d.invalidateSSHOutput()
 			}
 		})
@@ -318,6 +320,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 					}
 					b.d.app.ssh.prompt = pr
 					cur.status = sshAwaitTrust
+					b.d.presentHostKey()
 					b.d.invalidateSSHOutput()
 					return
 				}

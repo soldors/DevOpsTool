@@ -137,7 +137,7 @@ func (w *Window) chrome(f *Frame) {
 	f.Fill(gfx.Rect{Right: right, Bottom: h}, c.Bar)
 	f.Fill(gfx.Rect{Right: right, Top: h - 1, Bottom: h}, c.Border)
 	for _, id := range [...]caption{closeButton, maxButton, minButton} {
-		if w.owner != nil && id != closeButton {
+		if w.modal() && id != closeButton {
 			break
 		}
 		r := gfx.Rect{Left: right - f.Px(44), Right: right, Bottom: h - 1}

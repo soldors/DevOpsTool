@@ -16,6 +16,13 @@ type Activation struct {
 // Activation returns zero outside command dispatch.
 func (w *Window) Activation() Activation { return w.input.activation }
 
+// KeyView optionally handles virtual keys sent to the custom client area.
+// An open overlay or a focused native edit has priority. Return true to
+// consume the key and request a repaint.
+type KeyView interface {
+	KeyDown(*Window, uint32) bool
+}
+
 // CopyView handles Ctrl+C on a focused custom control. Native edits handle
 // their own shortcuts. The view decides what to pass to Window.CopyText.
 type CopyView interface {
@@ -146,7 +153,7 @@ func (w *Window) cancelPress() {
 // HT codes let Windows handle the native move/size loop, snapping and
 // caption double-click. Use signed coordinates on monitors left of primary.
 func (w *Window) nonClient(p gfx.Point, b gfx.Rect, zoomed bool) uintptr {
-	if w.owner != nil {
+	if w.modal() {
 		if p.Y < w.px(38) && p.X < b.Right-w.px(44) {
 			return 2
 		}
@@ -260,7 +267,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 					w.view.(DragView).Drag(pressed.id, pressed.command, s.point, false)
 				} else if pressed != (target{}) && pressed == hit {
 					w.activateWith(hit, Activation{Point: s.point, Pointer: true, Double: double, Ctrl: wp&8 != 0, Shift: wp&4 != 0})
-					if hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {
+					if w.hwnd != 0 && hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {
 						w.focusTarget()
 					}
 				}
@@ -288,6 +295,18 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			}
 			return true
 		}
+		if wp == 27 {
+			for _, child := range w.children {
+				if child.composing {
+					win32.Send(child.hwnd, wmKeyDown, wp, lp)
+					return true
+				}
+			}
+		}
+		if v, ok := w.view.(KeyView); ok && w.dialog == nil && !w.choosingFile && v.KeyDown(w, uint32(wp)) {
+			w.Invalidate()
+			return true
+		}
 		switch wp {
 		case 9:
 			s.tab(win32.Shift())
@@ -300,7 +319,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			return w.copyShortcut(win32.Control(), lp&(1<<30) != 0)
 		case 27:
 			w.cancelPress()
-			if w.owner != nil {
+			if w.modal() {
 				w.Close()
 			}
 		default:

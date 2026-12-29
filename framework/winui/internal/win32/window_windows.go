@@ -17,6 +17,9 @@ var (
 	translateMessage = user.NewProc("TranslateMessage")
 	dispatchMessage  = user.NewProc("DispatchMessageW")
 	getClient        = user.NewProc("GetClientRect")
+	isEnabled        = user.NewProc("IsWindowEnabled")
+	isChild          = user.NewProc("IsChild")
+	foreground       = user.NewProc("GetForegroundWindow")
 	getBounds        = user.NewProc("GetWindowRect")
 	getMonitor       = user.NewProc("MonitorFromWindow")
 	monitorInfo      = user.NewProc("GetMonitorInfoW")
@@ -250,4 +253,12 @@ func Fill(dc uintptr, r Rect, c COLORREF) {
 	old, _, _ := setBrush.Call(dc, uintptr(c))
 	fillRect.Call(dc, uintptr(unsafe.Pointer(&r)), brush)
 	setBrush.Call(dc, old)
+}
+
+func Enabled(hwnd uintptr) bool             { ok, _, _ := isEnabled.Call(hwnd); return ok != 0 }
+func Descendant(parent, child uintptr) bool { ok, _, _ := isChild.Call(parent, child); return ok != 0 }
+func Foreground() uintptr                   { h, _, _ := foreground.Call(); return h }
+func WindowThread(hwnd uintptr) uint32 {
+	thread, _ := windows.GetWindowThreadProcessId(windows.HWND(hwnd), nil)
+	return thread
 }

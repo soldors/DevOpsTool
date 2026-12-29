@@ -202,7 +202,9 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 	live, session := d.live, d.app.currentSession()
 	d.dependencyEpoch++
 	epoch := d.dependencyEpoch
-	d.closeModal()
+	if d.modal.kind != modalDeps {
+		d.closeModal()
+	}
 	d.clearInspectorSelection()
 	d.deps = dependencyState{Active: true, Loading: true, Object: n.label, epoch: epoch,
 		NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}

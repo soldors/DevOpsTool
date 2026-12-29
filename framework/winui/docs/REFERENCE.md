@@ -265,6 +265,8 @@ func (a *App) Open(o Options, v View) (*Window, error)
 
 func (w *Window) OpenModal(o Options, v View) (*Window, error)
 
+func OpenOwnedModal(ownerHWND uintptr, o Options, v View, onClose func()) (*Window, error)
+
 func (w *Window) DPI() int32
 
 func (w *Window) Done() <-chan struct{}
@@ -419,6 +421,10 @@ type Activation struct {
 }
 
 func (w *Window) Activation() Activation
+
+type KeyView interface {
+	KeyDown(*Window, uint32) bool
+}
 
 type CopyView interface {
 	Copy(*Window, WidgetID, CommandID)

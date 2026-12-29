@@ -2,6 +2,9 @@
 
 ## 未发布
 
+- 新增 `host.OpenOwnedModal`，在现有 Win32 UI 线程挂接模态窗口，管理所有者禁用、关闭还焦与销毁回调。此类窗口的 Close 默认同步处理。
+- 新增可选 `host.KeyView`，自绘视图可处理方向键、翻页与确认等操作。
+
 - 新增 `Window.ChooseFiles` 和外部 HWND 入口 `ChooseFileForOwner`、`ChooseFilesForOwner`、`ChooseFolderForOwner`。目录选择优先 IFileDialog，保留旧版 Shell 回退。隔离测试桌面拒绝全部交互式选窗。
 - 保存文件可用 `FileDialog.NoOverwritePrompt` 关闭系统覆盖提示。默认后缀 `*` 不再追加到文件名。多选超过缓冲区时返回可识别的 0x3003 错误。
 - 新增 `PageLoader.Loading()`，在 UI 线程查询当前页请求是否仍在等待交付。

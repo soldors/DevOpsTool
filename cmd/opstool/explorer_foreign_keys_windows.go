@@ -73,7 +73,9 @@ func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
 	live := d.live
 	d.dependencyEpoch++
 	epoch := d.dependencyEpoch
-	d.closeModal()
+	if d.modal.kind != modalDeps {
+		d.closeModal()
+	}
 	d.clearInspectorSelection()
 	d.deps = dependencyState{Active: true, Loading: true, ForeignKeys: true, epoch: epoch,
 		Object: n.label, NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}

@@ -39,7 +39,7 @@ try {
         $tests | Write-Output
         if ($status -ne 0) { throw "WinUI tests failed ($arch)" }
         $required = @('TestPrivateDesktop','TestWinUISourceGate','TestWinUIWindows','TestWinUIDualWindowRaster','TestWinUIDualWindowResources','TestWinUIExternalConsumer')
-        $required += @('TestWindowLifecycle','TestWindowScopedInput','TestWindowDualDPI','TestWindowAbortDrains',
+        $required += @('TestWindowLifecycle','TestOpenOwnedModalLifecycleAndFocusRestore','TestWindowScopedInput','TestWindowDualDPI','TestWindowAbortDrains',
                        'TestWindowPostedClose','TestFrameHitScope','TestCounterChanges','TestMonitorDualWindow','TestMonitorHistory','TestExternalMonitor')
         $required += @('TestChildEditClipAndDPI','TestChildEditIME','TestChildEditFirstFrame','TestOwnerDialogFocus','TestNativeChildMount',
                        'TestMonitorProcessSource','TestMonitorProcessFilter','TestMonitorProcessWindow','TestMonitorLongInterval','TestMonitorCancelSettings')

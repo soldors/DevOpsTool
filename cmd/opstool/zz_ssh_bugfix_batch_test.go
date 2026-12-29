@@ -281,7 +281,8 @@ func TestSSHBugHostKeyModalUnified(t *testing.T) {
 	}
 	// 打开指纹模态前必须隐藏侧栏 EDIT（消除左上幽灵残框）——由 openHostKeyModal 调用。
 	src, err := os.ReadFile("ssh_hostkey_modal_windows.go")
-	if err == nil && !strings.Contains(string(src), "hideSidebarFilterEdits") {
+	bridge, bridgeErr := os.ReadFile("winui_modal_windows.go")
+	if err != nil || bridgeErr != nil || !strings.Contains(string(src), "d.openWinUIModal(modalHostKey,") || !strings.Contains(string(bridge), "d.hideSidebarFilterEdits()") {
 		t.Fatal("指纹模态未隐藏侧栏原生 EDIT")
 	}
 }
@@ -349,6 +350,8 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 	}
 	defer surface.release()
 
+	owner, _ := polishModalWindow(t)
+	defer owner.closeModal()
 	round := func() {
 		d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
 		d.modal.sshPwVisible = !d.modal.sshPwVisible // 切换密码显隐
@@ -356,15 +359,12 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 		d.app.ssh.hostForm.tested = "10.0.0.9：服务可达" // 触发反馈条
 		d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
 		d.app.ssh.hostForm.tested = ""
-		// 指纹确认窗内容绘制（不建真实窗口）
-		d.app.ssh.prompt = hostKeyPrompt{open: true, changed: false,
-			host: "10.0.0.5", port: "22", algorithm: "ssh-ed25519",
-			fingerprint: "SHA256:abc"}
-		d.modal.kind = modalHostKey
-		d.modal.sshHeaderH = d.px(64)
-		d.modal.sshFooterH = d.px(72)
-		d.paintHostKeyModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
-		d.modal.kind = modalSSHHost
+		owner.app.ssh.prompt = hostKeyPrompt{open: true, host: "10.0.0.5", port: "22", algorithm: "ssh-ed25519", fingerprint: "SHA256:abc"}
+		if !owner.openHostKeyModal() {
+			t.Fatal("open host key")
+		}
+		snapshotOwnedModal(t, owner)
+		owner.closeModal()
 	}
 	round() // 预热：建字体/画笔缓存
 	round() // 预热：覆盖「明文/密文 × 反馈条」另一分支（两者都会首次创建缓存画刷）
@@ -384,12 +384,15 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 	}
 }
 
-// paintHostKeyPromptForTest 把当前 prompt 状态装进模态并绘制卡片内容，
-// 供既有指纹用例在 headless 下登记 hostkey-* 命中。
+// Mirror the WinUI button layout into the headless action harness.
 func (d *nativeWindow) paintHostKeyPromptForTest() {
-	d.modal = modalDialog{kind: modalHostKey, open: true,
-		width: d.hostKeyModalWidth(), height: d.hostKeyModalHeight(),
-		sshHeaderH: d.px(64), sshFooterH: d.px(72), hover: -1, pressed: -1,
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
-	d.paintHostKeyModal(0, box(0, 0, d.modal.width, d.modal.height))
+	d.modal = modalDialog{kind: modalHostKey, open: true, width: d.px(560), height: d.px(356), hover: -1, pressed: -1}
+	for _, btn := range hostKeyButtons(d.app.ssh.prompt.changed, d.modal.width, d.modal.height, d.px) {
+		action := "hostkey-reject"
+		if btn.cmd == hostKeyAccept {
+			action = "hostkey-confirm"
+		}
+		r := btn.rect
+		d.hits.addFocus(box(r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top), act(action, "", 0), btn.label)
+	}
 }

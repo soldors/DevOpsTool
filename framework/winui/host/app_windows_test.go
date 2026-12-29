@@ -2,6 +2,8 @@ package host
 
 import (
 	"errors"
+	"golang.org/x/sys/windows"
+	"runtime"
 	"testing"
 	"unsafe"
 
@@ -320,4 +322,118 @@ func TestFrameHitScope(t *testing.T) {
 		}
 	}()
 	registerRows(43, 43)
+}
+
+func TestOpenOwnedModalLifecycleAndFocusRestore(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	class, _ := windows.UTF16PtrFromString("STATIC")
+	h, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0, 1<<31, 50, 50, 620, 470, 0, 0, 0, 0)
+	if h == 0 {
+		t.Fatal(err)
+	}
+	defer win32.Destroy(h)
+	child, _, createErr := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0, 1<<30, 0, 0, 60, 20, h, 0, 0, 0)
+	if child == 0 {
+		t.Fatal(createErr)
+	}
+	win32.Show(h, 1)
+	win32.Show(child, 4)
+	win32.Activate(h)
+	win32.SetFocus(child)
+	view := &testView{cmd: 1}
+	opts := Options{Title: "挂接", Width: 320, Height: 210}
+	if _, err := OpenOwnedModal(0, opts, view, nil); err == nil {
+		t.Fatal("accepted null owner")
+	}
+	if _, err := OpenOwnedModal(h, opts, nil, nil); err == nil {
+		t.Fatal("accepted nil view")
+	}
+	if _, err := OpenOwnedModal(h, Options{Title: "x\x00y"}, view, func() { t.Error("closed window that never opened") }); err == nil || !win32.Enabled(h) {
+		t.Fatal("creation failure disabled owner")
+	}
+	cycle := func(i int) {
+		t.Helper()
+		if win32.Focus() != child {
+			t.Fatalf("lost owner focus before cycle %d", i)
+		}
+		var w *Window
+		var e error
+		calls := 0
+		w, e = OpenOwnedModal(h, opts, view, func() {
+			calls++
+			if _, live := routes.Load(w.token); live || w.hwnd != 0 || w.buffer != nil || w.fonts != nil || len(w.app.windows) != 0 || !win32.Enabled(h) {
+				t.Error("callback before cleanup")
+			}
+			select {
+			case <-w.Done():
+			default:
+				t.Error("window still live")
+			}
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if win32.Enabled(h) || win32.Parent(w.hwnd) != h || w.DPI() != win32.DPI(h) || win32.Bounds(w.hwnd) != w.initialBounds() {
+			t.Fatal("wrong modal ownership, placement or DPI")
+		}
+		if _, err := OpenOwnedModal(h, opts, view, nil); err == nil {
+			t.Fatal("accepted disabled owner")
+		}
+		for _, dpi := range []int32{144, 192, 96} {
+			win32.Send(w.hwnd, wmDPI, uintptr(dpi), 0)
+			if w.Snapshot() == nil || view.dpi != dpi {
+				t.Fatal("missing DPI repaint")
+			}
+		}
+		if i%2 == 0 {
+			win32.Send(w.hwnd, wmKeyDown, 27, 0)
+		} else {
+			w.Close()
+		}
+		w.Close()
+		if !win32.Enabled(h) || win32.Focus() != child || calls != 1 || w.Post(func() {}) {
+			t.Fatalf("cycle %d focus=%x want=%x calls=%d", i, win32.Focus(), child, calls)
+		}
+	}
+	// Repeated activation can lazily initialize Windows input services.
+	for i := range 20 {
+		cycle(i)
+	}
+	g, u := childHandles()
+	for i := range 20 {
+		cycle(i)
+	}
+	assertHandles(t, g, u)
+
+	// Esc belongs to the overlay or the ongoing composition before the
+	// modal. Run after the handle measurement to keep IME startup separate.
+	page := &editPage{e: Edit{Value: "未保存"}}
+	page.e.RequestFocus()
+	dialog, openErr := OpenOwnedModal(h, opts, page, nil)
+	if openErr != nil {
+		t.Fatal(openErr)
+	}
+	defer dialog.Close()
+	edit := page.redraw(t, dialog)
+	win32.Send(edit.hwnd, 0x10d, 0, 0)
+	if !edit.composing {
+		t.Fatal("IME composition not started")
+	}
+	win32.Send(dialog.hwnd, wmKeyDown, 27, 0)
+	if dialog.hwnd == 0 || edit.composing || page.e.Value != "未保存" || win32.Enabled(h) {
+		t.Fatal("IME cancellation closed the modal or lost committed text")
+	}
+	anchor := dialog.input.regions[len(dialog.input.regions)-1].who
+	if !dialog.OpenOverlay(anchor.id, &testOverlay{}) {
+		t.Fatal("missing overlay")
+	}
+	win32.Send(dialog.hwnd, wmKeyDown, 27, 0)
+	if dialog.hwnd == 0 || dialog.overlay.view != nil || win32.Enabled(h) {
+		t.Fatal("Esc did not dismiss only the overlay")
+	}
+	win32.Send(edit.hwnd, wmKeyDown, 27, 0)
+	if dialog.hwnd != 0 || !win32.Enabled(h) || win32.Focus() != child {
+		t.Fatal("edit Esc did not close and restore focus")
+	}
 }

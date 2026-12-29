@@ -92,6 +92,7 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 		}
 		sess.status = sshAwaitTrust
 		sess.lines = append(sess.lines, sshLine{"等待确认主机指纹…", "muted"})
+		d.presentHostKey()
 		d.syncSSHRemoteMonitors()
 		d.invalidate()
 		return
@@ -167,6 +168,9 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 	}
 	if d.app.ssh.prompt.open && d.app.ssh.prompt.session == sess.id {
 		d.app.ssh.prompt = hostKeyPrompt{}
+		if d.modal.kind == modalHostKey {
+			d.closeModal()
+		}
 	}
 }
 
@@ -271,6 +275,9 @@ func (d *nativeWindow) confirmHostKey() {
 		return
 	}
 	s.prompt = hostKeyPrompt{}
+	if d.modal.kind == modalHostKey {
+		d.closeModal()
+	}
 	sess := d.sshSessionByID(pr.session)
 	if sess == nil {
 		return
@@ -293,7 +300,11 @@ func (d *nativeWindow) confirmHostKey() {
 		d.invalidate()
 		return
 	}
-	d.completeMockConnect(sess, d.sshHostByID(sess.hostID))
+	if host := d.sshHostByID(sess.hostID); host != nil {
+		d.completeMockConnect(sess, host)
+	} else {
+		sess.status = sshFailed
+	}
 	d.invalidate()
 }
 
@@ -302,6 +313,9 @@ func (d *nativeWindow) rejectHostKey() {
 	s := &d.app.ssh
 	pr := s.prompt
 	s.prompt = hostKeyPrompt{}
+	if d.modal.kind == modalHostKey {
+		d.closeModal()
+	}
 	if sess := d.sshSessionByID(pr.session); sess != nil {
 		d.cancelSSHWork(sess)
 		sess.gen++

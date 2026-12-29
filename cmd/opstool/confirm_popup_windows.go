@@ -57,7 +57,6 @@ type confirmPopup struct {
 	thirdLabel string
 	thirdRect  wapi.RECT
 	onThird    func()
-	notice     *confirmNotice
 	// primaryAccent 让通用确认（如本机 OCI 挂载告知）的主按钮使用主题强调色，
 	// 而不是删除/退出类确认的告警红；kind/thirdLabel 的红色语义保持不变。
 	primaryAccent bool
@@ -260,25 +259,10 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 	p.textLeft(dc, box(px(20), px(16), r.Right-px(52), px(22)), p.bodyStrong, pal.Text, cp.title)
 	xr := box(cp.closeRect.Left+px(8), cp.closeRect.Top+px(8), px(8), px(8))
 	closeInk := pal.Text3
-	if cp.notice != nil && cp.hover == 3 {
-		aaFillRoundRect(dc, p, cp.closeRect, px(5), pal.Surface2)
-		closeInk = pal.Text
-	}
 	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, closeInk, 1.2)
 	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.2)
 	bodyW := r.Right - px(40)
-	var lines []string
-	if cp.notice != nil {
-		notice := cp.notice
-		first := int(notice.scroll.Pos)
-		lines = notice.lines[first:min(len(notice.lines), first+int(notice.scroll.Viewport))]
-		if notice.scroll.Visible {
-			bodyW -= px(12)
-			notice.scroll.Draw(p, dc, pal.Surface, pal.Dark)
-		}
-	} else {
-		lines = d.wrapConfirmText(dc, cp.message, bodyW)
-	}
+	lines := d.wrapConfirmText(dc, cp.message, bodyW)
 	y := px(confirmBodyTop)
 	for _, line := range lines {
 		p.textLeft(dc, box(px(20), y, bodyW, px(confirmLineHeight)), p.body, pal.Text2, line)
@@ -287,7 +271,7 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 	btnW := max(px(88), textWidth(dc, p.bodyStrong, cp.okLabel)+px(32))
 	ok := box(r.Right-px(20)-btnW, r.Bottom-px(16+34), btnW, px(34))
 	cp.okRect = ok
-	if cp.notice == nil && cp.kind != confirmReadOnly {
+	if cp.kind != confirmReadOnly {
 		no := box(ok.Left-px(8)-px(88), ok.Top, px(88), px(34))
 		cp.noRect = no
 		if cp.hover == 0 || cp.kind == confirmDefaultCancel && !cp.keyboardOK {
@@ -327,19 +311,16 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	if v, ok := confirmOwners.Load(hwnd); ok {
 		d, _ = v.(*nativeWindow)
 	}
-	if d != nil && d.confirm.notice != nil && d.confirmNoticeInput(hwnd, msg, wParam, lParam) {
-		return 0
-	}
 	switch msg {
 	case wapi.WM_CLOSE:
-		if d != nil && d.confirm.notice == nil {
+		if d != nil {
 			d.closeConfirm()
 			return 0
 		}
 	case 0x0014:
 		return 1
 	case 0x0021:
-		if d != nil && (d.confirm.notice != nil || confirmActivatable(d.confirm.kind)) {
+		if d != nil && confirmActivatable(d.confirm.kind) {
 			return 1 // MA_ACTIVATE
 		}
 		return 3
@@ -423,11 +404,6 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0002:
 		releasePopupBuffer(hwnd)
-		if d != nil && d.confirm.notice != nil {
-			confirmOwners.Delete(hwnd)
-			d.confirm = confirmPopup{}
-			wapi.PostQuitMessage(0)
-		}
 		return 0
 	}
 	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)

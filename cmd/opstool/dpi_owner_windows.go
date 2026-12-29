@@ -39,7 +39,7 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 		place(s.hwnd, 0, &s.width, &s.height)
 		d.layoutFlatSingleLineEdit(s.filterHwnd, insetRect(d.snippetManagerLayout().filterShell, d.px(8), d.px(3)), flatEditUI, 0)
 	}
-	if m := &d.modal; m.open && m.hwnd != 0 {
+	if m := &d.modal; m.open && m.winuiWin == nil && m.hwnd != 0 {
 		m.networkScrollY = scale(m.networkScrollY)
 		m.connScrollY = scale(m.connScrollY)
 		place(m.hwnd, m.backdrop, &m.width, &m.height)

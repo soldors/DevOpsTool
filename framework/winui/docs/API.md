@@ -8,7 +8,7 @@
 2. 每个窗口分配一个实现 `host.View` 的实例。持久状态存于实例，`Draw` 只绘制和登记控件。只在当前帧使用 Frame、DC、Fonts、Raster 和 Icons。Bounds 是标题栏下方的物理客户区。用 `f.Px` 换算尺寸，避免二次缩放。
 3. 用 `f.ID(localKey)` 生成非零控件标识。循环时以模型键配合 PushID / PopID 或 HashID 分组。同帧标识不能重复。CommandID 可以由多行共享。按下和松开匹配后宿主调用 Activate，处理完成会触发重绘。
 4. 从后台线程只调用 Window.Post 和 Done。Post 返回 false 表示队列满或已关闭。生产者应合并更新或限速，Done 关闭后停止。过期投递需要核对请求代次。窗口关闭时未执行的回调会丢弃。不可在 UI 线程等待依赖 Post 的后台任务。
-5. 切换主题用 SetTheme。OpenModal 只禁用所属窗口，沿用同一消息循环。Close 异步请求关闭。关闭按钮、Esc、所有者先关闭均须允许用户放弃草稿。参考 [备注编辑器](../examples/controls/note_windows.go)。
+5. 切换主题用 SetTheme。OpenModal 只禁用所属窗口，沿用同一消息循环。通过 App.Open 或 Window.OpenModal 创建的窗口由 Close 异步请求关闭。关闭按钮、Esc、所有者先关闭均须允许用户放弃草稿。参考 [备注编辑器](../examples/controls/note_windows.go)。
 
 ## 布局和输入
 
@@ -59,6 +59,14 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - 启用 `Horizontal` 后，`Frozen` 指定左侧冻结的可见列数。用逻辑像素设置 `ScrollX`，每帧按 `MaxScrollX` 限位。窄窗口会为滚动列留出空间。`PaintCell` 返回 true 时跳过默认文本绘制，绘制必须限制在传入的 `TableCell.Rect` 内。
 - `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
 - 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。在 UI 线程读取 `Loading()`。从请求被接受到结果交付前（含等待 UI 回调期间）返回 true，进入 apply 前、调用 Cancel 或窗口关闭后返回 false。再次加载会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
+
+### 挂接已有 Win32 主窗
+
+在拥有有效且已启用 HWND 的 UI 线程调用 `host.OpenOwnedModal(ownerHWND, options, view, onClose)`。调用立即返回，宿主继续在原线程分发所有窗口消息，后台任务仍可调用 `Window.Post`。请勿为此再启动 `host.Run`。无效、已禁用或跨线程的所有者会返回错误，打开失败时由调用方处理状态。
+
+弹窗按所有者 DPI 和所在显示器工作区定位，仅禁用该所有者。Esc、标题栏关闭按钮和 `Window.Close` 都可关闭弹窗。外部挂接窗口在 UI 线程同步处理 Close，系统文件选择器打开时延迟到选择器返回。销毁时重新启用所有者，前台允许时恢复之前的焦点，清除路由与绘图资源后在 UI 线程回调 `onClose` 一次。调用方可在回调中释放视图状态。
+
+自绘视图可实现 `host.KeyView` 的 `KeyDown(*host.Window, uint32) bool` 处理虚拟键，例如翻页与定位到末行。返回 true 消费按键并触发重绘。浮层与原生输入框优先处理键盘输入，输入法组合中的 Esc 不关闭窗口。
 
 ### 模态选择与目录
 

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/app"
 	"github.com/twgh/xcgui/font"
 	"github.com/twgh/xcgui/wapi"
@@ -154,8 +155,12 @@ func (d *demoWindow) create(lib *editor.Library, d2d bool) error {
 	})
 	paintButton(testButton, accent)
 	d.button(316, 110, "弹窗测试", func() {
-		showConfirmNotice("弹窗测试", "确认此对话框显示在原生编辑器前方。", d.dpi, newTheme(false))
-		d.panes[d.active].Focus()
+		// The demo is already dispatching messages, just like the workbench.
+		_, err := host.OpenOwnedModal(hwnd, host.Options{Title: "弹窗测试", Width: 480, Height: 220, Theme: modalTheme(newTheme(false))},
+			&confirmNotice{message: "确认此对话框显示在原生编辑器前方。"}, func() { d.panes[d.active].Focus() })
+		if err != nil {
+			d.panes[d.active].Focus()
+		}
 	})
 	d.separator = widget.NewShapeRect(p(16), p(80), p(10), p(1), w.Handle)
 	d.separator.SetFillColor(line).SetBorderColor(line)

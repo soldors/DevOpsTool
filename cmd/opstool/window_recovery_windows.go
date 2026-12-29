@@ -91,6 +91,13 @@ func (d *nativeWindow) activeModalHWND() uintptr {
 	if d == nil {
 		return 0
 	}
+	// WinUI owns its HWND. Do not let the disabled-owner recovery path
+	// re-enable the workbench on Alt+Tab, restore or a second launch.
+	if d.modal.winuiWin != nil && d.hwnd != 0 {
+		if h, _, _ := getWindow.Call(d.hwnd, 6); h != 0 && h != d.hwnd && wapi.IsWindow(h) {
+			return h
+		} // GW_ENABLEDPOPUP
+	}
 	candidates := []struct {
 		open bool
 		hwnd uintptr

@@ -10,6 +10,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
@@ -55,6 +56,7 @@ const (
 const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
+	winuiWin           *host.Window
 	localHint          string
 	hwnd               uintptr
 	backdrop           uintptr
@@ -343,12 +345,8 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.apiAuthModalClick(x, y)
 	case modalAPINetwork:
 		return d.apiNetworkModalClick(x, y)
-	case modalDeps:
-		return d.depsModalClick(x, y)
 	case modalRowDetail:
 		return d.rowDetailModalClick(x, y)
-	case modalHistoryDetail:
-		return d.historyDetailModalClick(x, y)
 	case modalWorkspaceImport:
 		return d.workspaceImportClick(x, y)
 	case modalSchemaCompare:
@@ -519,7 +517,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
 		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth ||
-			kind == modalDeps || kind == modalRowDetail || kind == modalHistoryDetail || kind == modalAPINetwork || kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff || kind == modalAPIEnvBulk
+			kind == modalRowDetail || kind == modalAPINetwork || kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff || kind == modalAPIEnvBulk
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -608,6 +606,10 @@ func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080
 func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 
 func (d *nativeWindow) closeModal() {
+	if d != nil && d.modal.winuiWin != nil {
+		d.modal.winuiWin.Close()
+		return
+	}
 	if d != nil {
 		d.closeMenuPopup()
 	}
@@ -671,16 +673,9 @@ func (d *nativeWindow) closeModal() {
 				d.apiAuthResetDraft()
 			}
 		}
-		if d.modal.kind == modalDeps {
-			d.deps.Active = false
-			d.modal.depsModal = nil
-		}
 		if d.modal.kind == modalRowDetail {
 			d.rowDetailDestroyEdit()
 			d.modal.rowDetail = nil
-		}
-		if d.modal.kind == modalHistoryDetail {
-			d.modal.historyDetail = nil
 		}
 		if d.modal.kind == modalWorkspaceImport {
 			d.modal.workspaceImport = nil
@@ -834,7 +829,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth ||
-		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail || m.kind == modalAPINetwork || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
+		m.kind == modalRowDetail || m.kind == modalAPINetwork || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -897,14 +892,8 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	case modalAPINetwork:
 		d.paintAPINetworkModal(dc, r)
 		return
-	case modalDeps:
-		d.paintDepsModal(dc, r)
-		return
 	case modalRowDetail:
 		d.paintRowDetailModal(dc, r)
-		return
-	case modalHistoryDetail:
-		d.paintHistoryDetailModal(dc, r)
 		return
 	case modalWorkspaceImport:
 		d.paintWorkspaceImportModal(dc, r)
@@ -1106,7 +1095,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
 		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
-		m.kind == modalDeps || m.kind == modalRowDetail || m.kind == modalHistoryDetail || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
+		m.kind == modalRowDetail || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff || m.kind == modalAPIEnvBulk {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -1293,7 +1282,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			}
 			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork ||
-				d.modal.kind == modalDeps || d.modal.kind == modalRowDetail || d.modal.kind == modalHistoryDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff || d.modal.kind == modalAPIEnvBulk ||
+				d.modal.kind == modalRowDetail || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff || d.modal.kind == modalAPIEnvBulk ||
 				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
@@ -1536,14 +1525,8 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			case modalSSHHost:
 				d.sshHostModalWheel(delta)
 				return 0
-			case modalDeps:
-				d.depsModalWheel(delta)
-				return 0
 			case modalRowDetail:
 				d.rowDetailWheel(delta)
-				return 0
-			case modalHistoryDetail:
-				d.historyDetailWheel(delta)
 				return 0
 			case modalWorkspaceImport:
 				d.workspaceImportWheel(delta)

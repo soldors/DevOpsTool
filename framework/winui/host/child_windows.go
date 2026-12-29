@@ -350,7 +350,7 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 				if w.dialog == nil && !w.choosingFile && w.overlay.view == nil {
 					w.activate(target{id: s.id, command: cmd})
 				}
-			} else if w.owner != nil {
+			} else if w.modal() {
 				w.Close()
 			} else if !s.mode.ReadOnly && !s.mode.Multiline {
 				win32.SetText(h, "")

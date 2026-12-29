@@ -172,26 +172,21 @@ func TestDepsModalOpensRefreshesCopiesAndClosesCleanly(t *testing.T) {
 		if want := condStr(fk, "外键关系 · sales.orders", "依赖关系 · sales.orders"); d.depsModalTitle() != want {
 			t.Fatalf("deps title=%q want %q", d.depsModalTitle(), want)
 		}
-		buf := testOffscreenSurface(t, 1400)
-		d.paintDepsModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+		snapshotOwnedModal(t, d)
 		st := d.modal.depsModal
 		if st == nil || st.copyR.Right <= st.copyR.Left || st.refreshR.Right <= st.refreshR.Left {
-			t.Fatal("deps header actions missing")
+			t.Fatal("deps footer actions missing")
 		}
-		if !d.depsModalClick((st.copyR.Left+st.copyR.Right)/2, (st.copyR.Top+st.copyR.Bottom)/2) {
-			t.Fatal("deps copy click not handled")
-		}
+		clickOwnedModal(t, d, st.copyR)
 		if !strings.Contains(clip, "sales.orders") || !strings.Contains(clip, "Depends On") {
 			t.Fatalf("deps markdown bad: %q", clip)
 		}
-		if !d.depsModalClick((st.refreshR.Left+st.refreshR.Right)/2, (st.refreshR.Top+st.refreshR.Bottom)/2) {
-			t.Fatal("deps refresh click not handled")
-		}
+		clickOwnedModal(t, d, st.refreshR)
 		if st.maxScroll <= 0 {
 			t.Fatalf("deps content should scroll: max=%d", st.maxScroll)
 		}
 		before := st.scroll
-		d.depsModalWheel(-120)
+		wapi.SendMessageW(snapshotOwnedModal(t, d), 0x020A, uintptr(65536-120)<<16, 0)
 		if st.scroll <= before {
 			t.Fatal("deps wheel did not scroll")
 		}
@@ -205,10 +200,8 @@ func TestDepsModalOpensRefreshesCopiesAndClosesCleanly(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		d.deps = dependencyState{Active: true, Object: "sales.orders", ReferencedBy: rows, DependsOn: rows[:3]}
 		d.openDepsModal()
-		buf := testOffscreenSurface(t, 1400)
-		d.paintDepsModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+		snapshotOwnedModal(t, d)
 		d.closeModal()
-		buf.release()
 	}
 	runtime.GC()
 	after := gdiHandleCount()
@@ -424,15 +417,13 @@ func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 	if !strings.Contains(st.h.sql, "SELECT 2") || st.h.errorMsg != "boom detail" {
 		t.Fatalf("history detail state wrong: %+v", st)
 	}
-	buf := testOffscreenSurface(t, 1400)
-	d.paintHistoryDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	l := d.historyDetailModalLayout()
-	d.historyDetailModalClick((l.copyR.Left+l.copyR.Right)/2, (l.copyR.Top+l.copyR.Bottom)/2)
+	snapshotOwnedModal(t, d)
+	clickOwnedModal(t, d, st.copyR)
 	if clip != h.sql {
 		t.Fatalf("copy SQL=%q want %q", clip, h.sql)
 	}
 	beforeN := len(d.app.sessions)
-	d.historyDetailModalClick((l.openR.Left+l.openR.Right)/2, (l.openR.Top+l.openR.Bottom)/2)
+	clickOwnedModal(t, d, st.openR)
 	if len(d.app.sessions) != beforeN+1 || d.app.currentSession().text != h.sql {
 		t.Fatalf("new tab not opened: n=%d text=%q", len(d.app.sessions), d.app.currentSession().text)
 	}
@@ -443,7 +434,7 @@ func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 		if !d.modal.open || d.modal.kind != modalHistoryDetail {
 			t.Fatal("history detail modal cycle did not open")
 		}
-		d.paintHistoryDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+		snapshotOwnedModal(t, d)
 		d.closeModal()
 	}
 	runtime.GC()

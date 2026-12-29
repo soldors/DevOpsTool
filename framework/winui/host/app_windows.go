@@ -54,22 +54,24 @@ type Window struct {
 	view        View
 	dpi         int32
 
-	frame          Frame
-	buffer         *gfx.Surface
-	fonts          *gfx.FontSet
-	raster         gfx.Raster
-	icons          gfx.IconCache
-	input          inputState
-	overlay        overlayState
-	wake           time.Time
-	children       map[WidgetID]*childSlot
-	editBrush      uintptr
-	owner, dialog  *Window
-	choosingFile   bool
-	closeAfterFile bool
-	clip           textClipboard
-	clipPending    bool
-	restoreFocus   target
+	frame                    Frame
+	buffer                   *gfx.Surface
+	fonts                    *gfx.FontSet
+	raster                   gfx.Raster
+	icons                    gfx.IconCache
+	input                    inputState
+	overlay                  overlayState
+	wake                     time.Time
+	children                 map[WidgetID]*childSlot
+	editBrush                uintptr
+	owner, dialog            *Window
+	choosingFile             bool
+	closeAfterFile           bool
+	clip                     textClipboard
+	clipPending              bool
+	restoreFocus             target
+	externalOwner, prevFocus uintptr
+	onClose                  func()
 
 	mu    sync.Mutex
 	queue []func()
@@ -103,7 +105,7 @@ func Run(start func(*App) error) error {
 }
 
 func (a *App) Open(o Options, v View) (*Window, error) {
-	return a.open(o, v, nil)
+	return a.open(o, v, nil, 0, nil)
 }
 
 // OpenModal shows a fixed-size dialog on this loop. Only its owner is
@@ -116,10 +118,26 @@ func (w *Window) OpenModal(o Options, v View) (*Window, error) {
 		o.Theme = w.options.Theme
 	}
 	w.CloseOverlay()
-	return w.app.open(o, v, w)
+	return w.app.open(o, v, w, 0, nil)
 }
 
-func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
+// OpenOwnedModal opens a fixed-size modal for an external HWND on its
+// existing UI thread. The caller keeps pumping messages. Only ownerHWND is
+// disabled. onClose runs once on the UI thread after resources are released.
+func OpenOwnedModal(ownerHWND uintptr, o Options, v View, onClose func()) (*Window, error) {
+	if ownerHWND == 0 || v == nil || !win32.Enabled(ownerHWND) || win32.WindowThread(ownerHWND) != windows.GetCurrentThreadId() {
+		return nil, errors.New("winui: expected an enabled owner on the current UI thread and a view")
+	}
+	if err := register(); err != nil {
+		return nil, err
+	}
+	a := &App{thread: windows.GetCurrentThreadId(), windows: make(map[*Window]struct{})}
+	return a.open(o, v, nil, ownerHWND, onClose)
+}
+
+func (w *Window) modal() bool { return w.owner != nil || w.externalOwner != 0 }
+
+func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose func()) (*Window, error) {
 	if a.thread != windows.GetCurrentThreadId() || a.exiting || v == nil {
 		return nil, errors.New("winui: Open requires a live UI thread and view")
 	}
@@ -135,11 +153,11 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 		o.Theme = gfx.DefaultTheme(false)
 	}
 	token := nextToken.Add(1)
-	var parent uintptr
+	parent := external
 	if owner != nil {
 		parent = owner.hwnd
 	}
-	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), owner: owner, done: make(chan struct{})}
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), owner: owner, externalOwner: external, done: make(chan struct{})}
 	if owner != nil {
 		w.dpi = owner.dpi
 	}
@@ -149,7 +167,7 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 		routes.Delete(token)
 		return nil, err
 	}
-	if dpi := win32.DPI(h); dpi != w.dpi {
+	if dpi := win32.DPI(h); external == 0 && dpi != w.dpi {
 		w.changeDPI(dpi)
 		win32.Place(h, w.initialBounds())
 	}
@@ -159,6 +177,10 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 		if child := owner.childByHandle(win32.Focus()); child != nil {
 			w.restoreFocus = target{id: child.id}
 		}
+		win32.Enable(parent, false)
+	} else if external != 0 {
+		w.prevFocus = win32.Focus()
+		w.onClose = onClose
 		win32.Enable(parent, false)
 	}
 	win32.Show(h, 1)
@@ -170,6 +192,8 @@ func (w *Window) initialBounds() gfx.Rect {
 	anchor := w.hwnd
 	if w.owner != nil {
 		anchor = w.owner.hwnd
+	} else if w.externalOwner != 0 {
+		anchor = w.externalOwner
 	}
 	_, work := win32.WorkArea(anchor)
 	o := w.options
@@ -178,7 +202,7 @@ func (w *Window) initialBounds() gfx.Rect {
 	offset := w.px(int32(len(w.app.windows)%6) * 22)
 	left := work.Left + min(x-width, (x-width)/2+offset)
 	top := work.Top + min(y-height, (y-height)/2+offset)
-	if w.owner != nil {
+	if w.modal() {
 		b := win32.Bounds(anchor)
 		left = max(work.Left, min(work.Right-width, b.Left+(b.Right-b.Left-width)/2))
 		top = max(work.Top, min(work.Bottom-height, b.Top+(b.Bottom-b.Top-height)/2))
@@ -217,7 +241,15 @@ func (w *Window) Invalidate() {
 		win32.Invalidate(w.hwnd)
 	}
 }
+
+// Close requests shutdown. External modals close synchronously on their
+// owner's thread so native callers can replace them without a nested pump.
+// A native file dialog delays shutdown until it returns.
 func (w *Window) Close() {
+	if w.hwnd != 0 && w.externalOwner != 0 {
+		win32.Send(w.hwnd, wmRequestClose, w.token, 0)
+		return
+	}
 	if w.hwnd != 0 {
 		win32.Post(w.hwnd, wmRequestClose, w.token)
 	}
@@ -289,6 +321,19 @@ func (w *Window) detach() {
 		}
 		w.owner = nil
 	}
+	if h := w.externalOwner; h != 0 && win32.WindowThread(h) == w.app.thread {
+		win32.Enable(h, true)
+		// Never move focus away from another application or unrelated window.
+		fg, active := win32.Foreground(), win32.Active()
+		if (fg == w.hwnd || fg == 0 || fg == h) && (active == w.hwnd || active == 0 || active == h) {
+			win32.Activate(h)
+			focus := w.prevFocus
+			if !win32.Descendant(h, focus) || !win32.Enabled(focus) {
+				focus = h
+			}
+			win32.SetFocus(focus)
+		}
+	}
 	routes.Delete(w.token)
 	delete(w.app.windows, w)
 	w.mu.Lock()
@@ -300,6 +345,11 @@ func (w *Window) detach() {
 	w.overlay = overlayState{}
 	w.view = nil
 	w.closeGraphics()
+	w.externalOwner, w.prevFocus = 0, 0
+	if closed := w.onClose; closed != nil {
+		w.onClose = nil
+		closed()
+	}
 }
 
 func (w *Window) changeDPI(n int32) {
@@ -407,11 +457,15 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			if w.owner != nil && w.owner.hwnd != 0 {
 				win32.Enable(w.owner.hwnd, true)
 			}
+			if w.externalOwner != 0 {
+				// Allow Windows to reactivate the owner during DestroyWindow.
+				win32.Enable(w.externalOwner, true)
+			}
 			win32.Destroy(hwnd)
 		}
 		return 0
 	case wmCaptionDouble:
-		if wp == 2 && w.owner == nil {
+		if wp == 2 && !w.modal() {
 			w.activate(target{caption: maxButton})
 			return 0
 		}
