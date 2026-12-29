@@ -366,6 +366,9 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 			}
 			return 0
 		}
+		if editDefersToKeyView(wp) && w.dispatchKeyView(wp, lp) {
+			return 0
+		}
 	case 0x102: // WM_CHAR
 		if wp == 9 || wp == 27 || (wp == 13 && (!s.mode.Multiline || s.composing)) {
 			return 0

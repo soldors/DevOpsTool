@@ -52,6 +52,13 @@ type Options struct {
 	Opacity uint8
 	// Backdrop selects an optional system backdrop. Zero is BackdropNone.
 	Backdrop Backdrop
+	// TopMost places the window in the always-on-top band at open.
+	TopMost bool
+	// IconICO supplies optional .ico bytes for the large and small window icons.
+	IconICO []byte
+	// Placement optionally supplies a physical screen rectangle and restore
+	// state. It is clamped to the nearest connected monitor work area.
+	Placement *Placement
 }
 
 // View is called on the UI thread. Draw only records a frame. Change window
@@ -83,6 +90,8 @@ type Window struct {
 	wake           time.Time
 	children       map[WidgetID]*childSlot
 	editBrush      uintptr
+	iconLarge      uintptr
+	iconSmall      uintptr
 	owner, dialog  *Window
 	choosingFile   bool
 	closeAfterFile bool
@@ -153,6 +162,16 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if o.Theme == (gfx.Theme{}) {
 		o.Theme = gfx.DefaultTheme(false)
 	}
+	if o.Placement != nil {
+		p := *o.Placement
+		if p.Width <= 0 {
+			p.Width = o.Width
+		}
+		if p.Height <= 0 {
+			p.Height = o.Height
+		}
+		o.Placement = &p
+	}
 	token := nextToken.Add(1)
 	var parent uintptr
 	if owner != nil {
@@ -178,6 +197,15 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	if o.Backdrop != BackdropNone {
 		w.SetBackdrop(o.Backdrop)
 	}
+	if len(o.IconICO) > 0 {
+		if err := w.SetIconICO(o.IconICO); err != nil {
+			win32.Destroy(h)
+			return nil, err
+		}
+	}
+	if o.TopMost {
+		w.SetTopMost(true)
+	}
 	if owner != nil {
 		owner.dialog = w
 		w.restoreFocus = owner.input.focus
@@ -186,12 +214,20 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 		}
 		win32.Enable(parent, false)
 	}
-	win32.Show(h, 1)
+	show := uintptr(1)
+	if o.Placement != nil && o.Placement.Maximized {
+		show = 3 // SW_SHOWMAXIMIZED
+	}
+	win32.Show(h, show)
 	win32.Update(h)
 	return w, nil
 }
 
 func (w *Window) initialBounds() gfx.Rect {
+	if w.options.Placement != nil {
+		p := clampPlacement(*w.options.Placement)
+		return gfx.Rect{Left: p.Left, Top: p.Top, Right: p.Left + p.Width, Bottom: p.Top + p.Height}
+	}
 	anchor := w.hwnd
 	if w.owner != nil {
 		anchor = w.owner.hwnd
@@ -377,6 +413,14 @@ func (w *Window) detach() {
 	w.clipPending = false
 	win32.ReleaseBrush(w.editBrush)
 	w.editBrush = 0
+	if w.iconLarge != 0 {
+		win32.DestroyIcon(w.iconLarge)
+		w.iconLarge = 0
+	}
+	if w.iconSmall != 0 {
+		win32.DestroyIcon(w.iconSmall)
+		w.iconSmall = 0
+	}
 	w.children = nil
 	if o := w.owner; o != nil && o.dialog == w {
 		o.dialog = nil
@@ -441,6 +485,7 @@ const (
 	wmLeave                 = 0x2a3
 	wmDPI                   = 0x2e0
 	wmDwmCompositionChanged = 0x31e
+	wmSetCursor             = 0x20
 	wmTasks                 = 0x8001
 	wmRequestClose          = 0x8002
 )
@@ -492,9 +537,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case wmClose:
-		// A synchronous WM_CLOSE can arrive while GetMessage is waiting.
-		// Complete it via the queue so the last window always wakes the pump.
-		w.Close()
+		// User-initiated close: CloseView may veto it. Window.Close() remains
+		// the programmatic path and posts wmRequestClose directly.
+		w.requestUserClose()
 		return 0
 	case wmRequestClose:
 		if wp == w.token {
@@ -577,6 +622,12 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.Invalidate()
 		}
 		return 0
+	case wmSetCursor:
+		if lp&0xffff == 1 { // HTCLIENT
+			w.applyCursor()
+			return 1
+		}
+		return win32.Default(hwnd, msg, wp, lp)
 	case wmNCHit:
 		if w.overlay.view != nil {
 			return 1 // HTCLIENT, including the drag strip

@@ -16,11 +16,40 @@ type Activation struct {
 // Activation returns zero outside command dispatch.
 func (w *Window) Activation() Activation { return w.input.activation }
 
+// KeyEvent describes one WM_KEYDOWN routed to a KeyView. Key is a Win32
+// virtual-key code; Repeat is true for an auto-repeated key-down.
+type KeyEvent struct {
+	Key                      uint32
+	Ctrl, Shift, Alt, Repeat bool
+}
+
+// KeyView handles shortcuts and navigation keys not consumed by overlays or
+// focused native edits. Return true when handled.
+type KeyView interface {
+	Key(*Window, KeyEvent) bool
+}
+
 // CopyView handles Ctrl+C on a focused custom control. Native edits handle
 // their own shortcuts. The view decides what to pass to Window.CopyText.
 type CopyView interface {
 	Copy(*Window, WidgetID, CommandID)
 }
+
+// CloseView intercepts user-initiated window close (caption x, Alt+F4,
+// WM_CLOSE). Return false to keep the window open. Window.Close bypasses it.
+type CloseView interface {
+	CanClose(*Window) bool
+}
+
+type Cursor = win32.Cursor
+
+const (
+	CursorArrow  Cursor = win32.CursorArrow
+	CursorHand   Cursor = win32.CursorHand
+	CursorIBeam  Cursor = win32.CursorIBeam
+	CursorSizeWE Cursor = win32.CursorSizeWE
+	CursorSizeNS Cursor = win32.CursorSizeNS
+)
 
 // DragView optionally claims a command on pointer down (start=true).
 // A claimed drag receives moves and the final position instead of Activate.
@@ -45,6 +74,10 @@ type region struct {
 	who  target
 	rect gfx.Rect
 }
+type cursorRegion struct {
+	r gfx.Rect
+	c Cursor
+}
 type inputState struct {
 	point            gfx.Point
 	inside, tracking bool
@@ -53,8 +86,10 @@ type inputState struct {
 	double           bool
 	activation       Activation
 	regions          []region
+	cursors          []cursorRegion
 	ids              map[WidgetID]struct{}
 	pressed, focus   target
+	dragCursor       Cursor
 }
 
 func contains(r gfx.Rect, p gfx.Point) bool {
@@ -66,11 +101,35 @@ func mousePoint(lp uintptr) gfx.Point {
 
 func (s *inputState) begin() {
 	s.regions = s.regions[:0]
+	s.cursors = s.cursors[:0]
 	if s.ids == nil {
 		s.ids = make(map[WidgetID]struct{})
 	} else {
 		clear(s.ids)
 	}
+}
+
+func (s *inputState) cursorAt(p gfx.Point) Cursor {
+	for i := len(s.cursors) - 1; i >= 0; i-- {
+		if contains(s.cursors[i].r, p) {
+			return s.cursors[i].c
+		}
+	}
+	return CursorArrow
+}
+
+func (w *Window) applyCursor() {
+	p := w.input.point
+	if !w.input.inside && p == (gfx.Point{}) {
+		if screen, ok := win32.CursorPosition(); ok {
+			p = win32.ClientPoint(w.hwnd, screen)
+		}
+	}
+	c := w.input.cursorAt(p)
+	if w.input.dragging {
+		c = w.input.dragCursor
+	}
+	win32.SetCursor(c)
 }
 func (s *inputState) add(t target, r gfx.Rect) State {
 	s.regions = append(s.regions, region{t, r})
@@ -185,11 +244,21 @@ func (w *Window) activate(t target) {
 	w.activateWith(t, Activation{})
 }
 
+func (w *Window) requestUserClose() {
+	if w == nil || w.hwnd == 0 || w.choosingFile || w.dialog != nil {
+		return
+	}
+	if v, ok := w.view.(CloseView); ok && !v.CanClose(w) {
+		return
+	}
+	w.Close()
+}
+
 func (w *Window) activateWith(t target, a Activation) {
 	w.CloseOverlay()
 	switch t.caption {
 	case closeButton:
-		w.Close()
+		w.requestUserClose()
 	case minButton:
 		win32.Show(w.hwnd, 6)
 	case maxButton:
@@ -247,6 +316,9 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				}
 				if v, ok := w.view.(DragView); ok && hit.command != 0 && w.overlay.view == nil {
 					s.dragging = v.Drag(hit.id, hit.command, s.point, true) && s.pressed == hit
+					if s.dragging {
+						s.dragCursor = s.cursorAt(s.point)
+					}
 					if s.dragging && win32.Active() == w.hwnd {
 						w.focusTarget()
 					}
@@ -297,14 +369,17 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				w.activateWith(s.focus, Activation{Ctrl: win32.Control(), Shift: win32.Shift()})
 			}
 		case 'C':
-			return w.copyShortcut(win32.Control(), lp&(1<<30) != 0)
+			if w.copyShortcut(win32.Control(), lp&(1<<30) != 0) {
+				return true
+			}
+			return w.dispatchKeyView(wp, lp)
 		case 27:
 			w.cancelPress()
 			if w.owner != nil {
 				w.Close()
 			}
 		default:
-			return false
+			return w.dispatchKeyView(wp, lp)
 		}
 	}
 	w.Invalidate()
@@ -322,4 +397,35 @@ func (w *Window) copyShortcut(ctrl, repeat bool) bool {
 		w.Invalidate()
 	}
 	return true
+}
+
+func (w *Window) dispatchKeyView(wp, lp uintptr) bool {
+	v, ok := w.view.(KeyView)
+	if !ok || w.dialog != nil || w.choosingFile || w.overlay.view != nil {
+		return false
+	}
+	if !v.Key(w, KeyEvent{
+		Key: uint32(wp), Ctrl: win32.Control(), Shift: win32.Shift(), Alt: win32.Alt(),
+		Repeat: lp&(1<<30) != 0,
+	}) {
+		return false
+	}
+	w.Invalidate()
+	return true
+}
+
+// editDefersToKeyView selects the explicit shortcuts a native EDIT leaves
+// unhandled. Ordinary characters, arrows and edit clipboard keys stay native.
+func editDefersToKeyView(wp uintptr) bool {
+	if win32.Alt() {
+		return true
+	}
+	if win32.Control() {
+		switch wp {
+		case 'C', 'V', 'X', 'A', 'Z', 'Y':
+			return false
+		}
+		return true
+	}
+	return wp >= 0x70 && wp <= 0x7b
 }

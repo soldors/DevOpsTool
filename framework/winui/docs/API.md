@@ -10,6 +10,14 @@
 4. 从后台线程只调用 Window.Post 和 Done。Post 返回 false 表示队列满或已关闭。生产者应合并更新或限速，Done 关闭后停止。过期投递需要核对请求代次。窗口关闭时未执行的回调会丢弃。不可在 UI 线程等待依赖 Post 的后台任务。
 5. 切换主题用 SetTheme。OpenModal 只禁用所属窗口，沿用同一消息循环。Close 异步请求关闭。关闭按钮、Esc、所有者先关闭均须允许用户放弃草稿。参考 [备注编辑器](../examples/controls/note_windows.go)。
 
+## 键盘、窗口与光标
+
+- `KeyView.Key(w, KeyEvent)` 在浮层优先、Tab/Enter/Space/Ctrl+C/Esc 等内置行为以及原生 Edit 的输入之后接收未消费的按键，包含 `Key`（Win32 虚拟键码）、`Ctrl`/`Shift`/`Alt`/`Repeat`；返回 true 会重绘并消费。焦点在原生 Edit 时普通字符、方向键和 Ctrl+C/V/X/A/Z/Y 仍归编辑框，只把 Ctrl/Alt 组合和 F1–F12 等未消费快捷键交给 KeyView。
+- `CloseView.CanClose(w)` 拦截用户主动关闭（标题栏关闭按钮、Alt+F4、WM_CLOSE），返回 false 保持窗口；`Window.Close()` 是程序化关闭并绕过拦截。文件选窗或已打开模态子窗时 WM_CLOSE 不直接关闭主窗。
+- `Frame.Cursor(r, Cursor)` 按绘制顺序登记客户区光标区，后登记覆盖先登记；拖拽捕获期间保持按下时的光标。`Cursor` 提供 Arrow/Hand/IBeam/SizeWE/SizeNS，非客户区缩放边框仍由系统处理。
+- `Options.TopMost`、`Window.SetTopMost(top)` / `TopMost()` 切换置顶带；`Options.IconICO` 与 `Window.SetIconICO(data)` 从 .ico 字节加载并设置大/小图标，旧句柄由宿主释放，无效数据返回错误且不改状态。
+- `Placement` 使用物理屏幕坐标与窗口外框尺寸（`Maximized` 保留还原矩形）。`Options.Placement` 打开时会钳制到最近连接监视器的工作区，`Maximized` 以 `SW_SHOWMAXIMIZED` 展示；`Window.Placement()` 通过 `GetWindowPlacement` 返回还原矩形。
+
 ## 布局和输入
 
 | 需求 | 调用与约束 |

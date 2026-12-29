@@ -118,6 +118,7 @@ func Button(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, lab
 		fill, border, ink = c.Bar, c.SoftBorder, c.DisabledText
 	} else {
 		s = f.Hit(id, cmd, r)
+		f.Cursor(r, host.CursorHand)
 		if style&Primary != 0 {
 			fill, ink, role = c.Primary, c.PrimaryText, gfx.FontBodyBold
 			if s.Hovered || s.Focused {

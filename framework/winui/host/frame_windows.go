@@ -70,6 +70,23 @@ func (f *Frame) Backdrop() Backdrop {
 	return f.effectiveBackdrop
 }
 
+// Cursor records a client-area cursor zone for the current frame. Later
+// registrations cover earlier ones, like Hit; an active drag keeps the cursor
+// captured at pointer down.
+func (f *Frame) Cursor(r gfx.Rect, c Cursor) {
+	if f == nil || f.input == nil {
+		return
+	}
+	r.Left = max(r.Left, f.Bounds.Left)
+	r.Top = max(r.Top, f.Bounds.Top)
+	r.Right = min(r.Right, f.Bounds.Right)
+	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	f.input.cursors = append(f.input.cursors, cursorRegion{r: r, c: c})
+}
+
 func (f *Frame) alphaTarget() *gfx.Surface {
 	if f == nil {
 		return nil

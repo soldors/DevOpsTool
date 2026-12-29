@@ -217,6 +217,7 @@ func ReleaseCapture(hwnd uintptr) {
 }
 func Shift() bool   { v, _, _ := keyState.Call(16); return int16(v) < 0 }
 func Control() bool { v, _, _ := keyState.Call(17); return int16(v) < 0 }
+func Alt() bool     { v, _, _ := keyState.Call(18); return int16(v) < 0 }
 
 func WatchLeave(hwnd uintptr) bool {
 	t := struct {

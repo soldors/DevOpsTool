@@ -1,6 +1,7 @@
 package host
 
 import (
+	"encoding/binary"
 	"errors"
 	"testing"
 	"unsafe"
@@ -543,6 +544,338 @@ func TestBackdropSwitchAndThemeSyncNoLeak(t *testing.T) {
 		return nil
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type p0KeyCloseView struct {
+	id            WidgetID
+	events        []KeyEvent
+	handled       map[uint32]bool
+	copies        int
+	canClose      bool
+	canCloseCalls int
+}
+
+func (v *p0KeyCloseView) Draw(f *Frame) {
+	v.id = f.ID(1)
+	f.Hit(v.id, 1, f.Bounds)
+}
+func (*p0KeyCloseView) Activate(*Window, WidgetID, CommandID) {}
+func (v *p0KeyCloseView) Key(_ *Window, e KeyEvent) bool {
+	v.events = append(v.events, e)
+	return v.handled[e.Key]
+}
+func (v *p0KeyCloseView) Copy(_ *Window, id WidgetID, c CommandID) {
+	if id == v.id && c == 1 {
+		v.copies++
+	}
+}
+func (v *p0KeyCloseView) CanClose(*Window) bool {
+	v.canCloseCalls++
+	return v.canClose
+}
+
+func TestWindowKeyViewAndCloseIntercept(t *testing.T) {
+	v := &p0KeyCloseView{handled: map[uint32]bool{'S': true, 38: true}}
+	var w *Window
+	err := Run(func(a *App) error {
+		var err error
+		w, err = a.Open(Options{Title: "key-close", Width: 320, Height: 220}, v)
+		if err != nil {
+			return err
+		}
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		if len(v.events) != 1 || v.events[0] != (KeyEvent{Key: 'S'}) {
+			t.Fatalf("KeyView shortcut: %+v", v.events)
+		}
+		win32.Send(w.hwnd, wmKeyDown, 38, 1<<30)
+		if len(v.events) != 2 || v.events[1].Key != 38 || !v.events[1].Repeat {
+			t.Fatalf("KeyView repeat arrow: %+v", v.events)
+		}
+		win32.Send(w.hwnd, wmKeyDown, 'Q', 0)
+		if len(v.events) != 3 || v.events[2].Key != 'Q' {
+			t.Fatalf("KeyView fallback: %+v", v.events)
+		}
+		before := len(v.events)
+		win32.Send(w.hwnd, wmKeyDown, 9, 0) // Tab built-in focus traversal
+		if len(v.events) != before || w.input.focus.id != v.id {
+			t.Fatalf("Tab reached KeyView or did not focus: %d %+v", len(v.events), w.input.focus)
+		}
+		if !w.copyShortcut(true, false) || v.copies != 1 || len(v.events) != before {
+			t.Fatal("CopyView lost priority")
+		}
+		if !w.OpenOverlay(v.id, &testOverlay{}) {
+			t.Fatal("overlay anchor missing")
+		}
+		before = len(v.events)
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		if len(v.events) != before {
+			t.Fatal("overlay key leaked to KeyView")
+		}
+		w.CloseOverlay()
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		w.choosingFile = false
+		if len(v.events) != before {
+			t.Fatal("choosingFile reached KeyView")
+		}
+		savedDialog := w.dialog
+		w.dialog = &Window{}
+		win32.Send(w.hwnd, wmKeyDown, 'S', 0)
+		w.dialog = savedDialog
+		if len(v.events) != before {
+			t.Fatal("dialog reached KeyView")
+		}
+
+		if v.canCloseCalls != 0 {
+			t.Fatal("CanClose called before user close")
+		}
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		if v.canCloseCalls != 1 || w.hwnd == 0 {
+			t.Fatal("WM_CLOSE was not intercepted")
+		}
+		w.activate(target{caption: closeButton})
+		if v.canCloseCalls != 2 || w.hwnd == 0 {
+			t.Fatal("caption close was not intercepted")
+		}
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		w.choosingFile = false
+		if v.canCloseCalls != 2 {
+			t.Fatal("choosingFile did not stop WM_CLOSE")
+		}
+		v.canClose = true
+		win32.Send(w.hwnd, wmClose, 0, 0)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w == nil || w.hwnd != 0 {
+		t.Fatal("allowed WM_CLOSE did not close")
+	}
+
+	bypass := &p0KeyCloseView{}
+	err = Run(func(a *App) error {
+		win, err := a.Open(Options{Title: "close-bypass", Width: 280, Height: 180}, bypass)
+		if err != nil {
+			return err
+		}
+		win.Close()
+		return nil
+	})
+	if err != nil || bypass.canCloseCalls != 0 {
+		t.Fatalf("Window.Close bypassed CloseView: %v calls=%d", err, bypass.canCloseCalls)
+	}
+}
+
+type p0CursorView struct {
+	wide, inner gfx.Rect
+}
+
+func (v *p0CursorView) Draw(f *Frame) {
+	b := f.Bounds
+	v.wide = gfx.Rect{Left: b.Left + 20, Top: b.Top + 20, Right: b.Left + 140, Bottom: b.Top + 90}
+	v.inner = gfx.Rect{Left: b.Left + 48, Top: b.Top + 32, Right: b.Left + 90, Bottom: b.Top + 68}
+	f.Cursor(v.wide, CursorSizeWE)
+	f.Cursor(v.inner, CursorHand)
+}
+func (*p0CursorView) Activate(*Window, WidgetID, CommandID) {}
+
+func testICO(sizes ...int) []byte {
+	n := len(sizes)
+	blobs := make([][]byte, n)
+	total := 6 + 16*n
+	for i, s := range sizes {
+		h := make([]byte, 40)
+		binary.LittleEndian.PutUint32(h[0:], 40)
+		binary.LittleEndian.PutUint32(h[4:], uint32(s))
+		binary.LittleEndian.PutUint32(h[8:], uint32(s*2))
+		binary.LittleEndian.PutUint16(h[12:], 1)
+		binary.LittleEndian.PutUint16(h[14:], 32)
+		pix := make([]byte, s*s*4)
+		for p := 0; p < s*s; p++ {
+			pix[p*4], pix[p*4+1], pix[p*4+2], pix[p*4+3] = byte(p*3), byte(p*5), byte(p*7), 255
+		}
+		binary.LittleEndian.PutUint32(h[20:], uint32(len(pix)))
+		mask := make([]byte, ((s+31)/32)*4*s)
+		blob := append(h, pix...)
+		blob = append(blob, mask...)
+		blobs[i] = blob
+		total += len(blob)
+	}
+	out := make([]byte, total)
+	binary.LittleEndian.PutUint16(out[2:], 1)
+	binary.LittleEndian.PutUint16(out[4:], uint16(n))
+	off := 6 + 16*n
+	for i, s := range sizes {
+		e := 6 + i*16
+		out[e], out[e+1] = byte(s), byte(s)
+		if s == 256 {
+			out[e], out[e+1] = 0, 0
+		}
+		binary.LittleEndian.PutUint16(out[e+4:], 1)
+		binary.LittleEndian.PutUint16(out[e+6:], 32)
+		binary.LittleEndian.PutUint32(out[e+8:], uint32(len(blobs[i])))
+		binary.LittleEndian.PutUint32(out[e+12:], uint32(off))
+		copy(out[off:], blobs[i])
+		off += len(blobs[i])
+	}
+	return out
+}
+
+func TestWindowCursorTopMostIconAndPlacement(t *testing.T) {
+	cv := &p0CursorView{}
+	ico := testICO(16, 32, 48)
+	if err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "cursor-top", Width: 360, Height: 240}, cv)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p := gfx.Point{X: cv.inner.Left + 2, Y: cv.inner.Top + 2}
+		if got := w.input.cursorAt(p); got != CursorHand {
+			t.Fatalf("last cursor zone = %d, want Hand", got)
+		}
+		if got := w.input.cursorAt(gfx.Point{X: cv.wide.Left + 2, Y: cv.wide.Top + 2}); got != CursorSizeWE {
+			t.Fatalf("outer cursor zone = %d, want SizeWE", got)
+		}
+		w.input.point, w.input.inside = p, true
+		if got := win32.Send(w.hwnd, wmSetCursor, w.hwnd, 1); got != 1 {
+			t.Fatalf("WM_SETCURSOR client = %d, want 1", got)
+		}
+		getCursor := user32.NewProc("GetCursor")
+		loadCursor := user32.NewProc("LoadCursorW")
+		want, _, _ := loadCursor.Call(0, 32649)
+		if got, _, _ := getCursor.Call(); got != want {
+			t.Fatalf("cur hand handle=%x want %x", got, want)
+		}
+		if got := win32.Send(w.hwnd, wmSetCursor, w.hwnd, 10); got == 1 {
+			t.Fatal("non-client WM_SETCURSOR was swallowed")
+		}
+		if w.TopMost() {
+			t.Fatal("new window topmost by default")
+		}
+		w.SetTopMost(true)
+		if !w.TopMost() || !win32.IsTopMost(w.hwnd) {
+			t.Fatal("SetTopMost(true) failed")
+		}
+		w.SetTopMost(false)
+		if w.TopMost() {
+			t.Fatal("SetTopMost(false) failed")
+		}
+		if err := w.SetIconICO(ico); err != nil || w.iconLarge == 0 || w.iconSmall == 0 {
+			t.Fatalf("SetIconICO valid: %v %x %x", err, w.iconLarge, w.iconSmall)
+		}
+		large, small := w.iconLarge, w.iconSmall
+		if err := w.SetIconICO([]byte("not an ico")); err == nil || w.iconLarge != large || w.iconSmall != small {
+			t.Fatal("invalid SetIconICO changed state")
+		}
+		if err := w.SetIconICO(ico); err != nil {
+			t.Fatal("replace valid icon", err)
+		}
+		if w.iconLarge == large || w.iconSmall == small {
+			t.Fatal("replacement did not load new handles")
+		}
+		oldCount := len(a.windows)
+		if bad, err := a.Open(Options{Title: "bad-icon", Width: 200, Height: 160, IconICO: []byte("bad")}, cv); err == nil || bad != nil {
+			t.Fatal("invalid Options.IconICO accepted")
+		}
+		if len(a.windows) != oldCount {
+			t.Fatal("invalid Options.IconICO leaked window")
+		}
+		top, err := a.Open(Options{Title: "topmost-initial", Width: 220, Height: 160, TopMost: true}, cv)
+		if err != nil {
+			return err
+		}
+		if !top.TopMost() {
+			t.Fatal("Options.TopMost was not applied at open")
+		}
+		win32.Destroy(top.hwnd)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Run(func(a *App) error {
+		_, work := win32.WorkArea(0)
+		width, height := int32(320), int32(220)
+		pl := Placement{Left: work.Left + max(0, (work.Right-work.Left-width)/2), Top: work.Top + max(0, (work.Bottom-work.Top-height)/2), Width: width, Height: height}
+		w, err := a.Open(Options{Title: "placement", Placement: &pl}, cv)
+		if err != nil {
+			return err
+		}
+		got := w.Placement()
+		if got.Left != pl.Left || got.Top != pl.Top || got.Width != width || got.Height != height || got.Maximized {
+			t.Fatalf("valid Placement read %+v from %+v", got, pl)
+		}
+		w.Close()
+		bad := Placement{Left: work.Left - 100000, Top: work.Top - 100000, Width: width, Height: height}
+		wc, err := a.Open(Options{Title: "placement-clamp", Placement: &bad}, cv)
+		if err != nil {
+			return err
+		}
+		_, wcWork := win32.WorkArea(wc.hwnd)
+		clamped := wc.Placement()
+		if clamped.Left < wcWork.Left || clamped.Top < wcWork.Top ||
+			clamped.Left+clamped.Width > wcWork.Right || clamped.Top+clamped.Height > wcWork.Bottom {
+			t.Fatalf("off-screen Placement not clamped: %+v in %+v", clamped, wcWork)
+		}
+		wc.Close()
+		maxim := pl
+		maxim.Maximized = true
+		wm, err := a.Open(Options{Title: "placement-max", Placement: &maxim}, cv)
+		if err != nil {
+			return err
+		}
+		gotMax := wm.Placement()
+		if !win32.Zoomed(wm.hwnd) || !gotMax.Maximized || gotMax.Width != width || gotMax.Height != height {
+			t.Fatalf("maximized placement = %+v zoomed=%t", gotMax, win32.Zoomed(wm.hwnd))
+		}
+		wm.Close()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	count := func() (uintptr, uintptr) {
+		gfx.Flush()
+		get := user32.NewProc("GetGuiResources")
+		g, _, _ := get.Call(^uintptr(0), 0)
+		u, _, _ := get.Call(^uintptr(0), 1)
+		return g, u
+	}
+	round := func(a *App) error {
+		w, err := a.Open(Options{Title: "icon-round", Width: 260, Height: 180, IconICO: ico}, cv)
+		if err != nil {
+			return err
+		}
+		if w.iconLarge == 0 || w.iconSmall == 0 {
+			return errors.New("icon handles missing")
+		}
+		w.SetTopMost(true)
+		win32.Destroy(w.hwnd)
+		return nil
+	}
+	beforeG, beforeU := uintptr(0), uintptr(0)
+	if err := Run(func(a *App) error {
+		if err := round(a); err != nil {
+			return err
+		}
+		beforeG, beforeU = count()
+		for range 4 {
+			if err := round(a); err != nil {
+				return err
+			}
+		}
+		afterG, afterU := count()
+		t.Logf("icon lifecycle handles: GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
+		if afterG > beforeG || afterU > beforeU {
+			return errors.New("icon lifecycle leaked GDI/USER handles")
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

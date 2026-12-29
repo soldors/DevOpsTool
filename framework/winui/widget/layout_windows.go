@@ -132,6 +132,11 @@ func (s *Split) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 	color := f.Theme.PaneDivider
 	if s.lo < s.hi {
 		st := f.Hit(id, cmd, grip)
+		cur := host.CursorSizeWE
+		if a == Vertical {
+			cur = host.CursorSizeNS
+		}
+		f.Cursor(grip, cur)
 		if st.Hovered || st.Focused || st.Pressed {
 			color = f.Theme.PaneDividerHover
 		}

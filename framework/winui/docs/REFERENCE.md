@@ -272,6 +272,12 @@ type Options struct {
 	Opacity uint8
 
 	Backdrop Backdrop
+
+	TopMost bool
+
+	IconICO []byte
+
+	Placement *Placement
 }
 
 type View interface {
@@ -424,6 +430,8 @@ func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
 
 func (f *Frame) Backdrop() Backdrop
 
+func (f *Frame) Cursor(r gfx.Rect, c Cursor)
+
 func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
 
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment)
@@ -449,9 +457,32 @@ type Activation struct {
 
 func (w *Window) Activation() Activation
 
+type KeyEvent struct {
+	Key                      uint32
+	Ctrl, Shift, Alt, Repeat bool
+}
+
+type KeyView interface {
+	Key(*Window, KeyEvent) bool
+}
+
 type CopyView interface {
 	Copy(*Window, WidgetID, CommandID)
 }
+
+type CloseView interface {
+	CanClose(*Window) bool
+}
+
+type Cursor = win32.Cursor
+
+const (
+	CursorArrow  Cursor = win32.CursorArrow
+	CursorHand   Cursor = win32.CursorHand
+	CursorIBeam  Cursor = win32.CursorIBeam
+	CursorSizeWE Cursor = win32.CursorSizeWE
+	CursorSizeNS Cursor = win32.CursorSizeNS
+)
 
 type DragView interface {
 	Drag(WidgetID, CommandID, gfx.Point, bool) bool
@@ -482,6 +513,23 @@ func (w *Window) CloseOverlay()
 
 ~~~go
 func (w *Window) Snapshot() *image.RGBA
+~~~
+
+### [window_extra_windows.go](../host/window_extra_windows.go)
+
+~~~go
+type Placement struct {
+	Left, Top, Width, Height int32
+	Maximized                bool
+}
+
+func (w *Window) Placement() Placement
+
+func (w *Window) SetTopMost(top bool)
+
+func (w *Window) TopMost() bool
+
+func (w *Window) SetIconICO(data []byte) error
 ~~~
 
 ## widget

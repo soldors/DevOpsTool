@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 补齐 P0 宿主交互：`host.KeyView`/`KeyEvent` 通用键盘路由与 `win32.Alt`，`host.CloseView` 用户关窗拦截，`Frame.Cursor` 动态光标与 `WM_SETCURSOR`（Split/Table/Button 登记），窗口 `IconICO`、`TopMost`、`Placement` 及多屏工作区钳制/最大化。新增两项双架构测试。
+
 - 新增可选系统背景材质 `host.Options.Backdrop`、`Window.SetBackdrop` / `Backdrop` / `EffectiveBackdrop`：Win11 22H2+ 用 `DWMWA_SYSTEMBACKDROP_TYPE` 支持 Mica/Acrylic，Win10 1803+ 用 `SetWindowCompositionAttribute` 模糊，Win7、DWM 关闭、远程桌面或隔离桌面自动回退 `BackdropNone`。材质生效时维护 32 位 DIB Alpha 并修复 GDI 文字发虚，Snapshot 按 PageCanvas 合成；Gallery 主题色板可切换材质并显示实际生效状态。
 
 - 新增 [WinUI Gallery](examples/gallery) 八页交互示例，包含窄窗导航、主题切换、代码复制、城市单元格编辑以及独立模块消费测试。
