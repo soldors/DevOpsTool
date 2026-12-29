@@ -65,3 +65,13 @@ func TestBackdropFallbackContract(t *testing.T) {
 		t.Fatalf("BackdropNone produced handle growth: GDI %d->%d USER %d->%d", beforeG, afterG, beforeU, afterU)
 	}
 }
+
+func TestBackdropCompositionPointerABI(t *testing.T) {
+	var policy backdropAccentPolicy
+	data := backdropCompositionData{attribute: 19, data: &policy, size: unsafe.Sizeof(policy)}
+	ptr := unsafe.Sizeof(uintptr(0))
+	if data.data != &policy || data.size != 16 || unsafe.Offsetof(data.data) != ptr ||
+		unsafe.Offsetof(data.size) != 2*ptr || unsafe.Sizeof(data) != 3*ptr {
+		t.Fatalf("invalid composition layout for %d-byte pointer", ptr)
+	}
+}

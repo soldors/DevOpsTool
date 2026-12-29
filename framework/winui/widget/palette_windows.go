@@ -60,7 +60,7 @@ func filterCommands(items []CommandItem, query string) []CommandItem {
 }
 
 func (p *CommandPalette) ScrollCommand(id host.WidgetID) host.CommandID {
-	return host.CommandID(host.HashID(id, 7101))
+	return hashCommand(id, 7101)
 }
 
 func (p *CommandPalette) Wheel(pt gfx.Point, delta int) bool {
@@ -170,10 +170,7 @@ func (p *CommandPalette) Draw(f *host.Frame, id host.WidgetID, submitCmd, cancel
 		card.Top = max(r.Top, r.Bottom-ch)
 		card.Bottom = card.Top + ch
 	}
-	blockCmd := host.CommandID(host.HashID(id, 2002))
-	if blockCmd == 0 {
-		blockCmd = 1
-	}
+	blockCmd := hashCommand(id, 2002)
 	f.Hit(host.HashID(id, 2002), blockCmd, card)
 	Panel(f, card, px(10), c.BorderStrong, c.Panel)
 	if p.Search.Placeholder == "" {

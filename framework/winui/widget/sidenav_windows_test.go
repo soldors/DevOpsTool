@@ -131,3 +131,33 @@ func TestSideNavExpandCollapseAndBadge(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSideNavIconAndLabelBounds(t *testing.T) {
+	for _, dpi := range []int32{96, 144, 192} {
+		f, _ := feedbackFrame(t, dpi, false)
+		for _, w := range []int32{8, 48, 96, 200} {
+			row := rect(0, 0, f.Px(w), f.Px(34))
+			icon, label, badge := navItemLayout(f, row, false, "999")
+			if icon.Left < row.Left || icon.Right > row.Right || icon.Left >= icon.Right || badge.Right > row.Right {
+				t.Fatalf("dpi=%d width=%d invalid icon/badge %+v %+v", dpi, w, icon, badge)
+			}
+			if w == 200 && (icon.Left != f.Px(10) || label.Left != f.Px(38) || label.Right <= label.Left || badge.Right <= badge.Left) {
+				t.Fatalf("dpi=%d invalid item layout %+v %+v %+v", dpi, icon, label, badge)
+			}
+			if label.Right > label.Left && (label.Left < icon.Right || badge.Right > badge.Left && label.Right+f.Px(6) > badge.Left) {
+				t.Fatalf("dpi=%d width=%d overlapping label", dpi, w)
+			}
+		}
+	}
+	f, _ := feedbackFrame(t, 96, false)
+	for _, collapsed := range []bool{false, true} {
+		nav := SideNav{Collapsed: collapsed}
+		calls := 0
+		// Disabled avoids hits on this offscreen frame, but still paints icons.
+		item := NavItem{Disabled: true, Label: "很长的导航名称不会进入右侧的徽章区域", Badge: "999", DrawIcon: func(_ *host.Frame, r gfx.Rect, _ gfx.Color) { calls++ }}
+		nav.Draw(f, 12, 0, 0, f.Bounds, []NavItem{item}, 0, nil)
+		if calls != 1 {
+			t.Fatalf("collapsed=%v: %d icon draws", collapsed, calls)
+		}
+	}
+}

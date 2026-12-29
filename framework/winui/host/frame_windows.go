@@ -185,17 +185,36 @@ func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8) {
 }
 
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment) {
+	f.drawText(r, role, ink, s, a, false)
+}
+
+// TextWrapped draws a paragraph with the line breaks of Font.WrappedHeight.
+func (f *Frame) TextWrapped(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string) {
+	f.drawText(r, role, ink, s, gfx.AlignLeft, true)
+}
+
+func (f *Frame) drawText(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment, wrap bool) {
 	font := f.Fonts.Font(role)
 	if f.effectiveBackdrop != BackdropNone && f.Raster != nil {
 		clip := r
 		if f.clipped {
 			clip = f.clip
 		}
-		if target := f.alphaTarget(); target != nil && f.Raster.TextAlphaClipped(target, font, r, clip, ink, s, a) {
-			return
+		if target := f.alphaTarget(); target != nil {
+			if wrap {
+				if f.Raster.TextWrappedAlphaClipped(target, font, r, clip, ink, s) {
+					return
+				}
+			} else if f.Raster.TextAlphaClipped(target, font, r, clip, ink, s, a) {
+				return
+			}
 		}
 	}
-	font.DrawText(f.DC, r, ink, s, a)
+	if wrap {
+		font.DrawWrapped(f.DC, r, ink, s)
+	} else {
+		font.DrawText(f.DC, r, ink, s, a)
+	}
 }
 
 // Image draws scaled bitmaps into the current visible client clip. Callers

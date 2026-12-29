@@ -2,6 +2,7 @@ package widget
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/soldors/winui/gfx"
@@ -43,6 +44,7 @@ type tagInputPage struct {
 	submit    host.CommandID
 	r         gfx.Rect
 	firstChip gfx.Point
+	wantLeft  int32
 	got       []host.CommandID
 	err       error
 }
@@ -51,6 +53,14 @@ func (v *tagInputPage) Draw(f *host.Frame) {
 	v.r = rect(f.Px(10), f.Px(40), f.Px(430), f.Px(74))
 	v.firstChip = gfx.Point{X: v.r.Left + f.Px(18), Y: (v.r.Top + v.r.Bottom) / 2}
 	v.err = v.ti.Draw(f, f.ID(1), v.submit, v.r, f.Bounds)
+	v.wantLeft = v.r.Left + f.Px(6)
+	if len(v.ti.Tags) > 0 {
+		v.wantLeft += tagChipWidth(f, v.ti.Tags[0]) + f.Px(4)
+	}
+	if len(v.ti.Tags) == 2 {
+		countWidth, _ := f.Fonts.Font(gfx.FontSub).MeasureText(f.DC, "+1")
+		v.wantLeft += countWidth + f.Px(4)
+	}
 }
 
 func (v *tagInputPage) Activate(_ *host.Window, _ host.WidgetID, cmd host.CommandID) {
@@ -148,6 +158,22 @@ func TestMultiSelectAndTagInput(t *testing.T) {
 		if edit == 0 || edit == h {
 			t.Fatal("tag input edit did not receive focus")
 		}
+		saved := tiv.ti.Tags
+		for _, tags := range [][]string{nil, {"A"}, {"A", strings.Repeat("标签", 100)}} {
+			tiv.ti.Tags = tags
+			w.Invalidate()
+			if w.Snapshot() == nil || tiv.err != nil {
+				t.Fatalf("tag layout: %v", tiv.err)
+			}
+			bounds := win32.Bounds(edit)
+			left := win32.ClientPoint(h, gfx.Point{X: bounds.Left, Y: bounds.Top}).X
+			if left != tiv.wantLeft || bounds.Right <= bounds.Left {
+				t.Fatalf("%d tags: edit left=%d want=%d width=%d", len(tags), left, tiv.wantLeft, bounds.Right-bounds.Left)
+			}
+		}
+		tiv.ti.Tags = saved
+		w.Invalidate()
+		w.Snapshot()
 		win32.SetText(edit, "  delta  ")
 		win32.Send(edit, 0x100, 13, 0)
 		w.Snapshot()

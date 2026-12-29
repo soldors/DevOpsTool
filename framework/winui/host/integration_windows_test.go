@@ -112,9 +112,10 @@ func TestFrameClipTextAndImage(t *testing.T) {
 	}
 	defer img.Close()
 	text := func() { f.Text(r, gfx.FontBody, gfx.DefaultTheme(false).Text, "WinUI 中文 AB", gfx.AlignLeft) }
+	wrapped := func() { f.TextWrapped(r, gfx.FontBody, gfx.DefaultTheme(false).Text, "WinUI 中文\n第二行") }
 	for _, mode := range []Backdrop{BackdropNone, BackdropMica, BackdropAcrylic} {
 		f.effectiveBackdrop = mode
-		for _, draw := range []func(){text, func() { f.Image(r, img) }} {
+		for _, draw := range []func(){text, wrapped, func() { f.Image(r, img) }} {
 			clear(s.Pixels())
 			draw()
 			gfx.Flush()
@@ -191,5 +192,50 @@ func TestKeyDispatchModalAndSystem(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTextWrappedPreservesBackdropAlpha(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gfx.NewDIB(0, 320, 140)
+	if s == nil {
+		t.Fatal("DIB")
+	}
+	defer s.Close()
+	var raster gfx.Raster
+	defer raster.Close()
+	f := &Frame{DC: s.DC(), Bounds: gfx.Rect{Right: s.Width(), Bottom: s.Height()}, Raster: &raster, alphaSurface: s}
+	for _, dpi := range []int32{96, 144, 192} {
+		f.DPI = dpi
+		f.Fonts = gfx.NewFontSet(dpi, gfx.QualityStandard)
+		defer f.Fonts.Close()
+		for _, dark := range []bool{false, true} {
+			c := gfx.DefaultTheme(dark)
+			for _, mode := range []Backdrop{BackdropMica, BackdropAcrylic} {
+				f.effectiveBackdrop = mode
+				f.Fill(f.Bounds, c.CardSurface)
+				text := "Alert 折行正文 1234\n第二行"
+				f.TextWrapped(f.Bounds, gfx.FontBody, c.Text, text)
+				gfx.Flush()
+				line := f.Fonts.Font(gfx.FontBody).WrappedHeight(f.DC, "测试", s.Width())
+				first, second := 0, 0
+				for i, p := range s.Pixels() {
+					if p>>24 != 255 {
+						t.Fatalf("dpi=%d dark=%v mode=%d: pixel %d lost alpha: %08x", dpi, dark, mode, i, p)
+					}
+					if p&0xffffff != uint32(c.CardSurface)&0xffffff {
+						if i/int(s.Width()) < int(line) {
+							first++
+						} else {
+							second++
+						}
+					}
+				}
+				if first == 0 || second == 0 {
+					t.Fatalf("dpi=%d mode=%d missing glyphs %d/%d", dpi, mode, first, second)
+				}
+			}
+		}
 	}
 }

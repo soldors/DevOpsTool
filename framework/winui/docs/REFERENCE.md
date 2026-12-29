@@ -12,6 +12,8 @@
 func (r *Raster) TextAlpha(dst *Surface, font Font, rect Rect, ink Color, text string, align Alignment) bool
 
 func (r *Raster) TextAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string, align Alignment) bool
+
+func (r *Raster) TextWrappedAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string) bool
 ~~~
 
 ### [font_windows.go](../gfx/font_windows.go)
@@ -469,6 +471,8 @@ func (f *Frame) Cursor(r gfx.Rect, c Cursor)
 func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
 
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment)
+
+func (f *Frame) TextWrapped(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string)
 
 func (f *Frame) Image(r gfx.Rect, img *gfx.Image)
 
@@ -958,11 +962,15 @@ func (v *DiffView) PrevHunk() bool
 
 func (v *DiffView) Reset(lines []DiffLine)
 
+func (v *DiffView) SetSelection(anchor, active int)
+
 func (v *DiffView) Click(id host.WidgetID, shift bool) bool
 
 func (v *DiffView) SelectedText() string
 
 func (v *DiffView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *DiffView) IsScrollBar(id host.WidgetID) bool
 
 func (v *DiffView) Drag(y int32, start bool) bool
 
@@ -1192,11 +1200,15 @@ type LogView struct {
 
 func (v *LogView) ScrollToBottom()
 
+func (v *LogView) SetSelection(anchor, active int)
+
 func (v *LogView) Click(id host.WidgetID, shift bool) bool
 
 func (v *LogView) SelectedText(src LogSource) string
 
 func (v *LogView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *LogView) IsScrollBar(id host.WidgetID) bool
 
 func (v *LogView) Drag(y int32, start bool) bool
 

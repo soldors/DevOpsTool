@@ -17,7 +17,7 @@ type Drawer struct {
 }
 
 func (d *Drawer) ScrollCommand(id host.WidgetID) host.CommandID {
-	return host.CommandID(host.HashID(id, 7001))
+	return hashCommand(id, 7001)
 }
 
 func (d *Drawer) Wheel(pt gfx.Point, delta int) bool {
@@ -69,10 +69,7 @@ func (d *Drawer) Draw(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, 
 	if closeCmd != 0 {
 		f.Hit(host.HashID(id, 1001), closeCmd, bounds)
 	}
-	blockCmd := host.CommandID(host.HashID(id, 1002))
-	if blockCmd == 0 {
-		blockCmd = 1
-	}
+	blockCmd := hashCommand(id, 1002)
 	f.Hit(host.HashID(id, 1002), blockCmd, panel)
 	f.Fill(panel, c.CardSurface)
 	f.Fill(rect(panel.Left, panel.Top, panel.Left+1, panel.Bottom), c.Border)

@@ -105,7 +105,7 @@ func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd hos
 	}
 	h := sideNavContentHeight(f, items, s.Collapsed)
 	if scrollCmd == 0 {
-		scrollCmd = host.CommandID(host.HashID(id, 9003))
+		scrollCmd = hashCommand(id, 9003)
 	}
 	s.scroll.Draw(f, host.HashID(id, 9004), scrollCmd, list, h, func(content, viewport gfx.Rect) {
 		y := content.Top
@@ -148,29 +148,50 @@ func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd hos
 			} else if selected {
 				ink = c.AccentText
 			}
-			if s.Collapsed {
-				cx := (row.Left + row.Right) / 2
-				cy := (row.Top + row.Bottom) / 2
-				d := min(px(9), (row.Bottom-row.Top)/3)
-				icon := rect(cx-d, cy-d, cx+d, cy+d)
+			icon, label, badge := navItemLayout(f, row, s.Collapsed, item.Badge)
+			if icon.Right > icon.Left {
 				if item.DrawIcon != nil {
 					item.DrawIcon(f, icon, ink)
 				} else {
 					f.Raster.Glyph(f.DC, icon, item.Icon, ink)
 				}
+			}
+			if s.Collapsed {
 				if feedback != nil {
 					feedback.Tooltip(f, wid, row, item.Label)
 				}
 			} else {
-				f.Text(rect(row.Left+px(38), row.Top, row.Right-px(8), row.Bottom), gfx.FontBody, ink, item.Label, gfx.AlignLeft)
-				if item.Badge != "" {
-					sw, _ := f.Fonts.Font(gfx.FontSub).MeasureText(f.DC, item.Badge)
-					bw := min(row.Right-row.Left-px(44), sw+px(14))
-					br := rect(row.Right-px(8)-bw, row.Top+px(7), row.Right-px(8), row.Bottom-px(7))
-					Badge(f, br, item.Badge, ToneAccent, false)
+				if label.Right > label.Left {
+					f.Text(label, gfx.FontBody, ink, item.Label, gfx.AlignLeft)
+				}
+				if badge.Right > badge.Left {
+					Badge(f, badge, item.Badge, ToneAccent, false)
 				}
 			}
 			y += px(34)
 		}
 	})
+}
+
+func navItemLayout(f *host.Frame, row gfx.Rect, collapsed bool, text string) (icon, label, badge gfx.Rect) {
+	px := f.Px
+	d := min(px(9), (row.Bottom-row.Top)/3, (row.Right-row.Left)/2)
+	if d <= 0 {
+		return
+	}
+	cx, cy := (row.Left+row.Right)/2, (row.Top+row.Bottom)/2
+	if !collapsed {
+		cx = min(row.Left+px(10)+d, row.Right-d)
+		left, right := row.Left+px(38), row.Right-px(8)
+		if text != "" && right-left > 2*px(8) {
+			width, _ := f.Fonts.Font(gfx.FontSub).MeasureText(f.DC, text)
+			badge = rect(max(left, right-width-2*px(8)), row.Top+px(7), right, row.Bottom-px(7))
+			right = badge.Left - px(6)
+		}
+		if right > left {
+			label = rect(left, row.Top, right, row.Bottom)
+		}
+	}
+	icon = rect(cx-d, cy-d, cx+d, cy+d)
+	return
 }

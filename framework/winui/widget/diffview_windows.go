@@ -165,6 +165,7 @@ type DiffView struct {
 	wheel     int
 	hits      map[host.WidgetID]int
 	barID     host.WidgetID
+	selected  bool
 	hunk      int
 	hunkValid bool
 }
@@ -239,9 +240,22 @@ func (v *DiffView) Reset(lines []DiffLine) {
 	}
 	v.Lines = lines
 	v.hits = nil
+	v.barID = 0
 	v.Offset, v.OffsetX = 0, 0
-	v.Anchor, v.Active = -1, -1
+	v.SetSelection(-1, -1)
 	v.hunk, v.hunkValid = 0, false
+}
+
+// SetSelection sets a zero-based range, including (0,0) for the first row.
+// A negative endpoint clears the selection.
+func (v *DiffView) SetSelection(anchor, active int) {
+	v.Anchor, v.Active = anchor, active
+	v.selected = anchor >= 0 && active >= 0
+}
+
+func (v *DiffView) hasSelection() bool {
+	// Honor explicit nonzero Anchor/Active pairs from existing callers.
+	return v.Anchor >= 0 && v.Active >= 0 && (v.selected || v.Anchor != 0 || v.Active != 0)
 }
 
 func (v *DiffView) Click(id host.WidgetID, shift bool) bool {
@@ -252,10 +266,10 @@ func (v *DiffView) Click(id host.WidgetID, shift bool) bool {
 	if !ok {
 		return false
 	}
-	if shift && v.Anchor >= 0 {
-		v.Active = i
+	if shift && v.hasSelection() {
+		v.SetSelection(v.Anchor, i)
 	} else {
-		v.Anchor, v.Active = i, i
+		v.SetSelection(i, i)
 	}
 	return true
 }
@@ -280,7 +294,7 @@ func diffLineCopy(l DiffLine) string {
 }
 
 func (v *DiffView) SelectedText() string {
-	if v == nil || v.Anchor < 0 || v.Active < 0 {
+	if v == nil || !v.hasSelection() {
 		return ""
 	}
 	lo, hi := min(v.Anchor, v.Active), max(v.Anchor, v.Active)
@@ -310,14 +324,21 @@ func (v *DiffView) Wheel(pt gfx.Point, delta int) bool {
 	return v.Offset != old
 }
 
+// IsScrollBar identifies the interactive track in the last frame.
+// In DragView.Drag check this before forwarding the pointer to Drag.
+func (v *DiffView) IsScrollBar(id host.WidgetID) bool {
+	return v != nil && id != 0 && id == v.barID && v.bar.travel > 0
+}
+
+// Drag claims the initial thumb press even if the offset has not changed.
 func (v *DiffView) Drag(y int32, start bool) bool {
-	if v == nil {
+	if v == nil || !v.IsScrollBar(v.barID) {
 		return false
 	}
 	old := v.Offset
 	v.Offset = v.bar.Drag(y, start)
 	v.Offset = max(0, min(v.Offset, max(0, len(v.Lines)-v.visible)))
-	return v.Offset != old
+	return start || v.Offset != old
 }
 
 func diffRowText(l DiffLine) (marker string, text string) {
@@ -337,8 +358,16 @@ func diffRowText(l DiffLine) (marker string, text string) {
 }
 
 func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect) {
-	if v == nil || f == nil || b.Right <= b.Left || b.Bottom <= b.Top {
+	if v == nil {
 		return
+	}
+	v.barID = 0
+	clear(v.hits)
+	if f == nil || b.Right <= b.Left || b.Bottom <= b.Top {
+		return
+	}
+	if v.Anchor >= len(v.Lines) || v.Active >= len(v.Lines) {
+		v.SetSelection(-1, -1)
 	}
 	c, px := f.Theme, f.Px
 	lineH := px(20)
@@ -355,8 +384,12 @@ func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 		return
 	}
 	v.Offset = max(0, min(v.Offset, max(0, len(v.Lines)-v.visible)))
-	v.hits = make(map[host.WidgetID]int)
-	v.barID = host.HashID(id, 3)
+	if cmd != 0 {
+		if v.hits == nil {
+			v.hits = make(map[host.WidgetID]int)
+		}
+		v.barID = host.HashID(id, 3)
+	}
 	f.Fill(b, c.Canvas)
 	if len(v.Lines) == 0 {
 		f.Text(b, gfx.FontBody, c.Muted, "无差异", gfx.AlignCenter)
@@ -382,7 +415,7 @@ func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 			st = f.Hit(rid, cmd, row)
 			v.hits[rid] = i
 		}
-		selected := v.Anchor >= 0 && v.Active >= 0 && i >= min(v.Anchor, v.Active) && i <= max(v.Anchor, v.Active)
+		selected := v.hasSelection() && i >= min(v.Anchor, v.Active) && i <= max(v.Anchor, v.Active)
 		if selected {
 			f.Fill(row, c.AccentSoft)
 		} else if st.Hovered {

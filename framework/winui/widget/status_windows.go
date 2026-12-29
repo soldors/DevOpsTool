@@ -116,7 +116,7 @@ func Alert(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, r gfx.Rect,
 			top += line + f.Px(2)
 		}
 		if body != "" && top < r.Bottom-f.Px(6) {
-			f.Fonts.Font(gfx.FontBody).DrawWrapped(f.DC, rect(left, top, right, r.Bottom-f.Px(6)), c.Text, body)
+			f.TextWrapped(rect(left, top, right, r.Bottom-f.Px(6)), gfx.FontBody, c.Text, body)
 		}
 	})
 }

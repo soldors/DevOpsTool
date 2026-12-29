@@ -7,6 +7,11 @@ import (
 	"github.com/soldors/winui/host"
 )
 
+// CommandID is narrower than WidgetID. Zero is reserved for passive controls.
+func hashCommand(scope host.WidgetID, key uint64) host.CommandID {
+	return max(1, host.CommandID(host.HashID(scope, key)))
+}
+
 func rect(l, t, r, b int32) gfx.Rect     { return gfx.Rect{Left: l, Top: t, Right: r, Bottom: b} }
 func inset(b gfx.Rect, n int32) gfx.Rect { return rect(b.Left+n, b.Top+n, b.Right-n, b.Bottom-n) }
 

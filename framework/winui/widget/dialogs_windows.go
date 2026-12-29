@@ -41,7 +41,7 @@ func (v *messageView) Draw(f *host.Frame) {
 	msg := b
 	msg.Bottom -= px(44)
 	if _, err := TextField(f, f.ID(1), &v.text, msg); err != nil {
-		f.Fonts.Font(gfx.FontBody).DrawWrapped(f.DC, msg, f.Theme.Text, v.text.Value)
+		f.TextWrapped(msg, gfx.FontBody, f.Theme.Text, v.text.Value)
 	}
 	gap := px(8)
 	width := min(px(116), (b.Right-b.Left+gap)/int32(len(v.buttons))-gap)

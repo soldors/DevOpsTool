@@ -887,6 +887,16 @@ func TestWindowCursorTopMostIconAndPlacement(t *testing.T) {
 		if err := w.SetIconICO(ico); err != nil || w.iconLarge == 0 || w.iconSmall == 0 {
 			t.Fatalf("SetIconICO valid: %v %x %x", err, w.iconLarge, w.iconSmall)
 		}
+		checkSlots := func() {
+			t.Helper()
+			const wmGetIcon = 0x7f
+			big := win32.Send(w.hwnd, wmGetIcon, 1, 0)
+			small := win32.Send(w.hwnd, wmGetIcon, 0, 0)
+			if big != w.iconLarge || small != w.iconSmall || big == small {
+				t.Fatalf("WM_GETICON big/small = %x/%x, want %x/%x", big, small, w.iconLarge, w.iconSmall)
+			}
+		}
+		checkSlots()
 		large, small := w.iconLarge, w.iconSmall
 		if err := w.SetIconICO([]byte("not an ico")); err == nil || w.iconLarge != large || w.iconSmall != small {
 			t.Fatal("invalid SetIconICO changed state")
@@ -894,6 +904,7 @@ func TestWindowCursorTopMostIconAndPlacement(t *testing.T) {
 		if err := w.SetIconICO(ico); err != nil {
 			t.Fatal("replace valid icon", err)
 		}
+		checkSlots()
 		if w.iconLarge == large || w.iconSmall == small {
 			t.Fatal("replacement did not load new handles")
 		}

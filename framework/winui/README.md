@@ -18,7 +18,7 @@ go build -trimpath -ldflags '-s -w -H=windowsgui' -o WinUI-Gallery.exe ./example
 go run ./examples/gallery -smoke
 ~~~
 
-打开 `WinUI-Gallery.exe`，用侧栏切换八个示例页。窄窗下用左上角下拉菜单切页。每页都能切换主题、操作控件和复制代码片段。
+打开 `WinUI-Gallery.exe`，用侧栏切换九个示例页。“日志与差异”使用本地示例数据，可体验行选择、复制和滚动条拖拽。窄窗下用左上角下拉菜单切页。每页都能切换主题、操作控件和复制代码片段。
 
 - 「表单输入」可测试数字步进、密码遮罩、多行输入及错误聚焦。示例仅用于演示，请勿输入真实密码。
 - 「搜索与选择」输入城市名称片段后按回车，使用方向键选择，再按回车确认。

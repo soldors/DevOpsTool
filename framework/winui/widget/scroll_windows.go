@@ -33,7 +33,11 @@ func (s *ScrollBar) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, tr
 	if !s.layout(track, total, visible, offset, f.Px(22)) {
 		return
 	}
-	st := f.Hit(id, cmd, track)
+	// A commandless view still shows its position, without a hit or Tab stop.
+	var st host.State
+	if cmd != 0 {
+		st = f.Hit(id, cmd, track)
+	}
 	w := min(track.Right-track.Left, f.Px(5))
 	ink := f.Theme.BorderStrong
 	if st.Hovered || st.Focused || st.Pressed {

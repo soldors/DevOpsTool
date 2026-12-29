@@ -35,11 +35,7 @@ func tagHash(text string) uint64 {
 }
 
 func tagCommand(scope host.WidgetID, text string) host.CommandID {
-	v := uint32(host.HashID(scope, tagHash(text)))
-	if v == 0 {
-		v = 1
-	}
-	return host.CommandID(v)
+	return hashCommand(scope, tagHash(text))
 }
 
 func tagChipWidth(f *host.Frame, label string) int32 {
@@ -307,9 +303,16 @@ func (t *TagInput) Draw(f *host.Frame, id host.WidgetID, submitCmd host.CommandI
 	for i := 0; i < k; i++ {
 		x += widths[i] + gap
 	}
-	editLeft := max(x, r.Right-editW-px(4))
-	if editLeft >= r.Right-px(8) {
-		editLeft = max(x0, r.Right-px(8)-px(36))
+	editLeft := x
+	var overflow string
+	var overflowWidth int32
+	if k < len(t.Tags) {
+		label := fmt.Sprintf("+%d", len(t.Tags)-k)
+		w, _ := f.Fonts.Font(gfx.FontSub).MeasureText(f.DC, label)
+		if x+w+gap <= r.Right-px(8)-editW {
+			overflow, overflowWidth = label, w
+			editLeft += w + gap
+		}
 	}
 	_, line := f.Fonts.Font(gfx.FontBody).MeasureText(f.DC, "输入")
 	top := (r.Top + r.Bottom - line) / 2
@@ -335,12 +338,8 @@ func (t *TagInput) Draw(f *host.Frame, id host.WidgetID, submitCmd host.CommandI
 		paintTagChip(f, cr, tag, st)
 		x += widths[i] + gap
 	}
-	if k < len(t.Tags) {
-		label := fmt.Sprintf("+%d", len(t.Tags)-k)
-		w, _ := f.Fonts.Font(gfx.FontSub).MeasureText(f.DC, label)
-		if x+w <= r.Right-px(8)-editW {
-			f.Text(rect(x, r.Top, x+w, r.Bottom), gfx.FontSub, c.Muted, label, gfx.AlignLeft)
-		}
+	if overflow != "" {
+		f.Text(rect(x, r.Top, x+overflowWidth, r.Bottom), gfx.FontSub, c.Muted, overflow, gfx.AlignLeft)
 	}
 	return err
 }

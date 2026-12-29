@@ -40,6 +40,8 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 		widget.Radio(f, f.ID(3), descending, box(l+px(140), t, l+px(273), t+px(34)), "按拼音降序", g.cityDesc, false)
 	case table:
 		g.drawTable(f, b)
+	case textViews:
+		g.drawTextPreview(f, b)
 	case navigation:
 		g.tabs.Draw(f, f.ID(1), box(l, t, r, t+px(32)), prevTab, nextTab)
 		t += px(64)
@@ -227,6 +229,14 @@ func (g *gallery) drawPlot(f *host.Frame, b gfx.Rect) {
 
 func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID) {
 	switch cmd {
+	case showLog, showDiff:
+		g.currentText = cmd
+	case toggleNav:
+		g.nav.Toggle()
+	case logRow:
+		g.log.Click(id, w.Activation().Shift)
+	case diffRow:
+		g.diff.Click(id, w.Activation().Shift)
 	case advance:
 		if !g.locked && g.progress < 5 {
 			g.progress++

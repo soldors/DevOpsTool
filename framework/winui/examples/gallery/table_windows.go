@@ -94,8 +94,23 @@ func (g *gallery) Wheel(pt gfx.Point, delta int) {
 	if g.page == form {
 		g.formScroll.Wheel(pt, delta, 0)
 	}
+	if g.page == textViews {
+		if g.currentText == showLog {
+			g.log.Wheel(pt, delta)
+		} else {
+			g.diff.Wheel(pt, delta)
+		}
+	}
 }
 func (g *gallery) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if g.page == textViews {
+		switch cmd {
+		case logRow:
+			return g.log.IsScrollBar(id) && g.log.Drag(p.Y, start)
+		case diffRow:
+			return g.diff.IsScrollBar(id) && g.diff.Drag(p.Y, start)
+		}
+	}
 	if cmd == opacitySliderCmd {
 		if g.opacitySlider.Drag(p.X, start) && g.window != nil {
 			g.window.SetOpacity(uint8(g.opacitySlider.Value))
@@ -113,6 +128,18 @@ func (g *gallery) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start 
 	return cmd == rows && g.table.Resize(g.cols, id, p.X, start)
 }
 func (g *gallery) Copy(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	if g.page == textViews {
+		var text string
+		switch cmd {
+		case logRow:
+			text = g.log.SelectedText(previewLog{})
+		case diffRow:
+			text = g.diff.SelectedText()
+		}
+		if text != "" {
+			g.copy(w, text)
+		}
+	}
 	if g.page == table && cmd == rows && g.table.Selection.Count() > 0 {
 		g.copy(w, g.table.TSV(g, total, g.cols, true))
 	}

@@ -93,7 +93,7 @@ func (v *hostKeyView) Draw(f *host.Frame) {
 	if pr.changed {
 		hint, ink = "服务器密钥与已记录不一致，连接被阻断；需独立人工验证，不提供就地接受。", c.Danger
 	}
-	f.Fonts.Font(gfx.FontBody).DrawWrapped(f.DC, dialogBox(left, block.Bottom+px(8), right-left, px(58)), ink, hint)
+	f.TextWrapped(dialogBox(left, block.Bottom+px(8), right-left, px(58)), gfx.FontBody, ink, hint)
 	for _, button := range hostKeyButtons(pr.changed, b.Right, b.Bottom, px) {
 		dialogButton(f, button.cmd, button.rect, button.label, button.style)
 	}

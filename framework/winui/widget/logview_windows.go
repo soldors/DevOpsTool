@@ -44,6 +44,7 @@ type LogView struct {
 	count      int
 	hits       map[host.WidgetID]int
 	barID      host.WidgetID
+	selected   bool
 }
 
 func logLevelText(level LogLevel) string {
@@ -119,6 +120,18 @@ func (v *LogView) ScrollToBottom() {
 	v.Offset = max(0, v.count-v.visible)
 }
 
+// SetSelection sets a zero-based range, including (0,0) for the first row.
+// A negative endpoint clears the selection.
+func (v *LogView) SetSelection(anchor, active int) {
+	v.Anchor, v.Active = anchor, active
+	v.selected = anchor >= 0 && active >= 0
+}
+
+func (v *LogView) hasSelection() bool {
+	// Honor explicit nonzero Anchor/Active pairs from existing callers.
+	return v.Anchor >= 0 && v.Active >= 0 && (v.selected || v.Anchor != 0 || v.Active != 0)
+}
+
 // Click selects the hit row; shift extends the range from Anchor.
 func (v *LogView) Click(id host.WidgetID, shift bool) bool {
 	if v == nil {
@@ -128,17 +141,17 @@ func (v *LogView) Click(id host.WidgetID, shift bool) bool {
 	if !ok {
 		return false
 	}
-	if shift && v.Anchor >= 0 {
-		v.Active = i
+	if shift && v.hasSelection() {
+		v.SetSelection(v.Anchor, i)
 	} else {
-		v.Anchor, v.Active = i, i
+		v.SetSelection(i, i)
 	}
 	return true
 }
 
 // SelectedText returns the selected rows' entry.Text joined with newlines.
 func (v *LogView) SelectedText(src LogSource) string {
-	if v == nil || src == nil || v.Anchor < 0 || v.Active < 0 {
+	if v == nil || src == nil || !v.hasSelection() {
 		return ""
 	}
 	lo, hi := min(v.Anchor, v.Active), max(v.Anchor, v.Active)
@@ -176,8 +189,15 @@ func (v *LogView) Wheel(pt gfx.Point, delta int) bool {
 	return v.Offset != old
 }
 
+// IsScrollBar identifies the interactive track in the last frame.
+// In DragView.Drag check this before forwarding the pointer to Drag.
+func (v *LogView) IsScrollBar(id host.WidgetID) bool {
+	return v != nil && id != 0 && id == v.barID && v.bar.travel > 0
+}
+
+// Drag claims the initial thumb press even if the offset has not changed.
 func (v *LogView) Drag(y int32, start bool) bool {
-	if v == nil {
+	if v == nil || !v.IsScrollBar(v.barID) {
 		return false
 	}
 	old := v.Offset
@@ -186,7 +206,7 @@ func (v *LogView) Drag(y int32, start bool) bool {
 	if v.Offset != old {
 		v.Follow = v.Offset >= max(0, v.count-v.visible)
 	}
-	return v.Offset != old
+	return start || v.Offset != old
 }
 
 func (v *LogView) Key(ev host.KeyEvent) bool {
@@ -198,7 +218,11 @@ func (v *LogView) Key(ev host.KeyEvent) bool {
 	default:
 		return false
 	}
-	v.Active = max(0, min(v.Active, v.count-1))
+	if !v.hasSelection() && ev.Key == 40 {
+		v.Active = -1 // The first Down selects row zero.
+	} else {
+		v.Active = max(0, min(v.Active, v.count-1))
+	}
 	switch ev.Key {
 	case 38:
 		v.Active = max(0, v.Active-1)
@@ -213,7 +237,7 @@ func (v *LogView) Key(ev host.KeyEvent) bool {
 	case 35:
 		v.Active = v.count - 1
 	}
-	v.Anchor = v.Active
+	v.SetSelection(v.Active, v.Active)
 	if v.Active < v.Offset {
 		v.Offset = v.Active
 	}
@@ -228,13 +252,18 @@ func (v *LogView) Key(ev host.KeyEvent) bool {
 // Draw reads only the visible source range and paints a monospaced virtual
 // log list. Follow pins Offset to the tail before hit/selection handling.
 func (v *LogView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, src LogSource) {
-	if v == nil || f == nil || b.Right <= b.Left || b.Bottom <= b.Top || src == nil {
+	if v == nil {
+		return
+	}
+	v.barID = 0
+	clear(v.hits)
+	if f == nil || b.Right <= b.Left || b.Bottom <= b.Top || src == nil {
 		return
 	}
 	c, px := f.Theme, f.Px
 	v.count = max(0, src.Len())
 	if v.Anchor >= v.count || v.Active >= v.count {
-		v.Anchor, v.Active = -1, -1
+		v.SetSelection(-1, -1)
 	}
 	lineH := px(20)
 	if lineH <= 0 {
@@ -253,8 +282,12 @@ func (v *LogView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gf
 		v.Offset = max(0, v.count-v.visible)
 	}
 	v.clampOffset()
-	v.hits = make(map[host.WidgetID]int)
-	v.barID = host.HashID(id, 2)
+	if cmd != 0 {
+		if v.hits == nil {
+			v.hits = make(map[host.WidgetID]int)
+		}
+		v.barID = host.HashID(id, 2)
+	}
 	f.Fill(b, c.CardSurface)
 	if v.count == 0 {
 		f.Text(b, gfx.FontBody, c.Muted, "暂无日志", gfx.AlignCenter)
@@ -279,7 +312,7 @@ func (v *LogView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gf
 		e := src.At(i)
 		y := view.Top + int32(i-first)*lineH
 		row := rect(view.Left, y, view.Right, y+lineH)
-		selected := v.Anchor >= 0 && v.Active >= 0 && i >= min(v.Anchor, v.Active) && i <= max(v.Anchor, v.Active)
+		selected := v.hasSelection() && i >= min(v.Anchor, v.Active) && i <= max(v.Anchor, v.Active)
 		var st host.State
 		rid := host.HashID(host.HashID(id, 1), uint64(i+1))
 		if cmd != 0 {

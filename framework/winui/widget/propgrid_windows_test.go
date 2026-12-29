@@ -163,3 +163,54 @@ func TestPropertyGridGroupsSplitAndChildEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPropertyGridDerivedCommands(t *testing.T) {
+	// The two scope IDs reproduce the split and scrollbar truncations.
+	for _, tc := range []struct {
+		scope host.WidgetID
+		key   uint64
+	}{{0x84222321, 4}, {0x84222320, 5}} {
+		if hashCommand(tc.scope, tc.key) == 0 {
+			t.Fatalf("zero command for %x/%d", tc.scope, tc.key)
+		}
+	}
+	for _, base := range []host.CommandID{0, 21, ^host.CommandID(0) - 1, ^host.CommandID(0)} {
+		a, b := numberCommands(base)
+		if a == 0 || b == 0 || a == b || a == base || b == base {
+			t.Fatalf("invalid number actions for %d: %d/%d", base, a, b)
+		}
+	}
+	v := &derivedCommandPage{}
+	err := host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{Width: 550, Height: 340}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.Invalidate()
+		if w.Snapshot() == nil || v.split.SplitCommand == 0 || v.scroll.ScrollCommand == 0 || v.scroll.scroll.maxOffset() <= 0 {
+			t.Fatal("missing property grid actions or scroll range")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type derivedCommandPage struct{ split, scroll PropertyGrid }
+
+func (v *derivedCommandPage) Draw(f *host.Frame) {
+	for i, pg := range []*PropertyGrid{&v.split, &v.scroll} {
+		if pg.Properties == nil {
+			for key := uint64(1); key <= 40; key++ {
+				pg.Properties = append(pg.Properties, Property{Key: key, Label: "字段"})
+			}
+		}
+		b := f.Bounds
+		b.Top += int32(i) * f.Px(124)
+		b.Bottom = b.Top + f.Px(120)
+		pg.Draw(f, host.WidgetID(0x84222321)-host.WidgetID(i), 71, b)
+	}
+}
+func (*derivedCommandPage) Activate(*host.Window, host.WidgetID, host.CommandID) {}

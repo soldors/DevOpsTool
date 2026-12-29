@@ -50,4 +50,11 @@ w.SetBackdrop(host.BackdropMica)
 f.Fill(r, f.Theme.CardSurface)
 f.Text(r, gfx.FontBody, f.Theme.Text,
     "正文", gfx.AlignLeft)`},
+	{textViews, "日志与差异", "LogView  /  DiffView", "点击选择一行，按住 Shift 连选，Ctrl+C 复制。拖动右侧滑块浏览更多记录。", `// Draw
+g.log.Draw(f, f.ID(1), logRow, r, source)
+// Drag
+if g.log.IsScrollBar(id) {
+    return g.log.Drag(point.Y, start)
+}
+return false`},
 }

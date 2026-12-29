@@ -49,6 +49,16 @@ func (r *Raster) TextAlpha(dst *Surface, font Font, rect Rect, ink Color, text s
 // TextAlphaClipped keeps layout relative to rect and writes only pixels in clip.
 // CPU writes to a DIB are not constrained by the destination DC's clip region.
 func (r *Raster) TextAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string, align Alignment) bool {
+	return r.textMask(dst, font, rect, clip, ink, text, align, false)
+}
+
+// TextWrappedAlphaClipped uses the same paragraph font and line breaks as
+// Font.DrawWrapped. The viewport clips pixels without reflowing the text.
+func (r *Raster) TextWrappedAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string) bool {
+	return r.textMask(dst, font, rect, clip, ink, text, AlignLeft, true)
+}
+
+func (r *Raster) textMask(dst *Surface, font Font, rect, clip Rect, ink Color, text string, align Alignment, wrap bool) bool {
 	if dst == nil || font.Primary == 0 || text == "" || rect.Right <= rect.Left || rect.Bottom <= rect.Top {
 		return false
 	}
@@ -72,7 +82,12 @@ func (r *Raster) TextAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink 
 	for y := 0; y < int(h); y++ {
 		clear(pixels[y*stride : y*stride+int(w)])
 	}
-	font.DrawText(scratch.DC(), Rect{Right: w, Bottom: h}, maskWhite, text, align)
+	box := Rect{Right: w, Bottom: h}
+	if wrap {
+		font.DrawWrapped(scratch.DC(), box, maskWhite, text)
+	} else {
+		font.DrawText(scratch.DC(), box, maskWhite, text, align)
+	}
 	Flush()
 
 	out := dst.Pixels()

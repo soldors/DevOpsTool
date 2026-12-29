@@ -115,6 +115,12 @@ func (p *PropertyGrid) contentHeight(f *host.Frame) int32 {
 	return h
 }
 
+// Wrap in the non-zero command space, keeping the two actions distinct.
+func numberCommands(base host.CommandID) (dec, inc host.CommandID) {
+	dec = max(1, base+1)
+	return dec, max(1, dec+1)
+}
+
 func (p *PropertyGrid) drawValue(f *host.Frame, prop Property, row, value gfx.Rect, cmd host.CommandID, viewport gfx.Rect) {
 	v := rect(value.Left+f.Px(2), row.Top+f.Px(2), value.Right-f.Px(2), row.Bottom-f.Px(2))
 	if v.Right <= v.Left || v.Bottom <= v.Top {
@@ -160,7 +166,7 @@ func (p *PropertyGrid) drawValue(f *host.Frame, prop Property, row, value gfx.Re
 		p.keys[host.HashID(id, 2)] = prop.Key
 		dec, inc := p.NumberDec, p.NumberInc
 		if dec == 0 || inc == 0 || dec == inc {
-			dec, inc = host.CommandID(uint32(cmd)+1), host.CommandID(uint32(cmd)+2)
+			dec, inc = numberCommands(cmd)
 		}
 		_ = prop.Number.Draw(f, id, dec, inc, v)
 	case PropBool:
@@ -185,10 +191,10 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 		p.collapsed = make(map[string]bool)
 	}
 	if p.SplitCommand == 0 {
-		p.SplitCommand = host.CommandID(host.HashID(id, 4))
+		p.SplitCommand = hashCommand(id, 4)
 	}
 	if p.ScrollCommand == 0 {
-		p.ScrollCommand = host.CommandID(host.HashID(id, 5))
+		p.ScrollCommand = hashCommand(id, 5)
 	}
 	p.splitID = host.HashID(id, 6)
 	p.keys = make(map[host.WidgetID]uint64)

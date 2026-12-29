@@ -102,6 +102,16 @@ func TestGallery(t *testing.T) {
 			if img == nil || g.editErr != nil {
 				return fmt.Errorf("narrow preview %s failed (%v)", p.label, g.editErr)
 			}
+			if p.cmd == textViews {
+				if g.log.SelectedText(previewLog{}) != "" || g.diff.SelectedText() != "" {
+					t.Fatal("unexpected selection before first click")
+				}
+				cmd(showDiff)
+				if w.Snapshot() == nil || g.diff.HunkCount() == 0 {
+					t.Fatal("missing differences")
+				}
+				cmd(showLog)
+			}
 			if p.cmd == table {
 				cell, ok := g.table.CellRect(1, 2)
 				if !ok {

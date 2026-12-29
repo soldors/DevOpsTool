@@ -22,6 +22,7 @@ const (
 	feedback
 	plots
 	palette
+	textViews
 	pages
 	theme
 	copyCode
@@ -68,6 +69,11 @@ const (
 	opacitySliderCmd
 	pagerPrev
 	pagerNext
+	showLog
+	showDiff
+	toggleNav
+	logRow
+	diffRow
 )
 
 type gallery struct {
@@ -96,11 +102,13 @@ type gallery struct {
 	bar                                     widget.ScrollBar
 	wheel                                   int
 	plot                                    widget.Plot
-	editErr                                 error
+	textPreview
+	editErr error
 }
 
 func newGallery() *gallery {
 	g := &gallery{page: buttons, progress: 2}
+	g.initTextPreview()
 	g.user = host.Edit{Placeholder: "输入名称后按回车", Submit: submit}
 	g.password = host.Edit{Placeholder: "仅输入演示文本", Password: true, Submit: submit}
 	g.number = widget.NumberEdit{Edit: host.Edit{Value: "3", Submit: submit}, Min: 1, Max: 10}
@@ -172,7 +180,7 @@ func (g *gallery) Draw(f *host.Frame) {
 		f.Fill(b, c.WorkspaceSurface)
 	}
 	p := catalog[g.page-buttons]
-	compact := b.Right-b.Left < px(770) || b.Bottom-b.Top < px(474)
+	compact := b.Right-b.Left < px(770) || b.Bottom-b.Top < px(120+42*int32(len(catalog)))
 	pad := px(24)
 	if compact {
 		pad = px(14)

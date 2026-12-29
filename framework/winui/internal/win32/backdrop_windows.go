@@ -1,6 +1,7 @@
 package win32
 
 import (
+	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -37,7 +38,7 @@ type backdropAccentPolicy struct {
 
 type backdropCompositionData struct {
 	attribute uint32
-	data      uintptr
+	data      *backdropAccentPolicy
 	size      uintptr
 }
 
@@ -109,6 +110,15 @@ func SetWindowDarkMode(hwnd uintptr, dark bool) {
 	backdropSetAttribute(hwnd, 19, value)
 }
 
+// Keep the nested pointer visible to Go throughout the native call, including
+// stack moves. Both enabling and restoring the accent use the same ABI.
+func setAccentPolicy(hwnd uintptr, policy *backdropAccentPolicy) bool {
+	data := backdropCompositionData{attribute: 19, data: policy, size: unsafe.Sizeof(*policy)}
+	ok, _, _ := backdropSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+	runtime.KeepAlive(&data)
+	return ok != 0
+}
+
 func backdropAccent(hwnd uintptr, want Backdrop, dark bool) bool {
 	if backdropSetWindowCompositionAttribute.Find() != nil {
 		return false
@@ -126,9 +136,7 @@ func backdropAccent(hwnd uintptr, want Backdrop, dark bool) bool {
 			policy.gradientColor = uint32(0xCC)<<24 | uint32(0xF3)<<16 | uint32(0xF3)<<8 | uint32(0xF3)
 		}
 	}
-	data := backdropCompositionData{attribute: 19, data: uintptr(unsafe.Pointer(&policy)), size: unsafe.Sizeof(policy)}
-	ok, _, _ := backdropSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
-	return ok != 0
+	return setAccentPolicy(hwnd, &policy)
 }
 
 func restoreBackdrop(hwnd uintptr) {
@@ -140,9 +148,7 @@ func restoreBackdrop(hwnd uintptr) {
 		backdropSetAttribute(hwnd, 38, 1) // DWMSBT_NONE
 	}
 	if backdropSetWindowCompositionAttribute.Find() == nil {
-		policy := backdropAccentPolicy{} // ACCENT_DISABLED
-		data := backdropCompositionData{attribute: 19, data: uintptr(unsafe.Pointer(&policy)), size: unsafe.Sizeof(policy)}
-		backdropSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+		setAccentPolicy(hwnd, &backdropAccentPolicy{}) // ACCENT_DISABLED
 	}
 	backdropExtend(hwnd, false)
 }

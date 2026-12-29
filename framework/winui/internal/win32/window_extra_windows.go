@@ -205,8 +205,9 @@ func SetWindowIconICO(hwnd uintptr, data []byte) (large, small uintptr, err erro
 		destroyIconProc.Call(large)
 		return 0, 0, errors.New("win32: cannot create small icon")
 	}
-	Send(hwnd, 0x80, 0, large) // WM_SETICON, ICON_BIG
-	Send(hwnd, 0x80, 1, small) // WM_SETICON, ICON_SMALL
+	const wmSetIcon, iconSmall, iconBig = 0x80, 0, 1
+	Send(hwnd, wmSetIcon, iconBig, large)
+	Send(hwnd, wmSetIcon, iconSmall, small)
 	return large, small, nil
 }
 
