@@ -38,7 +38,7 @@ func TestBackdropFallbackContract(t *testing.T) {
 	for _, want := range []Backdrop{BackdropMica, BackdropAcrylic} {
 		got := ApplyBackdrop(hwnd, want, false)
 		t.Logf("ApplyBackdrop want=%d got=%d", want, got)
-		if got != BackdropNone && got != want {
+		if got != BackdropNone && got != want && !(want == BackdropMica && got == BackdropBlur) {
 			t.Fatalf("ApplyBackdrop(%d) returned unrelated %d", want, got)
 		}
 		if !enabled && got != BackdropNone {
@@ -73,5 +73,52 @@ func TestBackdropCompositionPointerABI(t *testing.T) {
 	if data.data != &policy || data.size != 16 || unsafe.Offsetof(data.data) != ptr ||
 		unsafe.Offsetof(data.size) != 2*ptr || unsafe.Sizeof(data) != 3*ptr {
 		t.Fatalf("invalid composition layout for %d-byte pointer", ptr)
+	}
+}
+
+func TestShadowFrameResults(t *testing.T) {
+	for _, tc := range []struct {
+		enabled, policyOK, extendOK, want bool
+	}{
+		{true, false, true, false},
+		{true, true, false, false},
+		{true, true, true, true},
+		{false, false, true, true},
+		{false, true, false, false},
+	} {
+		var policyCalled, extendCalled bool
+		got := setShadowFrame(7, tc.enabled, func(h uintptr, attr, value uint32) bool {
+			if h != 7 || attr != 2 || value != 2 {
+				t.Fatal("incorrect NC rendering policy")
+			}
+			policyCalled = true
+			return tc.policyOK
+		}, func(h uintptr, m backdropMargins) bool {
+			var want backdropMargins
+			if tc.enabled {
+				want = backdropMargins{1, 1, 1, 1}
+			}
+			if h != 7 || m != want {
+				t.Fatal("incorrect shadow margins", m)
+			}
+			extendCalled = true
+			return tc.extendOK
+		})
+		if got != tc.want || policyCalled != tc.enabled || extendCalled != (!tc.enabled || tc.policyOK) {
+			t.Fatalf("%+v: result=%t policy=%t extend=%t", tc, got, policyCalled, extendCalled)
+		}
+	}
+}
+
+func TestLegacyAccentMaterial(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		p, actual := legacyAccent(BackdropMica, dark)
+		if p.state != 3 || actual != BackdropBlur {
+			t.Fatalf("ordinary blur reported as %d (state %d)", actual, p.state)
+		}
+		p, actual = legacyAccent(BackdropAcrylic, dark)
+		if p.state != 4 || actual != BackdropAcrylic || p.gradientColor == 0 {
+			t.Fatalf("acrylic fallback mismatch: %d %+v", actual, p)
+		}
 	}
 }

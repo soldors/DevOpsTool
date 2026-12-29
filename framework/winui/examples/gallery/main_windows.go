@@ -81,7 +81,7 @@ type gallery struct {
 	pageGeneration                          uint64
 	dark, locked, cityDesc, reverse, breaks bool
 	accent                                  gfx.Accent
-	backdrop, backdropEffective             host.Backdrop
+	backdrop                                host.Backdrop // requested tab, not the current material
 	progress                                int
 	toast                                   widget.Feedback
 	user, password, notes                   host.Edit
@@ -280,7 +280,7 @@ func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case theme:
 		g.dark = !g.dark
 		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
-		g.backdropEffective = w.EffectiveBackdrop()
+		w.SetBackdropTint(galleryBackdropTint(g.backdrop, g.dark))
 	case copyCode:
 		g.copy(w, catalog[g.page-buttons].code)
 	default:
@@ -288,10 +288,23 @@ func (g *gallery) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	}
 }
 
+// galleryBackdropTint 按材质与深浅主题选择底色染色：Mica 保持原生壁纸采样的
+// 通透感（0 染色），Acrylic 用主题底色稳定亮/暗桌面上的文字可读性。
+func galleryBackdropTint(kind host.Backdrop, dark bool) uint8 {
+	if kind != host.BackdropAcrylic {
+		// Zero lets WinUI adjust legacy blur and clear it if Mica recovers.
+		return 0
+	}
+	if dark {
+		return 168
+	}
+	return 112
+}
+
 func run(smoke bool) error {
 	return host.Run(func(a *host.App) error {
 		g := newGallery()
-		w, err := a.Open(host.Options{Title: "WinUI  ·  控件展示", Width: 980, Height: 686, MinWidth: 540, MinHeight: 542, BackdropTint: 168}, g)
+		w, err := a.Open(host.Options{Title: "WinUI  ·  控件展示", Width: 980, Height: 686, MinWidth: 540, MinHeight: 542}, g)
 		if err != nil {
 			return err
 		}

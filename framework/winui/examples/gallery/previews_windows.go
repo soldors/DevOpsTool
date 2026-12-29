@@ -11,6 +11,21 @@ import (
 	"github.com/soldors/winui/widget"
 )
 
+func galleryBackdropStatus(requested, actual host.Backdrop) string {
+	switch actual {
+	case host.BackdropMica:
+		return "实际生效：云母 Mica"
+	case host.BackdropAcrylic:
+		return "实际生效：亚克力 Acrylic"
+	case host.BackdropBlur:
+		return "当前环境已降级为普通模糊"
+	}
+	if requested != host.BackdropNone {
+		return "当前环境已自动降级为实色"
+	}
+	return "实际生效：默认实色"
+}
+
 func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 	px, c, l, r := f.Px, f.Theme, b.Left, b.Right
 	t := (b.Top+b.Bottom)/2 - px(67)
@@ -107,16 +122,7 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 		} else if g.backdrop == host.BackdropAcrylic {
 			backdropCmd = backdropAcrylic
 		}
-		status := "实际生效：默认实色"
-		switch g.backdropEffective {
-		case host.BackdropMica:
-			status = "实际生效：云母 Mica"
-		case host.BackdropAcrylic:
-			status = "实际生效：亚克力 Acrylic"
-		}
-		if g.backdrop != host.BackdropNone && g.backdropEffective == host.BackdropNone {
-			status = "当前环境已自动降级为实色"
-		}
+		status := galleryBackdropStatus(g.backdrop, f.Backdrop())
 		// Reduce gaps and swatch height together on short windows.
 		roomy := b.Bottom-b.Top >= px(270)
 		swatchHeight := min(px(42), max(px(16), b.Bottom-b.Top-px(186)))
@@ -323,7 +329,6 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case indigo, blue, green:
 		g.accent = gfx.Accent(cmd - indigo)
 		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
-		g.backdropEffective = w.EffectiveBackdrop()
 	case backdropSolid, backdropMica, backdropAcrylic:
 		kind := host.BackdropNone
 		if cmd == backdropMica {
@@ -332,7 +337,8 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 			kind = host.BackdropAcrylic
 		}
 		g.backdrop = kind
-		g.backdropEffective = w.SetBackdrop(kind)
+		w.SetBackdrop(kind)
+		w.SetBackdropTint(galleryBackdropTint(g.backdrop, g.dark))
 	case pagerPrev, pagerNext:
 		if g.pager.Handle(cmd, pagerPrev, pagerNext) {
 			g.table.Offset = g.pager.Offset()

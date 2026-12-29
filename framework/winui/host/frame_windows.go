@@ -297,7 +297,7 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		// Initialize the premultiplied DIB before chrome and controls.
 		// Tinting the background preserves text and child edit opacity.
 		pixels := w.buffer.Pixels()
-		if a := w.options.BackdropTint; a != 0 {
+		if a := w.BackdropTint(); a != 0 {
 			base := uint32(a)<<24 | uint32(gfx.Mix(0, f.Theme.PageCanvas, float64(a)/255))
 			for i := range pixels {
 				pixels[i] = base
@@ -322,9 +322,14 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	if len(f.scopes) != 1 {
 		panic("winui: unbalanced PushID")
 	}
-	if w.modal() {
-		// One physical pixel, including the caption, above any view fill.
-		edge := f.Theme.BorderStrong
+	if w.modal() || !win32.Zoomed(w.hwnd) {
+		// One physical pixel, including the caption, above any view fill and
+		// without changing f.Bounds or hit-test coordinates. Maximized main
+		// windows have no outer border.
+		edge := f.Theme.Border
+		if w.modal() || w.active {
+			edge = f.Theme.BorderStrong
+		}
 		f.Fill(gfx.Rect{Right: b.Right, Bottom: 1}, edge)
 		f.Fill(gfx.Rect{Top: b.Bottom - 1, Right: b.Right, Bottom: b.Bottom}, edge)
 		f.Fill(gfx.Rect{Right: 1, Bottom: b.Bottom}, edge)

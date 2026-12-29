@@ -92,9 +92,49 @@ func TestGallery(t *testing.T) {
 				want = host.BackdropNone
 			}
 			cmd(c)
-			if w.Backdrop() != want || g.backdropEffective != w.EffectiveBackdrop() || w.Snapshot() == nil {
+			if w.Backdrop() != want || g.backdrop != want || w.Snapshot() == nil {
 				return fmt.Errorf("backdrop command %d: requested=%d effective=%d", c, w.Backdrop(), w.EffectiveBackdrop())
 			}
+			wantTint := galleryBackdropTint(want, g.dark)
+			if w.EffectiveBackdrop() == host.BackdropBlur {
+				if want != host.BackdropMica || !g.dark {
+					return fmt.Errorf("unexpected blur for %d (dark=%v)", want, g.dark)
+				}
+				wantTint = 168
+			}
+			if got := w.BackdropTint(); got != wantTint {
+				return fmt.Errorf("backdrop %d dark=%v tint=%d want %d", c, g.dark, got, wantTint)
+			}
+		}
+		// Differentiated Acrylic tint by theme, and zero tint on Mica / solid.
+		// Current g.dark is true here; toggle to light explicitly.
+		cmd(theme)
+		if g.dark {
+			return fmt.Errorf("theme toggle did not switch to light")
+		}
+		cmd(backdropAcrylic)
+		if w.BackdropTint() != 112 {
+			return fmt.Errorf("light Acrylic tint=%d want 112", w.BackdropTint())
+		}
+		cmd(theme) // light -> dark: theme switch updates Acrylic tint live.
+		if !g.dark || w.BackdropTint() != 168 {
+			return fmt.Errorf("dark Acrylic tint=%d want 168 (dark=%v)", w.BackdropTint(), g.dark)
+		}
+		cmd(backdropMica)
+		var micaTint uint8
+		if w.EffectiveBackdrop() == host.BackdropBlur {
+			micaTint = 168
+		}
+		if w.BackdropTint() != micaTint {
+			return fmt.Errorf("Mica tint=%d want %d", w.BackdropTint(), micaTint)
+		}
+		cmd(backdropAcrylic)
+		if w.BackdropTint() != 168 {
+			return fmt.Errorf("dark Acrylic after Mica tint=%d want 168", w.BackdropTint())
+		}
+		cmd(backdropSolid)
+		if w.BackdropTint() != 0 {
+			return fmt.Errorf("solid tint=%d want 0", w.BackdropTint())
 		}
 		g.toast.Toast(w, "", false)
 		for _, p := range catalog {
@@ -247,5 +287,22 @@ func TestGalleryPaletteFormAndFeedback(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestGalleryBackdropStatus(t *testing.T) {
+	for _, tc := range []struct {
+		requested, actual host.Backdrop
+		want              string
+	}{
+		{host.BackdropMica, host.BackdropMica, "实际生效：云母 Mica"},
+		{host.BackdropMica, host.BackdropBlur, "当前环境已降级为普通模糊"},
+		{host.BackdropAcrylic, host.BackdropNone, "当前环境已自动降级为实色"},
+		{host.BackdropAcrylic, host.BackdropAcrylic, "实际生效：亚克力 Acrylic"},
+		{host.BackdropNone, host.BackdropNone, "实际生效：默认实色"},
+	} {
+		if got := galleryBackdropStatus(tc.requested, tc.actual); got != tc.want {
+			t.Fatalf("request=%d actual=%d: %q want %q", tc.requested, tc.actual, got, tc.want)
+		}
 	}
 }

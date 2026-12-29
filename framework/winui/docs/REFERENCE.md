@@ -285,6 +285,8 @@ const (
 	BackdropNone    = win32.BackdropNone
 	BackdropMica    = win32.BackdropMica
 	BackdropAcrylic = win32.BackdropAcrylic
+
+	BackdropBlur = win32.BackdropBlur
 )
 
 type Options struct {
@@ -336,6 +338,10 @@ func (w *Window) Backdrop() Backdrop
 func (w *Window) EffectiveBackdrop() Backdrop
 
 func (w *Window) SetBackdrop(kind Backdrop) Backdrop
+
+func (w *Window) BackdropTint() uint8
+
+func (w *Window) SetBackdropTint(alpha uint8)
 
 func (w *Window) SetTitle(title string) bool
 

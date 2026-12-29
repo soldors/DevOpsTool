@@ -185,7 +185,9 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 - `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
 - `gfx.NewImage(image.Image)` 将任意标准库图像（调用方可用 image/png、image/jpeg、image/gif 解码）转为预乘 BGRA 的 32 位 top-down DIB，`Width`/`Height`/`Draw(dc,dst)` 支持透明与缩放，`Close` 释放 GDI 句柄；`Frame.Image(r,img)` 会裁剪到当前可见客户区。
 - 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 128；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
-- 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭或当前桌面不支持合成时会自动回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
-- `host.Options.BackdropTint` 指定材质背景上主题底色 PageCanvas 的不透明度（0–255）。0 保留原始材质，255 完全覆盖材质。此选项覆盖标题栏与客户区，不改变文字、控件或整窗的不透明度。Gallery 使用 168，实色回退时忽略此选项。
+- 用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 请求 `BackdropNone`（实色）、`BackdropMica` 或 `BackdropAcrylic`。`Window.Backdrop()` 返回请求值。`SetBackdrop` 的返回值、`Window.EffectiveBackdrop()` 和 `Frame.Backdrop()` 表示实际生效的材质。绘制状态提示时请直接读取当前帧，主题或系统合成变化可能使结果改变。
+- Win11 22H2+ 优先使用系统材质。Win10 1803+ 上如需使用旧版接口，Mica 退为普通模糊并报告 `host.BackdropBlur`。它只用于表示结果，不能作为请求。Win7、合成关闭或材质无法应用时，窗口使用 `BackdropNone`。玻璃生效时请保留需要透底的区域，框架维护文字和实色区域的 Alpha，Snapshot 按 PageCanvas 合成预览。
+- `host.Options.BackdropTint` 指定标题栏与客户区底色 PageCanvas 的不透明度，不影响文字、控件和整窗不透明度。1–255 为指定值，255 完全覆盖材质。0 使用材质默认值，原生 Mica 和 Acrylic 不染色，普通模糊则使用深色 168、浅色 112。框架保留原配置，恢复原生 Mica 时自动撤掉保护底色。Gallery 对 Acrylic 显式设置深色 168、浅色 112。
+- 在 UI 线程用 `Window.SetBackdropTint(alpha)` 更新配置。`Window.BackdropTint()` 在普通模糊下返回解析后的底色值，其他情况下返回配置值。材质生效且实际底色发生变化时请求重绘，实色窗口只记录配置。
 - 测试可用 `uitest.StableHandleBaseline` 传入进程级 GDI、USER 计数函数。只在预热后、正式测量前等待基线稳定。3 秒内无法收敛时返回错误，测量后直接读取计数，禁止重试到通过。
 - 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

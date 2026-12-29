@@ -15,6 +15,7 @@ const (
 	BackdropNone Backdrop = iota
 	BackdropMica
 	BackdropAcrylic
+	BackdropBlur // Effective only: the legacy blur fallback for Mica.
 )
 
 var (
@@ -74,12 +75,16 @@ func backdropCompositionEnabled() bool {
 }
 
 func backdropExtend(hwnd uintptr, full bool) bool {
-	if backdropDwmExtendFrameIntoClientArea.Find() != nil {
-		return false
-	}
 	var m backdropMargins
 	if full {
 		m = backdropMargins{-1, -1, -1, -1}
+	}
+	return extendFrame(hwnd, m)
+}
+
+func extendFrame(hwnd uintptr, m backdropMargins) bool {
+	if backdropDwmExtendFrameIntoClientArea.Find() != nil {
+		return false
 	}
 	hr, _, _ := backdropDwmExtendFrameIntoClientArea.Call(hwnd, uintptr(unsafe.Pointer(&m)))
 	return hr == 0
@@ -91,6 +96,25 @@ func backdropSetAttribute(hwnd uintptr, attribute uint32, value uint32) bool {
 	}
 	hr, _, _ := backdropDwmSetWindowAttribute.Call(hwnd, uintptr(attribute), uintptr(unsafe.Pointer(&value)), 4)
 	return hr == 0
+}
+
+// ApplyWindowShadow requests the standard DWM drop shadow on a borderless
+// top-level window via 1px non-client frame extension. It is a safe no-op
+// when DWM composition is unavailable (Win7 classic, RDP, isolated checks).
+func ApplyWindowShadow(hwnd uintptr, enabled bool) bool {
+	if hwnd == 0 || !backdropCompositionEnabled() || backdropDwmExtendFrameIntoClientArea.Find() != nil {
+		return false
+	}
+	return setShadowFrame(hwnd, enabled, backdropSetAttribute, extendFrame)
+}
+
+func setShadowFrame(hwnd uintptr, enabled bool, set func(uintptr, uint32, uint32) bool, extend func(uintptr, backdropMargins) bool) bool {
+	if !enabled {
+		return extend(hwnd, backdropMargins{})
+	}
+	// DWMWA_NCRENDERING_POLICY = DWMNCRP_ENABLED. Do not cache a partial
+	// success if either the policy or the one-pixel extension was rejected.
+	return set(hwnd, 2, 2) && extend(hwnd, backdropMargins{1, 1, 1, 1})
 }
 
 // SetWindowDarkMode keeps the system-painted Mica/Acrylic tint aligned with
@@ -119,24 +143,19 @@ func setAccentPolicy(hwnd uintptr, policy *backdropAccentPolicy) bool {
 	return ok != 0
 }
 
-func backdropAccent(hwnd uintptr, want Backdrop, dark bool) bool {
-	if backdropSetWindowCompositionAttribute.Find() != nil {
-		return false
+// The legacy API cannot produce Mica. Keep the reported material paired
+// with the accent state that was actually requested.
+func legacyAccent(want Backdrop, dark bool) (backdropAccentPolicy, Backdrop) {
+	if want == BackdropMica {
+		return backdropAccentPolicy{state: 3, flags: 2}, BackdropBlur // ACCENT_ENABLE_BLURBEHIND
 	}
-	state := uint32(3) // ACCENT_ENABLE_BLURBEHIND
-	if want == BackdropAcrylic {
-		state = 4 // ACCENT_ENABLE_ACRYLICBLURBEHIND
+	// ACCENT_ENABLE_ACRYLICBLURBEHIND, AABBGGRR.
+	shade := uint32(0xF3)
+	if dark {
+		shade = 0x1F
 	}
-	policy := backdropAccentPolicy{state: state, flags: 2}
-	if want == BackdropAcrylic {
-		if dark {
-			// AABBGGRR: softly tinted dark grey.
-			policy.gradientColor = uint32(0xCC)<<24 | uint32(0x1F)<<16 | uint32(0x1F)<<8 | uint32(0x1F)
-		} else {
-			policy.gradientColor = uint32(0xCC)<<24 | uint32(0xF3)<<16 | uint32(0xF3)<<8 | uint32(0xF3)
-		}
-	}
-	return setAccentPolicy(hwnd, &policy)
+	color := uint32(0xCC)<<24 | shade<<16 | shade<<8 | shade
+	return backdropAccentPolicy{state: 4, flags: 2, gradientColor: color}, BackdropAcrylic
 }
 
 func restoreBackdrop(hwnd uintptr) {
@@ -183,13 +202,16 @@ func ApplyBackdrop(hwnd uintptr, want Backdrop, dark bool) Backdrop {
 			if backdropSetAttribute(hwnd, 38, value) {
 				return want
 			}
-			backdropExtend(hwnd, false)
+			// An earlier successful system material must not survive the
+			// transition to an accent-based fallback.
+			restoreBackdrop(hwnd)
 		}
 	}
-	if major == 10 && build >= 17134 {
+	if major == 10 && build >= 17134 && backdropSetWindowCompositionAttribute.Find() == nil {
 		SetWindowDarkMode(hwnd, dark)
-		if backdropExtend(hwnd, true) && backdropAccent(hwnd, want, dark) {
-			return want
+		policy, actual := legacyAccent(want, dark)
+		if backdropExtend(hwnd, true) && setAccentPolicy(hwnd, &policy) {
+			return actual
 		}
 	}
 	restoreBackdrop(hwnd)

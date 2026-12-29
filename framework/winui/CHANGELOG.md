@@ -2,6 +2,11 @@
 
 ## 未发布
 
+- 修复主题或合成状态切换后实色主窗漏恢复阴影的问题。相同状态的缩放复用已成功设置的阴影，策略或边距设置失败时允许重试。
+- Mica 降级为普通模糊时，`EffectiveBackdrop()` 和 `Frame.Backdrop()` 返回只读结果 `BackdropBlur`。此时零配置使用深色 168、浅色 112 的保护底色，恢复原生 Mica 后自动清除。Gallery 直接显示当前帧状态。
+
+- 新增 `Window.BackdropTint()` / `Window.SetBackdropTint(alpha)` 在 UI 线程运行时读取与调节材质底色着色，材质生效且变化时立即重绘，`BackdropNone` 下不触发多余重绘。Gallery 材质预设改为按材质与深浅主题差异化：云母 Mica 染色为 0 保留原生通透感，亚克力 Acrylic 深色 168、浅色 112 保证文字可读性。
+- 非最大化顶层主窗口绘制一物理像素外框（激活态 `BorderStrong`、失焦态 `Border`），并在非玻璃材质下通过 1px 非客户区扩展请求 DWM 原生投影；最大化时隐藏边框与 1px 投影，玻璃材质保留全窗系统框，Win7 经典主题、关闭合成的远程桌面与隔离测试桌面静默降级。主窗口类保持不含 `CS_DROPSHADOW`。
 - 模态窗统一绘制主题边框并请求系统阴影。OpenMessage 按正文自适应高度，只在溢出时挂载只读输入框。新增 Font.WrappedSize 测量折行范围。
 - 新增 Options.BackdropTint，按当前主题为玻璃背景着色。侧栏只保留顶部折叠按钮，折叠后居中。
 - Gallery 默认和窄窗口均显示五个色块，整窗不透明度下限提高到约 50%。校验失败自动定位到首个错误字段，切页清除旧提示。
@@ -36,7 +41,7 @@
 
 - 补齐 P0 宿主交互：`host.KeyView`/`KeyEvent` 通用键盘路由与 `win32.Alt`，`host.CloseView` 用户关窗拦截，`Frame.Cursor` 动态光标与 `WM_SETCURSOR`（Split/Table/Button 登记），窗口 `IconICO`、`TopMost`、`Placement` 及多屏工作区钳制/最大化。新增两项双架构测试。
 
-- 新增可选系统背景材质 `host.Options.Backdrop`、`Window.SetBackdrop` / `Backdrop` / `EffectiveBackdrop`：Win11 22H2+ 用 `DWMWA_SYSTEMBACKDROP_TYPE` 支持 Mica/Acrylic，Win10 1803+ 用 `SetWindowCompositionAttribute` 模糊，Win7、DWM 关闭、远程桌面或隔离桌面自动回退 `BackdropNone`。材质生效时维护 32 位 DIB Alpha 并修复 GDI 文字发虚，Snapshot 按 PageCanvas 合成；Gallery 主题色板可切换材质并显示实际生效状态。
+- 新增可选系统背景材质 `host.Options.Backdrop`、`Window.SetBackdrop` / `Backdrop` / `EffectiveBackdrop`：Win11 22H2+ 用 `DWMWA_SYSTEMBACKDROP_TYPE` 支持 Mica/Acrylic，Win10 1803+ 用 `SetWindowCompositionAttribute` 模糊，Win7、DWM 关闭或桌面不支持材质时自动回退 `BackdropNone`。材质生效时维护 32 位 DIB Alpha 并修复 GDI 文字发虚，Snapshot 按 PageCanvas 合成；Gallery 主题色板可切换材质并显示实际生效状态。
 
 - 新增 [WinUI Gallery](examples/gallery) 八页交互示例，包含窄窗导航、主题切换、代码复制、城市单元格编辑以及独立模块消费测试。
 - 输入框支持只读、多行、密码遮罩和 Esc 命令。补齐表单校验、数字步进、搜索下拉、确认框、日期时间选择与系统目录选择。修复多行输入框快照右边缘的黑条。

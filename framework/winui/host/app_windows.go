@@ -38,6 +38,8 @@ const (
 	BackdropNone    = win32.BackdropNone
 	BackdropMica    = win32.BackdropMica
 	BackdropAcrylic = win32.BackdropAcrylic
+	// BackdropBlur is reported only when Mica falls back to ordinary blur.
+	BackdropBlur = win32.BackdropBlur
 )
 
 // Options dimensions are logical pixels at 96 DPI.
@@ -53,7 +55,8 @@ type Options struct {
 	// Backdrop selects an optional system backdrop. Zero is BackdropNone.
 	Backdrop Backdrop
 	// BackdropTint blends the theme page color into an active system
-	// backdrop, including the caption. Zero leaves the material untouched.
+	// backdrop, including the caption. Zero leaves native materials
+	// untouched and uses a theme-dependent tint on fallback blur.
 	BackdropTint uint8
 	// TopMost places the window in the always-on-top band at open.
 	TopMost bool
@@ -71,6 +74,14 @@ type View interface {
 	Activate(*Window, WidgetID, CommandID)
 }
 
+// Native frame margins belong to either the backdrop or the shadow.
+// Keep dispatch and the last successful shadow state local to each HWND.
+type windowEffects struct {
+	setBackdrop                          func(uintptr, Backdrop, bool) Backdrop
+	setShadow                            func(uintptr, bool) bool
+	shadowKnown, shadowEnabled, updating bool
+}
+
 // Window owns all drawing and interaction state. Only Done and Post may be
 // called from background goroutines. A closed Window cannot be reopened.
 type Window struct {
@@ -82,6 +93,8 @@ type Window struct {
 	opacity           uint8
 	backdrop          Backdrop
 	effectiveBackdrop Backdrop
+	effects           windowEffects
+	active            bool
 
 	frame                    Frame
 	buffer                   *gfx.Surface
@@ -201,6 +214,7 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 		parent = owner.hwnd
 	}
 	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), opacity: 255, owner: owner, externalOwner: external, done: make(chan struct{})}
+	w.effects = windowEffects{setBackdrop: win32.ApplyBackdrop, setShadow: win32.ApplyWindowShadow}
 	if owner != nil {
 		w.dpi = owner.dpi
 	}
@@ -248,6 +262,7 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 	if o.Placement != nil && o.Placement.Maximized {
 		show = 3 // SW_SHOWMAXIMIZED
 	}
+	w.syncWindowShadow()
 	win32.Show(h, show)
 	win32.Update(h)
 	return w, nil
@@ -318,8 +333,8 @@ func (w *Window) Backdrop() Backdrop {
 	return w.backdrop
 }
 
-// EffectiveBackdrop returns the backdrop currently in effect. It is
-// BackdropNone when the system or desktop cannot provide the requested one.
+// EffectiveBackdrop reports the applied material, including BackdropBlur
+// for a legacy Mica fallback and BackdropNone for a solid window.
 func (w *Window) EffectiveBackdrop() Backdrop {
 	if w == nil {
 		return BackdropNone
@@ -334,7 +349,14 @@ func (w *Window) applyBackdrop() Backdrop {
 		}
 		return BackdropNone
 	}
-	w.effectiveBackdrop = win32.ApplyBackdrop(w.hwnd, w.backdrop, w.options.Theme.IsDark())
+	// Applying or removing a material may change margins even on failure.
+	// Ignore nested size notifications until the actual material is known.
+	e := &w.effects
+	e.shadowKnown = false
+	e.updating = true
+	w.effectiveBackdrop = e.setBackdrop(w.hwnd, w.backdrop, w.options.Theme.IsDark())
+	e.updating = false
+	w.syncWindowShadow()
 	return w.effectiveBackdrop
 }
 
@@ -354,6 +376,55 @@ func (w *Window) SetBackdrop(kind Backdrop) Backdrop {
 		w.Invalidate()
 	}
 	return got
+}
+
+// syncWindowShadow keeps the non-maximized main window's 1px DWM frame (and
+// native shadow) active only while solid chrome is drawn. Glass backdrops own
+// {-1,-1,-1,-1} margins and their own system shadow; modals use their class.
+func (w *Window) syncWindowShadow() {
+	if w == nil || w.hwnd == 0 || w.modal() || w.effectiveBackdrop != BackdropNone || w.effects.updating {
+		return
+	}
+	e := &w.effects
+	enabled := !win32.Zoomed(w.hwnd)
+	if e.shadowKnown && e.shadowEnabled == enabled {
+		return
+	}
+	e.updating = true
+	e.shadowKnown = e.setShadow(w.hwnd, enabled)
+	e.shadowEnabled = enabled
+	e.updating = false
+}
+
+// BackdropTint returns the configured alpha, resolving zero on ordinary
+// fallback blur only. Do not overwrite the preference: Mica may recover.
+func (w *Window) BackdropTint() uint8 {
+	if w == nil {
+		return 0
+	}
+	if w.effectiveBackdrop == BackdropBlur && w.options.BackdropTint == 0 {
+		if w.options.Theme.IsDark() {
+			return 168
+		}
+		return 112
+	}
+	return w.options.BackdropTint
+}
+
+// SetBackdropTint updates the backdrop tint on the UI thread and repaints
+// when a system backdrop is active. Zero restores the material default.
+func (w *Window) SetBackdropTint(alpha uint8) {
+	if w == nil || (w.app != nil && w.app.thread != windows.GetCurrentThreadId()) || w.hwnd == 0 {
+		return
+	}
+	if w.options.BackdropTint == alpha {
+		return
+	}
+	before := w.BackdropTint()
+	w.options.BackdropTint = alpha
+	if w.effectiveBackdrop != BackdropNone && before != w.BackdropTint() {
+		w.Invalidate()
+	}
 }
 
 // SetTitle keeps the native caption (task switcher) and painted title in sync.
@@ -604,6 +675,11 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		if wp&0xffff == 0 {
 			w.CloseOverlay()
 		}
+		active := wp&0xffff != 0
+		if w.active != active {
+			w.active = active
+			w.Invalidate()
+		}
 	case 0x204, 0x207: // WM_RBUTTONDOWN, WM_MBUTTONDOWN
 		if w.overlay.view != nil {
 			w.CloseOverlay()
@@ -675,7 +751,8 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 1
 	case wmSize:
 		w.resetLayout()
-		if wp != 1 {
+		if wp != 1 { // SIZE_MINIMIZED has no visible frame.
+			w.syncWindowShadow()
 			w.Invalidate()
 		}
 		return 0
@@ -697,6 +774,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		if w.backdrop != BackdropNone {
 			w.applyBackdrop()
 			w.Invalidate()
+		} else {
+			w.effects.shadowKnown = false
+			w.syncWindowShadow()
 		}
 		return 0
 	case wmDropFiles:
