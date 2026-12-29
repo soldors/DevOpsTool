@@ -6,9 +6,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/soldors/winui/uitest"
 	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
 
 	"opstool/internal/sqlstore"
 )
@@ -44,6 +46,18 @@ func detailModalWindow(t *testing.T) *nativeWindow {
 	d, _ := polishModalWindow(t)
 	d.app.module = moduleSQL
 	return d
+}
+
+func ownedModalEdit(t *testing.T, d *nativeWindow) uintptr {
+	t.Helper()
+	h := snapshotOwnedModal(t, d)
+	cls, _ := windows.UTF16PtrFromString("EDIT")
+	find := windows.NewLazySystemDLL("user32.dll").NewProc("FindWindowExW")
+	edit, _, _ := find.Call(h, 0, uintptr(unsafe.Pointer(cls)), 0)
+	if edit == 0 {
+		t.Fatal("owned modal native EDIT missing")
+	}
+	return edit
 }
 
 // TestGlobalLeftSidebarToggleWorksAcrossAllSixModules 是顶栏全局左侧栏开关的
@@ -264,28 +278,44 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 		t.Fatal("modalRowDetail did not open")
 	}
 	st := d.modal.rowDetail
-	if st == nil || st.filterEdit == 0 {
-		t.Fatal("row detail native filter EDT missing")
+	if st == nil {
+		t.Fatal("row detail state missing")
+	}
+	edit := ownedModalEdit(t, d)
+	if got, _, _ := user32.NewProc("GetFocus").Call(); got != edit {
+		t.Fatalf("row detail filter first focus=%x want edit=%x", got, edit)
 	}
 	if got := len(d.rowDetailVisibleColumnIndexes()); got != 60 {
 		t.Fatalf("visible columns=%d want 60", got)
 	}
-	buf := testOffscreenSurface(t, 1400)
-	d.paintRowDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	setNativeEditText(st.filterEdit, "特殊")
+	if st.maxScroll <= 0 {
+		t.Fatalf("wide row detail should scroll: max=%d", st.maxScroll)
+	}
+	beforeScroll := st.scroll
+	wapi.SendMessageW(snapshotOwnedModal(t, d), 0x020A, uintptr(65536-120)<<16, 0)
+	if st.scroll <= beforeScroll {
+		t.Fatal("row detail wheel did not scroll")
+	}
+	st.scroll = 0
+	snapshotOwnedModal(t, d)
+	setNativeEditText(edit, "特殊")
+	snapshotOwnedModal(t, d)
 	if got := len(d.rowDetailVisibleColumnIndexes()); got != 1 {
 		t.Fatalf("filter visible columns=%d want 1", got)
 	}
-	d.paintRowDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
 	if len(st.fieldRects) != 1 || len(st.fieldKeys) != 1 || st.fieldKeys[0] != "c59" {
 		t.Fatalf("filtered field rects=%d keys=%v", len(st.fieldRects), st.fieldKeys)
+	}
+	clickOwnedModal(t, d, st.fieldRects[0])
+	if clip != "特殊值" {
+		t.Fatalf("filtered field click copy=%q", clip)
 	}
 	d.rowDetailCopyCell("c03")
 	if clip != "多行\n中文" {
 		t.Fatalf("single cell copy=%q", clip)
 	}
-	setNativeEditText(st.filterEdit, "")
-	d.paintRowDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
+	setNativeEditText(edit, "")
+	snapshotOwnedModal(t, d)
 	if !strings.Contains(d.rowDetailTSV(), "\t") || !strings.Contains(d.rowDetailTSV(), "多行\n中文") {
 		t.Fatalf("TSV missing columns: %q", d.rowDetailTSV())
 	}
@@ -293,32 +323,79 @@ func TestRowDetailModalFiltersWideTableCopiesCellAndJSON(t *testing.T) {
 	if !strings.Contains(js, `"字段03":"多行\n中文"`) || !strings.Contains(js, `"字段01":null`) || !strings.Contains(js, `"字段02":""`) {
 		t.Fatalf("JSON bad: %s", js)
 	}
-	l := d.rowDetailModalLayout()
-	d.rowDetailModalClick((l.copyTSVR.Left+l.copyTSVR.Right)/2, (l.copyTSVR.Top+l.copyTSVR.Bottom)/2)
+	clickOwnedModal(t, d, st.copyTSVR)
 	if !strings.Contains(clip, "\t") {
 		t.Fatalf("TSV button did not copy: %q", clip)
 	}
-	d.rowDetailModalClick((l.copyJSONR.Left+l.copyJSONR.Right)/2, (l.copyJSONR.Top+l.copyJSONR.Bottom)/2)
+	clickOwnedModal(t, d, st.copyJSONR)
 	if !strings.HasPrefix(clip, "{") || !strings.Contains(clip, "null") {
 		t.Fatalf("JSON button did not copy: %q", clip)
 	}
 	d.closeModal()
-	if wapi.IsWindow(st.filterEdit) {
+	if wapi.IsWindow(edit) {
 		t.Fatal("row detail filter EDIT leaked after close")
 	}
+	for i := 0; i < 3; i++ {
+		if !d.openRowDetailModal(snapshot, 0) {
+			t.Fatal("row detail warmup open failed")
+		}
+		ownedModalEdit(t, d)
+		d.closeModal()
+	}
 	checkHandles := modalHandleBaseline(t)
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 10; i++ {
 		if !d.openRowDetailModal(snapshot, 0) {
 			t.Fatal("row detail reopen failed")
 		}
-		d.paintRowDetailModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-		edit := d.modal.rowDetail.filterEdit
+		edit := ownedModalEdit(t, d)
 		d.closeModal()
+		time.Sleep(25 * time.Millisecond)
 		if wapi.IsWindow(edit) {
 			t.Fatal("row detail EDIT leaked in cycle")
 		}
 	}
 	checkHandles()
+}
+
+func TestRowDetailModalThemesAndDPIs(t *testing.T) {
+	old := gDPI
+	t.Cleanup(func() { gDPI = old })
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dark := range []bool{false, true} {
+		d := detailModalWindow(t)
+		d.app.theme = newTheme(dark)
+		d.app.settings.UIScale = 100
+		snapshot := wideDetailSnapshot()
+		if !d.openRowDetailModal(snapshot, 0) {
+			t.Fatalf("dark=%v: open row detail failed", dark)
+		}
+		h := snapshotOwnedModal(t, d)
+		w := d.modal.winuiWin
+		st := d.modal.rowDetail
+		for _, dpi := range []int32{144, 192, 96} {
+			d.onDpiChanged(uintptr(dpi), 0)
+			wapi.MoveWindow(h, 0, 0, d.px(640), d.px(540), false)
+			wapi.SendMessageW(h, 0x02E0, uintptr(dpi)|uintptr(dpi)<<16, 0)
+			shot := w.Snapshot()
+			if w.DPI() != dpi || shot == nil || st.snapshot != snapshot || st.sourceIndex != 0 {
+				t.Fatalf("dark=%v dpi=%d: host state wrong: %v dpi=%d", dark, dpi, shot != nil, w.DPI())
+			}
+			if st.filterShell.Top != d.px(60) || st.filterShell.Left != d.px(24) ||
+				st.filterShell.Right != d.px(640)-d.px(24)-d.px(108) ||
+				st.closeR.Right != d.px(640)-d.px(24) {
+				t.Fatalf("dark=%v dpi=%d: stale layout filter=%+v close=%+v", dark, dpi, st.filterShell, st.closeR)
+			}
+			if got := len(d.rowDetailVisibleColumnIndexes()); got != 60 {
+				t.Fatalf("dark=%v dpi=%d: visible=%d", dark, dpi, got)
+			}
+			edit := ownedModalEdit(t, d)
+			if !wapi.IsWindowVisible(edit) || flatEditBoundFont(edit) == 0 {
+				t.Fatalf("dark=%v dpi=%d: filter edit hidden or no font", dark, dpi)
+			}
+		}
+		d.closeModal()
+	}
 }
 
 func TestRowDetailModalEnterInFilterDoesNotClose(t *testing.T) {
@@ -332,30 +409,34 @@ func TestRowDetailModalEnterInFilterDoesNotClose(t *testing.T) {
 		t.Fatal("modalRowDetail did not open")
 	}
 	st := d.modal.rowDetail
-	if st == nil || st.filterEdit == 0 {
-		t.Fatal("row detail filter EDIT missing")
+	if st == nil {
+		t.Fatal("row detail state missing")
 	}
-	wapi.SendMessageW(st.filterEdit, wapi.WM_KEYDOWN, vkReturn, 0)
+	edit := ownedModalEdit(t, d)
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkReturn, 0)
 	if !d.modal.open || d.modal.kind != modalRowDetail {
 		t.Fatal("Enter in row detail filter closed the modal")
 	}
-	// Direct modalAccept must also stay open for row detail.
-	d.modalAccept()
+	// 顶层窗口收到 Enter 同样不得关闭（仅底部关闭按钮/Esc/右上角关闭）。
+	h := snapshotOwnedModal(t, d)
+	wapi.SendMessageW(h, wapi.WM_KEYDOWN, vkReturn, 0)
 	if !d.modal.open || d.modal.kind != modalRowDetail {
-		t.Fatal("modalAccept closed row detail modal")
+		t.Fatal("WM_KEYDOWN VK_RETURN closed row detail modal")
 	}
 	// Esc still closes it.
-	wapi.SendMessageW(st.filterEdit, wapi.WM_KEYDOWN, vkEscape, 0)
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkEscape, 0)
 	if d.modal.open {
 		t.Fatal("Esc did not close row detail modal")
 	}
-	// Also verify the modal window closes through the visual × / bottom close path.
+	// 底部关闭按钮同样关闭。
 	if !d.openRowDetailModal(snapshot, 0) {
 		t.Fatal("row detail reopen failed")
 	}
-	d.closeModal()
+	snapshotOwnedModal(t, d)
+	st = d.modal.rowDetail
+	clickOwnedModal(t, d, st.closeR)
 	if d.modal.open {
-		t.Fatal("closeModal left row detail modal open")
+		t.Fatal("bottom close did not close row detail modal")
 	}
 }
 
@@ -403,6 +484,13 @@ func TestRowDetailFallbackToSelectedRowOnNonCellAction(t *testing.T) {
 	}
 	if got := d.modal.rowDetail.sourceIndex; got != 1 {
 		t.Fatalf("sourceIndex=%d want order[0]=1", got)
+	}
+	d.closeModal()
+	s.view.selMode = 0
+	s.view.selected = -1
+	s.view.selRow, s.view.selCol = -1, -1
+	if d.openSelectedRowDetail() || d.openRowDetailFromAction(action{}) {
+		t.Fatal("row detail opened without a valid selected row")
 	}
 }
 

@@ -1,100 +1,78 @@
 package main
 
 // 宽表记录竖排详情弹窗（modalRowDetail）：结果表右键「查看本行详情」进入。
-// 单行原生 EDIT 实时筛选列，170px 标签列 + 完整值，支持单列、TSV、JSON 复制。
+// host.View 所属窗口中的单行原生 EDIT 实时筛选列，170px 标签列 + 完整值，
+// 支持单列、TSV、JSON 复制。
 
 import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"syscall"
 
-	"github.com/twgh/xcgui/wapi"
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
 )
 
 type rowDetailModalState struct {
+	d           *nativeWindow
 	snapshot    *resultSnapshot
 	sourceIndex int
-	filterEdit  uintptr
-	filterShell wapi.RECT
-	filterInner wapi.RECT
+	filter      host.Edit
+	filterShell gfx.Rect
 	scroll      int32
 	maxScroll   int32
-	copyTSVR    wapi.RECT
-	copyJSONR   wapi.RECT
-	closeR      wapi.RECT
-	fieldRects  []wapi.RECT
+	dpi         int32
+	step        int32
+	copyTSVR    gfx.Rect
+	copyJSONR   gfx.Rect
+	closeR      gfx.Rect
+	fieldRects  []gfx.Rect
 	fieldKeys   []string
-	scrollBar   SlimScrollBarCore
+	scrollBar   widget.ScrollBar
 }
 
 type rowDetailModalLayout struct {
-	width, height int32
-	filterShell   wapi.RECT
-	filterInner   wapi.RECT
-	countR        wapi.RECT
-	body          wapi.RECT
-	footerTop     int32
-	copyTSVR      wapi.RECT
-	copyJSONR     wapi.RECT
-	closeR        wapi.RECT
+	filterShell gfx.Rect
+	countR      gfx.Rect
+	body        gfx.Rect
+	footerTop   int32
+	copyTSVR    gfx.Rect
+	copyJSONR   gfx.Rect
+	closeR      gfx.Rect
 }
 
-func (d *nativeWindow) rowDetailModalLayout() rowDetailModalLayout {
-	w, h := d.modal.width, d.modal.height
-	if w == 0 || h == 0 {
-		w, h = d.px(640), d.px(540)
-	}
-	px := d.px
-	l := rowDetailModalLayout{width: w, height: h}
-	l.filterShell = box(px(24), px(60), w-px(48)-px(108), px(32))
-	l.filterInner = d.flatSingleLineRect(l.filterShell, flatEditUI, 0)
-	l.countR = box(l.filterShell.Right+px(8), px(60), px(100), px(32))
-	l.footerTop = h - px(60)
-	l.body = box(px(24), px(104), w-px(48), l.footerTop-px(8)-px(104))
-	l.copyTSVR = box(px(24), l.footerTop+px(15), px(180), px(30))
-	l.copyJSONR = box(l.copyTSVR.Right+px(8), l.footerTop+px(15), px(132), px(30))
-	l.closeR = box(w-px(24)-px(72), l.footerTop+px(15), px(72), px(30))
+const (
+	rowDetailCopyTSV host.CommandID = iota + 1
+	rowDetailCopyJSON
+	rowDetailClose
+)
+
+const (
+	rowDetailFieldBase     host.CommandID = 100
+	rowDetailScrollCommand host.CommandID = dialogScrollCommand
+	rowDetailFilterKey     uint64         = 1000
+)
+
+func (st *rowDetailModalState) layout(f *host.Frame) rowDetailModalLayout {
+	b, px := f.Bounds, f.Px
+	w := b.Right - b.Left
+	l := rowDetailModalLayout{}
+	l.filterShell = dialogBox(b.Left+px(24), b.Top+px(22), w-px(48)-px(108), px(32))
+	l.countR = dialogBox(l.filterShell.Right+px(8), l.filterShell.Top, px(100), px(32))
+	l.footerTop = b.Bottom - px(60)
+	l.body = dialogBox(b.Left+px(24), b.Top+px(66), w-px(48), l.footerTop-px(8)-px(104))
+	l.copyTSVR = dialogBox(b.Left+px(24), l.footerTop+px(15), px(180), px(30))
+	l.copyJSONR = dialogBox(l.copyTSVR.Right+px(8), l.footerTop+px(15), px(132), px(30))
+	l.closeR = dialogBox(b.Right-px(24)-px(72), l.footerTop+px(15), px(72), px(30))
 	return l
 }
 
-func (d *nativeWindow) rowDetailBuildEdit() {
-	st := d.modal.rowDetail
-	if st == nil || d.modal.hwnd == 0 || st.filterEdit != 0 {
-		return
-	}
-	l := d.rowDetailModalLayout()
-	st.filterShell, st.filterInner = l.filterShell, l.filterInner
-	edit := d.createFlatEdit(d.modal.hwnd, editAutoHScroll, flatEditUI)
-	if edit == 0 {
-		return
-	}
-	st.filterEdit = edit
-	setEditCue(edit, "筛选列名或字段值…")
-	editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, d.modal.hwnd)
-	st.filterInner = d.layoutFlatSingleLineEdit(edit, st.filterShell, flatEditUI, 0)
-}
-
-func (d *nativeWindow) rowDetailDestroyEdit() {
-	if d.modal.rowDetail != nil && d.modal.rowDetail.filterEdit != 0 {
-		procDestroyWindow.Call(d.modal.rowDetail.filterEdit)
-		d.modal.rowDetail.filterEdit = 0
-	}
-}
-
-func (d *nativeWindow) rowDetailFilterText() string {
-	if d.modal.rowDetail == nil || d.modal.rowDetail.filterEdit == 0 {
-		return ""
-	}
-	return strings.ToLower(strings.TrimSpace(nativeEditText(d.modal.rowDetail.filterEdit)))
-}
-
-func (d *nativeWindow) rowDetailVisibleColumnIndexes() []int {
-	st := d.modal.rowDetail
+func (st *rowDetailModalState) visibleColumns() []int {
 	if st == nil || st.snapshot == nil {
 		return nil
 	}
-	q := d.rowDetailFilterText()
+	q := strings.ToLower(strings.TrimSpace(st.filter.Value))
 	out := make([]int, 0, len(st.snapshot.columns))
 	for i, col := range st.snapshot.columns {
 		if q == "" {
@@ -109,22 +87,25 @@ func (d *nativeWindow) rowDetailVisibleColumnIndexes() []int {
 	return out
 }
 
+func (d *nativeWindow) rowDetailVisibleColumnIndexes() []int {
+	if d == nil || d.modal.rowDetail == nil {
+		return nil
+	}
+	return d.modal.rowDetail.visibleColumns()
+}
+
 func (d *nativeWindow) openRowDetailModal(snapshot *resultSnapshot, sourceIndex int) bool {
 	if snapshot == nil || sourceIndex < 0 || sourceIndex >= snapshot.rowCount() {
 		return false
 	}
-	st := &rowDetailModalState{snapshot: snapshot, sourceIndex: sourceIndex,
-		scrollBar: SlimScrollBarCore{Vertical: true, DPI: d.dpi}}
+	st := &rowDetailModalState{d: d, snapshot: snapshot, sourceIndex: sourceIndex}
+	st.filter.Placeholder = "筛选列名或字段值…"
+	st.filter.RequestFocus()
 	title := fmt.Sprintf("记录详情 · 第 %d 行", sourceIndex+1)
-	if !d.openModalFrame(modalRowDetail, title, d.px(640), d.px(540), func() {
-		d.modal.rowDetail = st
-		d.rowDetailBuildEdit()
-	}) {
+	if !d.openWinUIModal(modalRowDetail, title, 640, 540, st, nil) {
 		return false
 	}
-	if st.filterEdit != 0 {
-		wapi.SetFocus(st.filterEdit)
-	}
+	d.modal.rowDetail = st
 	return true
 }
 
@@ -161,32 +142,38 @@ func (d *nativeWindow) openSelectedRowDetail() bool {
 	return d.openRowDetailModal(s.result.active(), order[r0])
 }
 
-func (d *nativeWindow) rowDetailWheel(delta int32) {
-	st := d.modal.rowDetail
+func (st *rowDetailModalState) Wheel(_ gfx.Point, delta int) {
 	if st == nil {
 		return
 	}
-	step := int32(d.px(58))
+	step := st.step
+	if step <= 0 {
+		step = 58
+	}
 	if delta > 0 {
 		step = -step
 	}
-	next := min(st.maxScroll, max(0, st.scroll+step))
-	if next != st.scroll {
-		st.scroll = next
-		invalidatePopup(d.modal.hwnd, nil)
-	}
+	st.scroll = min(st.maxScroll, max(0, st.scroll+step))
 }
 
-func (d *nativeWindow) rowDetailTSV() string {
-	st := d.modal.rowDetail
+func (st *rowDetailModalState) Drag(_ host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if cmd != rowDetailScrollCommand {
+		return false
+	}
+	if y := st.scrollBar.Drag(int32(p.Y), start); y >= 0 {
+		st.scroll = min(st.maxScroll, max(0, int32(y)))
+	}
+	return true
+}
+
+func (st *rowDetailModalState) tsv() string {
 	if st == nil || st.snapshot == nil {
 		return ""
 	}
 	return rowOriginal(st.snapshot, st.sourceIndex, st.snapshot.columns)
 }
 
-func (d *nativeWindow) rowDetailJSON() string {
-	st := d.modal.rowDetail
+func (st *rowDetailModalState) jsonText() string {
 	if st == nil || st.snapshot == nil {
 		return "{}"
 	}
@@ -210,8 +197,7 @@ func (d *nativeWindow) rowDetailJSON() string {
 	return b.String()
 }
 
-func (d *nativeWindow) rowDetailCopyCell(key string) {
-	st := d.modal.rowDetail
+func (st *rowDetailModalState) copyCell(key string) {
 	if st == nil || st.snapshot == nil {
 		return
 	}
@@ -219,51 +205,46 @@ func (d *nativeWindow) rowDetailCopyCell(key string) {
 	if isNull {
 		v = nullMarker
 	}
-	d.copyWithToast(v, "已复制字段原值")
+	st.d.copyWithToast(v, "已复制字段原值")
 }
 
-func (d *nativeWindow) rowDetailModalClick(x, y int32) bool {
-	st := d.modal.rowDetail
-	if st == nil {
-		return false
+func (d *nativeWindow) rowDetailTSV() string {
+	if d == nil || d.modal.rowDetail == nil {
+		return ""
 	}
-	l := d.rowDetailModalLayout()
-	if inside(l.copyTSVR, x, y) {
-		d.copyWithToast(d.rowDetailTSV(), "已复制本行原值（TSV）")
-		return true
-	}
-	if inside(l.copyJSONR, x, y) {
-		d.copyWithToast(d.rowDetailJSON(), "已复制本行为 JSON")
-		return true
-	}
-	if inside(l.closeR, x, y) {
-		d.closeModal()
-		return true
-	}
-	for i, r := range st.fieldRects {
-		if inside(r, x, y) && i < len(st.fieldKeys) {
-			d.rowDetailCopyCell(st.fieldKeys[i])
-			return true
-		}
-	}
-	return false
+	return d.modal.rowDetail.tsv()
 }
 
-func (d *nativeWindow) paintRowDetailModal(dc uintptr, r wapi.RECT) {
-	p, pal, px := d.painter, d.ws(), d.px
-	c := d.painter.col()
-	st := d.modal.rowDetail
-	if st == nil {
+func (d *nativeWindow) rowDetailJSON() string {
+	if d == nil || d.modal.rowDetail == nil {
+		return "{}"
+	}
+	return d.modal.rowDetail.jsonText()
+}
+
+func (d *nativeWindow) rowDetailCopyCell(key string) {
+	if d == nil || d.modal.rowDetail == nil {
 		return
 	}
-	st.scrollBar.SetDPI(d.dpi)
-	l := d.rowDetailModalLayout()
-	p.textLeft(dc, box(px(24), px(14), r.Right-px(60), px(30)), p.panelTitle, pal.Text,
-		fmt.Sprintf("记录详情 · 第 %d 行", st.sourceIndex+1))
-	d.paintModalFieldShell(dc, l.filterShell, false, px)
-	visible := d.rowDetailVisibleColumnIndexes()
-	p.textRight(dc, l.countR, p.status, pal.Text3, fmt.Sprintf("%d / %d", len(visible), len(st.snapshot.columns)))
-	p.hLine(dc, px(24), px(52), r.Right-px(48), c.SoftBorder)
+	d.modal.rowDetail.copyCell(key)
+}
+
+func (st *rowDetailModalState) Draw(f *host.Frame) {
+	if st == nil || st.snapshot == nil || st.d == nil {
+		return
+	}
+	b, px, c := f.Bounds, f.Px, f.Theme
+	st.dpi = f.DPI
+	st.step = px(58)
+	l := st.layout(f)
+	st.filterShell = l.filterShell
+	st.copyTSVR, st.copyJSONR, st.closeR = l.copyTSVR, l.copyJSONR, l.closeR
+	fill, _ := widget.TextField(f, f.ID(rowDetailFilterKey), &st.filter, l.filterShell)
+	_ = fill
+
+	visible := st.visibleColumns()
+	f.Text(l.countR, gfx.FontSub, c.Muted, fmt.Sprintf("%d / %d", len(visible), len(st.snapshot.columns)), gfx.AlignRight)
+	f.Fill(gfx.Rect{Left: b.Left + px(24), Top: b.Top + px(14), Right: b.Right - px(24), Bottom: b.Top + px(14) + 1}, c.SoftBorder)
 
 	view := l.body
 	layoutY := int32(0)
@@ -295,61 +276,76 @@ func (d *nativeWindow) paintRowDetailModal(dc uintptr, r wapi.RECT) {
 	}
 	st.maxScroll = max(0, layoutY-(view.Bottom-view.Top))
 	st.scroll = min(st.scroll, st.maxScroll)
-	st.scrollBar.SetMetrics(int64(view.Bottom-view.Top), int64(layoutY), int64(st.scroll))
-	st.scrollBar.SetTrack(box(r.Right-px(16), view.Top, px(10), view.Bottom-view.Top))
-	st.scrollBar.Draw(p, dc, c.CardSurface, d.app.theme.dark)
-	st.fieldRects, st.fieldKeys = nil, nil
+	track := dialogBox(b.Right-px(16), view.Top, px(10), view.Bottom-view.Top)
+	st.scrollBar.Draw(f, f.ID(uint64(rowDetailScrollCommand)), rowDetailScrollCommand, track, int(layoutY), int(view.Bottom-view.Top), int(st.scroll))
 
-	saved, _, _ := gdiSaveDC.Call(dc)
-	if saved != 0 {
-		gdiIntersectClipRect.Call(dc, uintptr(view.Left), uintptr(view.Top), uintptr(view.Right-px(14)), uintptr(view.Bottom))
-	}
-	y := view.Top - st.scroll
-	for _, fv := range views {
-		idx := fv.index
-		col := st.snapshot.columns[idx]
-		r := box(view.Left, y, view.Right-view.Left-px(14), fv.h)
-		if r.Bottom > view.Top && r.Top < view.Bottom {
-			if d.hoverIn(r) {
-				aaFillRoundRect(dc, p, r, px(5), c.Hover)
-			}
-			labelR := box(r.Left+px(4), r.Top+px(4), px(166), fv.h-px(4))
-			v, isNull := cellOriginal(st.snapshot, st.sourceIndex, col.key)
-			if isNull || v == "" {
-				if isNull {
-					aaFillRoundRect(dc, p, box(r.Left+px(170), r.Top+px(7), px(38), px(18)), px(4), pal.Surface2)
-					p.textCenter(dc, box(r.Left+px(170), r.Top+px(7), px(38), px(18)), p.status, pal.Text3, nullMarker)
+	st.fieldRects, st.fieldKeys = nil, nil
+	f.WithClip(view, func() {
+		y := view.Top - st.scroll
+		for _, fv := range views {
+			idx := fv.index
+			col := st.snapshot.columns[idx]
+			r := dialogBox(view.Left, y, view.Right-view.Left-px(14), fv.h)
+			if r.Bottom > view.Top && r.Top < view.Bottom {
+				cmd := rowDetailFieldBase + host.CommandID(len(st.fieldRects))
+				hit := f.Hit(f.ID(uint64(cmd)), cmd, r)
+				if hit.Hovered || hit.Focused {
+					f.Fill(r, c.Hover)
+				}
+				if hit.Pressed {
+					f.Fill(r, c.Pressed)
+				}
+				labelR := dialogBox(r.Left+px(4), r.Top+px(4), px(166), fv.h-px(4))
+				v, isNull := cellOriginal(st.snapshot, st.sourceIndex, col.key)
+				if isNull || v == "" {
+					if isNull {
+						badge := dialogBox(r.Left+px(170), r.Top+px(7), px(38), px(18))
+						f.Fill(badge, c.NeutralBadge)
+						f.Text(badge, gfx.FontSub, c.Muted, nullMarker, gfx.AlignCenter)
+					} else {
+						f.Text(dialogBox(r.Left+px(170), r.Top+px(4), r.Right-r.Left-px(176), px(20)), gfx.FontBody, c.Muted, "（空字符串）", gfx.AlignLeft)
+					}
 				} else {
-					p.textLeft(dc, box(r.Left+px(170), r.Top+px(4), r.Right-r.Left-px(176), px(20)), p.body, pal.Text3, "（空字符串）")
+					lines := strings.Split(strings.ReplaceAll(truncateStr(v, maxDetailRunes), "\r\n", "\n"), "\n")
+					if len(lines) > 8 {
+						lines = append(lines[:8], "…")
+					}
+					for i, line := range lines {
+						f.Text(dialogBox(r.Left+px(170), r.Top+px(4)+int32(i)*px(18), r.Right-r.Left-px(176), px(18)), gfx.FontBody, c.Text, line, gfx.AlignLeft)
+					}
 				}
-			} else {
-				lines := strings.Split(strings.ReplaceAll(truncateStr(v, maxDetailRunes), "\r\n", "\n"), "\n")
-				if len(lines) > 8 {
-					lines = append(lines[:8], "…")
-				}
-				for i, line := range lines {
-					p.textLeft(dc, box(r.Left+px(170), r.Top+px(4)+int32(i)*px(18), r.Right-r.Left-px(176), px(18)), p.body, pal.Text, line)
-				}
+				f.Text(labelR, gfx.FontBody, c.Text, fmt.Sprintf("%d. %s", idx+1, col.label), gfx.AlignLeft)
+				f.Text(dialogBox(labelR.Left, labelR.Top+px(20), labelR.Right-labelR.Left, px(16)), gfx.FontSub, c.Muted, columnTypeLabel(col.typ), gfx.AlignLeft)
+				st.fieldRects = append(st.fieldRects, r)
+				st.fieldKeys = append(st.fieldKeys, col.key)
 			}
-			p.textLeft(dc, labelR, p.body, pal.Text, fmt.Sprintf("%d. %s", idx+1, col.label))
-			p.textLeft(dc, box(labelR.Left, labelR.Top+px(20), labelR.Right-labelR.Left, px(16)), p.status, pal.Text3, columnTypeLabel(col.typ))
-			st.fieldRects = append(st.fieldRects, r)
-			st.fieldKeys = append(st.fieldKeys, col.key)
+			y += fv.h
 		}
-		y += fv.h
+	})
+
+	f.Fill(gfx.Rect{Left: b.Left + px(24), Top: l.footerTop, Right: b.Right - px(24), Bottom: l.footerTop + 1}, c.SoftBorder)
+	dialogButton(f, rowDetailCopyTSV, l.copyTSVR, "复制本行原值（TSV）", 0)
+	dialogButton(f, rowDetailCopyJSON, l.copyJSONR, "复制为 JSON", 0)
+	dialogButton(f, rowDetailClose, l.closeR, "关闭", widget.Primary)
+}
+
+func (st *rowDetailModalState) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	d := st.d
+	if d == nil || d.modal.rowDetail != st {
+		return
 	}
-	if saved != 0 {
-		gdiRestoreDC.Call(dc, saved)
+	switch {
+	case cmd == rowDetailCopyTSV:
+		d.copyWithToast(st.tsv(), "已复制本行原值（TSV）")
+	case cmd == rowDetailCopyJSON:
+		d.copyWithToast(st.jsonText(), "已复制本行为 JSON")
+	case cmd == rowDetailClose:
+		w.Close()
+	case cmd >= rowDetailFieldBase:
+		if i := int(cmd - rowDetailFieldBase); i >= 0 && i < len(st.fieldKeys) {
+			st.copyCell(st.fieldKeys[i])
+		}
 	}
-	p.hLine(dc, px(24), l.footerTop, r.Right-px(48), c.SoftBorder)
-	aaFillRoundRect(dc, p, l.copyTSVR, px(5), pal.Surface2)
-	aaStrokeRoundRect(dc, p, l.copyTSVR, px(5), pal.Border, 1)
-	p.textCenter(dc, l.copyTSVR, p.status, pal.Text2, "复制本行原值（TSV）")
-	aaFillRoundRect(dc, p, l.copyJSONR, px(5), pal.Surface2)
-	aaStrokeRoundRect(dc, p, l.copyJSONR, px(5), pal.Border, 1)
-	p.textCenter(dc, l.copyJSONR, p.status, pal.Text2, "复制为 JSON")
-	aaFillRoundRect(dc, p, l.closeR, px(5), c.Primary)
-	p.textCenter(dc, l.closeR, p.bodyStrong, c.PrimaryText, "关闭")
 }
 
 func columnTypeLabel(t columnType) string {
