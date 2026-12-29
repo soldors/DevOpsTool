@@ -893,6 +893,64 @@ func OpenMessage(owner *host.Window, title, text string, buttons []string, choos
 func OpenDatePicker(owner *host.Window, initial time.Time, clock bool, choose func(time.Time)) (*host.Window, error)
 ~~~
 
+### [diffview_windows.go](../widget/diffview_windows.go)
+
+~~~go
+type DiffOp uint8
+
+const (
+	DiffEqual DiffOp = iota
+	DiffInsert
+	DiffDelete
+	DiffModify
+)
+
+type DiffLine struct {
+	Op        DiffOp
+	LeftNo    int
+	RightNo   int
+	LeftText  string
+	RightText string
+}
+
+type DiffMode uint8
+
+const (
+	DiffSideBySide DiffMode = iota
+	DiffUnified
+)
+
+func ComputeDiff(left, right string) []DiffLine
+
+type DiffView struct {
+	Lines   []DiffLine
+	Mode    DiffMode
+	Offset  int
+	OffsetX int32
+	Anchor  int
+	Active  int
+	// contains filtered or unexported fields
+}
+
+func (v *DiffView) HunkCount() int
+
+func (v *DiffView) NextHunk() bool
+
+func (v *DiffView) PrevHunk() bool
+
+func (v *DiffView) Reset(lines []DiffLine)
+
+func (v *DiffView) Click(id host.WidgetID, shift bool) bool
+
+func (v *DiffView) SelectedText() string
+
+func (v *DiffView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *DiffView) Drag(y int32, start bool) bool
+
+func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect)
+~~~
+
 ### [drawer_windows.go](../widget/drawer_windows.go)
 
 ~~~go
@@ -1078,6 +1136,55 @@ func IndeterminateProgress(f *host.Frame, r gfx.Rect)
 func SkeletonRect(f *host.Frame, r gfx.Rect, radius int32)
 
 func SkeletonLines(f *host.Frame, r gfx.Rect, lines int)
+~~~
+
+### [logview_windows.go](../widget/logview_windows.go)
+
+~~~go
+type LogLevel uint8
+
+const (
+	LogInfo LogLevel = iota
+	LogDebug
+	LogWarn
+	LogError
+)
+
+type LogEntry struct {
+	Time  string
+	Level LogLevel
+	Text  string
+}
+
+type LogSource interface {
+	Len() int
+	At(index int) LogEntry
+}
+
+type LogView struct {
+	Follow     bool
+	ShowLineNo bool
+	Highlight  string
+	Offset     int
+	OffsetX    int32
+	Anchor     int
+	Active     int
+	// contains filtered or unexported fields
+}
+
+func (v *LogView) ScrollToBottom()
+
+func (v *LogView) Click(id host.WidgetID, shift bool) bool
+
+func (v *LogView) SelectedText(src LogSource) string
+
+func (v *LogView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *LogView) Drag(y int32, start bool) bool
+
+func (v *LogView) Key(ev host.KeyEvent) bool
+
+func (v *LogView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, src LogSource)
 ~~~
 
 ### [menu_windows.go](../widget/menu_windows.go)

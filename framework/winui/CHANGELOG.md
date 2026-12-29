@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增两大高性能专业文本视图：`LogView`/`LogLevel`/`LogEntry`/`LogSource`（20 万行仅读可见行、等宽字体+行号+时间+级别短标、关键字背景高亮、Follow 吸底/上滚暂停/回底恢复、Click/Shift 连选 `SelectedText`、KeyView 导航）与 `DiffView`/`DiffLine`/`ComputeDiff`（前后缀裁剪+受限 LCS 大文本保护、相邻删增自动 DiffModify、双栏/统一模式、HunkCount/NextHunk/PrevHunk 循环、Wheel/Drag/选中复制）；新增两项双架构测试。
+
 - 新增三大专业结构视图：`TreeTable`（`TreeTableNode`/`TreeTableRows`、平坦可见索引、首列缩进+独立 toggle 热区、复用 Table 头/Resize/横向/RowSelection）、`PropertyGrid`（分组折叠、Split 标签列拖宽、PropReadOnly/Text/Number/Bool/Select、PushID(prop.Key) 子 Edit 裁剪）、`CardGrid`（响应式 cols、虚拟可见区间回调、Wheel/Drag/EnsureVisible）；新增三项双架构测试。
 
 - 新增加载与看板图表控件：`Spinner`/`spinnerAt`、`IndeterminateProgress`、`SkeletonRect`/`SkeletonLines` 与 `Style.Loading` 的 `Button` 加载态（`WakeAt` 33ms 相位、无 goroutine、点击禁用）；`Popover`/`OpenPopover`（锚点翻转/钳制、圆角卡片、WithClip、宿主关闭还与焦点）；`BarItem`/`BarChart`（纵横向、自适应/固定峰值、刻度、悬停读数）与 `GaugeRing`（SDF 环形弧、中心标签、DPI）；新增三项双架构测试。
