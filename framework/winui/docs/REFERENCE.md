@@ -796,6 +796,40 @@ func Link(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label
 func ButtonGroup(f *host.Frame, group host.WidgetID, r gfx.Rect, items []Tab, active host.CommandID)
 ~~~
 
+### [data_cells_windows.go](../widget/data_cells_windows.go)
+
+~~~go
+type ExportFormat uint8
+
+const (
+	ExportTSV ExportFormat = iota
+
+	ExportCSV
+)
+
+type CellSelection struct {
+	// contains filtered or unexported fields
+}
+
+func (s *CellSelection) Clear()
+
+func (s *CellSelection) Active() bool
+
+func (s *CellSelection) Anchor() (row, column uint64)
+
+func (s *CellSelection) Endpoint() (row, column uint64)
+
+func (s *CellSelection) Size(cols []Column) (rows, columns int)
+
+func (s *CellSelection) Revalidate(src TableRows, total int, cols []Column) bool
+
+func (t *Table) SelectCellAt(src TableRows, total int, pt gfx.Point, shift bool) bool
+
+func (t *Table) DragCells(src TableRows, total int, pt gfx.Point, start bool) bool
+
+func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Column, format ExportFormat, header bool) error
+~~~
+
 ### [data_columns_windows.go](../widget/data_columns_windows.go)
 
 ~~~go
@@ -885,6 +919,7 @@ type Table struct {
 	Offset, Visible     int
 	Selected            uint64
 	Selection           *RowSelection
+	CellSelection       *CellSelection
 	Horizontal          bool
 	Frozen              int
 	ScrollX, MaxScrollX int32

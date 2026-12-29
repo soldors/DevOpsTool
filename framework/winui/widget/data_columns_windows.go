@@ -135,12 +135,15 @@ func (t *Table) layoutColumns(f *host.Frame, b gfx.Rect, cols []Column) {
 	}
 	x, cut := int64(b.Left), int64(b.Left)
 	frozen := t.Frozen
+	colPos := 0
 	for i, c := range cols {
-		if x-shift >= int64(b.Right) {
-			break
-		}
 		if c.Hidden {
 			continue
+		}
+		rank := colPos
+		colPos++
+		if x-shift >= int64(b.Right) {
+			break
 		}
 		reserve -= int64(minimum(c))
 		width := int64(preferred(c))
@@ -169,7 +172,7 @@ func (t *Table) layoutColumns(f *host.Frame, b gfx.Rect, cols []Column) {
 		}
 		t.columns = append(t.columns, visibleColumn{
 			box:   rect(int32(left), b.Top, int32(right), b.Bottom),
-			index: i, key: c.Key, width: int32(width), limit: limit,
+			index: i, colPos: rank, key: c.Key, width: int32(width), limit: limit,
 		})
 	}
 }

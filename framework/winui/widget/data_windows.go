@@ -43,6 +43,7 @@ type Column struct {
 type visibleColumn struct {
 	box          gfx.Rect
 	index        int
+	colPos       int // position among non-hidden columns in cols order
 	width        int32
 	limit        int32
 	key          uint64
@@ -69,13 +70,16 @@ type Table struct {
 	Offset, Visible     int
 	Selected            uint64
 	Selection           *RowSelection                     // Optional multi-selection in place of Selected.
+	CellSelection       *CellSelection                    // Optional rectangular cell selection over body cells; nil keeps row mode.
 	Horizontal          bool                              // Honor widths without shrinking to fit.
 	Frozen              int                               // Leading visible columns pinned in horizontal mode, space permitting.
 	ScrollX, MaxScrollX int32                             // Logical pixels. Draw clamps ScrollX and updates MaxScrollX.
 	PaintCell           func(*host.Frame, TableCell) bool // Return true to skip default text.
 	rows                map[host.WidgetID]visibleRow
+	body                gfx.Rect // drawn data body bounds (rows and visible columns) of the last Draw
 	line                int32
 	columns             []visibleColumn
+	cellDrag            bool
 	drag                struct {
 		id                   host.WidgetID
 		key                  uint64
@@ -165,6 +169,7 @@ func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) boo
 func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, cols []Column, total int, src TableRows) {
 	clear(t.rows)
 	t.columns = t.columns[:0]
+	t.body = gfx.Rect{}
 	t.Visible = 0
 	t.MaxScrollX = 0
 	if t.drag.dpi != f.DPI {
@@ -216,15 +221,24 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		t.rows = make(map[host.WidgetID]visibleRow, end-first)
 	}
 	scope := host.HashID(id, 2)
+	t.body = rect(t.columns[0].box.Left, top, t.columns[len(t.columns)-1].box.Right, top+int32(end-first)*line)
+	loR, loC, hiR, hiC, hasRange := t.CellSelection.highlightBounds(src, total, cols)
+	selRow := func(i int) bool { return hasRange && i >= loR && i <= hiR }
+	selCol := func(p int) bool { return p >= loC && p <= hiC }
+	var selBox gfx.Rect
+	hasSelBox := false
 	for i := first; i < end; i++ {
 		k := src.RowKey(i)
 		rid := host.HashID(scope, k)
 		t.rows[rid] = visibleRow{k, i, top}
 		r := rect(b.Left, top, b.Right, top+line)
-		selected := t.selected(k)
+		selected := t.CellSelection == nil && t.selected(k)
 		state := f.Hit(rid, cmd, r)
+		if t.CellSelection != nil {
+			state.Focused = false
+		}
 		// Ctrl-click may leave keyboard focus on a deselected row.
-		markFocus := t.Selection != nil && !selected && state.Focused
+		markFocus := t.CellSelection == nil && t.Selection != nil && !selected && state.Focused
 		if markFocus {
 			state.Focused = false
 		}
@@ -232,14 +246,38 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		if markFocus {
 			f.Fill(rect(r.Left, r.Top, min(r.Right, r.Left+f.Px(2)), r.Bottom), f.Theme.Accent)
 		}
-		for _, c := range t.columns {
+		for ci := range t.columns {
+			c := &t.columns[ci]
 			cell := rect(c.box.Left, top, c.box.Right, top+line)
-			if t.PaintCell != nil && t.PaintCell(f, TableCell{Row: k, Column: c.key, Index: i, Rect: cell, Selected: selected}) {
+			cellSelected := selected
+			if t.CellSelection != nil {
+				cellSelected = selRow(i) && selCol(c.colPos)
+				if cellSelected {
+					f.Fill(cell, f.Theme.AccentSoft)
+					if !hasSelBox {
+						selBox, hasSelBox = cell, true
+					} else {
+						selBox.Left = min(selBox.Left, cell.Left)
+						selBox.Top = min(selBox.Top, cell.Top)
+						selBox.Right = max(selBox.Right, cell.Right)
+						selBox.Bottom = max(selBox.Bottom, cell.Bottom)
+					}
+				}
+			}
+			if t.PaintCell != nil && t.PaintCell(f, TableCell{Row: k, Column: c.key, Index: i, Rect: cell, Selected: cellSelected}) {
 				continue
 			}
 			col := cols[c.index]
 			paintDataCell(f, cell, src.CellText(i, c.key), col.Align, col.Muted)
 		}
 		top += line
+	}
+	if t.CellSelection != nil && hasSelBox {
+		// One-pixel accent outline of the visible portion of the selected range.
+		edge := f.Theme.Accent
+		f.Fill(rect(selBox.Left, selBox.Top, selBox.Right, selBox.Top+1), edge)
+		f.Fill(rect(selBox.Left, selBox.Bottom-1, selBox.Right, selBox.Bottom), edge)
+		f.Fill(rect(selBox.Left, selBox.Top, selBox.Left+1, selBox.Bottom), edge)
+		f.Fill(rect(selBox.Right-1, selBox.Top, selBox.Right, selBox.Bottom), edge)
 	}
 }

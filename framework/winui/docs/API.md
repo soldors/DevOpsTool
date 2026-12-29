@@ -71,6 +71,33 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - 实现 `host.CopyView.Copy(w,id,cmd)` 接收自绘控件的 Ctrl+C。先核对焦点命令，再把 `table.TSV(src,total,cols,true)` 传给 `w.CopyText`。结果仅包括当前传入数据源中的已选行和可见列，按数据源顺序排列，最后一个参数控制是否带表头。原生输入框自行处理复制。
 - 列设置使用 `Column.Hidden`、`MoveColumn`、`SaveColumns` 和 `RestoreColumns`，快照存储位置由调用方决定。表头分隔线拖动用 `Resize`。在布局调整模式用 `Reorder` 接管表头拖动，拖动期间不派发排序点击。
 - 启用 `Horizontal` 后，`Frozen` 指定左侧冻结的可见列数。用逻辑像素设置 `ScrollX`，每帧按 `MaxScrollX` 限位。窄窗口会为滚动列留出空间。`PaintCell` 返回 true 时跳过默认文本绘制，绘制必须限制在传入的 `TableCell.Rect` 内。
+- 可选矩形单元格选区：调用方持有零值 `widget.CellSelection`，把地址赋给 `table.CellSelection` 启用（`nil` 保持原行选择、`Selected`、单击、Ctrl/Shift 多选、排序、编辑和 `Table.TSV` 语义，也不改 `TableRows` 接口）。选区独立存储锚点与活动端点的非零稳定行列键和行号提示，常数空间，不复用 `RowSelection.keys`、无行键表，只存在一个连续矩形。查询用 `Active()`、`Anchor()`、`Endpoint()`、`Size(cols)`（列数为 `cols` 中非隐藏列范围内的列数），清空用 `Clear()`。
+- 视图顺序与矩形范围：行范围是当前源视图顺序中两端点行号之间（含两端）的行，列范围是当前 `cols` 中非隐藏列顺序里两端点列键之间的列，因此隐藏列跳过、`MoveColumn`/`RestoreColumns` 后按新顺序取列。单元格高亮绘制该矩形落在当前视口内的可见部分；导出包含两端点间的全部行与当前非隐藏列（包括因横向滚动暂时在视口外的非隐藏列，隐藏列仍跳过），行序与可见列顺序均与当前视图一致。
+- 点选、Shift 延伸与拖动：实现 `host.DragView` 时先处理滚动条自身命令、`table.Resize`（以及需要时的 `table.Reorder`），再把剩余表格拖动转发给 `table.DragCells(src, total, pt, start)`。`DragCells` 只认领落在已绘制数据单元格上的按下，表头（排序、`Reorder`）、表头分隔线调宽（`Resize`）和滚动条均返回 false 不被抢占。由于宿主协议在 `Drag` 的 `start=true` 返回 true 后把后续移动和抬起交给 `Drag` 而不再派发 `Activate`，`DragCells` 在按下瞬间完成单击选中（或按住 Shift 时按 `win32.Shift()` 延伸锚点），后续拖动向四个方向延伸并把越出表格边缘的点钳制到最后可见行列；拖动移动只查命中行的已校验索引提示，不扫描全量数据、不调用 `CellText`。需要显式修饰键参数的程序化点选/Shift+单击调用 `table.SelectCellAt(src, total, pt, shift)`（当次调用立即生效）。单元格模式下正文拖动不触发 `Activate` 的 `Double` 行编辑回调，若需双击编辑请在转发前自行处理；`CellSelection == nil` 时原有点击编辑路径不变。
+- 数据或列变化后的显式重校验：在排序、筛选、分组、翻页、替换数据源或列显隐/重排之后、下一次 `Draw` 之前调用 `sel.Revalidate(src, total, cols)`（或在 `TableView`/业务视图更新后统一调用）。端点行号提示先按 `RowKey` O(1) 校验，失配才按稳定键做一次线性查找；若任一端点行键不存在，或端点列已隐藏/移除，或源为空，则安全 `Clear()` 并返回 false。`Draw` 本身绝不扫描全量数据（每帧至多 2 次提示索引 `RowKey` 校验，高亮不额外调用 `CellText`），未重校验且提示失效时暂不画旧位置高亮；`Write` 内部也会先调用 `Revalidate`，因此调用方漏调时也不会复制错误记录，而是清空或按新位置导出。仅滚动画布不需要调用。
+- 流式导出：`sel.Write(w, src, total, cols, format, header)` 直接写入 `io.Writer`（内部 4 KiB `bufio.Writer` 缓冲，不拼整张大字符串），支持 `ExportTSV`（`ExportFormat` 零值）与 `ExportCSV`，`header` 控制是否写列标签，`CRLF` 分隔记录。TSV 对含制表符/CR/LF/双引号的单元格加双引号并把 `"` 写成 `""`（与 `Table.TSV` 同规则），CSV 对含逗号/CR/LF/双引号的单元格做同样引号转义；引号内原始文本（中文、空值、内嵌 CR/LF）原样保留。无选区（或 `s` 为 nil）、源为空时写 0 字节并返回 nil（即使 `header=true` 也不单独写表头）；无效 `format` 或 nil `w` 在有选区时返回错误；writer 写入或最终 `Flush` 失败立即返回错误。`Write` 从不操作剪贴板；需要复制到剪贴板时先写入有界缓冲并用 `w.CopyText` 异步提交、用回调和返回值回报失败，并像 `examples/controls` 一样限制最大复制格数保护大选区。
+
+~~~go
+var cells widget.CellSelection // 调用方持有；零值即无选区
+table.CellSelection = &cells   // 在初始化或切换模式时设置；设回 nil 即恢复行模式
+
+// DragView.Drag 中：c 为表格命令，且已先处理滚动条分支。
+if table.Resize(cols, id, pt.X, start) {
+    return true
+}
+return table.DragCells(src, total, pt, start)
+
+// 数据排序/筛选/翻页或列显隐/重排后、下一帧 Draw 前：
+cells.Revalidate(src, total, cols)
+
+// 导出到小选区有界缓冲，再走现有异步复制（失败回报由回调负责）：
+var buf strings.Builder
+if err := cells.Write(&buf, src, total, cols, widget.ExportCSV, true); err != nil {
+    report(err) // 写入失败处理
+} else if err := w.CopyText(buf.String(), report); err != nil {
+    report(err) // 未启动异步任务时也要回报
+}
+~~~
 - `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
 - 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。在 UI 线程读取 `Loading()`。从请求被接受到结果交付前（含等待 UI 回调期间）返回 true，进入 apply 前、调用 Cancel 或窗口关闭后返回 false。再次加载会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
 
