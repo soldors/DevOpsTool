@@ -26,6 +26,7 @@
 | 拖动 | 实现 DragView，仅在匹配分隔条、列分隔线或滚动条命令时返回 true。start 表示重新抓取，捕获丢失后可能没有结束回调。Split、Table、ScrollBar 各自保持独立状态。 |
 | 列表与树 | ListRange 返回半开区间，仅含完整行。Table 按视口请求 RowKey 和 CellText，列宽和排序由调用方管理。Tree.Reset 需要根深度为零的前序数组，子层最多加一。Toggle 仅改变有子项的节点。 |
 | 滚轮 | WheelView 收到物理客户区坐标与有符号增量。每 120 单位一格，应累计不足一格的余量。打开菜单时由浮层接收导航。 |
+| 滚动容器 | 每个滚动区域持有一个 `widget.ScrollView`；`Draw(f,id,barCmd,r,contentHeight,body)` 在右侧预留 `f.Px(12)` 滚动条并把平移后的 content 与 viewport 传入 body。`Wheel` 每 120 单位一步且保留余量，`Drag` 代理内部 ScrollBar，`EnsureVisible` 让 `content.Top` 相对坐标的项完整可见，内容变短/窗口变高自动钳回。滚动内的 TextField 用 `widget.TextFieldIn(...,viewport)`；`Frame.WithClip` 同时裁剪 GDI、Hit 与原生 Edit，完全滚出的 Edit 自动隐藏而不被销毁。 |
 | 表单 | Button、Select、Radio、CheckBox 和 Switch 返回 State，使用 Activate 改变业务状态。Progress 接受 0 到 1 的比例。TextField 每帧传同一个 Edit 指针，检查返回错误。组合输入完成后读取 Value。 |
 | 自定义子窗 | NativeChild.Create 返回初始隐藏、父子关系正确的 HWND。Layout 在布局变化时接收 DPI 和 Theme。Frame.MountChild 逐帧登记并指定裁剪视口。实例按所属窗口持有，卸载后不再使用原 HWND。 |
 | 多标签 | 短列表用 Tabs。可关闭页面用 TabBar，分别分配选择、关闭、前翻和后翻命令，调用 Handle。页面数据与页面生命周期由业务维护，有未保存数据时可先拦截关闭命令。 |
@@ -94,6 +95,7 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 - Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
 - 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。
+- `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
 - 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 32；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
 - 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭、远程桌面无合成或隔离桌面会自动静默回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
 - 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

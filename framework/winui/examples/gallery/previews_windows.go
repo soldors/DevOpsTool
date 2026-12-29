@@ -108,36 +108,51 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 }
 
 func (g *gallery) drawForm(f *host.Frame, b gfx.Rect) {
-	px, c, l, r := f.Px, f.Theme, b.Left, b.Right
-	mid := (l + r) / 2
-	t := max(b.Top, (b.Top+b.Bottom)/2-px(116))
-	z := min(b.Bottom, t+px(232))
-	field := func(id uint64, e *host.Edit, rect gfx.Rect) {
-		if _, err := widget.TextField(f, f.ID(id), e, rect); err != nil {
+	px, c := f.Px, f.Theme
+	contentHeight := px(360)
+	g.formScroll.Draw(f, f.ID(20), scrollForm, b, contentHeight, func(content, view gfx.Rect) {
+		g.formView = view
+		l, r, t := content.Left, content.Right, content.Top
+		mid := (l + r) / 2
+		field := func(id uint64, e *host.Edit, rect gfx.Rect) {
+			if _, err := widget.TextFieldIn(f, f.ID(id), e, rect, view); err != nil {
+				g.editErr = err
+			}
+		}
+		f.Text(box(l, t, l+px(54), t+px(32)), gfx.FontBody, c.Text, "名称", gfx.AlignLeft)
+		field(1, &g.user, box(l+px(52), t, mid-px(6), t+px(32)))
+		f.Text(box(mid+px(6), t, mid+px(56), t+px(32)), gfx.FontBody, c.Text, "密码", gfx.AlignLeft)
+		field(2, &g.password, box(mid+px(58), t, r, t+px(32)))
+		t += px(40)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "数量", gfx.AlignLeft)
+		if err := g.number.Draw(f, f.ID(3), less, more, box(l+px(52), t, mid-px(6), t+px(32))); err != nil {
 			g.editErr = err
 		}
-	}
-	f.Text(box(l, t, l+px(54), t+px(32)), gfx.FontBody, c.Text, "名称", gfx.AlignLeft)
-	field(1, &g.user, box(l+px(52), t, mid-px(6), t+px(32)))
-	f.Text(box(mid+px(6), t, mid+px(56), t+px(32)), gfx.FontBody, c.Text, "密码", gfx.AlignLeft)
-	field(2, &g.password, box(mid+px(58), t, r, t+px(32)))
-	t += px(40)
-	f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "数量", gfx.AlignLeft)
-	if err := g.number.Draw(f, f.ID(3), less, more, box(l+px(52), t, mid-px(6), t+px(32))); err != nil {
-		g.editErr = err
-	}
-	f.Text(box(mid+px(6), t, r, t+px(32)), gfx.FontSub, c.Muted, "允许范围   1 – 10", gfx.AlignLeft)
-	t += px(40)
-	f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "备注", gfx.AlignLeft)
-	field(4, &g.notes, box(l+px(52), t, r, z-px(40)))
-	widget.Button(f, f.ID(5), submit, box(r-px(92), z-px(32), r, z), "校验表单", widget.Primary)
-	for i, entry := range g.fields {
-		if entry.Err != nil {
-			msg := []string{"名称", "数量"}[i] + " · " + entry.Err.Error()
-			f.Text(box(l, z-px(32), r-px(105), z), gfx.FontBody, c.Danger, msg, gfx.AlignLeft)
-			break
+		f.Text(box(mid+px(6), t, r, t+px(32)), gfx.FontSub, c.Muted, "允许范围   1 – 10", gfx.AlignLeft)
+		t += px(40)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "公司", gfx.AlignLeft)
+		field(7, &g.company, box(l+px(52), t, r, t+px(32)))
+		t += px(40)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "联系人", gfx.AlignLeft)
+		field(8, &g.contact, box(l+px(52), t, mid-px(6), t+px(32)))
+		f.Text(box(mid+px(6), t, mid+px(56), t+px(32)), gfx.FontBody, c.Text, "邮箱", gfx.AlignLeft)
+		field(9, &g.email, box(mid+px(58), t, r, t+px(32)))
+		t += px(40)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "地址", gfx.AlignLeft)
+		field(10, &g.address, box(l+px(52), t, r, t+px(32)))
+		t += px(40)
+		f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "备注", gfx.AlignLeft)
+		field(4, &g.notes, box(l+px(52), t, r, t+px(72)))
+		t += px(80)
+		widget.Button(f, f.ID(5), submit, box(r-px(92), t, r, t+px(32)), "校验表单", widget.Primary)
+		for i, entry := range g.fields {
+			if entry.Err != nil {
+				msg := []string{"名称", "数量"}[i] + " · " + entry.Err.Error()
+				f.Text(box(l, t+px(40), r-px(105), t+px(40)+px(24)), gfx.FontBody, c.Danger, msg, gfx.AlignLeft)
+				break
+			}
 		}
-	}
+	})
 }
 
 func (g *gallery) cities() []widget.MenuItem {

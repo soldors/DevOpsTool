@@ -430,6 +430,8 @@ func (f *Frame) Fill(r gfx.Rect, c gfx.Color)
 
 func (f *Frame) Backdrop() Backdrop
 
+func (f *Frame) WithClip(r gfx.Rect, paint func())
+
 func (f *Frame) Cursor(r gfx.Rect, c Cursor)
 
 func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
@@ -859,6 +861,25 @@ type ScrollBar struct {
 func (s *ScrollBar) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, track gfx.Rect, total, visible, offset int)
 
 func (s *ScrollBar) Drag(y int32, start bool) int
+~~~
+
+### [scrollview_windows.go](../widget/scrollview_windows.go)
+
+~~~go
+type ScrollView struct {
+	Offset int32
+	// contains filtered or unexported fields
+}
+
+func (s *ScrollView) Draw(f *host.Frame, id host.WidgetID, barCmd host.CommandID, r gfx.Rect, contentHeight int32, body func(content, viewport gfx.Rect))
+
+func (s *ScrollView) Wheel(pt gfx.Point, delta int, stepPx int32) bool
+
+func (s *ScrollView) Drag(y int32, start bool) bool
+
+func (s *ScrollView) EnsureVisible(itemTop, itemBottom int32)
+
+func TextFieldIn(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Rect) (host.State, error)
 ~~~
 
 ### [tree_windows.go](../widget/tree_windows.go)

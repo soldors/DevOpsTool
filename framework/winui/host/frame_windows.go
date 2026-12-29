@@ -48,6 +48,8 @@ type Frame struct {
 	notice            gfx.Rect
 	effectiveBackdrop Backdrop
 	alphaSurface      *gfx.Surface
+	clip              gfx.Rect
+	clipped           bool
 }
 
 func (f *Frame) Px(n int32) int32 { return scale(n, f.DPI) }
@@ -70,6 +72,40 @@ func (f *Frame) Backdrop() Backdrop {
 	return f.effectiveBackdrop
 }
 
+func (f *Frame) clipRect() gfx.Rect {
+	if f.clipped {
+		return f.clip
+	}
+	return f.Bounds
+}
+
+// WithClip narrows both GDI drawing and hit registration to the intersection
+// of the current clip bounds and r, then restores the previous state. It
+// always invokes paint so a fully clipped frame still mounts its children;
+// otherwise finishChildren would destroy native edits during a scroll.
+func (f *Frame) WithClip(r gfx.Rect, paint func()) {
+	if f == nil || paint == nil {
+		return
+	}
+	oldClip, oldClipped := f.clip, f.clipped
+	next := intersect(f.clipRect(), r)
+	saved := 0
+	if f.DC != 0 {
+		saved = win32.SaveDC(f.DC)
+		if saved != 0 {
+			win32.IntersectClipRect(f.DC, next)
+		}
+	}
+	f.clip, f.clipped = next, true
+	defer func() {
+		f.clip, f.clipped = oldClip, oldClipped
+		if saved != 0 {
+			win32.RestoreDC(f.DC, saved)
+		}
+	}()
+	paint()
+}
+
 // Cursor records a client-area cursor zone for the current frame. Later
 // registrations cover earlier ones, like Hit; an active drag keeps the cursor
 // captured at pointer down.
@@ -77,10 +113,11 @@ func (f *Frame) Cursor(r gfx.Rect, c Cursor) {
 	if f == nil || f.input == nil {
 		return
 	}
-	r.Left = max(r.Left, f.Bounds.Left)
-	r.Top = max(r.Top, f.Bounds.Top)
-	r.Right = min(r.Right, f.Bounds.Right)
-	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Top = max(r.Top, clip.Top)
+	r.Right = min(r.Right, clip.Right)
+	r.Bottom = min(r.Bottom, clip.Bottom)
 	if r.Right <= r.Left || r.Bottom <= r.Top {
 		return
 	}
@@ -103,6 +140,9 @@ func (f *Frame) alphaTarget() *gfx.Surface {
 func (f *Frame) fillOpaque(s *gfx.Surface, r gfx.Rect, c gfx.Color) {
 	if s == nil {
 		return
+	}
+	if f.clipped {
+		r = intersect(r, f.clip)
 	}
 	w, h := int64(s.Width()), int64(s.Height())
 	left, top := max(int64(r.Left), 0), max(int64(r.Top), 0)
@@ -127,10 +167,11 @@ func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8) {
 	if f == nil || f.Raster == nil {
 		return
 	}
-	r.Left = max(r.Left, f.Bounds.Left)
-	r.Top = max(r.Top, f.Bounds.Top)
-	r.Right = min(r.Right, f.Bounds.Right)
-	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Top = max(r.Top, clip.Top)
+	r.Right = min(r.Right, clip.Right)
+	r.Bottom = min(r.Bottom, clip.Bottom)
 	if r.Right <= r.Left || r.Bottom <= r.Top {
 		return
 	}
@@ -169,10 +210,11 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 		panic("winui: zero widget or command")
 	}
 	f.reserve(id)
-	r.Left = max(r.Left, f.Bounds.Left)
-	r.Right = min(r.Right, f.Bounds.Right)
-	r.Top = max(r.Top, f.Bounds.Top)
-	r.Bottom = min(r.Bottom, f.Bounds.Bottom)
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Right = min(r.Right, clip.Right)
+	r.Top = max(r.Top, clip.Top)
+	r.Bottom = min(r.Bottom, clip.Bottom)
 	if r.Left >= r.Right || r.Top >= r.Bottom {
 		return State{}
 	}

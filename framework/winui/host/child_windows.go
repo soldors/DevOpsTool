@@ -154,7 +154,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		w.children[id] = s
 	}
 	s.mounted = true
-	cut := intersect(intersect(box, viewport), f.Bounds)
+	cut := intersect(intersect(box, viewport), f.clipRect())
 	if e != nil {
 		if font := f.Fonts.Font(gfx.FontBody).Primary; font != s.font {
 			win32.Send(s.hwnd, wmSetFont, font, 0)

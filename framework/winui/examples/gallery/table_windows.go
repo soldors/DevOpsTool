@@ -83,14 +83,21 @@ func (g *gallery) drawTable(f *host.Frame, b gfx.Rect) {
 	f.Text(box(b.Left, b.Bottom-px(31), b.Right-px(115), b.Bottom), gfx.FontSub, f.Theme.Muted, msg, gfx.AlignLeft)
 }
 
-func (g *gallery) Wheel(_ gfx.Point, delta int) {
+func (g *gallery) Wheel(pt gfx.Point, delta int) {
 	if g.page == table {
 		g.wheel += delta
 		g.table.Offset = max(0, min(total-g.table.Visible, g.table.Offset-3*(g.wheel/120)))
 		g.wheel %= 120
 	}
+	if g.page == form {
+		g.formScroll.Wheel(pt, delta, 0)
+	}
 }
 func (g *gallery) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if cmd == scrollForm {
+		g.formScroll.Drag(p.Y, start)
+		return true
+	}
 	if cmd == scroll {
 		g.table.Offset = g.bar.Drag(p.Y, start)
 		return true

@@ -64,6 +64,7 @@ const (
 	backdropSolid
 	backdropMica
 	backdropAcrylic
+	scrollForm
 )
 
 type gallery struct {
@@ -74,6 +75,9 @@ type gallery struct {
 	progress                                int
 	toast                                   widget.Feedback
 	user, password, notes                   host.Edit
+	company, contact, email, address        host.Edit
+	formScroll                              widget.ScrollView
+	formView                                gfx.Rect
 	number                                  widget.NumberEdit
 	fields                                  []widget.Field
 	city                                    widget.ComboBox
@@ -95,6 +99,10 @@ func newGallery() *gallery {
 	g.password = host.Edit{Placeholder: "仅输入演示文本", Password: true, Submit: submit}
 	g.number = widget.NumberEdit{Edit: host.Edit{Value: "3", Submit: submit}, Min: 1, Max: 10}
 	g.notes = host.Edit{Multiline: true, Placeholder: "支持多行中文输入，回车换行"}
+	g.company = host.Edit{Placeholder: "公司或项目名称"}
+	g.contact = host.Edit{Placeholder: "联系人"}
+	g.email = host.Edit{Placeholder: "name@example.com"}
+	g.address = host.Edit{Placeholder: "收货或办公地址"}
 	g.fields = []widget.Field{{Edit: &g.user, Required: true}, {Edit: &g.number.Edit, Required: true, Validate: g.number.Validate}}
 	g.city.Query.Placeholder = "输入城市名后按回车"
 	g.table.Selection = &widget.RowSelection{}
