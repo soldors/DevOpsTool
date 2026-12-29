@@ -41,6 +41,12 @@ type CloseView interface {
 	CanClose(*Window) bool
 }
 
+// DropView receives files dropped from Explorer onto the window.
+// Point is in physical client pixels.
+type DropView interface {
+	Drop(*Window, []string, gfx.Point)
+}
+
 type Cursor = win32.Cursor
 
 const (

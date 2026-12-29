@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增桌面特色能力：`host.DropView` 文件拖入（`DragAcceptFiles`/`WM_DROPFILES`/`DragFinish`）、`host.Tray` 系统托盘（`NewTray`/`SetTooltip`/`SetIconICO`/`Notify`/`Close`、TaskbarCreated 重建、detach 自动清理）与 `Window.Hide`/`Show`、`gfx.Image` 预乘 DIB 图像及 `Frame.Image`；新增三项双架构测试。
+
 - 新增 `widget.ScrollView` 垂直滚动容器与 `widget.TextFieldIn`，支持轮/条拖拽、`EnsureVisible`、内容变短自动回弹；`host.Frame.WithClip` 用 GDI SaveDC/IntersectClipRect/RestoreDC 可嵌套裁剪绘制、Hit 与原生 Edit 的视口，滚出自动隐藏不销毁；Gallery 表单页接入长表单。
 
 - 补齐 P0 宿主交互：`host.KeyView`/`KeyEvent` 通用键盘路由与 `win32.Alt`，`host.CloseView` 用户关窗拦截，`Frame.Cursor` 动态光标与 `WM_SETCURSOR`（Split/Table/Button 登记），窗口 `IconICO`、`TopMost`、`Placement` 及多屏工作区钳制/最大化。新增两项双架构测试。

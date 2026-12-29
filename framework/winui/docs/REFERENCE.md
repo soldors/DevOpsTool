@@ -136,6 +136,24 @@ func (c *IconCache) Close()
 func (c *IconCache) Draw(dc uintptr, r Rect, id IconID, ink Color, paint func(uintptr, Rect, Color))
 ~~~
 
+### [image_windows.go](../gfx/image_windows.go)
+
+~~~go
+type Image struct {
+	// contains filtered or unexported fields
+}
+
+func NewImage(src image.Image) (*Image, error)
+
+func (img *Image) Width() int32
+
+func (img *Image) Height() int32
+
+func (img *Image) Close()
+
+func (img *Image) Draw(dc uintptr, dst Rect) bool
+~~~
+
 ### [raster_windows.go](../gfx/raster_windows.go)
 
 ~~~go
@@ -438,6 +456,8 @@ func (f *Frame) FillAlpha(r gfx.Rect, c gfx.Color, alpha uint8)
 
 func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a gfx.Alignment)
 
+func (f *Frame) Image(r gfx.Rect, img *gfx.Image)
+
 func (f *Frame) ID(key uint64) WidgetID
 
 func (f *Frame) PushID(key uint64)
@@ -474,6 +494,10 @@ type CopyView interface {
 
 type CloseView interface {
 	CanClose(*Window) bool
+}
+
+type DropView interface {
+	Drop(*Window, []string, gfx.Point)
 }
 
 type Cursor = win32.Cursor
@@ -517,6 +541,38 @@ func (w *Window) CloseOverlay()
 func (w *Window) Snapshot() *image.RGBA
 ~~~
 
+### [tray_windows.go](../host/tray_windows.go)
+
+~~~go
+type TrayEvent uint8
+
+const (
+	TrayClick TrayEvent = iota + 1
+	TrayDoubleClick
+	TrayContextMenu
+)
+
+type TrayOptions struct {
+	Tooltip string
+	IconICO []byte
+	OnEvent func(w *Window, ev TrayEvent)
+}
+
+type Tray struct {
+	// contains filtered or unexported fields
+}
+
+func (w *Window) NewTray(o TrayOptions) (*Tray, error)
+
+func (t *Tray) SetTooltip(s string) error
+
+func (t *Tray) SetIconICO(data []byte) error
+
+func (t *Tray) Notify(title, body string) error
+
+func (t *Tray) Close()
+~~~
+
 ### [window_extra_windows.go](../host/window_extra_windows.go)
 
 ~~~go
@@ -530,6 +586,10 @@ func (w *Window) Placement() Placement
 func (w *Window) SetTopMost(top bool)
 
 func (w *Window) TopMost() bool
+
+func (w *Window) Hide()
+
+func (w *Window) Show()
 
 func (w *Window) SetIconICO(data []byte) error
 ~~~

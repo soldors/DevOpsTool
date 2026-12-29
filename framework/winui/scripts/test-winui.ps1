@@ -57,6 +57,7 @@ try {
         $required += @('TestBackdropFallbackContract','TestBackdropAlphaSurfaceAndText','TestBackdropSwitchAndThemeSyncNoLeak')
         $required += @('TestWindowKeyViewAndCloseIntercept','TestWindowCursorTopMostIconAndPlacement')
         $required += @('TestScrollViewClipAndWheelDrag','TestScrollViewClipsChildEditAndNoLeak')
+        $required += @('TestImagePremulBlendAndNoLeak','TestTrayStructABIAndTruncation','TestDropViewAndShowHideLifecycle')
         $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
         $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
         $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')

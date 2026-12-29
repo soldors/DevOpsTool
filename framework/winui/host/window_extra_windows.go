@@ -82,6 +82,26 @@ func (w *Window) TopMost() bool {
 	return win32.IsTopMost(w.hwnd)
 }
 
+// Hide hides the window without destroying it; pair with Show from a tray or
+// other command. Close still detaches normally while hidden.
+func (w *Window) Hide() {
+	if w == nil || w.hwnd == 0 {
+		return
+	}
+	win32.Show(w.hwnd, 0) // SW_HIDE
+}
+
+// Show restores a hidden or minimized window (SW_RESTORE) and brings it to
+// the foreground without changing its normal/maximized placement.
+func (w *Window) Show() {
+	if w == nil || w.hwnd == 0 {
+		return
+	}
+	win32.Show(w.hwnd, 9) // SW_RESTORE
+	win32.SetForegroundWindow(w.hwnd)
+	w.Invalidate()
+}
+
 // SetIconICO replaces both window icons from ICO bytes. Invalid data returns
 // an error without changing the current icon. Old owned HICONs are released
 // only after the new pair is installed.

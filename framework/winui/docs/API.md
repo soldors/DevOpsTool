@@ -17,6 +17,8 @@
 - `Frame.Cursor(r, Cursor)` 按绘制顺序登记客户区光标区，后登记覆盖先登记；拖拽捕获期间保持按下时的光标。`Cursor` 提供 Arrow/Hand/IBeam/SizeWE/SizeNS，非客户区缩放边框仍由系统处理。
 - `Options.TopMost`、`Window.SetTopMost(top)` / `TopMost()` 切换置顶带；`Options.IconICO` 与 `Window.SetIconICO(data)` 从 .ico 字节加载并设置大/小图标，旧句柄由宿主释放，无效数据返回错误且不改状态。
 - `Placement` 使用物理屏幕坐标与窗口外框尺寸（`Maximized` 保留还原矩形）。`Options.Placement` 打开时会钳制到最近连接监视器的工作区，`Maximized` 以 `SW_SHOWMAXIMIZED` 展示；`Window.Placement()` 通过 `GetWindowPlacement` 返回还原矩形。
+- 实现 `DropView.Drop(w, paths, point)` 的窗口打开时自动 `DragAcceptFiles`；Explorer 投下的 Unicode 路径（支持超长）与客户区物理像素落点在 `WM_DROPFILES` 中交付，`DragFinish` 必定执行，文件选窗/模态期间不回调。
+- `Window.NewTray(TrayOptions{Tooltip, IconICO, OnEvent})` 创建系统托盘图标：`Tray.SetTooltip`/`SetIconICO`/`Notify`/`Close`；`TrayEvent` 为 Click/DoubleClick/ContextMenu。隔离测试桌面自动走无 Shell 内存兜底；`TaskbarCreated` 自动重加。`Window.Hide()`/`Show()` 配合最小化到托盘，`Show` 用 `SW_RESTORE` 后置前。属于窗口的未关闭 Tray 在 `detach` 自动 `NIM_DELETE` 并 `DestroyIcon`。
 
 ## 布局和输入
 
@@ -96,6 +98,7 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
 - 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。
 - `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
+- `gfx.NewImage(image.Image)` 将任意标准库图像（调用方可用 image/png、image/jpeg、image/gif 解码）转为预乘 BGRA 的 32 位 top-down DIB，`Width`/`Height`/`Draw(dc,dst)` 支持透明与缩放，`Close` 释放 GDI 句柄；`Frame.Image(r,img)` 会裁剪到当前可见客户区。
 - 整窗透明度用 `host.Options.Opacity` 或 UI 线程的 `Window.SetOpacity(alpha)`，`Window.Opacity()` 返回当前生效值。0 与 255 都表示完全不透明（零值安全），1..254 为半透明，交互界面建议不低于 32；原生子窗随窗口一起半透明。0/255 会移除 `WS_EX_LAYERED` 恢复普通窗口；关闭后 SetOpacity 返回 false。OpenModal 默认不透明，除非显式设置 Options.Opacity。
 - 可选系统背景材质用 `host.Options.Backdrop` 或 UI 线程的 `Window.SetBackdrop(kind)` 选择 `BackdropNone`（零值、实色）/`BackdropMica`/`BackdropAcrylic`；`Window.Backdrop()` 是请求值，`Window.EffectiveBackdrop()` 是实际生效值，`Frame.Backdrop()` 报告当前帧的生效材质。Win11 22H2+ 使用 `DWMWA_SYSTEMBACKDROP_TYPE`，Win10 1803+ 降级到 `SetWindowCompositionAttribute`；Win7、DWM 关闭、远程桌面无合成或隔离桌面会自动静默回退 `BackdropNone`。生效时视图可不再用实色铺满根背景以留出透底区域；框架会保持实色填充和文字 Alpha 正确，Snapshot 按 PageCanvas 合成。主题切换和 `WM_DWMCOMPOSITIONCHANGED` 会自动重新适配。
 - 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

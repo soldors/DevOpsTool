@@ -194,6 +194,24 @@ func (f *Frame) Text(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string, a g
 	font.DrawText(f.DC, r, ink, s, a)
 }
 
+// Image draws scaled bitmaps into the current visible client clip. Callers
+// choose the destination rectangle in physical pixels (use f.Px for logical
+// sizes at high DPI).
+func (f *Frame) Image(r gfx.Rect, img *gfx.Image) {
+	if f == nil || img == nil {
+		return
+	}
+	clip := f.clipRect()
+	r.Left = max(r.Left, clip.Left)
+	r.Top = max(r.Top, clip.Top)
+	r.Right = min(r.Right, clip.Right)
+	r.Bottom = min(r.Bottom, clip.Bottom)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	img.Draw(f.DC, r)
+}
+
 func (f *Frame) ID(key uint64) WidgetID { return HashID(f.scopes[len(f.scopes)-1], key) }
 func (f *Frame) PushID(key uint64)      { f.scopes = append(f.scopes, f.ID(key)) }
 func (f *Frame) PopID() {

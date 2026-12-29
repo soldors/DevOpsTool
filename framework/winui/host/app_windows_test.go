@@ -3,11 +3,14 @@ package host
 import (
 	"encoding/binary"
 	"errors"
+	"strings"
 	"testing"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
 )
 
 type testView struct {
@@ -876,6 +879,160 @@ func TestWindowCursorTopMostIconAndPlacement(t *testing.T) {
 		}
 		return nil
 	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type dropLifecycleView struct {
+	drops  int
+	paths  []string
+	pt     gfx.Point
+	events []TrayEvent
+}
+
+func (*dropLifecycleView) Draw(*Frame)                           {}
+func (*dropLifecycleView) Activate(*Window, WidgetID, CommandID) {}
+func (v *dropLifecycleView) Drop(_ *Window, paths []string, pt gfx.Point) {
+	v.drops++
+	v.paths = append([]string(nil), paths...)
+	v.pt = pt
+}
+
+func makeTestDropHDROP(t *testing.T, paths []string, pt gfx.Point) uintptr {
+	t.Helper()
+	var units []uint16
+	for _, p := range paths {
+		units = append(units, utf16.Encode([]rune(p))...)
+		units = append(units, 0)
+	}
+	units = append(units, 0)
+	size := 20 + 2*len(units)
+	kernel := windows.NewLazySystemDLL("kernel32.dll")
+	alloc := kernel.NewProc("GlobalAlloc")
+	lock := kernel.NewProc("GlobalLock")
+	unlock := kernel.NewProc("GlobalUnlock")
+	h, _, _ := alloc.Call(0x42, uintptr(size)) // GHND
+	if h == 0 {
+		t.Fatal("GlobalAlloc HDROP failed")
+	}
+	p, _, _ := lock.Call(h)
+	if p == 0 {
+		t.Fatal("GlobalLock HDROP failed")
+	}
+	ptr := *(*unsafe.Pointer)(unsafe.Pointer(&p))
+	buf := unsafe.Slice((*byte)(ptr), size)
+	binary.LittleEndian.PutUint32(buf[0:], 20)
+	binary.LittleEndian.PutUint32(buf[4:], uint32(pt.X))
+	binary.LittleEndian.PutUint32(buf[8:], uint32(pt.Y))
+	binary.LittleEndian.PutUint32(buf[16:], 1) // fWide
+	for i, u := range units {
+		binary.LittleEndian.PutUint16(buf[20+i*2:], u)
+	}
+	unlock.Call(h)
+	return h
+}
+
+func TestDropViewAndShowHideLifecycle(t *testing.T) {
+	v := &dropLifecycleView{}
+	err := Run(func(a *App) error {
+		w, err := a.Open(Options{Title: "drop-life", Width: 380, Height: 260}, v)
+		if err != nil {
+			return err
+		}
+		if !win32.AcceptsFiles(w.hwnd) {
+			t.Fatal("DropView did not call AcceptFiles")
+		}
+		if !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("new window not visible")
+		}
+		w.Hide()
+		if win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Hide kept window visible")
+		}
+		w.Show()
+		if !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Show did not show window")
+		}
+		win32.Show(w.hwnd, 6) // SW_MINIMIZE
+		if !win32.IsIconic(w.hwnd) {
+			t.Fatal("window did not minimize")
+		}
+		w.Show()
+		if win32.IsIconic(w.hwnd) || !win32.IsWindowVisible(w.hwnd) {
+			t.Fatal("Show did not restore minimized window")
+		}
+
+		long := `D:\very-long\` + strings.Repeat("longdir\\", 40) + `file.txt`
+		paths := []string{`C:\临时\报告.txt`, long}
+		pt := gfx.Point{X: 37, Y: 58}
+		win32.Send(w.hwnd, wmDropFiles, makeTestDropHDROP(t, paths, pt), 0)
+		if v.drops != 1 || len(v.paths) != 2 || v.paths[0] != paths[0] || v.paths[1] != paths[1] || v.pt != pt {
+			t.Fatalf("DropView received %d %v %+v", v.drops, v.paths, v.pt)
+		}
+		w.choosingFile = true
+		win32.Send(w.hwnd, wmDropFiles, makeTestDropHDROP(t, paths, pt), 0)
+		w.choosingFile = false
+		if v.drops != 1 {
+			t.Fatal("Drop during choosingFile reached view")
+		}
+
+		get := windows.NewLazySystemDLL("user32.dll").NewProc("GetGuiResources")
+		count := func() (uintptr, uintptr) {
+			gfx.Flush()
+			g, _, _ := get.Call(^uintptr(0), 0)
+			u, _, _ := get.Call(^uintptr(0), 1)
+			return g, u
+		}
+		warm, err := w.NewTray(TrayOptions{Tooltip: "warm", IconICO: testICO(16, 32)})
+		if err != nil {
+			t.Fatal("warm NewTray", err)
+		}
+		warm.Close()
+		g0, u0 := count()
+		tray, err := w.NewTray(TrayOptions{Tooltip: "初始提示", IconICO: testICO(16, 32), OnEvent: func(_ *Window, ev TrayEvent) {
+			v.events = append(v.events, ev)
+		}})
+		if err != nil || tray == nil || tray.id == 0 || tray.icon == 0 || len(w.trays) != 1 {
+			t.Fatalf("NewTray: %v %+v", err, tray)
+		}
+		if err := tray.SetTooltip("更新提示"); err != nil {
+			t.Fatal("SetTooltip", err)
+		}
+		if err := tray.SetIconICO(testICO(16)); err != nil {
+			t.Fatal("SetIconICO", err)
+		}
+		if err := tray.Notify("标题", "正文"); err != nil {
+			t.Fatal("Notify", err)
+		}
+		win32.Send(w.hwnd, wmTray, uintptr(tray.id), 0x203)
+		win32.Send(w.hwnd, wmTray, uintptr(tray.id), 0x205)
+		if len(v.events) != 2 || v.events[0] != TrayDoubleClick || v.events[1] != TrayContextMenu {
+			t.Fatalf("tray events = %v", v.events)
+		}
+		tray.Close()
+		if !tray.closed || len(w.trays) != 0 || tray.SetTooltip("x") == nil {
+			t.Fatal("Tray.Close did not clear state")
+		}
+		g1, u1 := count()
+		if g1 > g0 || u1 > u0 {
+			t.Fatalf("tray lifecycle handles GDI %d->%d USER %d->%d", g0, g1, u0, u1)
+		}
+		tray2, err := w.NewTray(TrayOptions{Tooltip: "detach", IconICO: testICO(16)})
+		if err != nil {
+			t.Fatal("second NewTray", err)
+		}
+		win32.Destroy(w.hwnd)
+		if !tray2.closed || len(w.trays) != 0 {
+			t.Fatal("detach did not close unclosed tray")
+		}
+		g2, u2 := count()
+		if g2 > g0 || u2 > u0 {
+			t.Fatalf("detach tray handles GDI %d->%d USER %d->%d", g0, g2, u0, u2)
+		}
+		t.Logf("tray handles: baseline GDI %d USER %d, closed GDI %d USER %d", g0, u0, g1, u1)
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 }

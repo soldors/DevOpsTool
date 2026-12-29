@@ -27,6 +27,10 @@ var (
 	destroyIconProc        = user.NewProc("DestroyIcon")
 	monitorFromRectProc    = user.NewProc("MonitorFromRect")
 	getWindowPlacementProc = user.NewProc("GetWindowPlacement")
+	loadIconProc           = user.NewProc("LoadIconW")
+	isWindowVisibleProc    = user.NewProc("IsWindowVisible")
+	isIconicProc           = user.NewProc("IsIconic")
+	setForegroundProc      = user.NewProc("SetForegroundWindow")
 )
 
 // SetCursor selects one of the shared Windows system cursors. The ordinal
@@ -210,4 +214,53 @@ func DestroyIcon(h uintptr) {
 	if h != 0 {
 		destroyIconProc.Call(h)
 	}
+}
+
+// LoadIconICO creates one tray-sized HICON from ICO bytes. The caller owns the
+// returned handle and must call DestroyIcon.
+func LoadIconICO(data []byte) (uintptr, error) {
+	entries, err := parseICO(data)
+	if err != nil {
+		return 0, err
+	}
+	target := systemMetric(49) // SM_CXSMICON
+	if target <= 0 {
+		target = 16
+	}
+	h := createICOIcon(data, closestIcon(entries, target), target)
+	if h == 0 {
+		return 0, errors.New("win32: cannot create tray icon")
+	}
+	return h, nil
+}
+
+// DefaultApplicationIcon returns the shared system application icon. It must
+// not be destroyed.
+func DefaultApplicationIcon() uintptr {
+	h, _, _ := loadIconProc.Call(0, 32512) // IDI_APPLICATION
+	return h
+}
+
+func IsWindowVisible(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	v, _, _ := isWindowVisibleProc.Call(hwnd)
+	return v != 0
+}
+
+func IsIconic(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	v, _, _ := isIconicProc.Call(hwnd)
+	return v != 0
+}
+
+func SetForegroundWindow(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	v, _, _ := setForegroundProc.Call(hwnd)
+	return v != 0
 }

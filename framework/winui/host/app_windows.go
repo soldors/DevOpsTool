@@ -98,6 +98,8 @@ type Window struct {
 	clip           textClipboard
 	clipPending    bool
 	restoreFocus   target
+	trays          []*Tray
+	traySeq        uint32
 
 	mu    sync.Mutex
 	queue []func()
@@ -205,6 +207,9 @@ func (a *App) open(o Options, v View, owner *Window) (*Window, error) {
 	}
 	if o.TopMost {
 		w.SetTopMost(true)
+	}
+	if _, ok := v.(DropView); ok {
+		win32.AcceptFiles(h, true)
 	}
 	if owner != nil {
 		owner.dialog = w
@@ -411,6 +416,14 @@ func (w *Window) detach() {
 	}
 	w.clip = nil
 	w.clipPending = false
+	if trays := w.trays; len(trays) != 0 {
+		w.trays = nil
+		for _, t := range trays {
+			if t != nil {
+				t.Close()
+			}
+		}
+	}
 	win32.ReleaseBrush(w.editBrush)
 	w.editBrush = 0
 	if w.iconLarge != 0 {
@@ -486,6 +499,8 @@ const (
 	wmDPI                   = 0x2e0
 	wmDwmCompositionChanged = 0x31e
 	wmSetCursor             = 0x20
+	wmDropFiles             = 0x233
+	wmTray                  = 0x8003
 	wmTasks                 = 0x8001
 	wmRequestClose          = 0x8002
 )
@@ -514,6 +529,10 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 	}
 	if w.hwnd != hwnd {
 		return win32.Default(hwnd, msg, wp, lp)
+	}
+	if msg != 0 && msg == uintptr(win32.TaskbarCreatedMessage()) {
+		w.readdTrays()
+		return 0
 	}
 	switch msg {
 	case 0x113: // WM_TIMER
@@ -621,6 +640,18 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.applyBackdrop()
 			w.Invalidate()
 		}
+		return 0
+	case wmDropFiles:
+		paths, pt := win32.ReadDroppedFiles(wp)
+		if w.dialog == nil && !w.choosingFile {
+			if v, ok := w.view.(DropView); ok {
+				v.Drop(w, paths, pt)
+				w.Invalidate()
+			}
+		}
+		return 0
+	case wmTray:
+		w.handleTrayMessage(uint32(wp), lp)
 		return 0
 	case wmSetCursor:
 		if lp&0xffff == 1 { // HTCLIENT
