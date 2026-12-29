@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增应用导航壳与容器组件：`SideNav`/`NavRail`（200/56 展开折叠、分组、3px 选中条、Badge、折叠 Tooltip、ScrollView）、顶层 `Drawer`（FillAlpha 遮罩、全屏 dismiss Hit 防穿透、右面板+标题栏+×、内置 ScrollView、Esc）、`Breadcrumb`（流式省略与 overflow 菜单）、顶层 `CommandPalette`（真实 Edit 搜索、子串/子序列过滤、虚拟化列表、↑↓/Enter/Esc）、`Stepper` 四态与 `Card` 标题槽位/body；新增 5 项双架构测试。
+
 - 新增表单与高频复合输入控件：`SearchBox`（放大镜/清空/`WakeAt` 无 goroutine 防抖、`Flush`/`Clear`）、`PathField`（`TextFieldIn` + 等高浏览按钮、`Browse`/`AcceptDrop`）、`MultiSelect`/`TagInput`（胶囊芯片、`+N` 溢出、带勾选菜单、小标签、去重与 `MaxTags`）、`DateRangePicker`/`DateRangeField`（四预设、两次点击自动纠正区间、高亮）、`KeyValueEditor`/`KeyValueRow`（稳定行 ID、逐行输入与增删）以及 `Link`/`ButtonGroup`；新增六项双架构测试。
 
 - 新增后台 API 业务页高频控件：`widget.Tone` 与 `Badge`/`Alert`/`EmptyState`/`StatusBar`（语义令牌、折行正文、可关闭/可重试、默认省略）、`Pager`（1-based 分页状态、TotalPages/Offset/Clamp/Handle、Loading 防重复提交、窄窗自适应）、`Slider`（轨道/进度/圆钮、Drag 坐标映射与 Step 吸附、StepBy、禁用态）、`Section` 与 `SectionHeader` 折叠分组头；补齐 `PageLoader.Loading()`。Gallery 主题色板接入透明度 Slider、虚拟表格底部挂 Pager、消息页展示 Badge/Alert/EmptyState/StatusBar；新增三项双架构测试。

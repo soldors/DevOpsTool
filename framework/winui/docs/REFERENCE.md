@@ -643,6 +643,50 @@ func (b *Toolbar) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, more host.Co
 func (b *Toolbar) OpenMore(w *host.Window) bool
 ~~~
 
+### [breadcrumb_windows.go](../widget/breadcrumb_windows.go)
+
+~~~go
+type Crumb struct {
+	Command host.CommandID
+	Label   string
+}
+
+type Breadcrumb struct {
+	// contains filtered or unexported fields
+}
+
+func (b *Breadcrumb) OpenMore(w *host.Window) bool
+
+func (b *Breadcrumb) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect, crumbs []Crumb, moreCmd host.CommandID)
+~~~
+
+### [containers_windows.go](../widget/containers_windows.go)
+
+~~~go
+type StepState uint8
+
+const (
+	StepPending StepState = iota
+	StepActive
+	StepDone
+	StepError
+)
+
+type Step struct {
+	Title, Subtitle string
+	State           StepState
+	Command         host.CommandID
+}
+
+type Stepper struct {
+	Steps []Step
+}
+
+func (s *Stepper) Draw(f *host.Frame, id host.WidgetID, r gfx.Rect)
+
+func Card(f *host.Frame, r gfx.Rect, title, subtitle string, headerAction func(slot gfx.Rect)) gfx.Rect
+~~~
+
 ### [controls_windows.go](../widget/controls_windows.go)
 
 ~~~go
@@ -802,6 +846,29 @@ func DateRangeField(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.R
 func OpenMessage(owner *host.Window, title, text string, buttons []string, choose func(int)) (*host.Window, error)
 
 func OpenDatePicker(owner *host.Window, initial time.Time, clock bool, choose func(time.Time)) (*host.Window, error)
+~~~
+
+### [drawer_windows.go](../widget/drawer_windows.go)
+
+~~~go
+type Drawer struct {
+	Open  bool
+	Title string
+	Width int32
+
+	ContentHeight int32
+	// contains filtered or unexported fields
+}
+
+func (d *Drawer) ScrollCommand(id host.WidgetID) host.CommandID
+
+func (d *Drawer) Wheel(pt gfx.Point, delta int) bool
+
+func (d *Drawer) Drag(y int32, start bool) bool
+
+func (d *Drawer) HandleKey(ev host.KeyEvent) bool
+
+func (d *Drawer) Draw(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, bounds gfx.Rect, body func(f *host.Frame, content, viewport gfx.Rect))
 ~~~
 
 ### [feedback_windows.go](../widget/feedback_windows.go)
@@ -1007,6 +1074,43 @@ func (p *Pager) Handle(cmd, prevCmd, nextCmd host.CommandID) bool
 func (p *Pager) Draw(f *host.Frame, id host.WidgetID, prevCmd, nextCmd host.CommandID, r gfx.Rect)
 ~~~
 
+### [palette_windows.go](../widget/palette_windows.go)
+
+~~~go
+type CommandItem struct {
+	Command  host.CommandID
+	Title    string
+	Category string
+	Shortcut string
+}
+
+type CommandPalette struct {
+	Open   bool
+	Search host.Edit
+	// contains filtered or unexported fields
+}
+
+func (p *CommandPalette) ScrollCommand(id host.WidgetID) host.CommandID
+
+func (p *CommandPalette) Wheel(pt gfx.Point, delta int) bool
+
+func (p *CommandPalette) Drag(y int32, start bool) bool
+
+func (p *CommandPalette) Show()
+
+func (p *CommandPalette) Close()
+
+func (p *CommandPalette) SelectedItem() (CommandItem, bool)
+
+func (p *CommandPalette) Submit() (CommandItem, bool)
+
+func (p *CommandPalette) Move(delta int) bool
+
+func (p *CommandPalette) HandleKey(ev host.KeyEvent) (host.CommandID, bool)
+
+func (p *CommandPalette) Draw(f *host.Frame, id host.WidgetID, submitCmd, cancelCmd host.CommandID, r gfx.Rect, items []CommandItem)
+~~~
+
 ### [plot_windows.go](../widget/plot_windows.go)
 
 ~~~go
@@ -1051,6 +1155,39 @@ func (s *ScrollView) Drag(y int32, start bool) bool
 func (s *ScrollView) EnsureVisible(itemTop, itemBottom int32)
 
 func TextFieldIn(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Rect) (host.State, error)
+~~~
+
+### [sidenav_windows.go](../widget/sidenav_windows.go)
+
+~~~go
+type NavItem struct {
+	Command  host.CommandID
+	Group    string
+	Label    string
+	Icon     gfx.Glyph
+	DrawIcon func(f *host.Frame, r gfx.Rect, ink gfx.Color)
+	Badge    string
+	Disabled bool
+}
+
+type SideNav struct {
+	Collapsed bool
+	// contains filtered or unexported fields
+}
+
+type NavRail = SideNav
+
+func (s *SideNav) Width(f *host.Frame) int32
+
+func (s *SideNav) Toggle() bool
+
+func (s *SideNav) Handle(cmd, toggleCmd host.CommandID) bool
+
+func (s *SideNav) Wheel(pt gfx.Point, delta int) bool
+
+func (s *SideNav) Drag(y int32, start bool) bool
+
+func (s *SideNav) Draw(f *host.Frame, id host.WidgetID, toggleCmd, scrollCmd host.CommandID, r gfx.Rect, items []NavItem, active host.CommandID, feedback *Feedback)
 ~~~
 
 ### [slider_windows.go](../widget/slider_windows.go)
