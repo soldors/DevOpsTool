@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
 
 	"opstool/internal/core/sshcfg"
 	"opstool/internal/core/workspace"
@@ -319,10 +319,9 @@ func (d *nativeWindow) startWorkspaceExport() {
 	if d.settingsDlg.open && d.settingsDlg.hwnd != 0 {
 		owner = d.settingsDlg.hwnd
 	}
-	dest := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: owner, Title: "导出工作区备份", DefFileName: workspace.PackageFileName(time.Now()),
-		DefExt: "json", Filters: []string{"工作区备份 (*.json)", "*.json"},
-		Flags: wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	dest := d.pickSaveFile(owner, host.FileDialog{
+		Title: "导出工作区备份", Name: workspace.PackageFileName(time.Now()), DefaultExt: "json",
+		Filters: []host.FileFilter{{Name: "工作区备份 (*.json)", Pattern: "*.json"}},
 	})
 	if dest == "" {
 		return
@@ -358,7 +357,8 @@ func (d *nativeWindow) startWorkspaceImport() {
 	if d.settingsDlg.open && d.settingsDlg.hwnd != 0 {
 		owner = d.settingsDlg.hwnd
 	}
-	path, ok := pickOwnedOpenFile(owner, "", "导入 / 恢复工作区", mustUTF16("工作区备份 (*.json)\x00*.json\x00\x00"))
+	path, ok := pickOpenFile(owner, host.FileDialog{Title: "导入 / 恢复工作区",
+		Filters: []host.FileFilter{{Name: "工作区备份 (*.json)", Pattern: "*.json"}}})
 	if !ok || path == "" {
 		return
 	}

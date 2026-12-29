@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode/utf16"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/adapters/tracer"
 )
@@ -121,8 +121,8 @@ func (d *nativeWindow) settingsOracleAction(id string) {
 	var add string
 	switch id {
 	case "oracle:pick":
-		filter := utf16.Encode([]rune("Windows 程序 (*.exe)\x00*.exe\x00\x00"))
-		path, ok := pickOwnedOpenFile(s.hwnd, "", "选择要过滤的程序", &filter[0])
+		path, ok := pickOpenFile(s.hwnd, host.FileDialog{Title: "选择要过滤的程序",
+			Filters: []host.FileFilter{{Name: "Windows 程序 (*.exe)", Pattern: "*.exe"}}})
 		if !ok {
 			return
 		}

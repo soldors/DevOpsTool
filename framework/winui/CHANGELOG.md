@@ -2,6 +2,10 @@
 
 ## 未发布
 
+- 新增 `Window.ChooseFiles` 和外部 HWND 入口 `ChooseFileForOwner`、`ChooseFilesForOwner`、`ChooseFolderForOwner`。目录选择优先 IFileDialog，保留旧版 Shell 回退。隔离测试桌面拒绝全部交互式选窗。
+- 保存文件可用 `FileDialog.NoOverwritePrompt` 关闭系统覆盖提示。默认后缀 `*` 不再追加到文件名。多选超过缓冲区时返回可识别的 0x3003 错误。
+- 新增 `PageLoader.Loading()`，在 UI 线程查询当前页请求是否仍在等待交付。
+
 - 新增 [WinUI Gallery](examples/gallery) 八页交互示例，包含窄窗导航、主题切换、代码复制、城市单元格编辑以及独立模块消费测试。
 - 输入框支持只读、多行、密码遮罩和 Esc 命令。补齐表单校验、数字步进、搜索下拉、确认框、日期时间选择与系统目录选择。修复多行输入框快照右边缘的黑条。
 - 表格新增按主键多选、TSV 复制、列设置保存与恢复、冻结列、水平滚动、拖动换列和自绘单元格。新增 TableView 筛选排序和分页索引、PageLoader 异步请求管理。

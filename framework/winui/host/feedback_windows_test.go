@@ -1,10 +1,13 @@
 package host
 
 import (
-	"github.com/soldors/winui/gfx"
-	"github.com/soldors/winui/internal/win32"
+	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/internal/win32"
 )
 
 type noticePage struct {
@@ -69,5 +72,35 @@ func TestFileOwnerShutdown(t *testing.T) {
 	})
 	if owner.hwnd != 0 || owner.choosingFile || owner.closeAfterFile {
 		t.Fatal("deferred close failed")
+	}
+}
+
+func TestFileDialogIsolation(t *testing.T) {
+	if _, isolated := os.LookupEnv(marker); !isolated {
+		t.Fatal("test requires an isolated desktop")
+	}
+	check := func(ok bool, err error) {
+		t.Helper()
+		if ok || err == nil || !strings.Contains(err.Error(), "disabled during checks") {
+			t.Fatalf("dialog did not reject isolated desktop: ok=%t err=%v", ok, err)
+		}
+	}
+	var w Window
+	_, ok, err := w.ChooseFiles(FileDialog{})
+	check(ok, err)
+	if _, ok, err := w.ChooseFiles(FileDialog{Save: true}); ok || err != errMultiSave || w.choosingFile {
+		t.Fatal("multi save changed owner state")
+	}
+	_, ok, err = ChooseFileForOwner(0, FileDialog{Save: true})
+	check(ok, err)
+	_, ok, err = ChooseFilesForOwner(0, FileDialog{})
+	check(ok, err)
+	_, ok, err = ChooseFilesForOwner(0, FileDialog{Save: true})
+	check(ok, err)
+	_, ok, err = ChooseFolderForOwner(0, "目录")
+	check(ok, err)
+	opts := FileDialog{Title: "导出", Directory: "目录", Name: "备份", DefaultExt: "json", Filters: []FileFilter{{"备份", "*.json"}}, Save: true, NoOverwritePrompt: true}.options()
+	if !opts.Save || !opts.NoOverwritePrompt || opts.DefaultExt != "json" || opts.Title != "导出" || opts.Directory != "目录" || opts.Name != "备份" || len(opts.Filters) != 1 || opts.Filters[0].Pattern != "*.json" {
+		t.Fatal(opts)
 	}
 }

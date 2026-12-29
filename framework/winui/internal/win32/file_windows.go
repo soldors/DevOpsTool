@@ -3,7 +3,10 @@ package win32
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -40,14 +43,36 @@ type FileFilter struct {
 	Name, Pattern string
 }
 
+type FileOptions struct {
+	Title, Directory, Name, DefaultExt string
+	Filters                            []FileFilter
+	Save, NoOverwritePrompt            bool
+}
+
+// Both external owners and host.Window use this guard. Presence, even an empty
+// value, means interactive dialogs are forbidden.
+func CheckDialog() error {
+	if _, isolated := os.LookupEnv("WINUI_CHECK_DESKTOP"); isolated {
+		return errors.New("winui: interactive file dialog disabled during checks")
+	}
+	return nil
+}
+
 // Keep the backing arrays separate from the fixed OPENFILENAMEW ABI.
 type fileBuffers struct {
 	file, filter, title, directory, defaultExt []uint16
 }
 
-func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filters []FileFilter, save bool) (fileRequest, error) {
+func (b *fileBuffers) params(owner uintptr, opts FileOptions, multi bool) (fileRequest, error) {
 	var o fileRequest
 	*b = fileBuffers{}
+	if multi && opts.Save {
+		return o, errors.New("winui: multiple selection is only supported when opening files")
+	}
+	ext := strings.TrimPrefix(opts.DefaultExt, ".")
+	if ext == "*" {
+		ext = ""
+	}
 	o.size = uint32(unsafe.Sizeof(o))
 	o.owner = owner
 	for _, field := range []struct {
@@ -55,9 +80,9 @@ func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filter
 		buf   *[]uint16
 		ptr   **uint16
 	}{
-		{title, &b.title, &o.title},
-		{dir, &b.directory, &o.directory},
-		{strings.TrimPrefix(ext, "."), &b.defaultExt, &o.defaultExt},
+		{opts.Title, &b.title, &o.title},
+		{opts.Directory, &b.directory, &o.directory},
+		{ext, &b.defaultExt, &o.defaultExt},
 	} {
 		if field.value != "" {
 			words, err := windows.UTF16FromString(field.value)
@@ -67,7 +92,7 @@ func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filter
 			*field.buf, *field.ptr = words, &words[0]
 		}
 	}
-	for _, item := range filters {
+	for _, item := range opts.Filters {
 		for _, part := range [...]string{item.Name, item.Pattern} {
 			if strings.TrimSpace(part) == "" {
 				return o, errors.New("winui: file filter needs a name and pattern")
@@ -83,7 +108,7 @@ func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filter
 		b.filter = append(b.filter, 0)
 		o.filter, o.index = &b.filter[0], 1
 	}
-	initial, err := windows.UTF16FromString(name)
+	initial, err := windows.UTF16FromString(opts.Name)
 	if err != nil {
 		return o, err
 	}
@@ -96,39 +121,89 @@ func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filter
 	// Explorer, hide read-only, no current-directory changes, existing path,
 	// no recent-file history and no test write on the selected path.
 	o.flags = 0x80000 | 4 | 8 | 0x800 | 0x2000000 | 0x10000
-	if save {
-		o.flags |= 2
+	if opts.Save {
+		if !opts.NoOverwritePrompt {
+			o.flags |= 2 // OFN_OVERWRITEPROMPT
+		}
 	} else {
-		o.flags |= 0x1000
+		o.flags |= 0x1000 // OFN_FILEMUSTEXIST
+		if multi {
+			o.flags |= 0x200 // OFN_ALLOWMULTISELECT
+		}
 	}
 	return o, nil
 }
 
-// ChooseFile returns cancellation separately from a common-dialog error.
-func ChooseFile(owner uintptr, title, dir, name, ext string, filters []FileFilter, save bool) (string, bool, error) {
-	var buffers fileBuffers
-	o, err := buffers.params(owner, title, dir, name, ext, filters, save)
-	if err != nil {
+func ChooseFile(owner uintptr, opts FileOptions) (string, bool, error) {
+	paths, ok, err := chooseFiles(owner, opts, false)
+	if !ok {
 		return "", false, err
 	}
+	return paths[0], true, nil
+}
+
+func ChooseFiles(owner uintptr, opts FileOptions) ([]string, bool, error) {
+	return chooseFiles(owner, opts, true)
+}
+
+func chooseFiles(owner uintptr, opts FileOptions, multi bool) ([]string, bool, error) {
+	if err := CheckDialog(); err != nil {
+		return nil, false, err
+	}
+	var buffers fileBuffers
+	o, err := buffers.params(owner, opts, multi)
+	if err != nil {
+		return nil, false, err
+	}
 	proc := openFileName
-	if save {
+	if opts.Save {
 		proc = saveFileName
 	}
+	// CommDlgExtendedError is thread-local, including for ownerless dialogs.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ok, _, _ := proc.Call(uintptr(unsafe.Pointer(&o)))
+	runtime.KeepAlive(&o)
 	runtime.KeepAlive(&buffers)
 	var code uintptr
 	if ok == 0 {
 		code, _, _ = dialogError.Call()
 	}
-	return fileResult(o, ok != 0, code)
+	return fileResult(buffers.file, multi, o.offset, ok != 0, code)
 }
-func fileResult(o fileRequest, ok bool, code uintptr) (string, bool, error) {
+
+func fileResult(buf []uint16, multi bool, offset uint16, ok bool, code uintptr) ([]string, bool, error) {
 	if !ok {
-		if code != 0 {
-			return "", false, fmt.Errorf("winui: file dialog error %#x", code)
+		switch code {
+		case 0:
+			return nil, false, nil
+		case 0x3003: // FNERR_BUFFERTOOSMALL
+			return nil, false, errors.New("winui: file selection exceeds the dialog buffer (0x3003); select fewer files")
+		default:
+			return nil, false, fmt.Errorf("winui: file dialog error %#x", code)
 		}
-		return "", false, nil
 	}
-	return windows.UTF16ToString(unsafe.Slice(o.file, o.capacity)), true, nil
+	end := slices.Index(buf, 0)
+	if end <= 0 {
+		return nil, false, errors.New("winui: empty or unterminated file path")
+	}
+	first := windows.UTF16ToString(buf[:end])
+	// A single selection can leave bytes from a longer initial name past
+	// its terminator. nFileOffset then points inside the first string.
+	rest := buf[end+1:]
+	if !multi || (offset != 0 && int(offset) < end) || len(rest) == 0 || rest[0] == 0 {
+		return []string{first}, true, nil
+	}
+	var paths []string
+	for {
+		n := slices.Index(rest, 0)
+		if n < 0 {
+			return nil, false, errors.New("winui: unterminated file list")
+		}
+		if n == 0 {
+			return paths, true, nil
+		}
+		paths = append(paths, filepath.Join(first, windows.UTF16ToString(rest[:n])))
+		rest = rest[n+1:]
+	}
 }

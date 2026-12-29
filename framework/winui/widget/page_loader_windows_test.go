@@ -28,7 +28,20 @@ func TestPageLoader(t *testing.T) {
 			close(canceled)
 			return gridRows{1}, 1, nil
 		}
-		if loader.Load(owner, -1, 1, first, stale) || !loader.Load(owner, 0, 1, first, stale) {
+		if loader.Loading() || loader.Load(owner, -1, 1, first, stale) || loader.Loading() {
+			t.Fatal("unexpected loading state")
+		}
+		if !loader.Load(owner, 0, 1, func(ctx context.Context, _, _ int) (TableRows, int, error) {
+			<-ctx.Done()
+			return nil, 0, ctx.Err()
+		}, stale) || !loader.Loading() {
+			t.Fatal("did not enter loading state")
+		}
+		loader.Cancel()
+		if loader.Loading() {
+			t.Fatal("Cancel did not end loading")
+		}
+		if !loader.Load(owner, 0, 1, first, stale) || !loader.Loading() {
 			t.Fatal("invalid request contract")
 		}
 		<-started
@@ -37,6 +50,9 @@ func TestPageLoader(t *testing.T) {
 			return gridRows{uint64(offset), uint64(limit)}, 2, nil
 		}, func(rows TableRows, n int, err error) {
 			applied++
+			if loader.Loading() {
+				t.Error("still loading inside apply")
+			}
 			if err != nil || n != 2 || rows.RowKey(0) != 16 || rows.RowKey(1) != 4 {
 				t.Error("wrong page")
 			}
@@ -48,10 +64,16 @@ func TestPageLoader(t *testing.T) {
 				return nil, 0, ctx.Err()
 			}, stale)
 			<-running
+			if !loader.Loading() {
+				t.Error("missing loading state on replacement")
+			}
 			owner.Close()
 		})
 		return nil
 	})
+	if loader.Loading() {
+		t.Fatal("still loading after window close")
+	}
 	if err != nil || applied != 1 {
 		t.Fatal(err, applied)
 	}

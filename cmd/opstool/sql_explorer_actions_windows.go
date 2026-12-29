@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/adapters/postgres"
@@ -714,10 +714,9 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		}
 		return r
 	}, n.entry.Name)
-	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd, Title: "导出对象定义", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
-		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
-		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	path := d.pickSaveFile(d.hwnd, host.FileDialog{
+		Title: "导出对象定义", Name: "DDL-" + name + ".sql", DefaultExt: "sql",
+		Filters: []host.FileFilter{{Name: "SQL 文件 (*.sql)", Pattern: "*.sql"}},
 	})
 	if path == "" {
 		return

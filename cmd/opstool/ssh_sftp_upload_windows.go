@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -30,7 +31,7 @@ const wmDropFiles = 0x0233
 // sshSFTPFilePicker 可注入的本地文件选择入口（测试避免弹起真实对话框）。
 var sshSFTPFilePicker func(title string) (string, bool)
 
-// pickLocalUploadFile 使用系统文件框选择本地文件（复用 pickOwnedOpenFile）。
+// pickLocalUploadFile 使用系统文件框选择本地文件。
 func pickLocalUploadFile(owner uintptr, title string) (string, bool) {
 	if sshSFTPFilePicker != nil {
 		return sshSFTPFilePicker(title)
@@ -39,7 +40,7 @@ func pickLocalUploadFile(owner uintptr, title string) (string, bool) {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		initialDir = home
 	}
-	return pickOwnedOpenFile(owner, initialDir, title, mustUTF16("所有文件 (*.*)\x00*.*\x00\x00"))
+	return pickOpenFile(owner, host.FileDialog{Directory: initialDir, Title: title, Filters: allFilesFilter()})
 }
 
 // enableWindowDropFiles 为主窗口启用文件拖放接收（WM_DROPFILES）。
@@ -219,7 +220,7 @@ func (d *nativeWindow) handleDropFiles(hDrop uintptr) {
 		}
 		buf := make([]uint16, int(n)+1)
 		dragQueryFileWProc.Call(hDrop, i, uintptr(unsafe.Pointer(&buf[0])), n+1)
-		p := utf16PtrToString(&buf[0])
+		p := syscall.UTF16ToString(buf)
 		if p == "" {
 			continue
 		}

@@ -23,7 +23,7 @@
 | 多标签 | 短列表用 Tabs。可关闭页面用 TabBar，分别分配选择、关闭、前翻和后翻命令，调用 Handle。页面数据与页面生命周期由业务维护，有未保存数据时可先拦截关闭命令。 |
 | 溢出和右键 | 用 Toolbar.Draw 登记普通命令。在“更多”的 Activate 调用 OpenMore。右键采用 ContextView，传给 OpenContextMenu 的点已换算到客户区。菜单命令非零且各不相同。 |
 | 消息 | 每个视图持有 Feedback，先用 Tooltip 标记区域，最后一次调用 Draw。Toast 接受错误标志。遮挡原生子窗时保留编辑焦点。自定义交互浮层使用 OpenOverlay，按需实现 OverlayFocus 和 OverlayNavigator。 |
-| 文件选择 | 在 UI 线程调用 ChooseFile。返回路径、确认标志和错误。取消时路径为空且无错误。Save 只请求文件名和覆盖确认，调用方负责 I/O。 |
+| 文件选择 | 在 UI 线程调用 ChooseFile、ChooseFiles 或 ChooseFolder，分别选择单个文件、多个文件或一个目录。调用方负责 I/O。 |
 | 剪贴板 | CopyText 或 ReadText 先返回提交错误。提交成功后，在窗口存活时通过回调交付结果。每窗最多一个请求，打开争用逐步退避，写入步骤不重试。超时后实际传输可能仍在结束，避免盲目重发。标准 GUI 测试拒绝使用共享剪贴板或交互文件选窗。 |
 
 ### 输入框与回车
@@ -58,13 +58,28 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - 列设置使用 `Column.Hidden`、`MoveColumn`、`SaveColumns` 和 `RestoreColumns`，快照存储位置由调用方决定。表头分隔线拖动用 `Resize`。在布局调整模式用 `Reorder` 接管表头拖动，拖动期间不派发排序点击。
 - 启用 `Horizontal` 后，`Frozen` 指定左侧冻结的可见列数。用逻辑像素设置 `ScrollX`，每帧按 `MaxScrollX` 限位。窄窗口会为滚动列留出空间。`PaintCell` 返回 true 时跳过默认文本绘制，绘制必须限制在传入的 `TableCell.Rect` 内。
 - `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
-- 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。再次加载、调用 Cancel 或关窗都会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
+- 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。在 UI 线程读取 `Loading()`。从请求被接受到结果交付前（含等待 UI 回调期间）返回 true，进入 apply 前、调用 Cancel 或窗口关闭后返回 false。再次加载会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
 
 ### 模态选择与目录
 
 `widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。
 
-`w.ChooseFolder(title)` 返回文件系统目录路径、确认标志和错误。使用 Windows Shell 的传统目录选择接口，路径受 MAX_PATH 限制。与文件选择一样，仅在 UI 线程交互命令中调用，取消返回空路径、false、nil。
+`w.ChooseFolder(title)` 返回文件系统目录路径、确认标志和错误。优先使用 IFileDialog 选择已有文件系统目录。仅在 COM 不可用或创建失败时改用 SHBrowseForFolderW，后者受 MAX_PATH 限制。取消 IFileDialog 不再弹出其他窗口。
+
+### 文件多选与外部窗口
+
+在 UI 线程的交互命令中调用，避免在绘制期间打开选窗。单选或选目录取消返回 `("", false, nil)`，多选取消返回 `(nil, false, nil)`。单个 Window 同时只允许一次选窗，期间收到的关窗请求延后到选窗返回后处理。
+
+```go
+paths, ok, err := w.ChooseFiles(host.FileDialog{
+    Title: "选择上传文件", Directory: downloadDir,
+    Filters: []host.FileFilter{{Name: "所有文件", Pattern: "*.*"}},
+})
+```
+
+多选仅用于打开已有文件，`Save: true` 会返回错误。成功时 paths 按系统返回顺序包含一个或多个完整路径。所选路径总长超出 32768 个 UTF-16 码元（含分隔和终止符）时返回 0x3003 错误，请分批选择。
+
+已有 Win32 窗口可调用 `host.ChooseFileForOwner(hwnd, options)`、`host.ChooseFilesForOwner(hwnd, options)` 或 `host.ChooseFolderForOwner(hwnd, title)`。必须在拥有该 HWND 的 UI 线程上调用，宿主负责防重入并在选窗返回前保持窗口有效。存在 `WINUI_CHECK_DESKTOP` 时所有入口直接返回错误，不会显示系统选窗。
 
 ### 文件类型与默认后缀
 
@@ -78,7 +93,7 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 })
 ```
 
-`Filters` 留空沿用系统默认行为，提供列表时默认选中首项。名称和模式不能为空或仅含空白。用分号分隔多个模式。`DefaultExt` 可写成 `sql` 或 `.sql`，由系统在用户未指定后缀时使用。过滤项和后缀均禁止内嵌 NUL。先检查 err，再根据 confirmed 判断是否使用 path。
+`Filters` 留空沿用系统默认行为，提供列表时默认选中首项。名称和模式不能为空或仅含空白。用分号分隔多个模式。`DefaultExt` 可写成 `sql` 或 `.sql`，由系统在用户未指定后缀时使用。留空、单点或通配符 `*` 均不添加默认后缀。过滤项和后缀均禁止内嵌 NUL。保存时默认询问是否覆盖。业务自行确认覆盖时才设置 `NoOverwritePrompt: true`。该选项仅关闭系统提示，写入前仍需自行校验目标。先检查 err，再根据 confirmed 判断是否使用 path。
 
 ## 绘图与资源
 

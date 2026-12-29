@@ -57,7 +57,7 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 		}{
 			{notify, "成功提示", "显示正常状态消息", widget.Primary},
 			{warn, "错误提示", "模拟保存出错", 0},
-			{file, "选择文件", "仅展示文件名", 0},
+			{file, "选择文件", "可多选，仅展示名称和数量", 0},
 			{folder, "选择目录", "仅展示所选目录名称", 0},
 			{message, "确认弹窗", "选择确认或取消", 0},
 			{date, "日期时间", "选择日期与时分", 0},
@@ -203,11 +203,11 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 	case warn:
 		g.toast.Toast(w, "模拟错误 · 保存失败", true)
 	case file:
-		path, ok, err := w.ChooseFile(host.FileDialog{Title: "选择文本文件", Filters: []host.FileFilter{{Name: "文本与脚本", Pattern: "*.txt;*.sql"}, {Name: "所有文件", Pattern: "*.*"}}})
+		paths, ok, err := w.ChooseFiles(host.FileDialog{Title: "选择文本文件", Filters: []host.FileFilter{{Name: "文本与脚本", Pattern: "*.txt;*.sql"}, {Name: "所有文件", Pattern: "*.*"}}})
 		if err != nil {
 			g.toast.Toast(w, err.Error(), true)
 		} else if ok {
-			g.toast.Toast(w, filepath.Base(path), false)
+			g.toast.Toast(w, fmt.Sprintf("%s · 共 %d 个文件", filepath.Base(paths[0]), len(paths)), false)
 		}
 	case folder:
 		path, ok, err := w.ChooseFolder("选择目录")

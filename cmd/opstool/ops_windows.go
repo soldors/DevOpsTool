@@ -14,8 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
+	"github.com/soldors/winui/host"
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/adapters/ssh"
@@ -627,13 +626,8 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 	if d.exportDialogTarget != nil {
 		return d.exportDialogTarget(title, defaultName)
 	}
-	return wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner:   d.hwnd,
-		Title:       title,
-		DefFileName: defaultName,
-		DefExt:      "csv",
-		Filters:     []string{"CSV 文件 (*.csv)", "*.csv"},
-		Flags:       wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	return d.pickSaveFile(d.hwnd, host.FileDialog{Title: title, Name: defaultName, DefaultExt: "csv",
+		Filters: []host.FileFilter{{Name: "CSV 文件 (*.csv)", Pattern: "*.csv"}},
 	})
 }
 
@@ -642,14 +636,8 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 	if d.downloadDialogTarget != nil {
 		return d.downloadDialogTarget(title, defaultName)
 	}
-	return wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner:   d.hwnd,
-		Title:       title,
-		DefDir:      d.settingsDownloadDir(),
-		DefFileName: defaultName,
-		DefExt:      "*",
-		Filters:     []string{"所有文件 (*.*)", "*.*"},
-		Flags:       wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	return d.pickSaveFile(d.hwnd, host.FileDialog{Title: title, Name: defaultName, Directory: d.settingsDownloadDir(),
+		Filters: allFilesFilter(), NoOverwritePrompt: true,
 	})
 }
 

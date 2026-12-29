@@ -24,8 +24,8 @@ import (
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5"
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
 	"opstool/internal/adapters/fxtest"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/adapters/ssh"
@@ -1004,29 +1004,21 @@ func TestNV31G9AssetCredentialReopen(t *testing.T) {
 
 // ---- G5 · 收束 SFTP 默认路径异常 ----
 
-// TestNV31G5SaveFileProbe：裸测试进程直调 wutil.SaveFileEx——记录返回值/耗时/CWD 变化，
-// 收束"对话框不显示、直接以默认名返回 TRUE"的发生条件（day-v18 遗留疑点）。
+// TestNV31G5SaveFileProbe 验证隔离进程不会弹出对话框或自动确认默认文件名。
 func TestNV31G5SaveFileProbe(t *testing.T) {
-	if os.Getenv("DAY19_PROBE") != "1" {
-		t.Skip("显式启用探针（DAY19_PROBE=1；会在调用者桌面尝试打开原生对话框）")
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
 	}
-	cwd, _ := os.Getwd()
-	before, _ := os.ReadDir(cwd)
-	start := time.Now()
-	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner:   0, // 无 owner：探针 A（隔离进程）
-		Title:       "day-v19 探针",
-		DefFileName: "day25-probe-default.txt",
-		DefExt:      "*",
-		Filters:     []string{"所有文件 (*.*)", "*.*"},
-		Flags:       wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	path, ok, err := host.ChooseFileForOwner(0, host.FileDialog{
+		Title: "day-v19 探针", Name: "day25-probe-default.txt", Save: true,
+		NoOverwritePrompt: true, Filters: allFilesFilter(),
 	})
-	elapsed := time.Since(start)
-	after, _ := os.ReadDir(cwd)
-	t.Logf("probe: SaveFileEx returned %q in %s", path, elapsed)
-	t.Logf("probe: cwd %s entries before=%d after=%d", cwd, len(before), len(after))
-	if path != "" {
-		t.Logf("probe: 无 UI 直接返回路径 → 默认名自动确认机制成立（最短复现=本探针命令）")
+	if err == nil || ok || path != "" {
+		t.Fatalf("隔离选窗未拒绝：%q %v %v", path, ok, err)
+	}
+	if after, err := os.Getwd(); err != nil || after != cwd {
+		t.Fatal(after, err)
 	}
 }
 

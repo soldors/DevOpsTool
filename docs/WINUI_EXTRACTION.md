@@ -109,6 +109,18 @@ Windows build 26300，Go 1.26.1 amd64，i7-12700H。基于 a98bd80f 仅添加固
 
 公开包的[使用契约](../framework/winui/docs/API.md)和[声明清单](../framework/winui/docs/REFERENCE.md)与源码同目录交付。外部临时项目复制示例代码，关闭工作区及在线模块代理后构建，分别验证离屏、真实监控和工单场景。独立[打包脚本](../framework/winui/docs/RELEASE.md)仅归档模块子树，在解压目录重跑双工具链和双架构门禁。打包不修改应用版本，也不创建标签或发布远端模块。
 
+## 切片 1 · 文件与目录选窗
+
+基于 `0fdd10db`。SQL 导入导出、工作区备份、SSH 私钥与配置、Oracle 程序筛选、SFTP 和 ZMODEM 调用 WinUI 的外部 HWND 入口。OpsTool 适配层保留原有 owner、测试注入点与取消语义。CSV 和 SQL 导出保留系统覆盖确认，通用另存为由业务控制覆盖且不追加默认后缀。SFTP 选择多个文件后按原队列逐个上传。
+
+WinUI 持有 OPENFILENAMEW、UTF-16 缓冲、COM 接口及 Shell 内存，负责多选解析、错误映射和隔离守卫。目录选择仅在 COM 不可用或创建失败时降级。分页控件的 `Loading()` 跟踪最新请求直到 UI 接收结果、取消或关窗。见[公开接口](../framework/winui/docs/API.md)。
+
+主仓脚本按完整导入路径检查两个架构的默认构建和测试依赖。以下命令在成功时没有输出。末尾的 `$` 用于区分 `xc` 和仍由 Win32 绑定使用的 `xcc`。显式 `-tags d2d` 的历史渲染自检仍依赖 XCGUI，正式工作台不启用该标签。
+
+```powershell
+go list -deps -test ./... | Select-String 'xcgui/(wapi/wutil|xc|svgp)$'
+```
+
 ## 验收
 
 ```powershell

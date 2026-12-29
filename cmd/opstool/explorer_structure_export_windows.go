@@ -6,8 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
+	"github.com/soldors/winui/host"
 
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
@@ -36,10 +35,9 @@ func (d *nativeWindow) exportSchemaDDL(n *explorerNode) {
 	target := record.Target()
 	target.Database, target.ReadOnly = scope.Database, true
 	live := d.live
-	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd, Title: "导出可见表结构", DefFileName: "table-structure.sql", DefExt: "sql",
-		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
-		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	path := d.pickSaveFile(d.hwnd, host.FileDialog{
+		Title: "导出可见表结构", Name: "table-structure.sql", DefaultExt: "sql",
+		Filters: []host.FileFilter{{Name: "SQL 文件 (*.sql)", Pattern: "*.sql"}},
 	})
 	if path == "" {
 		return

@@ -12,8 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
+	"github.com/soldors/winui/host"
 
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/mysql"
@@ -82,10 +81,9 @@ func (d *nativeWindow) exportCategoryDefinitions(n *explorerNode) {
 
 	target := record.Target()
 	target.Database, target.ReadOnly = scope.Database, true
-	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd, Title: "导出本分类定义", DefFileName: categoryExportFileName(kind), DefExt: "sql",
-		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
-		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	path := d.pickSaveFile(d.hwnd, host.FileDialog{
+		Title: "导出本分类定义", Name: categoryExportFileName(kind), DefaultExt: "sql",
+		Filters: []host.FileFilter{{Name: "SQL 文件 (*.sql)", Pattern: "*.sql"}},
 	})
 	if path == "" {
 		return

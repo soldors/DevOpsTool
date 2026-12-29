@@ -35,7 +35,7 @@ g.table.Draw(f, f.ID(1), rows, r,
     {Command: inbox, Label: "收件箱",
         Close: closeInbox},
 }`},
-	{feedback, "消息与选窗", "Feedback  /  FileDialog", "悬停按钮查看提示。选窗只显示所选文件名，不读取文件内容。", `path, ok, err := w.ChooseFile(host.FileDialog{
+	{feedback, "消息与选窗", "Feedback  /  FileDialog", "悬停按钮查看提示。可多选文件，仅显示名称和数量，不读取内容。", `paths, ok, err := w.ChooseFiles(host.FileDialog{
     Title: "选择文本文件",
     Filters: []host.FileFilter{
       {Name: "脚本", Pattern: "*.txt;*.sql"},

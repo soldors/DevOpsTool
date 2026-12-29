@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/wapi/wutil"
 
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
@@ -30,12 +30,13 @@ const sftpManageTimeout = 30 * time.Second
 
 // sftpUploadPicker 用于测试替换原生文件选择器。
 var sftpUploadPicker = func(d *nativeWindow) []string {
-	return wutil.OpenFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd,
-		Title:     "选择要上传的文件",
-		DefDir:    d.settingsDownloadDir(),
-		Filters:   []string{"所有文件 (*.*)", "*.*"},
-	})
+	paths, err := pickOpenFiles(d.hwnd, host.FileDialog{Title: "选择要上传的文件", Directory: d.settingsDownloadDir(), Filters: allFilesFilter()})
+	if err != nil {
+		d.setToast("选择上传文件失败：" + err.Error())
+	} else if len(paths) == 0 {
+		d.setToast("已取消上传")
+	}
+	return paths
 }
 
 // ---------- 路径与展示辅助 ----------
@@ -797,11 +798,6 @@ func (d *nativeWindow) sftpPromptUpload(sess *sshSession, dirPath string) {
 		}
 	}
 	files := sftpUploadPicker(d)
-	if len(files) == 0 {
-		d.setToast("已取消上传")
-		d.invalidate()
-		return
-	}
 	if len(files) > 0 && sess.sftpSameDir(dirPath) && d.startSFTPUpload(sess, files[0], false) {
 		sess.sftpTrans.remaining = files[1:]
 	}

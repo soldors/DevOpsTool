@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/ssh"
@@ -689,8 +690,7 @@ func pickSSHZmodemUploadFile(owner uintptr, initialDir string) (string, bool) {
 	if sshZmodemPickFile != nil {
 		return sshZmodemPickFile(initialDir)
 	}
-	return pickOwnedOpenFile(owner, initialDir, "选择要上传的文件（ZMODEM）",
-		mustUTF16("所有文件 (*.*)\x00*.*\x00\x00"))
+	return pickOpenFile(owner, host.FileDialog{Directory: initialDir, Title: "选择要上传的文件（ZMODEM）", Filters: allFilesFilter()})
 }
 
 // ---- 底部进度条 ----

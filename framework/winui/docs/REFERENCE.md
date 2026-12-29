@@ -345,9 +345,18 @@ type FileDialog struct {
 	DefaultExt             string
 	Filters                []FileFilter
 	Save                   bool
+	NoOverwritePrompt      bool
 }
 
 func (w *Window) ChooseFile(o FileDialog) (string, bool, error)
+
+func (w *Window) ChooseFiles(o FileDialog) ([]string, bool, error)
+
+func ChooseFileForOwner(owner uintptr, o FileDialog) (string, bool, error)
+
+func ChooseFilesForOwner(owner uintptr, o FileDialog) ([]string, bool, error)
+
+func ChooseFolderForOwner(owner uintptr, title string) (string, bool, error)
 
 func (w *Window) ChooseFolder(title string) (string, bool, error)
 
@@ -738,6 +747,8 @@ func OpenContextMenu(w *host.Window, anchor host.WidgetID, at gfx.Point, items [
 type PageLoader struct {
 	// contains filtered or unexported fields
 }
+
+func (p *PageLoader) Loading() bool
 
 func (p *PageLoader) Cancel()
 

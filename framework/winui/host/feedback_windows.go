@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"os"
 	"time"
 
 	"github.com/soldors/winui/gfx"
@@ -14,13 +13,15 @@ type FileFilter struct {
 	Name, Pattern string
 }
 
-// FileDialog selects a single path. Save enables overwrite confirmation.
+// FileDialog configures a native open or save dialog. Save enables overwrite
+// confirmation unless NoOverwritePrompt is set. ChooseFiles only opens files.
 // ChooseFile never reads or writes the contents of the chosen file.
 type FileDialog struct {
 	Title, Directory, Name string
 	DefaultExt             string
 	Filters                []FileFilter
 	Save                   bool
+	NoOverwritePrompt      bool
 }
 
 // ChooseFile runs the native dialog on the owning UI thread. Cancellation
@@ -30,11 +31,58 @@ func (w *Window) ChooseFile(o FileDialog) (string, bool, error) {
 		return "", false, err
 	}
 	defer w.finishFileDialog()
-	filters := make([]win32.FileFilter, len(o.Filters))
-	for i, item := range o.Filters {
-		filters[i] = win32.FileFilter(item)
+	return win32.ChooseFile(w.hwnd, o.options())
+}
+
+// ChooseFiles opens one or more existing files. Cancellation returns
+// (nil, false, nil). Call on the owning UI thread, outside painting.
+func (w *Window) ChooseFiles(o FileDialog) ([]string, bool, error) {
+	if o.Save {
+		return nil, false, errMultiSave
 	}
-	return win32.ChooseFile(w.hwnd, o.Title, o.Directory, o.Name, o.DefaultExt, filters, o.Save)
+	if err := w.beginFileDialog(); err != nil {
+		return nil, false, err
+	}
+	defer w.finishFileDialog()
+	return win32.ChooseFiles(w.hwnd, o.options())
+}
+
+var errMultiSave = errors.New("winui: ChooseFiles cannot save multiple files")
+
+func (o FileDialog) options() win32.FileOptions {
+	opts := win32.FileOptions{Title: o.Title, Directory: o.Directory, Name: o.Name, DefaultExt: o.DefaultExt,
+		Save: o.Save, NoOverwritePrompt: o.NoOverwritePrompt}
+	for _, item := range o.Filters {
+		opts.Filters = append(opts.Filters, win32.FileFilter(item))
+	}
+	return opts
+}
+
+// ChooseFileForOwner selects one file for an external HWND. Call only on
+// its UI thread and keep the owner alive throughout the nested message loop.
+func ChooseFileForOwner(owner uintptr, o FileDialog) (string, bool, error) {
+	if err := win32.CheckDialog(); err != nil {
+		return "", false, err
+	}
+	return win32.ChooseFile(owner, o.options())
+}
+
+// ChooseFilesForOwner selects existing files on the external owner's UI
+// thread. The caller must keep the HWND alive until the dialog returns.
+func ChooseFilesForOwner(owner uintptr, o FileDialog) ([]string, bool, error) {
+	if err := win32.CheckDialog(); err != nil {
+		return nil, false, err
+	}
+	if o.Save {
+		return nil, false, errMultiSave
+	}
+	return win32.ChooseFiles(owner, o.options())
+}
+
+// ChooseFolderForOwner selects a directory on the external owner's UI
+// thread. The caller must keep the HWND alive until the dialog returns.
+func ChooseFolderForOwner(owner uintptr, title string) (string, bool, error) {
+	return win32.ChooseFolder(owner, title)
 }
 
 // ChooseFolder selects one filesystem directory using the owner's shell dialog.
@@ -48,8 +96,8 @@ func (w *Window) ChooseFolder(title string) (string, bool, error) {
 }
 
 func (w *Window) beginFileDialog() error {
-	if _, isolated := os.LookupEnv(marker); isolated {
-		return errors.New("winui: interactive file dialog disabled during checks")
+	if err := win32.CheckDialog(); err != nil {
+		return err
 	}
 	if w.hwnd == 0 || w.dialog != nil || w.choosingFile {
 		return errors.New("winui: file dialog owner unavailable")
