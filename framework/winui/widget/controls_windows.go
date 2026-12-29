@@ -110,14 +110,22 @@ func Tabs(f *host.Frame, group host.WidgetID, r gfx.Rect, tabs []Tab, active hos
 	}
 }
 
-// TextField paints a single-line shell and mounts an IME-aware native edit.
+// TextField paints a shell and mounts an IME-aware native edit.
 // Keep the edit pointer and ID stable across frames.
 func TextField(f *host.Frame, id host.WidgetID, e *host.Edit, r gfx.Rect) (host.State, error) {
+	return textField(f, id, e, r, r)
+}
+
+func textField(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Rect) (host.State, error) {
 	c, px := f.Theme, f.Px
-	_, line := f.Fonts.Font(gfx.FontBody).MeasureText(f.DC, "输入")
-	top := (r.Top + r.Bottom - line) / 2
-	box := rect(r.Left+px(10), top, r.Right-px(10), top+line)
-	s, err := f.Edit(id, e, box, inset(r, 1))
+	box := inset(r, px(7))
+	if e == nil || !e.Multiline {
+		_, line := f.Fonts.Font(gfx.FontBody).MeasureText(f.DC, "输入")
+		top := (r.Top + r.Bottom - line) / 2
+		box = rect(r.Left+px(10), top, r.Right-px(10), top+line)
+	}
+	clip := intersectField(inset(r, 1), viewport)
+	s, err := f.Edit(id, e, box, clip)
 	edge := c.Border
 	if s.Focused {
 		edge = c.Accent
@@ -125,6 +133,6 @@ func TextField(f *host.Frame, id host.WidgetID, e *host.Edit, r gfx.Rect) (host.
 	if err != nil {
 		edge = c.Danger
 	}
-	Panel(f, r, px(7), edge, c.Search)
+	Panel(f, intersectField(r, viewport), px(7), edge, c.Search)
 	return s, err
 }

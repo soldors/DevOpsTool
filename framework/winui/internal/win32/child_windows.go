@@ -33,10 +33,31 @@ var (
 )
 
 func CreateEdit(parent uintptr) (uintptr, error) {
+	return EditMode{}.Create(parent)
+}
+
+// EditMode groups options that apply when the native control is created.
+type EditMode struct {
+	Multiline, Password, ReadOnly bool
+}
+
+func (m EditMode) Create(parent uintptr) (uintptr, error) {
 	name, _ := windows.UTF16PtrFromString("EDIT")
 	instance, _, _ := module.Call(0)
-	// WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL. Show only after positioning.
-	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(name)), 0, 1<<30|1<<16|128, 0, 0, 1, 1, parent, 0, instance, 0)
+	style := uintptr(1<<30 | 1<<16) // WS_CHILD | WS_TABSTOP
+	if m.Multiline {
+		// Word wrap, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL.
+		style |= 4 | 64 | 4096 | 1<<21
+	} else {
+		style |= 128 // ES_AUTOHSCROLL
+	}
+	if m.Password {
+		style |= 32 // ES_PASSWORD
+	}
+	if m.ReadOnly {
+		style |= 2048 // ES_READONLY
+	}
+	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(name)), 0, style, 0, 0, 1, 1, parent, 0, instance, 0)
 	if h == 0 {
 		return 0, err
 	}

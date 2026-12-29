@@ -7,6 +7,21 @@ import (
 
 type State struct{ Hovered, Pressed, Focused bool }
 
+// Activation describes the current View.Activate call. Point is in client pixels.
+type Activation struct {
+	Point                        gfx.Point
+	Pointer, Double, Ctrl, Shift bool
+}
+
+// Activation returns zero outside command dispatch.
+func (w *Window) Activation() Activation { return w.input.activation }
+
+// CopyView handles Ctrl+C on a focused custom control. Native edits handle
+// their own shortcuts. The view decides what to pass to Window.CopyText.
+type CopyView interface {
+	Copy(*Window, WidgetID, CommandID)
+}
+
 // DragView optionally claims a command on pointer down (start=true).
 // A claimed drag receives moves and the final position instead of Activate.
 // Capture loss simply ends delivery. Reset drag state on each new start.
@@ -35,6 +50,8 @@ type inputState struct {
 	inside, tracking bool
 	blocked          bool
 	dragging         bool
+	double           bool
+	activation       Activation
 	regions          []region
 	ids              map[WidgetID]struct{}
 	pressed, focus   target
@@ -165,6 +182,10 @@ func (w *Window) nonClient(p gfx.Point, b gfx.Rect, zoomed bool) uintptr {
 }
 
 func (w *Window) activate(t target) {
+	w.activateWith(t, Activation{})
+}
+
+func (w *Window) activateWith(t target, a Activation) {
 	w.CloseOverlay()
 	switch t.caption {
 	case closeButton:
@@ -179,6 +200,9 @@ func (w *Window) activate(t target) {
 		}
 	default:
 		if t.id != 0 {
+			prev := w.input.activation
+			w.input.activation = a
+			defer func() { w.input.activation = prev }()
 			w.view.Activate(w, t.id, t.command)
 		}
 	}
@@ -190,7 +214,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 	switch msg {
 	case wmLeave:
 		s.inside, s.tracking = false, false
-	case wmMoveMouse, wmDown, wmUp:
+	case wmMoveMouse, wmDown, wmDouble, wmUp:
 		s.point = mousePoint(lp)
 		s.inside = contains(win32.Client(w.hwnd), s.point)
 		if !s.tracking {
@@ -208,12 +232,13 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			// Apply any pending layout before testing a click.
 			win32.Update(w.hwnd)
 			hit := s.at(s.point)
-			if msg == wmDown {
+			if msg == wmDown || msg == wmDouble {
 				if w.overlay.view != nil && !contains(w.overlay.bounds, s.point) {
 					w.CloseOverlay()
 					return true
 				}
 				s.pressed = hit
+				s.double = msg == wmDouble
 				if hit.id != 0 {
 					s.focus = hit
 				}
@@ -228,12 +253,13 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				}
 			} else {
 				pressed := s.pressed
+				double := s.double
 				dragging := s.dragging
 				w.cancelPress()
 				if dragging {
 					w.view.(DragView).Drag(pressed.id, pressed.command, s.point, false)
 				} else if pressed != (target{}) && pressed == hit {
-					w.activate(hit)
+					w.activateWith(hit, Activation{Point: s.point, Pointer: true, Double: double, Ctrl: wp&8 != 0, Shift: wp&4 != 0})
 					if hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {
 						w.focusTarget()
 					}
@@ -268,8 +294,10 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			w.focusTarget()
 		case 13, 32:
 			if lp&(1<<30) == 0 && s.focus.id != 0 {
-				w.activate(s.focus)
+				w.activateWith(s.focus, Activation{Ctrl: win32.Control(), Shift: win32.Shift()})
 			}
+		case 'C':
+			return w.copyShortcut(win32.Control(), lp&(1<<30) != 0)
 		case 27:
 			w.cancelPress()
 			if w.owner != nil {
@@ -280,5 +308,18 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		}
 	}
 	w.Invalidate()
+	return true
+}
+
+func (w *Window) copyShortcut(ctrl, repeat bool) bool {
+	v, ok := w.view.(CopyView)
+	t := w.input.focus
+	if !ctrl || !ok || t.command == 0 || w.dialog != nil || w.choosingFile || w.overlay.view != nil {
+		return false
+	}
+	if !repeat {
+		v.Copy(w, t.id, t.command)
+		w.Invalidate()
+	}
 	return true
 }

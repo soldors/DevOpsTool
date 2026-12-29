@@ -56,7 +56,7 @@ type desk struct {
 }
 
 func newDesk() *desk {
-	d := &desk{info: "右键复制编号，拖动表头分隔线调整列宽"}
+	d := &desk{info: "双击工单编辑备注，右键复制编号，拖动表头调整列宽"}
 	d.tabs.Pages = []widget.PageTab{{Command: queue, Label: "工单列表"}}
 	d.tabs.Active = queue
 	d.panes = widget.Split{Fraction: 0.18, MinFirst: 136, MinSecond: 428}
@@ -250,6 +250,10 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 	case table:
 		if key := d.list.Row(id); key != 0 {
 			d.list.Selected = key
+			if w.Activation().Double {
+				_, err := d.openNote(w)
+				report(err)
+			}
 			return
 		}
 		if d.list.Header(id) != 1 {
@@ -277,7 +281,13 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		w.SetTheme(gfx.DefaultTheme(d.dark))
 		return
 	case choose:
-		path, ok, err := w.ChooseFile(host.FileDialog{Title: "选择文件以预览文件名"})
+		path, ok, err := w.ChooseFile(host.FileDialog{
+			Title: "选择文件以预览文件名",
+			Filters: []host.FileFilter{
+				{Name: "所有文件", Pattern: "*.*"},
+				{Name: "文本与脚本", Pattern: "*.txt;*.sql"},
+			},
+		})
 		if ok {
 			d.info = "已选择 " + filepath.Base(path) + " · 未读取文件内容"
 		}

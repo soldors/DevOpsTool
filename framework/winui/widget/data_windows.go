@@ -21,7 +21,7 @@ func ListRange(total, offset int, height, rowHeight int32) (first, end int) {
 	return first, first + n
 }
 
-// TableRows is read only during Draw. Row keys are stable, unique and
+// TableRows is borrowed during a draw, selection or export. Row keys are stable, unique and
 // nonzero even when the source is reordered. CellText sees the column key.
 type TableRows interface {
 	RowKey(index int) uint64
@@ -37,23 +37,46 @@ type Column struct {
 	Align           gfx.Alignment
 	Muted           bool
 	Sort            int
+	Hidden          bool
 }
 
 type visibleColumn struct {
 	box          gfx.Rect
+	index        int
+	width        int32
 	limit        int32
 	key          uint64
 	header, grip host.WidgetID
 }
 
+type visibleRow struct {
+	key   uint64
+	index int
+	top   int32
+}
+
+// TableCell describes a visible data cell. Rect is the clipped client area.
+type TableCell struct {
+	Row, Column uint64
+	Index       int
+	Rect        gfx.Rect
+	Selected    bool
+}
+
 // Table holds only the visible hit targets and column geometry. The caller
 // owns the source, selection, sort order, scroll policy and column slice.
 type Table struct {
-	Offset, Visible int
-	Selected        uint64
-	rows            map[host.WidgetID]uint64
-	columns         []visibleColumn
-	drag            struct {
+	Offset, Visible     int
+	Selected            uint64
+	Selection           *RowSelection                     // Optional multi-selection in place of Selected.
+	Horizontal          bool                              // Honor widths without shrinking to fit.
+	Frozen              int                               // Leading visible columns pinned in horizontal mode, space permitting.
+	ScrollX, MaxScrollX int32                             // Logical pixels. Draw clamps ScrollX and updates MaxScrollX.
+	PaintCell           func(*host.Frame, TableCell) bool // Return true to skip default text.
+	rows                map[host.WidgetID]visibleRow
+	line                int32
+	columns             []visibleColumn
+	drag                struct {
 		id                   host.WidgetID
 		key                  uint64
 		x, width, limit, dpi int32
@@ -61,7 +84,37 @@ type Table struct {
 }
 
 // Row returns the last frame's stable row key, or zero for a non-row hit.
-func (t *Table) Row(id host.WidgetID) uint64 { return t.rows[id] }
+func (t *Table) Row(id host.WidgetID) uint64 { return t.rows[id].key }
+
+// CellAt resolves a physical client point against the most recent draw.
+func (t *Table) CellAt(pt gfx.Point) (row, column uint64) {
+	for _, c := range t.columns {
+		if pt.X >= c.box.Left && pt.X < c.box.Right {
+			for _, r := range t.rows {
+				if pt.Y >= r.top && pt.Y < r.top+t.line {
+					return r.key, c.key
+				}
+			}
+			break
+		}
+	}
+	return 0, 0
+}
+
+// CellRect locates a visible cell by stable keys, e.g. for Frame.Edit after Draw.
+func (t *Table) CellRect(row, column uint64) (gfx.Rect, bool) {
+	for _, c := range t.columns {
+		if c.key == column {
+			for _, r := range t.rows {
+				if r.key == row {
+					return rect(c.box.Left, r.top, c.box.Right, r.top+t.line), true
+				}
+			}
+			break
+		}
+	}
+	return gfx.Rect{}, false
+}
 
 // Header returns the key of an activated column header.
 func (t *Table) Header(id host.WidgetID) uint64 {
@@ -83,6 +136,9 @@ func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) boo
 			if c.grip == id && id != 0 {
 				d.limit = c.limit
 				d.id, d.key, d.x, d.width = id, c.key, x, c.box.Right-c.box.Left
+				if t.Horizontal {
+					d.width = c.width
+				}
 				break
 			}
 		}
@@ -110,41 +166,32 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 	clear(t.rows)
 	t.columns = t.columns[:0]
 	t.Visible = 0
+	t.MaxScrollX = 0
 	if t.drag.dpi != f.DPI {
 		t.drag.id = 0
 		t.drag.dpi = f.DPI
 	}
 	line := f.Px(28)
+	t.line = line
 	top := b.Top + f.Px(32)
 	if line <= 0 || top > b.Bottom || b.Right <= b.Left || len(cols) == 0 {
 		return
 	}
 	f.Fill(b, f.Theme.CardSurface)
 	f.Fill(rect(b.Left, b.Top, b.Right, top), f.Theme.Bar)
-	// Leave every subsequent column its minimum when the viewport permits.
-	minimum := func(c Column) int32 { return f.Px(min(32767, max(32, c.MinWidth))) }
-	var reserve int64
-	for _, c := range cols {
-		reserve += int64(minimum(c))
+	t.layoutColumns(f, rect(b.Left, b.Top, b.Right, top), cols)
+	if len(t.columns) == 0 {
+		return
 	}
-	x := b.Left
-	for i, col := range cols {
-		if x >= b.Right {
-			break
-		}
-		reserve -= int64(minimum(col))
-		room := max(int64(minimum(col)), int64(b.Right-x)-reserve)
-		width := min(int32(room), f.Px(min(32767, max(32, col.MinWidth, col.Width))))
-		if i == len(cols)-1 && col.Width == 0 {
-			width = b.Right - x
-		}
-		r := rect(x, b.Top, min(b.Right, x+width), top)
+	for i := range t.columns {
+		c := &t.columns[i]
+		col := cols[c.index]
+		r := c.box
 		key := host.HashID(host.HashID(id, 1), col.Key)
-		limit := int32(min(32767, (room*96+int64(f.DPI)/2)/int64(f.DPI)))
-		c := visibleColumn{box: r, limit: limit, key: col.Key, header: host.HashID(key, 1)}
+		c.header = host.HashID(key, 1)
 		hit := r
-		if i < len(cols)-1 && r.Right < b.Right {
-			hit.Right = max(x, r.Right-f.Px(7))
+		if r.Right < b.Right && r.Right-r.Left >= f.Px(7) && (i < len(t.columns)-1 || t.Horizontal) {
+			hit.Right = r.Right - f.Px(7)
 			c.grip = host.HashID(key, 2)
 			st := f.Hit(c.grip, cmd, rect(hit.Right, b.Top, r.Right, top))
 			ink := f.Theme.BorderStrong
@@ -154,8 +201,6 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 			f.Fill(rect(r.Right-f.Px(4), b.Top+f.Px(6), r.Right-f.Px(3), top-f.Px(6)), ink)
 		}
 		paintDataHeader(f, hit, col.Label, col.Align, f.Hit(c.header, cmd, hit), col.Sort)
-		t.columns = append(t.columns, c)
-		x = r.Right
 	}
 	t.Visible = int((b.Bottom - top) / line)
 	if t.Visible == 0 {
@@ -167,17 +212,32 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		return
 	}
 	if t.rows == nil {
-		t.rows = make(map[host.WidgetID]uint64, end-first)
+		t.rows = make(map[host.WidgetID]visibleRow, end-first)
 	}
 	scope := host.HashID(id, 2)
 	for i := first; i < end; i++ {
 		k := src.RowKey(i)
 		rid := host.HashID(scope, k)
-		t.rows[rid] = k
+		t.rows[rid] = visibleRow{k, i, top}
 		r := rect(b.Left, top, b.Right, top+line)
-		paintDataRow(f, r, i%2 != 0, k != 0 && t.Selected == k, f.Hit(rid, cmd, r))
-		for j, c := range t.columns {
-			paintDataCell(f, rect(c.box.Left, top, c.box.Right, top+line), src.CellText(i, c.key), cols[j].Align, cols[j].Muted)
+		selected := t.selected(k)
+		state := f.Hit(rid, cmd, r)
+		// Ctrl-click may leave keyboard focus on a deselected row.
+		markFocus := t.Selection != nil && !selected && state.Focused
+		if markFocus {
+			state.Focused = false
+		}
+		paintDataRow(f, r, i%2 != 0, selected, state)
+		if markFocus {
+			f.Fill(rect(r.Left, r.Top, min(r.Right, r.Left+f.Px(2)), r.Bottom), f.Theme.Accent)
+		}
+		for _, c := range t.columns {
+			cell := rect(c.box.Left, top, c.box.Right, top+line)
+			if t.PaintCell != nil && t.PaintCell(f, TableCell{Row: k, Column: c.key, Index: i, Rect: cell, Selected: selected}) {
+				continue
+			}
+			col := cols[c.index]
+			paintDataCell(f, cell, src.CellText(i, c.key), col.Align, col.Muted)
 		}
 		top += line
 	}

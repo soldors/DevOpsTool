@@ -305,6 +305,11 @@ type NativeChild struct {
 type Edit struct {
 	Value       string
 	Placeholder string
+	Submit      CommandID
+	Cancel      CommandID
+	Multiline   bool
+	ReadOnly    bool
+	Password    bool
 	// contains filtered or unexported fields
 }
 
@@ -331,12 +336,20 @@ func (w *Window) ReadText(done func(string, error)) error
 ### [feedback_windows.go](../host/feedback_windows.go)
 
 ~~~go
+type FileFilter struct {
+	Name, Pattern string
+}
+
 type FileDialog struct {
 	Title, Directory, Name string
+	DefaultExt             string
+	Filters                []FileFilter
 	Save                   bool
 }
 
 func (w *Window) ChooseFile(o FileDialog) (string, bool, error)
+
+func (w *Window) ChooseFolder(title string) (string, bool, error)
 
 type ContextView interface {
 	Context(*Window, WidgetID, CommandID, gfx.Point)
@@ -390,6 +403,17 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State
 
 ~~~go
 type State struct{ Hovered, Pressed, Focused bool }
+
+type Activation struct {
+	Point                        gfx.Point
+	Pointer, Double, Ctrl, Shift bool
+}
+
+func (w *Window) Activation() Activation
+
+type CopyView interface {
+	Copy(*Window, WidgetID, CommandID)
+}
 
 type DragView interface {
 	Drag(WidgetID, CommandID, gfx.Point, bool) bool
@@ -484,6 +508,64 @@ func Tabs(f *host.Frame, group host.WidgetID, r gfx.Rect, tabs []Tab, active hos
 func TextField(f *host.Frame, id host.WidgetID, e *host.Edit, r gfx.Rect) (host.State, error)
 ~~~
 
+### [data_columns_windows.go](../widget/data_columns_windows.go)
+
+~~~go
+type ColumnState struct {
+	Key    uint64
+	Width  int32
+	Hidden bool
+}
+
+func SaveColumns(cols []Column) []ColumnState
+
+func RestoreColumns(cols []Column, states []ColumnState) bool
+
+func MoveColumn(cols []Column, key uint64, to int) bool
+
+func (t *Table) Reorder(cols []Column, id host.WidgetID, x int32, start bool) bool
+~~~
+
+### [data_selection_windows.go](../widget/data_selection_windows.go)
+
+~~~go
+type RowSelection struct {
+	// contains filtered or unexported fields
+}
+
+func (s *RowSelection) Clear()
+
+func (s *RowSelection) Count() int
+
+func (s *RowSelection) Contains(key uint64) bool
+
+func (t *Table) SelectRow(id host.WidgetID, src TableRows, total int, ctrl, shift bool) bool
+
+func (t *Table) TSV(src TableRows, total int, cols []Column, header bool) string
+~~~
+
+### [data_view_windows.go](../widget/data_view_windows.go)
+
+~~~go
+type TableView struct {
+	// contains filtered or unexported fields
+}
+
+func (v *TableView) Reset(src TableRows, total int, keep func(index int) bool, compare func(a, b int) int)
+
+func (v *TableView) Page(offset, limit int)
+
+func (v *TableView) Count() int
+
+func (v *TableView) Len() int
+
+func (v *TableView) SourceIndex(index int) int
+
+func (v *TableView) RowKey(index int) uint64
+
+func (v *TableView) CellText(index int, column uint64) string
+~~~
+
 ### [data_windows.go](../widget/data_windows.go)
 
 ~~~go
@@ -501,21 +583,46 @@ type Column struct {
 	Align           gfx.Alignment
 	Muted           bool
 	Sort            int
+	Hidden          bool
+}
+
+type TableCell struct {
+	Row, Column uint64
+	Index       int
+	Rect        gfx.Rect
+	Selected    bool
 }
 
 type Table struct {
-	Offset, Visible int
-	Selected        uint64
+	Offset, Visible     int
+	Selected            uint64
+	Selection           *RowSelection
+	Horizontal          bool
+	Frozen              int
+	ScrollX, MaxScrollX int32
+	PaintCell           func(*host.Frame, TableCell) bool
 	// contains filtered or unexported fields
 }
 
 func (t *Table) Row(id host.WidgetID) uint64
+
+func (t *Table) CellAt(pt gfx.Point) (row, column uint64)
+
+func (t *Table) CellRect(row, column uint64) (gfx.Rect, bool)
 
 func (t *Table) Header(id host.WidgetID) uint64
 
 func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) bool
 
 func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, cols []Column, total int, src TableRows)
+~~~
+
+### [dialogs_windows.go](../widget/dialogs_windows.go)
+
+~~~go
+func OpenMessage(owner *host.Window, title, text string, buttons []string, choose func(int)) (*host.Window, error)
+
+func OpenDatePicker(owner *host.Window, initial time.Time, clock bool, choose func(time.Time)) (*host.Window, error)
 ~~~
 
 ### [feedback_windows.go](../widget/feedback_windows.go)
@@ -530,6 +637,43 @@ func (b *Feedback) Tooltip(f *host.Frame, id host.WidgetID, r gfx.Rect, text str
 func (b *Feedback) Toast(w *host.Window, text string, danger bool)
 
 func (b *Feedback) Draw(f *host.Frame)
+~~~
+
+### [fields_windows.go](../widget/fields_windows.go)
+
+~~~go
+type Field struct {
+	Edit     *host.Edit
+	Required bool
+	Validate func(string) error
+	Err      error
+}
+
+func ValidateForm(fields []Field) bool
+
+func NumberRange(min, max float64) func(string) error
+
+type NumberEdit struct {
+	Edit           host.Edit
+	Min, Max, Step int64
+}
+
+func (n *NumberEdit) Validate(value string) error
+
+func (n *NumberEdit) Adjust(increase bool) bool
+
+func (n *NumberEdit) Draw(f *host.Frame, id host.WidgetID, dec, inc host.CommandID, b gfx.Rect) error
+
+type ComboBox struct {
+	Query host.Edit
+	// contains filtered or unexported fields
+}
+
+func (b *ComboBox) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, box, viewport gfx.Rect) error
+
+func (b *ComboBox) Open(w *host.Window, items []MenuItem) bool
+
+func (b *ComboBox) Choose(items []MenuItem, cmd host.CommandID) bool
 ~~~
 
 ### [form_windows.go](../widget/form_windows.go)
@@ -586,6 +730,20 @@ type MenuItem struct {
 func OpenMenu(w *host.Window, anchor host.WidgetID, items []MenuItem) bool
 
 func OpenContextMenu(w *host.Window, anchor host.WidgetID, at gfx.Point, items []MenuItem) bool
+~~~
+
+### [page_loader_windows.go](../widget/page_loader_windows.go)
+
+~~~go
+type PageLoader struct {
+	// contains filtered or unexported fields
+}
+
+func (p *PageLoader) Cancel()
+
+func (p *PageLoader) Load(w *host.Window, offset, limit int,
+	fetch func(context.Context, int, int) (TableRows, int, error),
+	apply func(TableRows, int, error)) bool
 ~~~
 
 ### [plot_windows.go](../widget/plot_windows.go)

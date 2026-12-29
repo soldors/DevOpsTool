@@ -80,6 +80,62 @@ func TestWindowLifecycle(t *testing.T) {
 	}
 }
 
+type shortcutView struct {
+	testView
+	event  Activation
+	copies int
+}
+
+func (v *shortcutView) Activate(w *Window, id WidgetID, c CommandID) {
+	v.event = w.Activation()
+	v.testView.Activate(w, id, c)
+}
+
+func (v *shortcutView) Copy(w *Window, id WidgetID, c CommandID) {
+	if id == v.id && c == v.cmd {
+		v.copies++
+	}
+}
+
+func TestActivationAndCopy(t *testing.T) {
+	v := &shortcutView{testView: testView{cmd: 5}}
+	err := Run(func(app *App) error {
+		w, err := app.Open(Options{Title: "input"}, v)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p := uintptr(w.px(66))<<16 | 40
+		win32.Send(w.hwnd, wmDouble, 13, p)
+		win32.Send(w.hwnd, wmUp, 12, p)
+		want := Activation{Pointer: true, Double: true, Ctrl: true, Shift: true, Point: mousePoint(p)}
+		if v.clicks != 1 || v.event != want || w.Activation() != (Activation{}) {
+			t.Errorf("double click: %+v", v)
+		}
+		win32.Send(w.hwnd, wmDown, 1, p)
+		win32.Send(w.hwnd, wmUp, 0, p)
+		if v.clicks != 2 || v.event != (Activation{Pointer: true, Point: mousePoint(p)}) {
+			t.Errorf("stale modifiers: %+v", v)
+		}
+		if w.copyShortcut(false, false) || !w.copyShortcut(true, false) || !w.copyShortcut(true, true) || v.copies != 1 {
+			t.Error("copy focus or repeat")
+		}
+		w.choosingFile = true
+		if w.copyShortcut(true, false) {
+			t.Error("copy during file dialog")
+		}
+		w.choosingFile = false
+		w.input.focus = target{}
+		if w.copyShortcut(true, false) || v.copies != 1 {
+			t.Error("copy without focus")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWindowScopedInput(t *testing.T) {
 	if HashID(HashID(1, 23), 4) == HashID(HashID(1, 2), 34) {
 		t.Fatal("path collision")

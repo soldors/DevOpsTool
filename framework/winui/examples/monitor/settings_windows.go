@@ -19,7 +19,7 @@ type preferences struct {
 }
 
 func (d *dashboard) showSettings(owner *host.Window) (*host.Window, error) {
-	p := &preferences{d: d, owner: owner, interval: d.rate(), title: host.Edit{Value: d.title, Placeholder: "输入窗口名称"}}
+	p := &preferences{d: d, owner: owner, interval: d.rate(), title: host.Edit{Value: d.title, Placeholder: "输入窗口名称", Submit: applySettings}}
 	p.title.RequestFocus()
 	return owner.OpenModal(host.Options{Title: "监控设置", Width: 420, Height: 294}, p)
 }

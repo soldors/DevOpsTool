@@ -2,6 +2,7 @@ package host
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
@@ -22,11 +23,17 @@ type NativeChild struct {
 	Layout func(hwnd uintptr, dpi int32, theme gfx.Theme)
 }
 
-// Edit is UI-thread state for a single-line Unicode edit. Use one stable
-// instance per widget. Value changes when the native control commits input.
+// Edit is UI-thread state for a native Unicode edit. Use one stable instance
+// per widget. Multiline edits wrap, scroll and commit CRLF line endings.
+// Changing the mode remounts the control, preserving committed text only.
 type Edit struct {
 	Value       string
 	Placeholder string
+	Submit      CommandID // Enter outside IME composition. Zero disables submission.
+	Cancel      CommandID // Optional Escape override outside IME composition.
+	Multiline   bool      // Enter inserts a newline. Cannot combine with Password or Submit.
+	ReadOnly    bool      // Text can still be selected.
+	Password    bool      // Mask the display only. Value still contains plaintext.
 	focus       bool
 }
 
@@ -37,6 +44,7 @@ type childSlot struct {
 	id                        WidgetID
 	hwnd                      uintptr
 	edit                      *Edit
+	mode                      win32.EditMode
 	native                    *NativeChild
 	box, cut, hole            gfx.Rect
 	dpi                       int32
@@ -96,6 +104,9 @@ func (f *Frame) Edit(id WidgetID, e *Edit, box, viewport gfx.Rect) (State, error
 	if e == nil {
 		return State{}, errors.New("winui: missing edit state")
 	}
+	if e.Multiline && (e.Password || e.Submit != 0) {
+		return State{}, errors.New("winui: multiline edits cannot mask text or submit on Enter")
+	}
 	return f.mount(id, e, nil, box, viewport)
 }
 
@@ -108,13 +119,23 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 	if w.children == nil {
 		w.children = make(map[WidgetID]*childSlot)
 	}
+	var mode win32.EditMode
+	if e != nil {
+		mode = win32.EditMode{Multiline: e.Multiline, Password: e.Password, ReadOnly: e.ReadOnly}
+	}
 	s := w.children[id]
-	if s != nil && (s.edit != e || s.native != n) {
+	if s != nil && (s.edit != e || s.native != n || s.mode != mode) {
+		if e != nil && e == s.edit && win32.Focus() == s.hwnd {
+			e.RequestFocus()
+		}
+		// Destruction may synchronously send focus/IME notifications.
+		// Do not publish pre-edit text over the committed model on remount.
+		s.writing = true
 		win32.Destroy(s.hwnd)
 		s = nil
 	}
 	if s == nil {
-		create := win32.CreateEdit
+		create := mode.Create
 		if n != nil {
 			create = n.Create
 		}
@@ -125,7 +146,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		if h == 0 || win32.Parent(h) != w.hwnd || w.childByHandle(h) != nil {
 			return State{}, errors.New("winui: expected a new child of this window")
 		}
-		s = &childSlot{id: id, hwnd: h, edit: e, native: n, refresh: true}
+		s = &childSlot{id: id, hwnd: h, edit: e, mode: mode, native: n, refresh: true}
 		if !win32.Bind(h, childProc, 1, w.token) {
 			win32.Destroy(h)
 			return State{}, errors.New("winui: could not subclass child")
@@ -146,13 +167,18 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		}
 		if !s.composing && s.last != e.Value {
 			s.writing = true
-			ok := win32.SetText(s.hwnd, e.Value)
+			text := e.Value
+			if mode.Multiline {
+				text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+			}
+			ok := win32.SetText(s.hwnd, text)
 			s.writing = false
 			if !ok {
 				s.hide(w)
 				return State{}, errors.New("winui: failed to set edit text")
 			}
-			s.last = e.Value
+			s.last = text
+			e.Value = text
 			s.refresh = true
 		}
 	}
@@ -320,19 +346,28 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 				s.composing = false
 				s.publish(w)
 				win32.Refresh(h)
+			} else if cmd := s.edit.Cancel; cmd != 0 {
+				if w.dialog == nil && !w.choosingFile && w.overlay.view == nil {
+					w.activate(target{id: s.id, command: cmd})
+				}
 			} else if w.owner != nil {
 				w.Close()
-			} else {
+			} else if !s.mode.ReadOnly && !s.mode.Multiline {
 				win32.SetText(h, "")
 			}
 			return 0
 		case 13:
-			if !s.composing {
-				return 0
+			if s.composing || s.mode.Multiline {
+				return win32.ChildDefault(h, msg, wp, lp)
 			}
+			s.publish(w)
+			if cmd := s.edit.Submit; cmd != 0 && w.dialog == nil && !w.choosingFile && w.overlay.view == nil {
+				w.activate(target{id: s.id, command: cmd})
+			}
+			return 0
 		}
 	case 0x102: // WM_CHAR
-		if wp == 9 || wp == 27 || wp == 13 {
+		if wp == 9 || wp == 27 || (wp == 13 && (!s.mode.Multiline || s.composing)) {
 			return 0
 		}
 	}
@@ -343,7 +378,7 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 		s.publish(w)
 		win32.Refresh(h)
 	case wmPaint, 0x318: // WM_PRINTCLIENT
-		if !s.composing && s.placeholder != "" && win32.ControlText(h) == "" && s.font != 0 {
+		if !s.composing && s.placeholder != "" && s.last == "" && win32.ControlText(h) == "" && s.font != 0 {
 			dc := wp
 			if msg == wmPaint {
 				dc = win32.GetDC(h)
@@ -351,7 +386,14 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 			if dc != 0 {
 				r := win32.Client(h)
 				r.Left += w.px(2)
-				gfx.Font{Primary: s.font}.DrawText(dc, r, w.options.Theme.Muted, s.placeholder, gfx.AlignLeft)
+				if s.mode.Multiline {
+					r.Bottom = min(r.Bottom, r.Top+w.px(20))
+				}
+				font := gfx.Font{Primary: s.font}
+				if w.fonts != nil {
+					font = w.fonts.Font(gfx.FontBody)
+				}
+				font.DrawText(dc, r, w.options.Theme.Muted, s.placeholder, gfx.AlignLeft)
 				if msg == wmPaint {
 					win32.ReleaseDC(h, dc)
 				}

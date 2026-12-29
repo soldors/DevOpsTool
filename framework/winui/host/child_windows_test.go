@@ -25,6 +25,9 @@ func (v *editPage) Draw(f *Frame) {
 	v.id = f.ID(7)
 	if !v.skip {
 		v.box = gfx.Rect{Left: f.Px(20), Top: f.Px(61), Right: f.Px(260), Bottom: f.Px(81)}
+		if v.e.Multiline {
+			v.box.Bottom = f.Px(179)
+		}
 		cut := f.Bounds
 		cut.Top = v.box.Top + f.Px(v.crop)
 		if v.custom == nil {
@@ -168,6 +171,182 @@ func TestChildEditIME(t *testing.T) {
 		win32.Send(h, wmKeyDown, 27, 0)
 		if v.e.Value != "" {
 			t.Fatal("escape did not clear query")
+		}
+	})
+}
+
+type submitPage struct {
+	*editPage
+	calls int
+	got   target
+	text  string
+}
+
+func (v *submitPage) Activate(_ *Window, id WidgetID, cmd CommandID) {
+	v.calls++
+	v.got, v.text = target{id: id, command: cmd}, v.e.Value
+}
+
+func TestChildEditSubmit(t *testing.T) {
+	withEdit(t, func(w *Window, v *editPage, h uintptr) {
+		p := &submitPage{editPage: v}
+		w.view = p
+		enter := func() { win32.Send(h, wmKeyDown, 13, 0); win32.Send(h, 0x102, 13, 0) }
+		enter()
+		v.e.Submit = 42
+		win32.Send(h, 0x10d, 0, 0)
+		win32.SetText(h, "pin")
+		enter()
+		if p.calls != 0 || v.e.Value != "" {
+			t.Fatal("submitted pre-edit or zero command")
+		}
+		win32.Send(h, 0x10e, 0, 0)
+		// Simulate an edit whose EN_CHANGE has not published yet.
+		s := w.children[v.id]
+		s.writing = true
+		win32.SetText(h, "最新内容")
+		s.writing = false
+		if v.e.Value == "最新内容" {
+			t.Fatal("expected pending text")
+		}
+		enter()
+		if p.calls != 1 || p.got != (target{id: v.id, command: 42}) || p.text != "最新内容" {
+			t.Fatal(p.calls, p.got, p.text)
+		}
+		w.overlay.view = &testOverlay{}
+		enter()
+		if w.overlay.view == nil {
+			t.Fatal("unexpected overlay dismissal")
+		}
+		w.overlay.view = nil
+		w.choosingFile = true
+		enter()
+		w.choosingFile = false
+		w.dialog = &Window{}
+		enter()
+		w.dialog = nil
+		if p.calls != 1 {
+			t.Fatal("submission through modal or overlay")
+		}
+		v.e.Cancel = 43
+		win32.Send(h, 0x10d, 0, 0)
+		win32.Send(h, wmKeyDown, 27, 0)
+		if p.calls != 1 {
+			t.Fatal("cancelled edit during IME")
+		}
+		win32.Send(h, wmKeyDown, 27, 0)
+		if p.calls != 2 || p.got != (target{id: v.id, command: 43}) {
+			t.Fatal("missing Escape command")
+		}
+	})
+}
+
+func TestChildEditPlaceholder(t *testing.T) {
+	withEdit(t, func(w *Window, v *editPage, h uintptr) {
+		v.e.Placeholder = "请输入名称"
+		v.redraw(t, w)
+		render := func() {
+			win32.Refresh(h)
+			img := w.Snapshot() // WM_PRINTCLIENT
+			if img == nil {
+				t.Fatal("missing snapshot")
+			}
+			for y := v.box.Top; y < v.box.Bottom; y++ {
+				for x := v.box.Left + w.px(3); x < v.box.Right; x++ {
+					p := img.RGBAAt(int(x), int(y))
+					if gfx.RGB(p.R, p.G, p.B) != w.options.Theme.Search {
+						return
+					}
+				}
+			}
+			t.Fatal("Chinese placeholder missing")
+		}
+		// Native EDIT text services can initialize asynchronously, especially
+		// under WOW64. Exercise both paint paths before taking the baseline.
+		for range 12 {
+			render()
+			time.Sleep(100 * time.Millisecond)
+		}
+		g, u := childHandles()
+		for range 20 {
+			render()
+		}
+		assertHandles(t, g, u)
+	})
+}
+
+func TestChildEditModes(t *testing.T) {
+	withEdit(t, func(w *Window, v *editPage, h uintptr) {
+		v.e.RequestFocus()
+		v.redraw(t, w)
+		v.e.Value = "密码"
+		v.e.Password = true
+		h = v.redraw(t, w).hwnd
+		if win32.Focus() != h || win32.Send(h, 0xd2, 0, 0) == 0 || win32.ControlText(h) != "密码" { // EM_GETPASSWORDCHAR
+			t.Fatal("password mode, text or focus missing")
+		}
+		v.e.Password = false
+		v.e.ReadOnly = true
+		h = v.redraw(t, w).hwnd
+		win32.Send(h, 0x102, '字', 0)
+		win32.Send(h, wmKeyDown, 27, 0)
+		if win32.Send(h, 0xd2, 0, 0) != 0 || win32.ControlText(h) != "密码" || v.e.Value != "密码" {
+			t.Fatal("read-only changed or password mask remained")
+		}
+		v.e.ReadOnly = false
+		v.e.Multiline = true
+		v.e.Value = "首行\n次行"
+		h = v.redraw(t, w).hwnd
+		if win32.ControlText(h) != "首行\r\n次行" || win32.Send(h, 0xba, 0, 0) != 2 {
+			t.Fatal("expected two native lines")
+		}
+		win32.Send(h, 0xb1, 6, 6)
+		win32.Send(h, wmKeyDown, 13, 0)
+		win32.Send(h, 0x102, 13, 0)
+		win32.Send(h, 0x102, '三', 0)
+		win32.Send(h, wmKeyDown, 27, 0)
+		if v.e.Value != "首行\r\n次行\r\n三" {
+			t.Fatalf("unexpected multiline input %q", v.e.Value)
+		}
+		for range 24 {
+			win32.Send(h, 0x102, 13, 0)
+			win32.Send(h, 0x102, '文', 0)
+		}
+		if win32.Send(h, 0xce, 0, 0) == 0 { // EM_GETFIRSTVISIBLELINE
+			t.Fatal("multiline edit did not scroll")
+		}
+		want := v.e.Value
+		for _, n := range []int32{144, 192, 96} {
+			r := gfx.Rect{Left: 20, Top: 20, Right: 20 + scale(400, n), Bottom: 20 + scale(250, n)}
+			user32.NewProc("SendMessageW").Call(w.hwnd, wmDPI, uintptr(n)*65537, uintptr(unsafe.Pointer(&r)))
+			if v.redraw(t, w).hwnd != h || win32.Send(h, 0x31, 0, 0) != w.fonts.Font(gfx.FontBody).Primary || win32.ControlText(h) != want {
+				t.Fatalf("multiline DPI %d changed text, font or handle", n)
+			}
+			img := w.Snapshot()
+			if img == nil {
+				t.Fatal("missing multiline snapshot")
+			}
+			for x := v.box.Left + win32.Client(h).Right; x < v.box.Right; x++ {
+				p := img.RGBAAt(int(x), int(v.box.Top+w.px(30)))
+				if gfx.RGB(p.R, p.G, p.B) != w.options.Theme.Search {
+					t.Fatalf("unpainted scrollbar strip at %d DPI x=%d: %v", n, x, p)
+				}
+			}
+		}
+		win32.Send(h, 0x10d, 0, 0)
+		win32.SetText(h, "pin")
+		v.e.ReadOnly = true
+		h = v.redraw(t, w).hwnd
+		if v.e.Value != want || win32.ControlText(h) != want {
+			t.Fatal("mode change published IME pre-edit")
+		}
+		for _, bad := range []Edit{{Multiline: true, Password: true}, {Multiline: true, Submit: 1}} {
+			v.e = bad
+			w.Invalidate()
+			win32.Update(w.hwnd)
+			if v.err == nil || len(w.children) != 0 {
+				t.Fatal("invalid edit mode accepted")
+			}
 		}
 	})
 }

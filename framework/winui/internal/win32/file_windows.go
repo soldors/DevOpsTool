@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -35,20 +36,52 @@ type fileRequest struct {
 	reserved32, flagsEx uint32
 }
 
-func fileParams(owner uintptr, title, dir, name string, save bool) (fileRequest, error) {
+type FileFilter struct {
+	Name, Pattern string
+}
+
+// Keep the backing arrays separate from the fixed OPENFILENAMEW ABI.
+type fileBuffers struct {
+	file, filter, title, directory, defaultExt []uint16
+}
+
+func (b *fileBuffers) params(owner uintptr, title, dir, name, ext string, filters []FileFilter, save bool) (fileRequest, error) {
 	var o fileRequest
+	*b = fileBuffers{}
 	o.size = uint32(unsafe.Sizeof(o))
 	o.owner = owner
-	var err error
-	if title != "" {
-		if o.title, err = windows.UTF16PtrFromString(title); err != nil {
-			return o, err
+	for _, field := range []struct {
+		value string
+		buf   *[]uint16
+		ptr   **uint16
+	}{
+		{title, &b.title, &o.title},
+		{dir, &b.directory, &o.directory},
+		{strings.TrimPrefix(ext, "."), &b.defaultExt, &o.defaultExt},
+	} {
+		if field.value != "" {
+			words, err := windows.UTF16FromString(field.value)
+			if err != nil {
+				return o, err
+			}
+			*field.buf, *field.ptr = words, &words[0]
 		}
 	}
-	if dir != "" {
-		if o.directory, err = windows.UTF16PtrFromString(dir); err != nil {
-			return o, err
+	for _, item := range filters {
+		for _, part := range [...]string{item.Name, item.Pattern} {
+			if strings.TrimSpace(part) == "" {
+				return o, errors.New("winui: file filter needs a name and pattern")
+			}
+			words, err := windows.UTF16FromString(part)
+			if err != nil {
+				return o, err
+			}
+			b.filter = append(b.filter, words...)
 		}
+	}
+	if len(b.filter) != 0 {
+		b.filter = append(b.filter, 0)
+		o.filter, o.index = &b.filter[0], 1
 	}
 	initial, err := windows.UTF16FromString(name)
 	if err != nil {
@@ -57,9 +90,9 @@ func fileParams(owner uintptr, title, dir, name string, save bool) (fileRequest,
 	if len(initial) > 32768 {
 		return o, errors.New("winui: file name too long")
 	}
-	buf := make([]uint16, 32768)
-	copy(buf, initial)
-	o.file, o.capacity = &buf[0], uint32(len(buf))
+	b.file = make([]uint16, 32768)
+	copy(b.file, initial)
+	o.file, o.capacity = &b.file[0], uint32(len(b.file))
 	// Explorer, hide read-only, no current-directory changes, existing path,
 	// no recent-file history and no test write on the selected path.
 	o.flags = 0x80000 | 4 | 8 | 0x800 | 0x2000000 | 0x10000
@@ -72,8 +105,9 @@ func fileParams(owner uintptr, title, dir, name string, save bool) (fileRequest,
 }
 
 // ChooseFile returns cancellation separately from a common-dialog error.
-func ChooseFile(owner uintptr, title, dir, name string, save bool) (string, bool, error) {
-	o, err := fileParams(owner, title, dir, name, save)
+func ChooseFile(owner uintptr, title, dir, name, ext string, filters []FileFilter, save bool) (string, bool, error) {
+	var buffers fileBuffers
+	o, err := buffers.params(owner, title, dir, name, ext, filters, save)
 	if err != nil {
 		return "", false, err
 	}
@@ -82,7 +116,7 @@ func ChooseFile(owner uintptr, title, dir, name string, save bool) (string, bool
 		proc = saveFileName
 	}
 	ok, _, _ := proc.Call(uintptr(unsafe.Pointer(&o)))
-	runtime.KeepAlive(o)
+	runtime.KeepAlive(&buffers)
 	var code uintptr
 	if ok == 0 {
 		code, _, _ = dialogError.Call()

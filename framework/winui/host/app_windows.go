@@ -415,9 +415,6 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.activate(target{caption: maxButton})
 			return 0
 		}
-	case wmDouble:
-		w.handleInput(wmDown, wp, lp)
-		return 0
 	case wmNCDestroy:
 		win32.SetToken(hwnd, 0)
 		w.detach()
@@ -490,7 +487,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.drain()
 		}
 		return 0
-	case wmMoveMouse, wmDown, wmUp, wmLeave, wmCaptureChanged, wmCancel, wmKillFocus, wmKeyDown:
+	case wmMoveMouse, wmDown, wmDouble, wmUp, wmLeave, wmCaptureChanged, wmCancel, wmKillFocus, wmKeyDown:
 		if w.handleInput(msg, wp, lp) {
 			return 0
 		}

@@ -37,7 +37,9 @@ func (w *Window) Snapshot() *image.RGBA {
 		if child == nil {
 			return nil
 		}
-		win32.Fill(child.DC(), win32.Client(c.hwnd), w.options.Theme.Search.ColorRef())
+		// WM_PRINTCLIENT does not cover the non-client scrollbar of a
+		// multiline EDIT. Initialize the whole DIB, including that strip.
+		win32.Fill(child.DC(), gfx.Rect{Right: child.Width(), Bottom: child.Height()}, w.options.Theme.Search.ColorRef())
 		win32.Send(c.hwnd, 0x318, child.DC(), 4|8) // WM_PRINTCLIENT, PRF_CLIENT | PRF_ERASEBKGND
 		gfx.Flush()
 		for y := c.cut.Top; y < c.cut.Bottom; y++ {

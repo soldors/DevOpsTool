@@ -26,9 +26,63 @@
 | 文件选择 | 在 UI 线程调用 ChooseFile。返回路径、确认标志和错误。取消时路径为空且无错误。Save 只请求文件名和覆盖确认，调用方负责 I/O。 |
 | 剪贴板 | CopyText 或 ReadText 先返回提交错误。提交成功后，在窗口存活时通过回调交付结果。每窗最多一个请求，打开争用逐步退避，写入步骤不重试。超时后实际传输可能仍在结束，避免盲目重发。标准 GUI 测试拒绝使用共享剪贴板或交互文件选窗。 |
 
+### 输入框与回车
+
+单行输入框的中文及混排占位提示复用当前窗口的正文字体与中文回退字体。设置 `host.Edit{Submit: applySettings}` 后，按回车先同步 `Value`，再以输入框的 WidgetID 和指定命令调用 `View.Activate`。默认值 0 不提交。输入法组合时回车由 IME 处理。所属窗口有模态子窗、文件选窗或浮层时暂停提交。应用逻辑负责校验和决定是否关闭弹窗。
+
+单行编辑默认按 Esc 清空内容，在模态窗口中默认关闭弹窗。可通过 `Cancel` 指定 Esc 命令。输入法组合过程中第一次 Esc 仅取消组合。只读框和多行框在普通窗口按 Esc 不清空。模式切换会重建原生控件，保留已提交的文本，选区和撤销历史会重置。
+
+- `Multiline` 启用自动折行、垂直滚动和回车换行。内容以 CRLF 保存，不能同时配置 `Password` 或非零 `Submit`。
+- `ReadOnly` 禁止用户改写，仍可选中文本。`Password` 只遮罩显示，`Value` 仍是明文，避免写入日志或持久化。
+- `widget.ValidateForm(fields)` 依次更新每项 `Field.Err`，下一帧聚焦首个无效输入框。可选空项跳过自定义校验。十进制范围校验用 `NumberRange(min,max)`。
+- 整数步进用 `NumberEdit{Min:1, Max:10, Step:1}`。传递独立的减少和增加命令给 `Draw`，在 `Activate` 中调用 `Adjust(false)` 或 `Adjust(true)`。将 `&n.Edit` 和 `n.Validate` 注册到表单，输入中间态允许不完整文本，提交时统一校验。
+- `ComboBox.Draw` 将回车和下拉按钮绑定到同一命令。收到命令调用 `Open(w,items)` 按输入内容做不区分大小写的子串筛选，选中后用 `Choose(items,cmd)` 回填。保持组件实例稳定，保证命令号互不冲突。
+
+### 表格与交互
+
+表格行键和列键均应稳定、唯一、非零。列定义建议使用具名字段。默认沿用单选 `Selected`，需要多选时在初始化阶段设置 `table.Selection = &widget.RowSelection{}`。
+
+~~~go
+// 在 Activate 的表格分支处理行点击。先单独处理表头和分隔线。
+a := w.Activation()
+if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
+    row, column := table.CellAt(a.Point)
+    // 按 row 和 column 记录编辑目标，下一帧在 CellRect 返回的可见区域挂载 TextField。
+    beginEdit(row, column)
+}
+~~~
+
+普通点击替换选区，Ctrl 切换单行，Shift 按当前顺序选范围，Ctrl+Shift 追加范围。选择状态按主键保存。更换数据源时可主动调用 `Selection.Clear()`。窗口仅在派发命令期间提供本次 `Activation`，其中 `Point` 为客户区物理坐标。键盘激活时 `Pointer` 为假。
+
+- 实现 `host.CopyView.Copy(w,id,cmd)` 接收自绘控件的 Ctrl+C。先核对焦点命令，再把 `table.TSV(src,total,cols,true)` 传给 `w.CopyText`。结果仅包括当前传入数据源中的已选行和可见列，按数据源顺序排列，最后一个参数控制是否带表头。原生输入框自行处理复制。
+- 列设置使用 `Column.Hidden`、`MoveColumn`、`SaveColumns` 和 `RestoreColumns`，快照存储位置由调用方决定。表头分隔线拖动用 `Resize`。在布局调整模式用 `Reorder` 接管表头拖动，拖动期间不派发排序点击。
+- 启用 `Horizontal` 后，`Frozen` 指定左侧冻结的可见列数。用逻辑像素设置 `ScrollX`，每帧按 `MaxScrollX` 限位。窄窗口会为滚动列留出空间。`PaintCell` 返回 true 时跳过默认文本绘制，绘制必须限制在传入的 `TableCell.Rect` 内。
+- `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
+- 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。再次加载、调用 Cancel 或关窗都会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
+
+### 模态选择与目录
+
+`widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。
+
+`w.ChooseFolder(title)` 返回文件系统目录路径、确认标志和错误。使用 Windows Shell 的传统目录选择接口，路径受 MAX_PATH 限制。与文件选择一样，仅在 UI 线程交互命令中调用，取消返回空路径、false、nil。
+
+### 文件类型与默认后缀
+
+```go
+path, confirmed, err := w.ChooseFile(host.FileDialog{
+    Save: true, Name: "查询", DefaultExt: ".sql",
+    Filters: []host.FileFilter{
+        {Name: "脚本和文本", Pattern: "*.sql;*.txt"},
+        {Name: "所有文件", Pattern: "*.*"},
+    },
+})
+```
+
+`Filters` 留空沿用系统默认行为，提供列表时默认选中首项。名称和模式不能为空或仅含空白。用分号分隔多个模式。`DefaultExt` 可写成 `sql` 或 `.sql`，由系统在用户未指定后缀时使用。过滤项和后缀均禁止内嵌 NUL。先检查 err，再根据 confirmed 判断是否使用 path。
+
 ## 绘图与资源
 
 - 使用窗口 Theme 的语义颜色。gfx.Rect 的 Left、Top、Right、Bottom 与 gfx.Point 的 X、Y 均为 int32 物理像素，右边和下边不包含在命中区域内。Color 以 RGB 表示，调用 Windows API 时通过 ColorRef 转换。无需导入内部 win32 包。
 - Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
-- 完整用法见 [离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。
+- 完整用法见 [控件展示](../examples/gallery)、[离屏绘图](../examples/hello/main_windows.go)、[多窗口资源监控](../examples/monitor) 与 [离线工单](../examples/controls/main_windows.go)。自动化验收入口见 [本地打包](RELEASE.md)。

@@ -1,0 +1,246 @@
+package main
+
+import (
+	"fmt"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
+)
+
+func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
+	px, c, l, r := f.Px, f.Theme, b.Left, b.Right
+	t := (b.Top+b.Bottom)/2 - px(67)
+	mid := (l + r) / 2
+	switch g.page {
+	case buttons:
+		f.Text(box(l, t, r, t+px(28)), gfx.FontBodyBold, c.Text, "组件验收", gfx.AlignLeft)
+		f.Text(box(mid, t, r, t+px(28)), gfx.FontBodyBold, c.AccentText, fmt.Sprintf("已完成 %d / 5 项", g.progress), gfx.AlignRight)
+		widget.Progress(f, box(l, t+px(38), r, t+px(46)), float64(g.progress)/5)
+		t += px(74)
+		style := widget.Primary
+		if g.locked || g.progress == 5 {
+			style = widget.Disabled
+		}
+		advanceR := box(l, t, l+px(110), t+px(36))
+		widget.Button(f, f.ID(1), advance, advanceR, "继续", style)
+		widget.Button(f, f.ID(2), restart, box(l+px(122), t, l+px(214), t+px(36)), "重置", 0)
+		widget.CheckBox(f, f.ID(3), toggle, box(r-px(105), t, r, t+px(36)), "锁定操作", g.locked, false)
+		g.toast.Tooltip(f, f.ID(1), advanceR, "每次完成一项，完成后可重置")
+	case form:
+		g.drawForm(f, b)
+	case choice:
+		f.Text(box(l, t, r, t+px(26)), gfx.FontBodyBold, c.Text, "目的地", gfx.AlignLeft)
+		g.editErr = g.city.Draw(f, f.ID(1), search, box(l, t+px(34), r, t+px(70)), b)
+		t += px(89)
+		widget.Radio(f, f.ID(2), ascending, box(l, t, l+px(126), t+px(34)), "按拼音升序", !g.cityDesc, false)
+		widget.Radio(f, f.ID(3), descending, box(l+px(140), t, l+px(273), t+px(34)), "按拼音降序", g.cityDesc, false)
+	case table:
+		g.drawTable(f, b)
+	case navigation:
+		g.tabs.Draw(f, f.ID(1), box(l, t, r, t+px(32)), prevTab, nextTab)
+		t += px(64)
+		for _, p := range g.tabs.Pages {
+			if p.Command == g.tabs.Active {
+				f.Text(box(l, t, r-px(144), t+px(34)), gfx.FontBodyBold, c.Text, "当前标签   /   "+p.Label, gfx.AlignLeft)
+			}
+		}
+		widget.Button(f, f.ID(2), resetTabs, box(r-px(118), t, r, t+px(34)), "恢复标签", 0)
+	case feedback:
+		for i, item := range []struct {
+			cmd        host.CommandID
+			label, tip string
+			style      widget.Style
+		}{
+			{notify, "成功提示", "显示正常状态消息", widget.Primary},
+			{warn, "错误提示", "模拟保存出错", 0},
+			{file, "选择文件", "仅展示文件名", 0},
+			{folder, "选择目录", "仅展示所选目录名称", 0},
+			{message, "确认弹窗", "选择确认或取消", 0},
+			{date, "日期时间", "选择日期与时分", 0},
+		} {
+			x := l + px(int32(i%3)*122)
+			y := t + px(6+int32(i/3)*48)
+			rect := box(x, y, x+px(110), y+px(36))
+			id := f.ID(uint64(item.cmd))
+			widget.Button(f, id, item.cmd, rect, item.label, item.style)
+			g.toast.Tooltip(f, id, rect, item.tip)
+		}
+		f.Text(box(l, t+px(100), r, t+px(133)), gfx.FontBody, c.Muted, "悬停查看说明，点击体验反馈。", gfx.AlignLeft)
+	case plots:
+		g.drawPlot(f, b)
+	case palette:
+		widget.Tabs(f, f.ID(1), box(l, t, r, t+px(34)), []widget.Tab{{Command: indigo, Label: "靛紫"}, {Command: blue, Label: "蓝色"}, {Command: green, Label: "绿色"}}, indigo+host.CommandID(g.accent))
+		t += px(56)
+		for i, v := range []struct {
+			ink  gfx.Color
+			name string
+		}{{c.Accent, "Accent"}, {c.Success, "Success"}, {c.Warning, "Warning"}, {c.Danger, "Danger"}, {c.Text, "Text"}} {
+			width := (r - l + px(8)) / 5
+			x := l + int32(i)*width
+			widget.Panel(f, box(x, t, x+width-px(8), t+px(42)), px(7), v.ink, v.ink)
+			f.Text(box(x, t+px(45), x+width-px(8), t+px(72)), gfx.FontTableMono, c.Muted, v.name, gfx.AlignCenter)
+		}
+	}
+}
+
+func (g *gallery) drawForm(f *host.Frame, b gfx.Rect) {
+	px, c, l, r := f.Px, f.Theme, b.Left, b.Right
+	mid := (l + r) / 2
+	t := max(b.Top, (b.Top+b.Bottom)/2-px(116))
+	z := min(b.Bottom, t+px(232))
+	field := func(id uint64, e *host.Edit, rect gfx.Rect) {
+		if _, err := widget.TextField(f, f.ID(id), e, rect); err != nil {
+			g.editErr = err
+		}
+	}
+	f.Text(box(l, t, l+px(54), t+px(32)), gfx.FontBody, c.Text, "名称", gfx.AlignLeft)
+	field(1, &g.user, box(l+px(52), t, mid-px(6), t+px(32)))
+	f.Text(box(mid+px(6), t, mid+px(56), t+px(32)), gfx.FontBody, c.Text, "密码", gfx.AlignLeft)
+	field(2, &g.password, box(mid+px(58), t, r, t+px(32)))
+	t += px(40)
+	f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "数量", gfx.AlignLeft)
+	if err := g.number.Draw(f, f.ID(3), less, more, box(l+px(52), t, mid-px(6), t+px(32))); err != nil {
+		g.editErr = err
+	}
+	f.Text(box(mid+px(6), t, r, t+px(32)), gfx.FontSub, c.Muted, "允许范围   1 – 10", gfx.AlignLeft)
+	t += px(40)
+	f.Text(box(l, t, l+px(52), t+px(32)), gfx.FontBody, c.Text, "备注", gfx.AlignLeft)
+	field(4, &g.notes, box(l+px(52), t, r, z-px(40)))
+	widget.Button(f, f.ID(5), submit, box(r-px(92), z-px(32), r, z), "校验表单", widget.Primary)
+	for i, entry := range g.fields {
+		if entry.Err != nil {
+			msg := []string{"名称", "数量"}[i] + " · " + entry.Err.Error()
+			f.Text(box(l, z-px(32), r-px(105), z), gfx.FontBody, c.Danger, msg, gfx.AlignLeft)
+			break
+		}
+	}
+}
+
+func (g *gallery) cities() []widget.MenuItem {
+	items := []widget.MenuItem{{Command: cityA, Label: "北京"}, {Command: cityB, Label: "成都"}, {Command: cityC, Label: "上海"}, {Command: cityD, Label: "深圳"}}
+	if g.cityDesc {
+		slices.Reverse(items)
+	}
+	return items
+}
+
+func (g *gallery) drawPlot(f *host.Frame, b gfx.Rect) {
+	px, c := f.Px, f.Theme
+	widget.CheckBox(f, f.ID(1), gap, box(b.Right-px(108), b.Top, b.Right, b.Top+px(30)), "显示断点", g.breaks, false)
+	data := [...]int32{23, 37, 28, 56, 38, 40, 34, 66, 58, 82, 66, 76, 49, 61, 53, 67, 72}
+	track := box(b.Left+px(6), b.Top+px(39), b.Right-px(6), b.Bottom-px(9))
+	var points [len(data)]widget.PlotPoint
+	marker := len(data) - 1
+	hover := f.Inside && f.Pointer.X <= track.Right && f.Pointer.X >= track.Left && f.Pointer.Y >= track.Top && f.Pointer.Y < track.Bottom
+	if hover && track.Right > track.Left {
+		marker = int((f.Pointer.X-track.Left)*int32(len(data)-1)+(track.Right-track.Left)/2) / int(track.Right-track.Left)
+	}
+	for i, v := range data {
+		x := track.Left + int32(i)*(track.Right-track.Left-1)/int32(len(data)-1)
+		points[i].Position = gfx.Point{X: x, Y: track.Bottom - v*(track.Bottom-track.Top)/100}
+	}
+	points[5].Break = g.breaks
+	for i := range int32(5) {
+		y := track.Top + (track.Bottom-track.Top)*i/4
+		f.Fill(box(track.Left, y, track.Right, y+1), c.SoftBorder)
+	}
+	g.plot.Draw(f, track, points[:], c.Accent, marker)
+	f.Text(box(b.Left, b.Top, b.Right-px(112), b.Top+px(30)), gfx.FontBodyBold, c.AccentText, fmt.Sprintf("采样 %02d   /   %d%%", marker+1, data[marker]), gfx.AlignLeft)
+}
+
+func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID) {
+	switch cmd {
+	case advance:
+		if !g.locked && g.progress < 5 {
+			g.progress++
+		}
+	case restart:
+		g.progress = 0
+	case toggle:
+		g.locked = !g.locked
+	case less, more:
+		if g.number.Adjust(cmd == more) {
+			g.fields[1].Err = nil
+		}
+	case submit:
+		if widget.ValidateForm(g.fields) {
+			g.toast.Toast(w, "表单校验通过", false)
+		}
+	case search:
+		if !g.city.Open(w, g.cities()) {
+			g.toast.Toast(w, "未找到匹配项，清空输入可查看全部", true)
+		}
+	case cityA, cityB, cityC, cityD:
+		g.city.Choose(g.cities(), cmd)
+	case ascending, descending:
+		g.cityDesc = cmd == descending
+	case rows:
+		g.finishCell(false)
+		if g.table.Header(id) == 1 {
+			g.reverse = !g.reverse
+			g.cols[0].Sort = -g.cols[0].Sort
+			g.table.Offset = 0
+			g.table.Selection.Clear()
+		} else {
+			a := w.Activation()
+			g.table.SelectRow(id, g, total, a.Ctrl, a.Shift)
+			if a.Double {
+				g.beginCell(a.Point)
+			}
+		}
+	case applyCell, cancelCell:
+		g.finishCell(cmd == applyCell)
+	case copyRows:
+		g.Copy(w, id, rows)
+	case resetTabs:
+		g.resetTabs()
+	case notify:
+		g.toast.Toast(w, "演示任务已完成", false)
+	case warn:
+		g.toast.Toast(w, "模拟错误 · 保存失败", true)
+	case file:
+		path, ok, err := w.ChooseFile(host.FileDialog{Title: "选择文本文件", Filters: []host.FileFilter{{Name: "文本与脚本", Pattern: "*.txt;*.sql"}, {Name: "所有文件", Pattern: "*.*"}}})
+		if err != nil {
+			g.toast.Toast(w, err.Error(), true)
+		} else if ok {
+			g.toast.Toast(w, filepath.Base(path), false)
+		}
+	case folder:
+		path, ok, err := w.ChooseFolder("选择目录")
+		if err != nil {
+			g.toast.Toast(w, err.Error(), true)
+		} else if ok {
+			g.toast.Toast(w, filepath.Base(path), false)
+		}
+	case message:
+		_, err := widget.OpenMessage(w, "确认操作", "要将按钮示例的进度重置为零吗？", []string{"取消", "确定"}, func(index int) {
+			if index == 1 {
+				g.progress = 0
+				g.toast.Toast(w, "已重置演示进度", false)
+			}
+		})
+		if err != nil {
+			g.toast.Toast(w, err.Error(), true)
+		}
+	case date:
+		_, err := widget.OpenDatePicker(w, time.Now(), true, func(v time.Time) {
+			g.toast.Toast(w, v.Format("2006-01-02 15:04"), false)
+		})
+		if err != nil {
+			g.toast.Toast(w, err.Error(), true)
+		}
+	case gap:
+		g.breaks = !g.breaks
+	case indigo, blue, green:
+		g.accent = gfx.Accent(cmd - indigo)
+		w.SetTheme(gfx.NewTheme(g.dark, g.accent))
+	default:
+		if g.page == navigation {
+			g.tabs.Handle(cmd)
+		}
+	}
+}

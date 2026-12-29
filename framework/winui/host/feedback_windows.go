@@ -9,27 +9,55 @@ import (
 	"github.com/soldors/winui/internal/win32"
 )
 
+// FileFilter pairs a display label with semicolon-separated patterns such as "*.sql;*.txt".
+type FileFilter struct {
+	Name, Pattern string
+}
+
 // FileDialog selects a single path. Save enables overwrite confirmation.
 // ChooseFile never reads or writes the contents of the chosen file.
 type FileDialog struct {
 	Title, Directory, Name string
+	DefaultExt             string
+	Filters                []FileFilter
 	Save                   bool
 }
 
 // ChooseFile runs the native dialog on the owning UI thread. Cancellation
 // returns ("", false, nil). Call from Activate, never during painting.
 func (w *Window) ChooseFile(o FileDialog) (string, bool, error) {
+	if err := w.beginFileDialog(); err != nil {
+		return "", false, err
+	}
+	defer w.finishFileDialog()
+	filters := make([]win32.FileFilter, len(o.Filters))
+	for i, item := range o.Filters {
+		filters[i] = win32.FileFilter(item)
+	}
+	return win32.ChooseFile(w.hwnd, o.Title, o.Directory, o.Name, o.DefaultExt, filters, o.Save)
+}
+
+// ChooseFolder selects one filesystem directory using the owner's shell dialog.
+// As with ChooseFile, cancellation returns ("", false, nil).
+func (w *Window) ChooseFolder(title string) (string, bool, error) {
+	if err := w.beginFileDialog(); err != nil {
+		return "", false, err
+	}
+	defer w.finishFileDialog()
+	return win32.ChooseFolder(w.hwnd, title)
+}
+
+func (w *Window) beginFileDialog() error {
 	if _, isolated := os.LookupEnv(marker); isolated {
-		return "", false, errors.New("winui: interactive file dialog disabled during checks")
+		return errors.New("winui: interactive file dialog disabled during checks")
 	}
 	if w.hwnd == 0 || w.dialog != nil || w.choosingFile {
-		return "", false, errors.New("winui: file dialog owner unavailable")
+		return errors.New("winui: file dialog owner unavailable")
 	}
 	w.CloseOverlay()
 	w.cancelPress()
 	w.choosingFile = true
-	defer w.finishFileDialog()
-	return win32.ChooseFile(w.hwnd, o.Title, o.Directory, o.Name, o.Save)
+	return nil
 }
 
 // A native common dialog runs a nested message loop. Keep its owner alive

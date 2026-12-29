@@ -51,6 +51,11 @@ try {
                        'TestControlsDesk','TestExternalControls','TestClipboardClose')
         $required += @('TestLayoutSplit','TestPageTabLifecycle','TestBarsNavigation')
         $required += @('TestControlsNotes','TestPublicReference')
+        $required += @('TestChildEditPlaceholder','TestChildEditSubmit')
+        $required += @('TestActivationAndCopy','TestGallery','TestExternalGallery')
+        $required += @('TestChildEditModes','TestFormValidation','TestComboBox','TestCalendarAndMessage','TestFolderContract')
+        $required += @('TestTableSelectionTSV','TestTableColumns','TestTableView','TestTableVirtualCells')
+        $required += @('TestNumberEdit','TestPageLoader','TestTableSparseSelectionAfterSort','TestTableModifierClicks')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

@@ -24,7 +24,7 @@ func (d *desk) openNote(w *host.Window) (*host.Window, error) {
 	if k == 0 {
 		return nil, errors.New("请先选择一条工单")
 	}
-	p := &noteEditor{desk: d, key: k, edit: host.Edit{Value: d.notes[k], Placeholder: "输入备注，留空可删除"}}
+	p := &noteEditor{desk: d, key: k, edit: host.Edit{Value: d.notes[k], Placeholder: "输入备注，留空可删除", Submit: 2}}
 	p.edit.RequestFocus()
 	return w.OpenModal(host.Options{Title: fmt.Sprintf("本地备注  ·  #%07d", k), Width: 446, Height: 220}, p)
 }

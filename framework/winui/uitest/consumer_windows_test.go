@@ -30,6 +30,7 @@ func TestWinUIExternalConsumer(t *testing.T) {
 
 func TestExternalMonitor(t *testing.T)  { runExternalView(t, "monitor") }
 func TestExternalControls(t *testing.T) { runExternalView(t, "controls") }
+func TestExternalGallery(t *testing.T)  { runExternalView(t, "gallery") }
 func runExternalView(t *testing.T, example string) {
 	t.Helper()
 	dir, root := externalModule(t)
