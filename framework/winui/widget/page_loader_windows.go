@@ -7,10 +7,23 @@ import (
 	"github.com/soldors/winui/host"
 )
 
-// PageLoader owns the latest request for one table. Call Load and Cancel
+// PageLoader owns the latest request for one table. Call its methods
 // on its window's UI thread. Do not copy a loader in use.
 type PageLoader struct {
-	cancel context.CancelFunc
+	cancel    context.CancelFunc
+	ownerDone <-chan struct{}
+}
+
+// Loading reports whether the latest request is waiting for fetch or UI
+// delivery. Read the window signal directly: the cancellation goroutine
+// must never mutate the loader or clear a newer request.
+func (p *PageLoader) Loading() bool {
+	select {
+	case <-p.ownerDone:
+		return false
+	default:
+		return p.cancel != nil
+	}
 }
 
 // Cancel discards both in-flight and already posted results.
@@ -18,6 +31,7 @@ func (p *PageLoader) Cancel() {
 	if p.cancel != nil {
 		p.cancel()
 		p.cancel = nil
+		p.ownerDone = nil
 	}
 }
 
@@ -39,6 +53,7 @@ func (p *PageLoader) Load(w *host.Window, offset, limit int,
 	p.Cancel()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
+	p.ownerDone = w.Done()
 	go func() {
 		select {
 		case <-w.Done():

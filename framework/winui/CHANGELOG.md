@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增后台 API 业务页高频控件：`widget.Tone` 与 `Badge`/`Alert`/`EmptyState`/`StatusBar`（语义令牌、折行正文、可关闭/可重试、默认省略）、`Pager`（1-based 分页状态、TotalPages/Offset/Clamp/Handle、Loading 防重复提交、窄窗自适应）、`Slider`（轨道/进度/圆钮、Drag 坐标映射与 Step 吸附、StepBy、禁用态）、`Section` 与 `SectionHeader` 折叠分组头；补齐 `PageLoader.Loading()`。Gallery 主题色板接入透明度 Slider、虚拟表格底部挂 Pager、消息页展示 Badge/Alert/EmptyState/StatusBar；新增三项双架构测试。
+
 - 新增桌面特色能力：`host.DropView` 文件拖入（`DragAcceptFiles`/`WM_DROPFILES`/`DragFinish`）、`host.Tray` 系统托盘（`NewTray`/`SetTooltip`/`SetIconICO`/`Notify`/`Close`、TaskbarCreated 重建、detach 自动清理）与 `Window.Hide`/`Show`、`gfx.Image` 预乘 DIB 图像及 `Frame.Image`；新增三项双架构测试。
 
 - 新增 `widget.ScrollView` 垂直滚动容器与 `widget.TextFieldIn`，支持轮/条拖拽、`EnsureVisible`、内容变短自动回弹；`host.Frame.WithClip` 用 GDI SaveDC/IntersectClipRect/RestoreDC 可嵌套裁剪绘制、Hit 与原生 Edit 的视口，滚出自动隐藏不销毁；Gallery 表单页接入长表单。

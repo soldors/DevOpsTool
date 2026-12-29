@@ -596,6 +596,19 @@ func (w *Window) SetIconICO(data []byte) error
 
 ## widget
 
+### [accordion_windows.go](../widget/accordion_windows.go)
+
+~~~go
+type Section struct {
+	Command  host.CommandID
+	Title    string
+	Summary  string
+	Expanded bool
+}
+
+func SectionHeader(f *host.Frame, id host.WidgetID, s Section, r gfx.Rect) host.State
+~~~
+
 ### [bars_windows.go](../widget/bars_windows.go)
 
 ~~~go
@@ -889,11 +902,34 @@ type PageLoader struct {
 	// contains filtered or unexported fields
 }
 
+func (p *PageLoader) Loading() bool
+
 func (p *PageLoader) Cancel()
 
 func (p *PageLoader) Load(w *host.Window, offset, limit int,
 	fetch func(context.Context, int, int) (TableRows, int, error),
 	apply func(TableRows, int, error)) bool
+~~~
+
+### [pager_windows.go](../widget/pager_windows.go)
+
+~~~go
+type Pager struct {
+	Page     int
+	PageSize int
+	Total    int
+	Loading  bool
+}
+
+func (p *Pager) TotalPages() int
+
+func (p *Pager) Clamp()
+
+func (p *Pager) Offset() int
+
+func (p *Pager) Handle(cmd, prevCmd, nextCmd host.CommandID) bool
+
+func (p *Pager) Draw(f *host.Frame, id host.WidgetID, prevCmd, nextCmd host.CommandID, r gfx.Rect)
 ~~~
 
 ### [plot_windows.go](../widget/plot_windows.go)
@@ -940,6 +976,55 @@ func (s *ScrollView) Drag(y int32, start bool) bool
 func (s *ScrollView) EnsureVisible(itemTop, itemBottom int32)
 
 func TextFieldIn(f *host.Frame, id host.WidgetID, e *host.Edit, r, viewport gfx.Rect) (host.State, error)
+~~~
+
+### [slider_windows.go](../widget/slider_windows.go)
+
+~~~go
+type Slider struct {
+	Min, Max, Step float64
+	Value          float64
+	Disabled       bool
+	// contains filtered or unexported fields
+}
+
+func (s *Slider) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect) host.State
+
+func (s *Slider) Drag(x int32, start bool) bool
+
+func (s *Slider) StepBy(delta int) bool
+~~~
+
+### [status_windows.go](../widget/status_windows.go)
+
+~~~go
+type Tone uint8
+
+const (
+	ToneNeutral Tone = iota
+	ToneAccent
+	ToneSuccess
+	ToneWarning
+	ToneDanger
+)
+
+func Badge(f *host.Frame, r gfx.Rect, label string, tone Tone, dot bool) int32
+
+func Alert(f *host.Frame, id host.WidgetID, closeCmd host.CommandID, r gfx.Rect, title, body string, tone Tone)
+
+func EmptyState(f *host.Frame, id host.WidgetID, actionCmd host.CommandID, r gfx.Rect, title, detail, actionLabel string)
+
+type StatusItem struct {
+	Text  string
+	Label string
+	Tone  Tone
+	Dot   bool
+	Right bool
+	Align gfx.Alignment
+	Width int32
+}
+
+func StatusBar(f *host.Frame, r gfx.Rect, items []StatusItem)
 ~~~
 
 ### [tree_windows.go](../widget/tree_windows.go)

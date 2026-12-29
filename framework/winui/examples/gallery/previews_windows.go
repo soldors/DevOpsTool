@@ -50,6 +50,18 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 		}
 		widget.Button(f, f.ID(2), resetTabs, box(r-px(118), t, r, t+px(34)), "恢复标签", 0)
 	case feedback:
+		t = b.Top + px(4)
+		bx := l
+		for _, b := range []struct {
+			label string
+			tone  widget.Tone
+			dot   bool
+		}{{"服务在线", widget.ToneSuccess, true}, {"请求中", widget.ToneAccent, false}, {"有告警", widget.ToneWarning, true}} {
+			bx += widget.Badge(f, box(bx, t, bx+px(120), t+px(24)), b.label, b.tone, b.dot) + px(6)
+		}
+		t += px(30)
+		widget.Alert(f, 0, 0, box(l, t, r, t+px(56)), "提示", "当前为离线演示，不会发出网络请求。", widget.ToneAccent)
+		t += px(66)
 		for i, item := range []struct {
 			cmd        host.CommandID
 			label, tip string
@@ -63,17 +75,56 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 			{date, "日期时间", "选择日期与时分", 0},
 		} {
 			x := l + px(int32(i%3)*122)
-			y := t + px(6+int32(i/3)*48)
+			y := t + px(int32(i/3)*44)
 			rect := box(x, y, x+px(110), y+px(36))
 			id := f.ID(uint64(item.cmd))
 			widget.Button(f, id, item.cmd, rect, item.label, item.style)
 			g.toast.Tooltip(f, id, rect, item.tip)
 		}
-		f.Text(box(l, t+px(100), r, t+px(133)), gfx.FontBody, c.Muted, "悬停查看说明，点击体验反馈。", gfx.AlignLeft)
+		if r-l > px(520) {
+			widget.EmptyState(f, 0, 0, box(l+px(370), t, r, t+px(80)), "暂无筛选结果", "调整条件后可重试", "")
+		}
+		if b.Bottom >= t+px(112) {
+			f.Text(box(l, t+px(88), r, t+px(112)), gfx.FontBody, c.Muted, "悬停查看说明，点击体验反馈。", gfx.AlignLeft)
+		}
+		if b.Bottom-(t+px(112)) >= px(26) {
+			widget.StatusBar(f, box(l, b.Bottom-px(24), r, b.Bottom), []widget.StatusItem{
+				{Text: "离线模式", Tone: widget.ToneSuccess, Dot: true},
+				{Text: "消息 3", Tone: widget.ToneAccent, Dot: true, Right: true},
+				{Text: "v4.0", Right: true},
+			})
+		}
 	case plots:
 		g.drawPlot(f, b)
 	case palette:
+		t = b.Top + px(4)
 		widget.Tabs(f, f.ID(1), box(l, t, r, t+px(34)), []widget.Tab{{Command: indigo, Label: "靛紫"}, {Command: blue, Label: "蓝色"}, {Command: green, Label: "绿色"}}, indigo+host.CommandID(g.accent))
+		backdropCmd := backdropSolid
+		if g.backdrop == host.BackdropMica {
+			backdropCmd = backdropMica
+		} else if g.backdrop == host.BackdropAcrylic {
+			backdropCmd = backdropAcrylic
+		}
+		status := "实际生效：默认实色"
+		switch g.backdropEffective {
+		case host.BackdropMica:
+			status = "实际生效：云母 Mica"
+		case host.BackdropAcrylic:
+			status = "实际生效：亚克力 Acrylic"
+		}
+		if g.backdrop != host.BackdropNone && g.backdropEffective == host.BackdropNone {
+			status = "当前环境已自动降级为实色"
+		}
+		if b.Bottom-b.Top < px(300) {
+			t += px(42)
+			widget.Tabs(f, f.ID(2), box(l, t, r, t+px(34)), []widget.Tab{{Command: backdropSolid, Label: "默认实色"}, {Command: backdropMica, Label: "云母 Mica"}, {Command: backdropAcrylic, Label: "亚克力 Acrylic"}}, backdropCmd)
+			t += px(40)
+			f.Text(box(l, t, r, t+px(26)), gfx.FontSub, c.Muted, status, gfx.AlignLeft)
+			t += px(30)
+			f.Text(box(l, t, l+px(148), t+px(28)), gfx.FontBody, c.Text, fmt.Sprintf("整窗透明度：%.0f%%", g.opacitySlider.Value*100/255), gfx.AlignLeft)
+			g.opacitySlider.Draw(f, f.ID(21), opacitySliderCmd, box(l+px(152), t, r, t+px(28)))
+			return
+		}
 		t += px(56)
 		for i, v := range []struct {
 			ink  gfx.Color
@@ -85,25 +136,12 @@ func (g *gallery) preview(f *host.Frame, b gfx.Rect) {
 			f.Text(box(x, t+px(45), x+width-px(8), t+px(72)), gfx.FontTableMono, c.Muted, v.name, gfx.AlignCenter)
 		}
 		t += px(78)
-		backdropCmd := backdropSolid
-		if g.backdrop == host.BackdropMica {
-			backdropCmd = backdropMica
-		} else if g.backdrop == host.BackdropAcrylic {
-			backdropCmd = backdropAcrylic
-		}
 		widget.Tabs(f, f.ID(2), box(l, t, r, t+px(34)), []widget.Tab{{Command: backdropSolid, Label: "默认实色"}, {Command: backdropMica, Label: "云母 Mica"}, {Command: backdropAcrylic, Label: "亚克力 Acrylic"}}, backdropCmd)
 		t += px(42)
-		status := "实际生效：默认实色"
-		switch g.backdropEffective {
-		case host.BackdropMica:
-			status = "实际生效：云母 Mica"
-		case host.BackdropAcrylic:
-			status = "实际生效：亚克力 Acrylic"
-		}
-		if g.backdrop != host.BackdropNone && g.backdropEffective == host.BackdropNone {
-			status = "当前环境已自动降级为实色"
-		}
 		f.Text(box(l, t, r, t+px(26)), gfx.FontSub, c.Muted, status, gfx.AlignLeft)
+		t += px(34)
+		f.Text(box(l, t, l+px(148), t+px(28)), gfx.FontBody, c.Text, fmt.Sprintf("整窗透明度：%.0f%%", g.opacitySlider.Value*100/255), gfx.AlignLeft)
+		g.opacitySlider.Draw(f, f.ID(21), opacitySliderCmd, box(l+px(152), t, r, t+px(28)))
 	}
 }
 
@@ -283,6 +321,12 @@ func (g *gallery) interact(w *host.Window, id host.WidgetID, cmd host.CommandID)
 		}
 		g.backdrop = kind
 		g.backdropEffective = w.SetBackdrop(kind)
+	case pagerPrev, pagerNext:
+		if g.pager.Handle(cmd, pagerPrev, pagerNext) {
+			g.table.Offset = g.pager.Offset()
+			g.table.Selected = 0
+			g.table.Selection.Clear()
+		}
 	default:
 		if g.page == navigation {
 			g.tabs.Handle(cmd)

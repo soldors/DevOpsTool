@@ -71,6 +71,15 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
 - 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。再次加载、调用 Cancel 或关窗都会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
 
+### 状态、分页与调节
+
+- `widget.Tone` 提供 `ToneNeutral`/`ToneAccent`/`ToneSuccess`/`ToneWarning`/`ToneDanger`。`Badge(f,r,label,tone,dot)` 画圆角胶囊徽章（可带左侧语义圆点），返回实际占用物理宽度以便同一行流式排布；它同时裁剪到 r 的宽度。
+- `Alert(f,id,closeCmd,r,title,body,tone)` 是内联告警横幅：左侧语义色竖条、柔和语义底色、标题与自动折行正文；`closeCmd != 0` 时右上角登记可点击关闭按钮（`id` + `closeCmd`）。`EmptyState(f,id,actionCmd,r,title,detail,actionLabel)` 居中显示空态/错误重试占位，仅当 `actionCmd != 0 && actionLabel != ""` 才画动作按钮。`StatusBar(f,r,items)` 是底部高密度状态栏：顶部 1px 分隔线、`Theme.Bar` 底色、左右对齐分区；`StatusItem{Text, Label, Tone, Dot, Right, Align, Width}` 的 `Text` 为 `Label` 的别名，`Dot` 画语义圆点，`Right` 或 `Align == gfx.AlignRight` 归右侧，`Width > 0` 覆盖自然宽度。文案超宽由原生省略号裁切，窄窗按自然宽度比例收缩不溢出。
+- `Pager{Page, PageSize, Total, Loading}` 的 `Page` 从 1 开始，`PageSize <= 0` 视为 20。`TotalPages()` 空数据至少返回 1；`Offset()` 返回 `(Page-1)*PageSize`（先按页数钳制）；`Clamp()` 规范化 Page/PageSize/Total；`Handle(cmd,prevCmd,nextCmd)` 在启用且未 Loading 时翻页并返回 Page 是否变化。`Draw(f,id,prevCmd,nextCmd,r)` 左侧显示“共 N 条 · 第 X / Y 页”（Loading 时附“加载中…”），右侧为上一页/下一页按钮：首页禁上一页、末页禁下一页、Loading 禁用两者；窄窗缩按钮并在剩余矩形用省略号截断文案，不叠字。
+- `Slider{Min, Max, Step, Value, Disabled}` 是连续单值控件。`Draw(f,id,cmd,r)` 画圆角轨道、已选进度填充和抗锯齿圆钮，非禁用时登记 Hit 与手型光标并返回 `host.State`（悬停/焦点高亮）；`Drag(x,start)` 把客户区 x 映射到轨道 `[Min,Max]`、按 `Step` 吸附并钳制，值变化返回 true；`StepBy(delta)` 按步长增减（`Step <= 0` 时用 1）。可在 `Activate`/`KeyView` 中把左右键映射到 `StepBy(-1/+1)`。
+- `Section{Command, Title, Summary, Expanded}` 与 `SectionHeader(f,id,s,r)` 提供可点击折叠分组头：按 `Expanded` 切换 chevron 方向，可选右侧 `Summary` 摘要。`SectionHeader` 只绘制并返回 `host.State`；点击后在 `Activate` 收到 `Command` 时由调用方翻转 `s.Expanded`，搭配 `ScrollView`/`Layout` 显示或隐藏分组内容。
+- `PageLoader.Loading()` 报告最新请求是否仍在等待 fetch 或 UI 投递（窗口关闭后为 false，不依赖取消 goroutine 修改状态）。`Pager.Loading` 可据它设置；Loading 期间 `Handle` 不翻页且 `Draw` 禁用翻页按钮。
+
 ### 模态选择与目录
 
 `widget.OpenMessage(owner,title,text,buttons,choose)` 接受一至三个按钮。建议取消放在首位，主操作放在末位。点击按钮时回调参数为从零开始的按钮序号。`widget.OpenDatePicker(owner,initial,clock,choose)` 以初始值时区显示日历，零值表示现在。开启 clock 可选小时和分钟，关闭时返回当地零点。仅应用时交付结果。两个弹窗均沿用宿主消息循环，Esc 或关闭键不回调。

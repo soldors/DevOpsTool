@@ -79,8 +79,10 @@ func (g *gallery) drawTable(f *host.Frame, b gfx.Rect) {
 		style = widget.Disabled
 	}
 	widget.Button(f, f.ID(3), copyRows, box(b.Right-px(108), b.Bottom-px(31), b.Right, b.Bottom), "复制所选", style)
-	msg := fmt.Sprintf("%d – %d / %d   ·   选中 %d 行", g.table.Offset+1, min(total, g.table.Offset+g.table.Visible), total, count)
-	f.Text(box(b.Left, b.Bottom-px(31), b.Right-px(115), b.Bottom), gfx.FontSub, f.Theme.Muted, msg, gfx.AlignLeft)
+	g.pager.Total = total
+	g.pager.Page = g.table.Offset/g.pager.PageSize + 1
+	g.pager.Loading = false
+	g.pager.Draw(f, f.ID(4), pagerPrev, pagerNext, box(b.Left, b.Bottom-px(31), b.Right-px(115), b.Bottom))
 }
 
 func (g *gallery) Wheel(pt gfx.Point, delta int) {
@@ -94,6 +96,12 @@ func (g *gallery) Wheel(pt gfx.Point, delta int) {
 	}
 }
 func (g *gallery) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if cmd == opacitySliderCmd {
+		if g.opacitySlider.Drag(p.X, start) && g.window != nil {
+			g.window.SetOpacity(uint8(g.opacitySlider.Value))
+		}
+		return true
+	}
 	if cmd == scrollForm {
 		g.formScroll.Drag(p.Y, start)
 		return true
