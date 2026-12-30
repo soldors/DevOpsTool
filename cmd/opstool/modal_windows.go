@@ -337,8 +337,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.sshSnippetModalClick(x, y)
 	case modalAPIAuth:
 		return d.apiAuthModalClick(x, y)
-	case modalAPINetwork:
-		return d.apiNetworkModalClick(x, y)
 	case modalWorkspaceImport:
 		return d.workspaceImportClick(x, y)
 	case modalSchemaCompare:
@@ -507,7 +505,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
 		keepCorners := kind == modalConn || kind == modalSSHHost || kind == modalSSHConfigImport || kind == modalAPIAuth ||
-			kind == modalAPINetwork || kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff
+			kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -648,9 +646,6 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.kind == modalSSHConfigImport {
 			d.sshConfigDestroyEdits()
 			d.app.ssh.configImport = sshConfigImportState{}
-		}
-		if d.modal.kind == modalAPINetwork {
-			d.apiNetworkDestroyEdits()
 		}
 		if d.modal.kind == modalAPIAuth {
 			d.apiAuthDestroyEdits()
@@ -804,7 +799,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn || m.kind == modalSSHHost || m.kind == modalSSHConfigImport || m.kind == modalAPIAuth ||
-		m.kind == modalAPINetwork || m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
+		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -857,9 +852,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalAPIAuth:
 		d.paintAPIAuthModal(dc, r)
-		return
-	case modalAPINetwork:
-		d.paintAPINetworkModal(dc, r)
 		return
 	case modalWorkspaceImport:
 		d.paintWorkspaceImportModal(dc, r)
@@ -1057,7 +1049,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalSSHConfigImport ||
-		m.kind == modalSSHSnippet || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
+		m.kind == modalSSHSnippet || m.kind == modalAPIAuth ||
 		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		return -1
 	}
@@ -1108,7 +1100,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
 				d.modal.kind == modalSSHSnippet {
 				return d.modalFieldBrush()
 			}
@@ -1244,7 +1236,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				procSetCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork ||
+			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth ||
 				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff ||
 				d.modal.kind == modalSSHSnippet {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
@@ -1497,9 +1489,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			case modalAPIDiff:
 				d.apiDiffWheel(delta)
 				return 0
-			case modalAPINetwork:
-				d.apiNetworkModalWheel(delta)
-				return 0
 			}
 		}
 		if d != nil && d.modal.open && d.modal.kind == modalSSHConfigImport {
@@ -1578,15 +1567,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					d.closeModal()
 				case vkReturn:
 					d.sshConfigConfirmImport()
-				}
-				return 0
-			}
-			if d.modal.kind == modalAPINetwork {
-				switch wParam {
-				case vkEscape:
-					d.closeModal()
-				case vkReturn:
-					d.apiNetworkModalSave()
 				}
 				return 0
 			}

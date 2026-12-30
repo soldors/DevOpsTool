@@ -4,6 +4,7 @@ package main
 
 import (
 	"github.com/twgh/xcgui/wapi"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -127,31 +128,52 @@ func TestDynamicDPIRemoteEditorIsolation(t *testing.T) {
 	}
 }
 func TestDynamicDPIOpenNetworkModal(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	old := gDPI
 	t.Cleanup(func() { gDPI = old })
 	d, _ := polishModalWindow(t)
 	d.app.module = moduleAPI
 	d.app.api = newAPIState()
 	d.app.settings.UIScale = 100
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
 	defer d.closeModal()
-	ui := d.modal.networkUI
-	if ui == nil {
+	if d.modal.networkUI == nil || d.modal.winuiWin == nil {
 		t.Fatal("network modal")
 	}
-	setNativeEditText(ui.certEdit, "unsaved")
-	d.modal.networkScrollY = d.px(300)
-	d.apiNetworkRelayoutEdits(0)
+	ui := d.modal.networkUI
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 520)
+	// Scroll a short modal to the mTLS section so the native cert edit is visible.
+	for range 20 {
+		p19Wheel(h, -120)
+	}
+	_ = d.modal.winuiWin.Snapshot()
+	if ui.scroll.Offset <= 0 {
+		t.Fatal("short network modal did not scroll to mTLS fields")
+	}
+	edit := p19VisibleEditInRect(t, d, ui.certShell)
+	p19SetEditText(edit, "unsaved")
+	_ = d.modal.winuiWin.Snapshot()
+	if ui.cert.Value != "unsaved" {
+		t.Fatalf("cert draft not updated: %q", ui.cert.Value)
+	}
 	for _, dpi := range []int32{144, 192, 96} {
 		d.onDpiChanged(uintptr(dpi), 0)
-		l := d.apiNetworkModalLayout()
-		var r wapi.RECT
-		wapi.GetWindowRect(ui.certEdit, &r)
-		origin := wapi.POINT{}
-		wapi.ClientToScreen(d.modal.hwnd, &origin)
-		got := box(r.Left-origin.X, r.Top-origin.Y, r.Right-r.Left, r.Bottom-r.Top)
-		if !wapi.IsWindowVisible(ui.certEdit) || got != d.flatSingleLineRect(l.certShell, flatEditUI, 0) || nativeEditText(ui.certEdit) != "unsaved" || flatEditBoundFont(ui.certEdit) != d.painter.body {
-			t.Fatalf("dpi %d: cert %v shell %v", dpi, got, l.certShell)
+		wapi.MoveWindow(h, 0, 0, d.px(560), d.px(520), false)
+		wapi.SendMessageW(h, 0x02E0, uintptr(dpi)|uintptr(dpi)<<16, 0)
+		w := d.modal.winuiWin
+		if w.Snapshot() == nil || w.DPI() != dpi || d.dpi != dpi {
+			t.Fatalf("dpi %d: host/owner dpi mismatch: host=%d owner=%d", dpi, w.DPI(), d.dpi)
+		}
+		edit = p19VisibleEditInRect(t, d, ui.certShell)
+		x, y, cw, ch := p19ControlRect(edit, h)
+		r := ui.certShell
+		if nativeEditText(edit) != "unsaved" || ui.cert.Value != "unsaved" || flatEditBoundFont(edit) == 0 ||
+			ui.certShell.Left != d.px(24) || int32(x) < r.Left || int32(y) < r.Top ||
+			int32(x)+int32(cw) > r.Right || int32(y)+int32(ch) > r.Bottom {
+			t.Fatalf("dpi %d: cert edit %d,%d %dx%d shell=%+v text=%q font=%x", dpi, x, y, cw, ch, r, nativeEditText(edit), flatEditBoundFont(edit))
 		}
 	}
 }

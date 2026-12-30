@@ -143,37 +143,42 @@ func offscreenOpenNetworkModal(t *testing.T, d *nativeWindow) {
 
 func offscreenPaintAPINetworkModal(t *testing.T, d *nativeWindow) {
 	t.Helper()
-	w, h := d.modal.width, d.modal.height
+	snapshotOwnedModal(t, d)
+	shot := d.modal.winuiWin.Snapshot()
+	if shot == nil {
+		t.Fatalf("%s API network modal snapshot missing", offscreenDPIError(d.dpi, d.app.theme.dark))
+	}
+	w, h := int32(shot.Bounds().Dx()), int32(shot.Bounds().Dy())
 	if w <= 0 || h <= 0 {
 		t.Fatalf("API network modal empty size %dx%d", w, h)
 	}
-	buf, _, ok := newIconBitmap(0, w)
-	if !ok {
-		t.Fatalf("allocate API network modal surface %d", w)
-	}
-	defer buf.release()
 	r := box(0, 0, w, h)
-	d.hits.reset()
-	d.paintAPINetworkModal(buf.dc, r)
-	l := d.apiNetworkModalLayout()
+	st := d.modal.networkUI
+	if st == nil {
+		t.Fatal("API network modal state missing")
+	}
 	for name, rr := range map[string]wapi.RECT{
-		"save": l.saveRect, "cancel": l.cancelRect, "seg": l.seg, "hint": l.hint,
-		"directCard": l.directCard, "sshCard": l.sshCard, "noFollow": l.noFollowRect,
-		"certShell": l.certShell, "keyShell": l.keyShell, "passShell": l.passShell,
+		"save": toWapiRect(st.saveRect), "cancel": toWapiRect(st.cancelRect),
+		"seg": toWapiRect(st.seg), "hint": toWapiRect(st.hint),
+		"proxyShell": toWapiRect(st.proxyShell),
+		"directCard": toWapiRect(st.directCard), "sshCard": toWapiRect(st.sshCard),
+		"noFollow":  toWapiRect(st.noFollowRect),
+		"certShell": toWapiRect(st.certShell), "keyShell": toWapiRect(st.keyShell), "passShell": toWapiRect(st.passShell),
 	} {
 		if rr != (wapi.RECT{}) && !offscreenRectInside(rr, r) {
 			t.Errorf("API network layout %s out of modal: %+v modal=%+v", name, rr, r)
 		}
 	}
-	if !offscreenRectInside(l.saveRect, r) || !offscreenRectInside(l.cancelRect, r) ||
-		offscreenRectIntersects(l.saveRect, l.cancelRect) {
-		t.Fatalf("API network footer buttons overlap/out: save=%+v cancel=%+v modal=%+v", l.saveRect, l.cancelRect, r)
+	if !offscreenRectInside(toWapiRect(st.saveRect), r) || !offscreenRectInside(toWapiRect(st.cancelRect), r) ||
+		offscreenRectIntersects(toWapiRect(st.saveRect), toWapiRect(st.cancelRect)) {
+		t.Fatalf("API network footer buttons overlap/out: save=%+v cancel=%+v modal=%+v", st.saveRect, st.cancelRect, r)
 	}
-	if !offscreenRectInside(l.bodyViewport, r) || l.bodyViewport.Bottom <= l.bodyViewport.Top {
-		t.Fatalf("API network bodyViewport invalid: %+v", l.bodyViewport)
+	body := toWapiRect(st.body)
+	if !offscreenRectInside(body, r) || body.Bottom <= body.Top {
+		t.Fatalf("API network body viewport invalid: %+v", st.body)
 	}
-	if !offscreenRectInside(l.seg, l.bodyViewport) || !offscreenRectInside(l.hint, l.bodyViewport) {
-		t.Fatalf("API network top controls cross viewport: seg=%+v hint=%+v view=%+v", l.seg, l.hint, l.bodyViewport)
+	if !offscreenRectInside(toWapiRect(st.seg), body) || !offscreenRectInside(toWapiRect(st.hint), body) {
+		t.Fatalf("API network top controls cross viewport: seg=%+v hint=%+v view=%+v", st.seg, st.hint, st.body)
 	}
 }
 

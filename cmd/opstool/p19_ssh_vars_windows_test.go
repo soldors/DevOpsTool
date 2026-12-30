@@ -59,6 +59,19 @@ func TestP19SSHVarsOwnedWindowBehaviorAndTargetGuard(t *testing.T) {
 	if p19FocusWindow() != edits[0] {
 		t.Fatalf("initial focus=%x want first variable edit %x", p19FocusWindow(), edits[0])
 	}
+	// Tab/Shift+Tab traverse the native variable edits in order.
+	p19SendKey(edits[0], vkTabKey, 0)
+	_ = d.modal.winuiWin.Snapshot()
+	if p19FocusWindow() != edits[1] {
+		t.Fatalf("Tab focus=%x want second variable edit %x", p19FocusWindow(), edits[1])
+	}
+	p19SetShiftState(true)
+	p19SendKey(edits[1], vkTabKey, 0)
+	p19SetShiftState(false)
+	_ = d.modal.winuiWin.Snapshot()
+	if p19FocusWindow() != edits[0] {
+		t.Fatalf("Shift+Tab focus=%x want first variable edit %x", p19FocusWindow(), edits[0])
+	}
 	// Stable widget IDs/drafts: repeated snapshots must not remount the edit.
 	if d.modal.winuiWin.Snapshot() == nil || p19OwnedModalEdits(t, d)[0] != edits[0] {
 		t.Fatal("first variable edit was remounted across redraws")
@@ -322,6 +335,9 @@ func TestP19SSHVarsThemesDPIAndHandles(t *testing.T) {
 			}
 			if flatEditBoundFont(edits[0]) == 0 {
 				t.Fatalf("dark=%v dpi=%d: native edit has no bound font", dark, dpi)
+			}
+			if p19FocusWindow() != edits[0] {
+				t.Fatalf("dark=%v dpi=%d: focus lost from first edit: focus=%x want=%x", dark, dpi, p19FocusWindow(), edits[0])
 			}
 			if st.editRects[0].Left != d.px(24) || st.editRects[0].Right != d.px(580)-d.px(24) {
 				t.Fatalf("dark=%v dpi=%d: stale edit rect=%+v", dark, dpi, st.editRects[0])

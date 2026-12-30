@@ -587,6 +587,24 @@ func TestP19ScopeFilterThemesDPIAndHandles(t *testing.T) {
 		if len(st.matched) != 1 || st.all[st.matched[0]].name != "患者信息" {
 			t.Fatalf("dark=%v: Chinese filter drifted: %d", dark, len(st.matched))
 		}
+		// Narrow reflow: chips and footer actions stay inside the window without overlap.
+		mdpi := d.modal.winuiWin.DPI()
+		wapi.MoveWindow(h, 0, 0, (360*mdpi+48)/96, (360*mdpi+48)/96, false)
+		narrow := d.modal.winuiWin.Snapshot()
+		if narrow == nil {
+			t.Fatalf("dark=%v: narrow snapshot nil", dark)
+		}
+		nW := int32(narrow.Bounds().Dx())
+		if st.ui.btnLocate.Left < 0 || st.ui.btnClose.Right > nW || st.ui.btnLocate.Right > st.ui.btnPreview.Left ||
+			st.ui.btnPreview.Right > st.ui.btnDDL.Left || st.ui.btnDDL.Right > st.ui.btnClose.Left ||
+			len(st.ui.chipRects) != len(scopeFilterKindLabels) || st.ui.chipRects[len(st.ui.chipRects)-1].Right > nW {
+			t.Fatalf("dark=%v: narrow scope layout overflow/overlap: W=%d locate=%+v preview=%+v ddl=%+v close=%+v chips=%+v",
+				dark, nW, st.ui.btnLocate, st.ui.btnPreview, st.ui.btnDDL, st.ui.btnClose, st.ui.chipRects)
+		}
+		wapi.MoveWindow(h, 0, 0, (600*mdpi+48)/96, (scopeFilterHeightDip(d)*mdpi+48)/96, false)
+		if d.modal.winuiWin.Snapshot() == nil {
+			t.Fatalf("dark=%v: restore snapshot nil", dark)
+		}
 		return st, h
 	}
 	for _, dark := range []bool{false, true} {

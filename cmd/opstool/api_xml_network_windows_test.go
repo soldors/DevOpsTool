@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/soldors/winui/uitest"
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/apicfg"
@@ -215,18 +216,42 @@ func TestAPICurlImportExportXMLTLSProxy(t *testing.T) {
 }
 
 func TestAPINetworkModalValidationAndApply(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	d := apiUXWindow(t)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleAPI
 	a := &d.app.api
-	a.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求"}}}}
+	a.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求", method: "GET", url: "https://example.test/api"}}}}
 	a.activeColl, a.activeReq = 0, 0
-	d.modal.network = &apiNetworkForm{mode: "proxy", proxyURL: "http://user:pass@127.0.0.1:7890", insecureTLS: true}
-	d.apiNetworkModalSave()
-	if d.modal.network.err == "" {
+	a.proxyURL = "http://user:pass@127.0.0.1:7890"
+	a.insecureTLS = true
+	p19ActivateOwner(d.hwnd)
+	d.openAPINetworkModal()
+	if !d.modal.open || d.modal.kind != modalAPINetwork || d.modal.networkUI == nil {
+		t.Fatal("network modal did not open")
+	}
+	st := d.modal.networkUI
+	snapshotOwnedModal(t, d)
+	clickOwnedModal(t, d, st.saveRect)
+	_ = d.modal.winuiWin.Snapshot()
+	if !d.modal.open || st.draft.err == "" || !strings.Contains(st.draft.err, "不得内嵌") {
 		t.Fatal("embedded proxy credentials must be rejected by modal")
 	}
-	d.modal.network.proxyURL = "socks5://{{proxy_addr}}"
-	d.modal.network.insecureTLS = true
-	d.apiNetworkModalSave()
+	if a.proxyURL != "http://user:pass@127.0.0.1:7890" || a.activeRequestSpec().proxyURL != "" {
+		t.Fatal("rejected validation wrote runtime or spec")
+	}
+	proxyEdit := p19VisibleEditInRect(t, d, st.proxyShell)
+	p19SetEditText(proxyEdit, "socks5://{{proxy_addr}}")
+	_ = d.modal.winuiWin.Snapshot()
+	if st.draft.proxyURL != "socks5://{{proxy_addr}}" || !st.draft.insecureTLS {
+		t.Fatalf("draft not synced from edits: %+v", st.draft)
+	}
+	clickOwnedModal(t, d, st.saveRect)
+	if d.modal.open {
+		t.Fatalf("network modal failed to save/close: err=%q", st.draft.err)
+	}
 	if !a.insecureTLS || a.proxyURL != "socks5://{{proxy_addr}}" || a.sshRoute != "" {
 		t.Fatalf("modal did not apply network options: %+v", a)
 	}
@@ -239,8 +264,20 @@ func TestAPINetworkModalValidationAndApply(t *testing.T) {
 		t.Fatalf("apicfg.Request lost network options: %+v", snap)
 	}
 	// 切换到 SSH 模式时代理被清空（互斥）。
-	d.modal.network = &apiNetworkForm{mode: "ssh", sshRoute: "ssh-1"}
-	d.apiNetworkModalSave()
+	a.proxyURL, a.sshRoute, a.insecureTLS = "", "", false
+	d.app.ssh.hosts = []sshHost{{id: "ssh-1", name: "jump-1", host: "10.0.0.1", port: "22", user: "ops"}}
+	p19ActivateOwner(d.hwnd)
+	d.openAPINetworkModal()
+	if !d.modal.open || d.modal.networkUI == nil {
+		t.Fatal("SSH validation reopen failed")
+	}
+	st = d.modal.networkUI
+	d.apiNetworkSetMode("ssh")
+	if st.draft.sshRoute != "ssh-1" {
+		t.Fatalf("SSH mode did not default route: %q", st.draft.sshRoute)
+	}
+	_ = d.modal.winuiWin.Snapshot()
+	clickOwnedModal(t, d, st.saveRect)
 	if a.proxyURL != "" || a.sshRoute != "ssh-1" || a.insecureTLS {
 		t.Fatalf("SSH mode must clear proxy: %+v", a)
 	}
@@ -250,35 +287,46 @@ func TestAPINetworkModalValidationAndApply(t *testing.T) {
 }
 
 func TestAPINetworkModalLayoutAndPaint(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	d := apiUXWindow(t)
-	d.modal.open = true
-	d.modal.kind = modalAPINetwork
-	d.modal.width, d.modal.height = d.px(apiNetModalWidth), d.px(apiNetModalHeight)
-	d.modal.network = &apiNetworkForm{mode: "proxy", proxyURL: "http://127.0.0.1:7890", insecureTLS: true}
-	d.modal.networkUI = &apiNetworkModalState{}
-	d.modal.connSegRects = map[string][]wapi.RECT{}
-	screen, _, _ := procGetDC.Call(0)
-	if screen == 0 {
-		t.Fatal("screen DC unavailable")
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleAPI
+	d.app.api = newAPIState()
+	d.app.api.proxyURL = "http://127.0.0.1:7890"
+	d.app.api.insecureTLS = true
+	p19ActivateOwner(d.hwnd)
+	d.openAPINetworkModal()
+	if !d.modal.open || d.modal.kind != modalAPINetwork || d.modal.networkUI == nil || d.modal.winuiWin == nil {
+		t.Fatal("network modal did not open as WinUI owned window")
 	}
-	defer freeDC(0, screen)
-	var buffer paintBuffer
-	if !buffer.prepare(screen, d.px(apiNetModalWidth), d.px(apiNetModalHeight)) {
-		t.Fatal("offscreen GDI buffer unavailable")
-	}
-	defer buffer.release()
-	d.paintAPINetworkModal(buffer.dc, box(0, 0, d.px(apiNetModalWidth), d.px(apiNetModalHeight)))
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 700)
 	ui := d.modal.networkUI
+	shot := d.modal.winuiWin.Snapshot()
+	if shot == nil {
+		t.Fatal("network modal snapshot unavailable")
+	}
 	if ui.saveRect.Right <= ui.saveRect.Left || ui.cancelRect.Right <= ui.cancelRect.Left || ui.insecureRect.Bottom <= ui.insecureRect.Top {
 		t.Fatalf("network modal layout incomplete: %+v", ui)
 	}
-	// 点击 TLS 开关可切换。
-	before := d.modal.network.insecureTLS
-	if !d.apiNetworkModalClick((ui.insecureRect.Left+ui.insecureRect.Right)/2, (ui.insecureRect.Top+ui.insecureRect.Bottom)/2) {
-		t.Fatal("TLS toggle hit not registered")
+	W, H := int32(shot.Bounds().Dx()), int32(shot.Bounds().Dy())
+	if ui.saveRect.Right > W || ui.saveRect.Bottom > H || ui.cancelRect.Left < 0 || ui.cancelRect.Bottom > H ||
+		ui.body.Top >= ui.body.Bottom || ui.footerTop != ui.body.Bottom || ui.footerTop <= 0 || ui.footerTop >= H {
+		t.Fatalf("network modal rects outside snapshot %dx%d: body=%+v footer=%d save=%+v cancel=%+v", W, H, ui.body, ui.footerTop, ui.saveRect, ui.cancelRect)
 	}
-	if d.modal.network.insecureTLS == before {
+	if ui.saveRect.Left < ui.cancelRect.Right {
+		t.Fatalf("save/cancel overlap: cancel=%+v save=%+v", ui.cancelRect, ui.saveRect)
+	}
+	// 点击 TLS 开关可切换。
+	before := ui.draft.insecureTLS
+	clickOwnedModal(t, d, ui.insecureRect)
+	if d.modal.winuiWin.Snapshot() == nil || ui.draft.insecureTLS == before {
 		t.Fatal("TLS toggle did not change draft")
+	}
+	if ui.draft.insecureTLS {
+		t.Fatalf("TLS toggle state after click wrong: %v", ui.draft.insecureTLS)
 	}
 }
 
@@ -377,16 +425,13 @@ func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
 		{id: "h2", name: "ssh-2", host: "10.0.0.2", port: "22", user: "ops"},
 	}
 
-	gdiWarm := func() {
-		buf := testOffscreenSurface(t, max(d.modal.width, d.modal.height))
-		d.paintAPINetworkModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	}
 	// 预热一个完整打开/关闭周期，排除共享 GDI 缓存分配。
 	a.proxyURL, a.sshRoute = "", ""
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
 	d.closeModal()
 
-	// 1. 三种初始态的首帧 proxyEdit 显隐。
+	// 1. 三种初始态：proxy 输入框只在 proxy 模式挂载；隐藏字段不创建/不参与命中与 Tab。
 	for _, mode := range []string{"direct", "ssh", "proxy"} {
 		switch mode {
 		case "proxy":
@@ -396,73 +441,89 @@ func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
 		default:
 			a.proxyURL, a.sshRoute = "", ""
 		}
+		p19ActivateOwner(d.hwnd)
 		d.openAPINetworkModal()
-		if !d.modal.open || d.modal.network == nil || d.modal.network.mode != mode {
+		if !d.modal.open || d.modal.networkUI == nil || d.modal.network == nil || d.modal.network.mode != mode {
 			t.Fatalf("modal open/mode mismatch for %q: %+v", mode, d.modal.network)
 		}
-		edit := d.modal.networkUI.proxyEdit
-		if edit == 0 {
-			t.Fatalf("proxyEdit not created for %q", mode)
+		h := snapshotOwnedModal(t, d)
+		p19ResizeModal(t, d, h, 560, 720)
+		st := d.modal.networkUI
+		edits := p19OwnedModalEdits(t, d)
+		wantEdits := 3
+		if mode == "proxy" {
+			wantEdits = 4
 		}
-		vis := wapi.IsWindowVisible(edit)
-		if vis != (mode == "proxy") {
-			t.Fatalf("mode %q proxyEdit visible=%v want %v", mode, vis, mode == "proxy")
+		if len(edits) != wantEdits {
+			t.Fatalf("mode %q native edits=%d want %d (hidden field must not mount)", mode, len(edits), wantEdits)
 		}
-		gdiWarm()
+		if mode == "proxy" {
+			if edit := p19VisibleEditInRect(t, d, st.proxyShell); nativeEditText(edit) != a.proxyURL {
+				t.Fatalf("proxy edit text=%q want %q", nativeEditText(edit), a.proxyURL)
+			}
+		}
+		if d.modal.winuiWin.Snapshot() == nil {
+			t.Fatalf("mode %q snapshot failed", mode)
+		}
 		d.closeModal()
 	}
 	cycle := func() {
 		a.proxyURL, a.sshRoute = "", ""
+		p19ActivateOwner(d.hwnd)
 		d.openAPINetworkModal()
+		_ = d.modal.winuiWin.Snapshot()
 		d.apiNetworkSetMode("proxy")
+		_ = d.modal.winuiWin.Snapshot()
 		d.apiNetworkSetMode("ssh")
+		_ = d.modal.winuiWin.Snapshot()
 		d.closeModal()
 	}
 	warmAPIEditCycles(cycle)
 	flushIconGDI.Call()
-	gdiBefore := gdiHandleCount()
+	gdiBefore, userBefore, err := uitest.StableHandleBaseline(func() (int, int) { return gdiHandleCount(), userHandleCount() })
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 6 {
 		cycle()
 	}
 	flushIconGDI.Call()
 	gdiAfter := gdiHandleCount()
-	t.Logf("network modal GDI before=%d after=%d", gdiBefore, gdiAfter)
-	if gdiAfter > gdiBefore {
-		t.Fatalf("network modal cycles GDI growth: before=%d after=%d", gdiBefore, gdiAfter)
+	userAfter := userHandleCount()
+	t.Logf("network modal GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
+	if gdiBefore <= 0 || userBefore <= 0 || gdiAfter > gdiBefore || userAfter > userBefore {
+		t.Fatalf("network modal cycles handles grew: GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
 	}
 
 	// 2. 弹窗内选择 SSH 主机并成功应用与持久化（先直接切到 SSH，空 sshRoute 自动选首台）。
 	a.proxyURL, a.sshRoute = "", ""
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 720)
 	d.apiNetworkSetMode("ssh")
-	f := d.modal.network
-	if f.sshRoute != "h1" {
-		t.Fatalf("auto default sshRoute=%q want h1", f.sshRoute)
+	_ = d.modal.winuiWin.Snapshot()
+	st := d.modal.networkUI
+	if st.draft.sshRoute != "h1" {
+		t.Fatalf("auto default sshRoute=%q want h1", st.draft.sshRoute)
 	}
-	buf := testOffscreenSurface(t, max(d.modal.width, d.modal.height))
-	d.paintAPINetworkModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	pick := d.modal.networkUI.sshPickRect
+	pick := st.sshPickRect
 	if pick.Right <= pick.Left {
 		t.Fatal("ssh picker rect missing")
 	}
-	px, py := (pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2
-	if !d.apiNetworkModalClick(px, py) {
-		t.Fatal("clicking ssh picker did not handle click")
-	}
+	clickOwnedModal(t, d, pick)
 	if !d.explorerMenu.open || d.explorerMenu.onChoose == nil {
 		t.Fatal("ssh picker did not open host menu")
 	}
 	chooseHost := d.explorerMenu.onChoose
 	chooseHost("route:h2")
 	d.closeMenuPopup()
-	if f.sshRoute != "h2" {
-		t.Fatalf("picked sshRoute=%q want h2", f.sshRoute)
+	_ = d.modal.winuiWin.Snapshot()
+	if st.draft.sshRoute != "h2" {
+		t.Fatalf("picked sshRoute=%q want h2", st.draft.sshRoute)
 	}
 	// 点击「应用」保存。
-	saveR := d.modal.networkUI.saveRect
-	if !d.apiNetworkModalClick((saveR.Left+saveR.Right)/2, (saveR.Top+saveR.Bottom)/2) {
-		t.Fatal("save button click not handled")
-	}
+	clickOwnedModal(t, d, st.saveRect)
 	if d.modal.open {
 		t.Fatal("modal did not close after applying SSH network settings")
 	}
@@ -480,14 +541,18 @@ func TestAPINetworkModalHidesProxyEditInDirectAndSSHModes(t *testing.T) {
 	if persisted.URL != "https://saved.example.com/api" {
 		t.Fatalf("unsaved editor URL draft leaked into disk: %q", persisted.URL)
 	}
+	if a.url != "https://unsaved-draft.example.com/other" {
+		t.Fatalf("unsaved editor URL draft overwritten in runtime: %q", a.url)
+	}
 
 	// 3. 无 SSH 主机时提示并禁止保存空隧道。
 	d.app.ssh.hosts = nil
 	a.sshRoute, a.proxyURL = "", ""
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
 	d.apiNetworkSetMode("ssh")
 	d.apiNetworkModalSave()
-	if !d.modal.open || d.modal.network.err == "" {
+	if !d.modal.open || d.modal.networkUI.draft.err == "" {
 		t.Fatal("SSH save without hosts must keep modal open with error")
 	}
 }

@@ -118,3 +118,57 @@ func p19SetShiftState(down bool) {
 	}
 	user32.NewProc("SetKeyboardState").Call(uintptr(unsafe.Pointer(&state[0])))
 }
+
+func p19VisibleModalEdits(t *testing.T, d *nativeWindow) []uintptr {
+	t.Helper()
+	var out []uintptr
+	for _, e := range p19OwnedModalEdits(t, d) {
+		if wapi.IsWindowVisible(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// p19VisibleEditInRect returns the currently visible native EDIT whose center
+// lies inside shell (a logical shell rectangle stored by the view).
+func p19VisibleEditInRect(t *testing.T, d *nativeWindow, shell gfx.Rect) uintptr {
+	t.Helper()
+	h := snapshotOwnedModal(t, d)
+	for _, e := range p19OwnedModalEdits(t, d) {
+		if !wapi.IsWindowVisible(e) {
+			continue
+		}
+		x, y, w, hh := p19ControlRect(e, h)
+		cx, cy := x+w/2, y+hh/2
+		if cx >= shell.Left && cx < shell.Right && cy >= shell.Top && cy < shell.Bottom {
+			return e
+		}
+	}
+	t.Fatalf("no visible native edit in shell %+v", shell)
+	return 0
+}
+
+func p19VisibleEditWithText(t *testing.T, d *nativeWindow, value string) uintptr {
+	t.Helper()
+	for _, e := range p19OwnedModalEdits(t, d) {
+		if wapi.IsWindowVisible(e) && nativeEditText(e) == value {
+			return e
+		}
+	}
+	t.Fatalf("no visible native edit with text %q", value)
+	return 0
+}
+
+func p19ResizeModal(t *testing.T, d *nativeWindow, h uintptr, widthDip, heightDip int32) {
+	t.Helper()
+	w := d.modal.winuiWin
+	if w == nil {
+		t.Fatal("modal window missing")
+	}
+	dpi := w.DPI()
+	wapi.MoveWindow(h, 0, 0, (widthDip*dpi+48)/96, (heightDip*dpi+48)/96, false)
+	if w.Snapshot() == nil {
+		t.Fatal("modal snapshot after resize failed")
+	}
+}
