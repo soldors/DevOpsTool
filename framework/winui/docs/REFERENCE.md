@@ -574,6 +574,46 @@ func (w *Window) OpenOverlay(id WidgetID, view Overlay) bool
 func (w *Window) CloseOverlay()
 ~~~
 
+### [placement_geometry_windows.go](../host/placement_geometry_windows.go)
+
+~~~go
+func ResolveWindowStatePlacement(st WindowState, monitors []MonitorArea, minWidthPx, minHeightPx int32) (Placement, bool)
+
+func RecheckWindowPlacement(current Placement, monitors []MonitorArea, minWidthPx, minHeightPx int32) (Placement, bool)
+~~~
+
+### [placement_state_windows.go](../host/placement_state_windows.go)
+
+~~~go
+const WindowStateVersion = 1
+
+type MonitorArea struct {
+	Bounds     gfx.Rect `json:"bounds"`
+	WorkArea   gfx.Rect `json:"workArea"`
+	DPI        int32    `json:"dpi"`
+	DeviceName string   `json:"deviceName,omitempty"`
+	Primary    bool     `json:"primary,omitempty"`
+}
+
+type WindowState struct {
+	Version     int       `json:"version"`
+	Key         string    `json:"key"`
+	Normal      Placement `json:"normal"`
+	RefWorkArea gfx.Rect  `json:"refWorkArea"`
+	DPI         int32     `json:"dpi"`
+	Maximized   bool      `json:"maximized"`
+	MonitorID   string    `json:"monitorId,omitempty"`
+}
+
+func (s WindowState) Validate() error
+
+func (s WindowState) RestorePlacement(minWidthPx, minHeightPx int32) (Placement, bool)
+
+func (w *Window) CaptureWindowState(key string) (WindowState, bool)
+
+func (w *Window) RecheckPlacement(minWidthPx, minHeightPx int32) bool
+~~~
+
 ### [snapshot_windows.go](../host/snapshot_windows.go)
 
 ~~~go
