@@ -337,12 +337,16 @@ func (e *CellExport) Start(w *host.Window, sel *CellSelection, src TableRows, to
 		case <-ctx.Done():
 		}
 	}()
-	go e.run(ctx, gen, w, src, startRow, endRow, snapCols, opts, closed)
+	go e.run(ctx, gen, cancel, w, src, startRow, endRow, snapCols, opts, closed)
 	return nil
 }
 
-func (e *CellExport) run(ctx context.Context, gen uint64, w *host.Window, src TableRows,
+func (e *CellExport) run(ctx context.Context, gen uint64, cancel context.CancelFunc, w *host.Window, src TableRows,
 	startRow, endRow int, cols []Column, opts CellExportOptions, closed <-chan struct{}) {
+	// Stop the window-close watcher when this generation finishes normally.
+	// Otherwise every completed export would leave a goroutine waiting for the
+	// owner window to close.
+	defer cancel()
 	res := CellExportResult{Total: endRow - startRow}
 	writer := opts.Writer
 	var file *os.File
@@ -379,7 +383,11 @@ func (e *CellExport) run(ctx context.Context, gen uint64, w *host.Window, src Ta
 			err = closeErr
 		} else {
 			file = nil
-			if renameErr := os.Rename(tmpName, opts.Path); renameErr != nil {
+			if stopErr := checkExportStop(ctx, closed); stopErr != nil {
+				// Cancellation/close arrived while finishing; never publish
+				// the completed temporary file as a successful target.
+				err = stopErr
+			} else if renameErr := os.Rename(tmpName, opts.Path); renameErr != nil {
 				err = renameErr
 			} else {
 				tmpName = ""

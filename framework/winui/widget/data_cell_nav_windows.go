@@ -337,7 +337,10 @@ func (t *Table) beforeCellDraw(f *host.Frame, total int, top, line int32) bool {
 		return false
 	}
 	if t.Offset != t.autoOffset || t.ScrollX != t.autoScrollX {
-		t.stopCellAuto()
+		// An external page/scroll change invalidates the drag's viewport
+		// anchors. Stop both time-driven scrolling and the active cell drag so
+		// later mouse movement cannot continue selecting on a different page.
+		t.stopCellDrag()
 		return false
 	}
 	pt := t.dragPoint

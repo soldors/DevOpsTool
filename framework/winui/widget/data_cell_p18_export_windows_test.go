@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -486,5 +488,64 @@ func TestP18CellExportWriterOptionAndNoSelection(t *testing.T) {
 	}
 	if done != 1 || res.Err != nil || res.Rows != 3 || out.String() != "乙\r\n甲\r\n乙\r\n" {
 		t.Fatalf("writer result=%+v done=%d out=%q", res, done, out.String())
+	}
+}
+
+func TestP18CellExportCompletedGenerationsReleaseWindowWatchers(t *testing.T) {
+	src := &benchRows{vals: []string{"甲", "乙"}}
+	cols := []Column{{Key: 1, Label: "A"}}
+	var sel CellSelection
+	sel.setCell(1, 1, 0)
+	sel.extendCell(3, 1, 2)
+	const jobsN = 32
+	var base, observed int
+	var doneCount int
+	var firstErr error
+	observedAll := false
+	err := host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{Width: 360, Height: 220}, p18ExportView{})
+		if err != nil {
+			return err
+		}
+		base = runtime.NumGoroutine()
+		jobs := make([]CellExport, jobsN)
+		finishAll := func(r CellExportResult) {
+			if r.Err != nil && firstErr == nil {
+				firstErr = r.Err
+			}
+			doneCount++
+			if doneCount != jobsN {
+				return
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				observed = runtime.NumGoroutine()
+				if observed <= base+4 || time.Now().After(deadline) {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			observedAll = true
+			w.Close()
+		}
+		for i := range jobs {
+			if err := jobs[i].Start(w, &sel, src, 100, cols, CellExportOptions{
+				Writer: io.Discard,
+				Done:   finishAll,
+			}); err != nil {
+				w.Close()
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !observedAll || doneCount != jobsN || firstErr != nil {
+		t.Fatalf("completed exports: all=%v done=%d err=%v", observedAll, doneCount, firstErr)
+	}
+	if observed > base+4 {
+		t.Fatalf("completed exports left goroutines behind: base=%d observed=%d (expected window watchers to exit)", base, observed)
 	}
 }

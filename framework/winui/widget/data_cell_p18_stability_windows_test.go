@@ -162,9 +162,8 @@ func TestP18CellDragAutoScrollStopsOnExternalPageAndFocusLoss(t *testing.T) {
 				w.Invalidate()
 				_ = w.Snapshot()
 				pageOffset := p.t.Offset
-				if p.t.auto || !p.t.cellDrag {
-					// beforeCellDraw stops auto on the Draw triggered above.
-					t.Logf("P18 page stop state: auto=%v cellDrag=%v", p.t.auto, p.t.cellDrag)
+				if p.t.auto || p.t.cellDrag {
+					t.Errorf("auto/drag did not stop on external page change: auto=%v cellDrag=%v", p.t.auto, p.t.cellDrag)
 				}
 				time.AfterFunc(180*time.Millisecond, func() {
 					_ = w.Post(func() {
