@@ -215,6 +215,13 @@ func TestP19ScopeFilter960VirtualSearchMultiSelectAndLocate(t *testing.T) {
 	if d.app.sidebarFilter != "KEEP-ME" {
 		t.Fatalf("sidebar filter mutated: %q", d.app.sidebarFilter)
 	}
+	// Re-clicking the active category keeps the old behavior: clear the active
+	// item and all list selection.
+	clickOwnedModal(t, d, ui.chipRects[scopeKindAll])
+	_ = d.modal.winuiWin.Snapshot()
+	if st.kindIdx != scopeKindAll || st.sel != -1 || len(st.selectedKeys) != 0 {
+		t.Fatalf("clicking active category did not clear selection: kind=%d sel=%d selected=%d", st.kindIdx, st.sel, len(st.selectedKeys))
+	}
 
 	// Scroll to the last item, locate the explicit current item after scroll.
 	for range 500 {
@@ -326,6 +333,11 @@ func TestP19ScopeFilterOpenPreservesContextAndPolicy(t *testing.T) {
 	}
 	if len(st.matched) == 0 {
 		t.Fatal("loaded explorer nodes were not collected into the scope list")
+	}
+	for _, mi := range st.matched {
+		if st.all[mi].database != "orders" {
+			t.Fatalf("collected scope item lost database identity: %+v", st.all[mi])
+		}
 	}
 }
 

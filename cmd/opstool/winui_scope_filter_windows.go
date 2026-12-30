@@ -264,7 +264,7 @@ func (st *scopeFilterState) setFilter(text string) bool {
 }
 
 func (st *scopeFilterState) setKind(idx int) {
-	if idx < 0 || idx >= len(scopeFilterKindLabels) || st.kindIdx == idx {
+	if idx < 0 || idx >= len(scopeFilterKindLabels) {
 		return
 	}
 	st.kindIdx = idx

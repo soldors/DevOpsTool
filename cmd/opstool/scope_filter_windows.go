@@ -150,7 +150,7 @@ func (d *nativeWindow) collectScopeFilterItems(s *session, root *explorerNode, d
 				detail = n.entry.Comment
 			}
 			out = append(out, scopeFilterItem{
-				nodeID: n.id, name: n.entry.Name, schema: entrySchema,
+				nodeID: n.id, name: n.entry.Name, schema: entrySchema, database: entryDB,
 				kind: n.entry.Kind, detail: detail,
 			})
 		}
