@@ -1216,6 +1216,68 @@ func SkeletonRect(f *host.Frame, r gfx.Rect, radius int32)
 func SkeletonLines(f *host.Frame, r gfx.Rect, lines int)
 ~~~
 
+### [log_buffer_windows.go](../widget/log_buffer_windows.go)
+
+~~~go
+type BoundedLogConfig struct {
+	MaxLines int
+
+	MaxBytes int64
+
+	MaxLineBytes int
+}
+
+type BoundedLogStats struct {
+	Lines          int
+	Bytes          int64
+	PendingBytes   int
+	EvictedLines   uint64
+	EvictedBytes   uint64
+	DroppedBytes   uint64
+	TruncatedLines uint64
+	Generation     uint64
+	Revision       uint64
+	BaseLineID     uint64
+	MaxLines       int
+	MaxBytes       int64
+	MaxLineBytes   int
+}
+
+type BoundedLogSource struct {
+	// contains filtered or unexported fields
+}
+
+func NewBoundedLogSource(cfg BoundedLogConfig) *BoundedLogSource
+
+func (b *BoundedLogSource) AppendLine(line string)
+
+func (b *BoundedLogSource) AppendChunk(data []byte)
+
+func (b *BoundedLogSource) Flush()
+
+func (b *BoundedLogSource) Reset()
+
+func (b *BoundedLogSource) Len() int
+
+func (b *BoundedLogSource) At(index int) LogEntry
+
+func (b *BoundedLogSource) LineID(index int) uint64
+
+func (b *BoundedLogSource) BaseLineID() uint64
+
+func (b *BoundedLogSource) IndexOfLineID(id uint64) (int, bool)
+
+func (b *BoundedLogSource) Generation() uint64
+
+func (b *BoundedLogSource) Revision() uint64
+
+func (b *BoundedLogSource) LineTruncated(index int) bool
+
+func (b *BoundedLogSource) Stats() BoundedLogStats
+
+func (b *BoundedLogSource) SnapshotBatch(start, maxCount int) (texts []string, ids []uint64, gen uint64)
+~~~
+
 ### [logview_windows.go](../widget/logview_windows.go)
 
 ~~~go
@@ -1588,6 +1650,122 @@ func (t *TagInput) Commit() bool
 func (t *TagInput) Remove(cmd host.CommandID) bool
 
 func (t *TagInput) Draw(f *host.Frame, id host.WidgetID, submitCmd host.CommandID, r, viewport gfx.Rect) error
+~~~
+
+### [text_search_async_windows.go](../widget/text_search_async_windows.go)
+
+~~~go
+type SearchStats struct {
+	Query         string
+	MatchCase     bool
+	Searching     bool
+	Partial       bool
+	CachedMatches int
+	TotalFound    int64
+	ScanCursor    int
+	ScannedLines  int64
+	ActiveWorkers int
+	Generation    uint64
+}
+~~~
+
+### [text_search_windows.go](../widget/text_search_windows.go)
+
+~~~go
+type LineMatch struct {
+	Index     int
+	LineID    uint64
+	StartByte int
+	EndByte   int
+}
+
+type SearchOptions struct {
+	MatchCase bool
+
+	MaxMatches int
+
+	BatchLines int
+}
+~~~
+
+### [textview_windows.go](../widget/textview_windows.go)
+
+~~~go
+const DefaultShortCopyMaxBytes int64 = 256 * 1024
+
+type SelectionWriteOptions struct {
+	ChunkBytes int
+}
+
+func WriteSelectionTo(ctx context.Context, dst io.Writer, src LogSource, startRow, endRow int, opt SelectionWriteOptions) (written int64, err error)
+
+type TextView struct {
+	Offset     int
+	OffsetX    int32
+	Follow     bool
+	ShowLineNo bool
+	Anchor     int
+	Active     int
+	// contains filtered or unexported fields
+}
+
+func (v *TextView) ViewRect() gfx.Rect
+
+func (v *TextView) VisibleRows() int
+
+func (v *TextView) ScrollToBottom()
+
+func (v *TextView) SetShowLineNo(show bool)
+
+func (v *TextView) ScrollHorizontal(delta int32) bool
+
+func (v *TextView) SetSelection(anchor, active int)
+
+func (v *TextView) Click(id host.WidgetID, shift bool) bool
+
+func (v *TextView) SetSource(w *host.Window, src LogSource)
+
+func (v *TextView) NotifySourceUpdated(w *host.Window, src LogSource)
+
+func (v *TextView) SelectedTextBounded(src LogSource, maxBytes int64) (text string, truncated bool)
+
+func (v *TextView) WriteSelectedTo(ctx context.Context, dst io.Writer, src LogSource, opt SelectionWriteOptions) (int64, error)
+
+func (v *TextView) SetSearchOptions(opt SearchOptions)
+
+func (v *TextView) SetSearch(w *host.Window, src LogSource, query string, matchCase bool, opt ...SearchOptions)
+
+func (v *TextView) CancelSearch()
+
+func (v *TextView) ClearSearch()
+
+func (v *TextView) StepSearchBatch(src LogSource) bool
+
+func (v *TextView) NextMatch(w *host.Window, src LogSource) bool
+
+func (v *TextView) PrevMatch(w *host.Window, src LogSource) bool
+
+func (v *TextView) SearchStats() SearchStats
+
+func (v *TextView) SearchMatches() []LineMatch
+
+func (v *TextView) CurrentMatch() (LineMatch, bool)
+
+func (v *TextView) SearchQuery() string
+
+func (v *TextView) Wheel(pt gfx.Point, delta int) bool
+
+func (v *TextView) IsScrollBar(id host.WidgetID) bool
+
+func (v *TextView) Drag(y int32, start bool) bool
+
+func (v *TextView) IsHScrollBar(id host.WidgetID) bool
+
+func (v *TextView) HDrag(x int32, start bool) bool
+
+func (v *TextView) Key(w *host.Window, ev host.KeyEvent) bool
+
+func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, src LogSource)
 ~~~
 
 ### [tree_windows.go](../widget/tree_windows.go)
