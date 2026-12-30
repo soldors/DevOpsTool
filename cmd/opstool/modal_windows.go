@@ -339,8 +339,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.scopeModalClick(x, y)
 	case modalSSHSnippet:
 		return d.sshSnippetModalClick(x, y)
-	case modalSSHSnippetVars:
-		return d.sshSnippetVarsClick(x, y)
 	case modalAPIAuth:
 		return d.apiAuthModalClick(x, y)
 	case modalAPINetwork:
@@ -686,12 +684,8 @@ func (d *nativeWindow) closeModal() {
 			procDeleteObject.Call(d.modal.previewFont)
 		}
 		var restoreSSHFocus *sshSession
-		if d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
-			if d.modal.kind == modalSSHSnippetVars && d.modal.snippetVars != nil {
-				restoreSSHFocus = d.sshSessionByID(d.modal.snippetVars.sessionID)
-			} else if d.app != nil {
-				restoreSSHFocus = d.app.ssh.activeSession()
-			}
+		if d.modal.kind == modalSSHSnippet && d.app != nil {
+			restoreSSHFocus = d.app.ssh.activeSession()
 		}
 		d.modal = modalDialog{}
 		// Win32 模态窗销毁铁律（顺序不可换）：
@@ -843,9 +837,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	switch m.kind {
 	case modalSSHSnippet:
 		d.paintSSHSnippetModal(dc, r)
-		return
-	case modalSSHSnippetVars:
-		d.paintSSHSnippetVarsModal(dc, r)
 		return
 	case modalSearch:
 		d.paintSearch(dc, r, p, pal, px)
@@ -1077,7 +1068,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
-		m.kind == modalSSHSnippet || m.kind == modalSSHSnippetVars || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
+		m.kind == modalSSHSnippet || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
 		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		return -1
 	}
@@ -1129,7 +1120,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
 			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
-				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
+				d.modal.kind == modalSSHSnippet {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -1266,7 +1257,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost || d.modal.kind == modalSSHConfigImport || d.modal.kind == modalAPIAuth || d.modal.kind == modalAPINetwork ||
 				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff ||
-				d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
+				d.modal.kind == modalSSHSnippet {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
 				procSetCapture.Call(hwnd)
@@ -1660,10 +1651,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			invalidatePopup(d.modal.hwnd, nil)
 			return 0
 		}
-		if d != nil && d.modal.kind == modalSSHSnippetVars && uint32(wParam>>16) == 0x0300 {
-			invalidatePopup(hwnd, nil)
-			return 0
-		}
 		if d != nil && d.modal.kind == modalProcDebug && lParam != 0 && uint32(wParam>>16) == 0x0300 {
 			d.procModalEditChanged(lParam)
 			return 0
@@ -1703,14 +1690,9 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 					return 0
 				}
 			}
-			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet || d.modal.kind == modalSSHSnippetVars {
+			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet {
 				if wParam == vkTabKey {
-					var fields []uintptr
-					if d.modal.kind == modalSSHSnippet {
-						fields = []uintptr{d.modal.edit, d.modal.snippetGroupEdit, d.modal.snippetEdit}
-					} else if st := d.modal.snippetVars; st != nil {
-						fields = st.edits
-					}
+					fields := []uintptr{d.modal.edit, d.modal.snippetGroupEdit, d.modal.snippetEdit}
 					cur := -1
 					for i, h := range fields {
 						if h == hwnd {
@@ -1733,7 +1715,7 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 					}
 					return 0
 				}
-				if d.modal.kind == modalSSHSnippet && wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
+				if wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
 					ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 					return ret
 				}
@@ -1826,11 +1808,6 @@ func (d *nativeWindow) modalAccept() {
 		return
 	}
 	if m.kind == modalSchemaCompare {
-		return
-	}
-	if m.kind == modalSSHSnippetVars {
-		// Enter 默认执行安全的「填充到终端」，不会直接执行命令。
-		d.sshSnippetVarsAction(false)
 		return
 	}
 	if m.kind == modalAPIAuth {
