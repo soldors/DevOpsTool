@@ -187,6 +187,8 @@ func (d *desk) Draw(f *host.Frame) {
 	if side.Bottom-side.Top >= px(200) {
 		card := box(side.Left+px(10), side.Bottom-px(58), side.Right-px(10), side.Bottom-px(10))
 		widget.PanelAlpha(f, card, px(8), c.Accent, c.AccentSoft, 168)
+		// Reuse one window-local coverage mask instead of allocating per frame.
+		f.Raster.WithMask(px(1), px(1), func(mask []byte) { mask[0] = 0 })
 		f.Text(box(card.Left+px(8), card.Top+px(6), card.Right-px(8), card.Top+px(24)), gfx.FontSub, c.AccentText, "半透明卡片 168", gfx.AlignCenter)
 		f.Text(box(card.Left+px(8), card.Top+px(24), card.Right-px(8), card.Bottom-px(4)), gfx.FontSub, c.AccentText, "PanelAlpha", gfx.AlignCenter)
 	}

@@ -89,6 +89,7 @@ func (w *Window) Hide() {
 		return
 	}
 	win32.Show(w.hwnd, 0) // SW_HIDE
+	w.armIdleReclaim()
 }
 
 // Show restores a hidden or minimized window and brings it to
@@ -102,6 +103,7 @@ func (w *Window) Show() {
 	} else {
 		win32.Show(w.hwnd, 5) // SW_SHOW preserves the current maximized state.
 	}
+	w.cancelIdleReclaim()
 	win32.SetForegroundWindow(w.hwnd)
 	w.Invalidate()
 }

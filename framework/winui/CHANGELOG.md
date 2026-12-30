@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- `gfx.Raster` scratch 改为按请求精确分配并设 16,777,216 像素单块上限，Composite/FillArea 超预算自动分块；连续小负载缩容，窗口隐藏/最小化约 2 秒后回收 DIB/暂存/图标（Snapshot 仍可临时重绘）；新增作用域 `Raster.WithMask` 复用窗口本地覆盖率掩码，消除 GaugeRing、Spinner、RoundedAlpha、alphaRing 的每帧面积分配。
 - 输入法组合时取消或卸载输入框会保留已提交内容。同帧切换输入焦点前先卸载旧控件。新增 `Edit.Monospace` 和多行占位提示。
 - 新增 `Frame.ClipBounds()`。单元格拖选遵守嵌套裁剪，导出空数据源会清空旧选区，单列 CSV 保留空记录。
 

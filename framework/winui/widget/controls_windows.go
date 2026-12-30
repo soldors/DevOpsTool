@@ -86,22 +86,23 @@ func alphaRing(f *host.Frame, outer, inner gfx.Rect, outerRadius, innerRadius in
 		{outer.Left, outer.Top}, {outer.Right - outerRadius, outer.Top},
 		{outer.Left, outer.Bottom - outerRadius}, {outer.Right - outerRadius, outer.Bottom - outerRadius},
 	}
-	mask := make([]byte, int(outerRadius)*int(outerRadius))
-	for _, c := range corners {
-		for row := int32(0); row < outerRadius; row++ {
-			for col := int32(0); col < outerRadius; col++ {
-				x, y := float64(c.left+col)+0.5, float64(c.top+row)+0.5
-				oc := uint32(gfx.Coverage(gfx.RoundedRectDistance(outer, x, y, outerRadius)))
-				ic := uint32(gfx.Coverage(gfx.RoundedRectDistance(inner, x, y, innerRadius)))
-				var coverage uint32
-				if oc > ic {
-					coverage = oc - ic
+	f.Raster.WithMask(outerRadius, outerRadius, func(mask []byte) {
+		for _, c := range corners {
+			for row := int32(0); row < outerRadius; row++ {
+				for col := int32(0); col < outerRadius; col++ {
+					x, y := float64(c.left+col)+0.5, float64(c.top+row)+0.5
+					oc := uint32(gfx.Coverage(gfx.RoundedRectDistance(outer, x, y, outerRadius)))
+					ic := uint32(gfx.Coverage(gfx.RoundedRectDistance(inner, x, y, innerRadius)))
+					var coverage uint32
+					if oc > ic {
+						coverage = oc - ic
+					}
+					mask[int(row)*int(outerRadius)+int(col)] = byte((coverage*uint32(alpha) + 127) / 255)
 				}
-				mask[int(row)*int(outerRadius)+int(col)] = byte((coverage*uint32(alpha) + 127) / 255)
 			}
+			f.Raster.Composite(f.DC, gfx.Point{X: c.left, Y: c.top}, mask, outerRadius, outerRadius, color, color)
 		}
-		f.Raster.Composite(f.DC, gfx.Point{X: c.left, Y: c.top}, mask, outerRadius, outerRadius, color, color)
-	}
+	})
 }
 
 type Style uint8

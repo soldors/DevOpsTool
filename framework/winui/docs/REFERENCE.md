@@ -167,6 +167,8 @@ type Raster struct {
 
 func (r *Raster) Close()
 
+func (r *Raster) WithMask(w, h int32, draw func([]byte)) bool
+
 func Coverage(dist float64) uint8
 
 func RoundedRectDistance(r Rect, x, y float64, radius int32) float64
