@@ -31,6 +31,7 @@ type Edit struct {
 	Placeholder string
 	Submit      CommandID // Enter outside IME composition. Zero disables submission.
 	Cancel      CommandID // Optional Escape override outside IME composition.
+	Tab         CommandID // Explicit Tab/Shift+Tab command outside IME composition; zero keeps native tab order.
 	Navigate    bool      // Forward unmodified Up/Down to KeyView in a single-line search edit.
 	Monospace   bool      // Use this window's code font, including after DPI changes.
 	Multiline   bool      // Enter inserts a newline. Cannot combine with Password or Submit.
@@ -389,6 +390,11 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 		case 9:
 			if s.composing {
 				return win32.ChildDefault(h, msg, wp, lp)
+			}
+			if cmd := s.edit.Tab; cmd != 0 {
+				s.publish(w)
+				w.activateWith(target{id: s.id, command: cmd}, Activation{Ctrl: win32.Control(), Shift: win32.Shift()})
+				return 0
 			}
 			w.input.focus = target{id: s.id}
 			w.input.tab(win32.Shift())

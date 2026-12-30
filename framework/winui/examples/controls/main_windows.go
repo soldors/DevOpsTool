@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
@@ -42,10 +44,37 @@ const (
 	cellMode
 	copyCells
 	copyCellsCSV
+	cellSubmit
+	cellCancel
+	cellTab
+	exportCells
+	exportCellsCSV
 )
 
 // maxCopyCells bounds clipboard copies so a million-row selection never builds a huge string.
 const maxCopyCells = 4096
+
+// maxCopyBytes bounds the complete UTF-8 clipboard text (including header and
+// escaping). Larger selections must use the streaming file export.
+const maxCopyBytes = 4 << 20
+
+var errCopyLimit = errors.New("copy text exceeds 4 MiB")
+
+type limitedBuilder struct {
+	b     strings.Builder
+	limit int
+}
+
+func (w *limitedBuilder) Write(p []byte) (int, error) {
+	if len(p) > w.limit-w.b.Len() {
+		return 0, errCopyLimit
+	}
+	return w.b.Write(p)
+}
+
+type cellKey struct {
+	Row, Column uint64
+}
 
 type desk struct {
 	notes                               map[uint64]string
@@ -59,6 +88,9 @@ type desk struct {
 	bar                                 widget.ScrollBar
 	feedback                            widget.Feedback
 	cells                               widget.CellSelection
+	cellEdit                            widget.CellEditor
+	cellExport                          widget.CellExport
+	edits                               map[cellKey]string
 	cellMode                            bool
 	dark, onlyPending, reverse, compact bool
 	translucent                         bool
@@ -80,6 +112,12 @@ func newDesk() *desk {
 		panic(err)
 	}
 	d.tree.Selected = 1
+	d.cellEdit.Editable = func(_ uint64, col uint64) bool { return col >= 2 && col <= 4 }
+	d.cellEdit.Apply = d.applyCellEdit
+	d.cellEdit.Submit = cellSubmit
+	d.cellEdit.Cancel = cellCancel
+	d.cellEdit.Tab = cellTab
+	d.list.Editor = &d.cellEdit
 	return d
 }
 
@@ -119,7 +157,41 @@ func (d *desk) RowKey(i int) uint64 {
 	return uint64(base + step*i)
 }
 func (d *desk) CellText(i int, col uint64) string {
-	return record(d.RowKey(i), col)
+	k := d.RowKey(i)
+	return d.cellValue(k, col)
+}
+func (d *desk) cellValue(k, col uint64) string {
+	if d.edits != nil {
+		if v, ok := d.edits[cellKey{Row: k, Column: col}]; ok {
+			return v
+		}
+	}
+	return record(k, col)
+}
+func (d *desk) applyCellEdit(target widget.CellTarget, text string) error {
+	if target.Column < 2 || target.Column > 4 {
+		return errors.New("该列不可编辑")
+	}
+	if utf8.RuneCountInString(text) > 80 {
+		return errors.New("单元格内容不能超过 80 个字符")
+	}
+	if target.Column == 3 && text != "待处理" && text != "已完成" {
+		return errors.New("状态只能是“待处理”或“已完成”")
+	}
+	if target.Column == 2 && strings.TrimSpace(text) == "" {
+		return errors.New("所属团队不能为空")
+	}
+	if d.edits == nil {
+		d.edits = make(map[cellKey]string)
+	}
+	key := cellKey{Row: target.Row, Column: target.Column}
+	text = strings.Clone(text)
+	if text == record(target.Row, target.Column) {
+		delete(d.edits, key)
+	} else {
+		d.edits[key] = text
+	}
+	return nil
 }
 func record(k, col uint64) string {
 	switch col {
@@ -195,7 +267,11 @@ func (d *desk) Draw(f *host.Frame) {
 	d.bar.Draw(f, f.ID(5), scroll, box(r-px(14), y+px(32), r, z-px(42)), total, d.list.Visible, d.list.Offset)
 	end := min(total, d.list.Offset+d.list.Visible)
 	widget.Progress(f, box(left, z-px(39), r, z-px(35)), float64(end)/float64(total))
-	f.Text(box(x, z-px(27), r-px(205), z), gfx.FontSub, c.Muted, d.info, gfx.AlignLeft)
+	info := d.info
+	if err := d.list.EditError(); err != nil {
+		info = "编辑校验失败: " + err.Error()
+	}
+	f.Text(box(x, z-px(27), r-px(205), z), gfx.FontSub, c.Muted, info, gfx.AlignLeft)
 	f.Text(box(r-px(203), z-px(27), r, z), gfx.FontSub, c.Text, fmt.Sprintf("%d – %d / %d", d.list.Offset+1, end, total), gfx.AlignRight)
 	d.feedback.Draw(f)
 }
@@ -215,6 +291,31 @@ func (d *desk) Drag(id host.WidgetID, c host.CommandID, p gfx.Point, start bool)
 	}
 	return d.list.DragCells(d, d.total(), p, start)
 }
+func (d *desk) DragPress(w *host.Window, id host.WidgetID, c host.CommandID, p gfx.Point, start bool) bool {
+	if c == splitPanels {
+		return d.panes.Drag(p, start)
+	}
+	if c == scroll {
+		d.list.Offset = d.bar.Drag(p.Y, start)
+		return true
+	}
+	if c != table {
+		return false
+	}
+	if d.list.Resize(d.cols, id, p.X, start) {
+		return true
+	}
+	if d.cellMode && d.list.CellSelection != nil && d.list.Editor != nil {
+		return d.list.DragCellsWithPress(d, d.total(), p, start, w.PressInfo())
+	}
+	return d.list.DragCells(d, d.total(), p, start)
+}
+func (d *desk) Key(_ *host.Window, ev host.KeyEvent) bool {
+	if d.tabs.Active != queue || !d.cellMode || d.list.CellSelection == nil {
+		return false
+	}
+	return d.list.Key(d, d.total(), d.cols, ev)
+}
 func (d *desk) Wheel(_ gfx.Point, delta int) {
 	if d.tabs.Active != queue {
 		return
@@ -232,6 +333,8 @@ func (d *desk) Context(w *host.Window, id host.WidgetID, c host.CommandID, p gfx
 			widget.OpenContextMenu(w, id, p, []widget.MenuItem{
 				{Command: copyCells, Label: "复制选区 TSV"},
 				{Command: copyCellsCSV, Label: "复制选区 CSV"},
+				{Command: exportCells, Label: "导出选区 TSV…"},
+				{Command: exportCellsCSV, Label: "导出选区 CSV…"},
 			})
 		}
 		return
@@ -296,7 +399,21 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		d.cols[1].Width = 120
 		d.cols[2].Width = 112
 	case table:
-		if !d.cellMode {
+		if d.cellMode {
+			if a := w.Activation(); a.Double {
+				row, col := d.list.CellAt(a.Point)
+				if row != 0 && col != 0 {
+					if !d.list.BeginEdit(d, d.total(), d.cols, row, col) {
+						d.feedback.Toast(w, "该单元格不可编辑", true)
+					}
+					return
+				}
+			}
+			if d.list.Header(id) != 1 {
+				return
+			}
+			d.reverse = !d.reverse
+		} else {
 			if key := d.list.Row(id); key != 0 {
 				d.list.Selected = key
 				if w.Activation().Double {
@@ -305,20 +422,38 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 				}
 				return
 			}
+			if d.list.Header(id) != 1 {
+				return
+			}
+			d.reverse = !d.reverse
 		}
-		if d.list.Header(id) != 1 {
-			return
-		}
-		d.reverse = !d.reverse
 	case rowMode, cellMode:
+		d.list.CancelEdit()
 		d.cellMode = c == cellMode
 		d.cells.Clear()
 		if d.cellMode {
 			d.list.CellSelection = &d.cells
-			d.info = "单元格模式：拖拽或 Shift 框选，Ctrl+C 复制小选区（最多 4096 格）"
+			d.info = "单元格模式：拖拽或 Shift 框选，双击/F2 编辑，Ctrl+C 复制（≤4096 格/4 MiB），右键流式导出"
 		} else {
 			d.list.CellSelection = nil
 			d.info = "行模式：单击选择行，双击编辑备注，右键复制编号"
+		}
+		return
+	case cellSubmit:
+		if !d.list.SubmitEdit(d, d.total(), d.cols) {
+			if err := d.list.EditError(); err != nil {
+				d.feedback.Toast(w, err.Error(), true)
+			}
+		}
+		return
+	case cellCancel:
+		d.list.CancelEdit()
+		return
+	case cellTab:
+		if !d.list.TabEdit(w, d, d.total(), d.cols, w.Activation().Shift) {
+			if err := d.list.EditError(); err != nil {
+				d.feedback.Toast(w, err.Error(), true)
+			}
 		}
 		return
 	case copyCells, copyCellsCSV:
@@ -327,6 +462,13 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 			format = widget.ExportCSV
 		}
 		d.copyCells(w, format)
+		return
+	case exportCells, exportCellsCSV:
+		format := widget.ExportTSV
+		if c == exportCellsCSV {
+			format = widget.ExportCSV
+		}
+		d.exportCells(w, format)
 		return
 	case groups:
 		if k := d.tree.Node(id); k != 0 {
@@ -403,7 +545,7 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 	}
 	if d.cellMode {
 		// Sort, filter, group, source-size and reset changes pass through here.
-		d.cells.Revalidate(d, d.total(), d.cols)
+		d.list.RevalidateCells(d, d.total(), d.cols)
 	}
 }
 
@@ -423,14 +565,19 @@ func (d *desk) cellCopyText(format widget.ExportFormat) (string, int, int, error
 		return "", 0, 0, fmt.Errorf("选区端点已不在当前数据或可见列中")
 	}
 	rows, ncols := s.Size(d.cols)
-	if rows <= 0 || ncols <= 0 || rows > maxCopyCells || ncols > maxCopyCells || rows*ncols > maxCopyCells {
+	if rows <= 0 || ncols <= 0 || int64(rows) > maxCopyCells || int64(ncols) > maxCopyCells ||
+		int64(rows)*int64(ncols) > maxCopyCells {
 		return "", rows, ncols, fmt.Errorf("选区过大（%d×%d），请缩小到 %d 格以内再复制", rows, ncols, maxCopyCells)
 	}
-	var b strings.Builder
+	var b limitedBuilder
+	b.limit = maxCopyBytes
 	if err := s.Write(&b, d, d.total(), d.cols, format, true); err != nil {
+		if errors.Is(err, errCopyLimit) {
+			return "", rows, ncols, fmt.Errorf("选区过大（%d×%d）：文本超过 4 MiB，请使用“导出选区 TSV/CSV…”流式导出", rows, ncols)
+		}
 		return "", rows, ncols, fmt.Errorf("生成选区文本失败: %w", err)
 	}
-	return b.String(), rows, ncols, nil
+	return b.b.String(), rows, ncols, nil
 }
 
 func (d *desk) copyCells(w *host.Window, format widget.ExportFormat) {
@@ -448,6 +595,110 @@ func (d *desk) copyCells(w *host.Window, format widget.ExportFormat) {
 	}
 	if err := w.CopyText(text, report); err != nil {
 		report(err)
+	}
+}
+
+type exportRows struct {
+	base, step, total int
+	reverse           bool
+	pendingFirst      bool
+	edits             map[cellKey]string
+}
+
+func (d *desk) exportSnapshot() *exportRows {
+	base, step, total := d.sequence()
+	edits := make(map[cellKey]string, len(d.edits))
+	for k, v := range d.edits {
+		edits[k] = v
+	}
+	return &exportRows{
+		base: base, step: step, total: total, reverse: d.reverse,
+		pendingFirst: d.onlyPending && d.tree.Selected == 1, edits: edits,
+	}
+}
+
+func (s *exportRows) RowKey(i int) uint64 {
+	if i < 0 || i >= s.total {
+		return 0
+	}
+	if s.reverse {
+		i = s.total - i - 1
+	}
+	if s.pendingFirst {
+		return uint64(1 + i/4*8 + i%4)
+	}
+	return uint64(s.base + s.step*i)
+}
+
+func (s *exportRows) CellText(i int, col uint64) string {
+	k := s.RowKey(i)
+	if k == 0 {
+		return ""
+	}
+	if v, ok := s.edits[cellKey{Row: k, Column: col}]; ok {
+		return v
+	}
+	return record(k, col)
+}
+
+func (d *desk) startCellExport(w *host.Window, path string, format widget.ExportFormat) error {
+	if d.list.CellSelection == nil || !d.list.CellSelection.Active() {
+		return errors.New("请先框选单元格")
+	}
+	src := d.exportSnapshot()
+	opts := widget.CellExportOptions{
+		Format: format, Header: true, Path: path,
+		Progress: func(p widget.ExportProgress) {
+			d.info = fmt.Sprintf("正在导出 %d/%d 行…", p.Rows, p.Total)
+			w.Invalidate()
+		},
+		Done: func(r widget.CellExportResult) {
+			switch {
+			case r.Err != nil:
+				d.info = "导出失败: " + r.Err.Error()
+				if !r.Canceled {
+					d.feedback.Toast(w, d.info, true)
+				}
+			case r.Path != "":
+				d.info = fmt.Sprintf("已导出 %d 行到 %s", r.Rows, r.Path)
+				d.feedback.Toast(w, "导出完成", false)
+			}
+			w.Invalidate()
+		},
+	}
+	if err := d.cellExport.Start(w, d.list.CellSelection, src, d.total(), d.cols, opts); err != nil {
+		if errors.Is(err, widget.ErrNoCellSelection) {
+			return errors.New("请先框选单元格")
+		}
+		return err
+	}
+	d.info = "正在导出…"
+	return nil
+}
+
+func (d *desk) exportCells(w *host.Window, format widget.ExportFormat) {
+	if d.list.CellSelection == nil || !d.list.CellSelection.Active() {
+		d.feedback.Toast(w, "请先框选单元格", true)
+		return
+	}
+	ext, name := ".tsv", "TSV 文本"
+	if format == widget.ExportCSV {
+		ext, name = ".csv", "CSV 文本"
+	}
+	path, ok, err := w.ChooseFile(host.FileDialog{
+		Title: "导出单元格选区（流式）", DefaultExt: ext, Name: "cells" + ext, Save: true,
+		NoOverwritePrompt: false,
+		Filters:           []host.FileFilter{{Name: name, Pattern: "*" + ext}, {Name: "所有文件", Pattern: "*.*"}},
+	})
+	if err != nil {
+		d.feedback.Toast(w, err.Error(), true)
+		return
+	}
+	if !ok {
+		return
+	}
+	if err := d.startCellExport(w, path, format); err != nil {
+		d.feedback.Toast(w, err.Error(), true)
 	}
 }
 func (d *desk) selected() uint64 {
@@ -482,7 +733,7 @@ func (d *desk) drawDetail(f *host.Frame, b gfx.Rect) {
 		row := d.boxes[i+1]
 		f.Text(row, gfx.FontBody, c.Muted, label, gfx.AlignLeft)
 		row.Left += px(106)
-		f.Text(row, gfx.FontBodyBold, c.AccentText, record(k, []uint64{4, 2, 3}[i]), gfx.AlignLeft)
+		f.Text(row, gfx.FontBodyBold, c.AccentText, d.cellValue(k, []uint64{4, 2, 3}[i]), gfx.AlignLeft)
 	}
 	row := d.boxes[3]
 	row.Top = row.Bottom + px(6)

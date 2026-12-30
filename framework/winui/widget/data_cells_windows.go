@@ -1,10 +1,7 @@
 package widget
 
 import (
-	"bufio"
-	"errors"
-	"io"
-	"strings"
+	"time"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
@@ -261,6 +258,9 @@ func (t *Table) SelectCellAt(src TableRows, total int, pt gfx.Point, shift bool)
 // any direction clamps to the drawn body so edge/corner drags reach the last
 // visible cell and column. Moves never scan all rows.
 func (t *Table) DragCells(src TableRows, total int, pt gfx.Point, start bool) bool {
+	if t != nil && start {
+		t.dragWidget, t.dragCommand = 0, 0
+	}
 	return t.dragCells(src, total, pt, start, start && win32.Shift())
 }
 
@@ -270,6 +270,7 @@ func (t *Table) dragCells(src TableRows, total int, pt gfx.Point, start, shift b
 	}
 	if start {
 		t.cellDrag = false
+		t.stopCellAuto()
 		if t.CellSelection == nil || src == nil || total <= 0 {
 			return false
 		}
@@ -287,20 +288,33 @@ func (t *Table) dragCells(src TableRows, total int, pt gfx.Point, start, shift b
 			s.setCell(r.key, colKey, r.index)
 		}
 		t.cellDrag = true
+		t.dragPoint = pt
+		t.autoOffset = t.Offset
+		t.autoScrollX = t.ScrollX
 		return true
 	}
 	if !t.cellDrag {
 		return false
 	}
 	if t.CellSelection == nil || src == nil || total <= 0 {
-		t.cellDrag = false
+		t.stopCellDrag()
 		return false
 	}
 	// Clamp to the drawn body rectangle so dragging past an edge selects the
 	// boundary visible cell/column. Draw refreshes t.body every frame.
 	b := t.body
 	if b.Right <= b.Left || b.Bottom <= b.Top {
+		t.stopCellAuto()
 		return true
+	}
+	t.dragPoint = pt
+	if pt.X < b.Left || pt.X >= b.Right || pt.Y < b.Top || pt.Y >= b.Bottom {
+		t.auto = true
+		if t.autoAt.IsZero() {
+			t.autoAt = time.Now()
+		}
+	} else {
+		t.stopCellAuto()
 	}
 	pt.X = min(max(pt.X, b.Left), b.Right-1)
 	pt.Y = min(max(pt.Y, b.Top), b.Bottom-1)
@@ -309,111 +323,4 @@ func (t *Table) dragCells(src TableRows, total int, pt gfx.Point, start, shift b
 		t.CellSelection.extendCell(r.key, colKey, r.index)
 	}
 	return true
-}
-
-// Write streams the selected rectangle to w as delimited text with CRLF record
-// separators without building a whole-string buffer or touching the system
-// clipboard. Columns follow current non-hidden cols order (reordered columns
-// move with their keys; hidden columns are skipped); rows follow current src
-// view order from min to max endpoint index. CellText original text is kept
-// verbatim inside quoted fields, with embedded double quotes doubled.
-//
-// When there is no selection (or s is nil), Write writes nothing and returns
-// nil, even when header is true. Write calls Revalidate first; if an endpoint
-// row or visible endpoint column is missing it clears the selection, writes
-// nothing and returns nil. Any writer failure is returned immediately.
-func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Column, format ExportFormat, header bool) error {
-	if !s.Revalidate(src, total, cols) {
-		return nil
-	}
-	if w == nil {
-		return errors.New("winui: nil export writer")
-	}
-	if format != ExportTSV && format != ExportCSV {
-		return errors.New("winui: unsupported export format")
-	}
-	loC, hiC, ok := visibleColRange(cols, s.anchorCol, s.activeCol)
-	if !ok {
-		return nil
-	}
-	indices := make([]int, 0, hiC-loC+1)
-	pos := 0
-	for j, c := range cols {
-		if c.Hidden {
-			continue
-		}
-		if pos >= loC && pos <= hiC {
-			indices = append(indices, j)
-		}
-		pos++
-	}
-	if len(indices) == 0 {
-		return nil
-	}
-	delim := byte('\t')
-	special := "\t\r\n\""
-	if format == ExportCSV {
-		delim = ','
-		special = ",\"\r\n"
-	}
-	bw := bufio.NewWriter(w)
-	writeField := func(text string) error {
-		// A blank CSV line is skipped by readers such as encoding/csv.
-		// Quote a single empty field to preserve the selected record.
-		if !(format == ExportCSV && len(indices) == 1 && text == "") && !strings.ContainsAny(text, special) {
-			_, err := bw.WriteString(text)
-			return err
-		}
-		if err := bw.WriteByte('"'); err != nil {
-			return err
-		}
-		for {
-			i := strings.IndexByte(text, '"')
-			if i < 0 {
-				break
-			}
-			if _, err := bw.WriteString(text[:i]); err != nil {
-				return err
-			}
-			if _, err := bw.WriteString(`""`); err != nil {
-				return err
-			}
-			text = text[i+1:]
-		}
-		if _, err := bw.WriteString(text); err != nil {
-			return err
-		}
-		return bw.WriteByte('"')
-	}
-	writeRow := func(index int) error {
-		for k, j := range indices {
-			if k > 0 {
-				if err := bw.WriteByte(delim); err != nil {
-					return err
-				}
-			}
-			c := cols[j]
-			text := c.Label
-			if index >= 0 {
-				text = src.CellText(index, c.Key)
-			}
-			if err := writeField(text); err != nil {
-				return err
-			}
-		}
-		_, err := bw.WriteString("\r\n")
-		return err
-	}
-	if header {
-		if err := writeRow(-1); err != nil {
-			return err
-		}
-	}
-	loR, hiR := min(s.anchorIndex, s.activeIndex), max(s.anchorIndex, s.activeIndex)
-	for i := loR; i <= hiR; i++ {
-		if err := writeRow(i); err != nil {
-			return err
-		}
-	}
-	return bw.Flush()
 }

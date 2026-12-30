@@ -71,6 +71,8 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 }
 ~~~
 
+行模式继续沿用上面的 `Activate` 双击路径。单元格模式可把 `Table.Editor` 指向调用方持有的 `CellEditor`（单原生 EDIT、稳定行列键、独立草稿 token），并实现 `host.DragPressView` 让双击命中可编辑正文时第二次按下不认领拖动：宿主随后只在同目标抬起时调用一次 `Activate(Double=true)`。旧 `host.DragView` 不变。
+
 普通点击替换选区，Ctrl 切换单行，Shift 按当前顺序选范围，Ctrl+Shift 追加范围。选择状态按主键保存。更换数据源时可主动调用 `Selection.Clear()`。窗口仅在派发命令期间提供本次 `Activation`，其中 `Point` 为客户区物理坐标。键盘激活时 `Pointer` 为假。
 
 - 实现 `host.CopyView.Copy(w,id,cmd)` 接收自绘控件的 Ctrl+C。先核对焦点命令，再把 `table.TSV(src,total,cols,true)` 传给 `w.CopyText`。结果仅包括当前传入数据源中的已选行和可见列，按数据源顺序排列，最后一个参数控制是否带表头。原生输入框自行处理复制。
@@ -79,9 +81,12 @@ if table.SelectRow(id, src, total, a.Ctrl, a.Shift) && a.Double {
 - 可选矩形单元格选区：调用方持有零值 `widget.CellSelection`，把地址赋给 `table.CellSelection` 启用（`nil` 保持原行选择、`Selected`、单击、Ctrl/Shift 多选、排序、编辑和 `Table.TSV` 语义，也不改 `TableRows` 接口）。选区独立存储锚点与活动端点的非零稳定行列键和行号提示，常数空间，不复用 `RowSelection.keys`、无行键表，只存在一个连续矩形。查询用 `Active()`、`Anchor()`、`Endpoint()`、`Size(cols)`（列数为 `cols` 中非隐藏列范围内的列数），清空用 `Clear()`。
 - 视图顺序与矩形范围：行范围是当前源视图顺序中两端点行号之间（含两端）的行，列范围是当前 `cols` 中非隐藏列顺序里两端点列键之间的列，因此隐藏列跳过、`MoveColumn`/`RestoreColumns` 后按新顺序取列。单元格高亮绘制该矩形落在当前视口内的可见部分；导出包含两端点间的全部行与当前非隐藏列（包括因横向滚动暂时在视口外的非隐藏列，隐藏列仍跳过），行序与可见列顺序均与当前视图一致。
 - `Frame.ClipBounds()` 返回当前绘制区域与各层 `WithClip` 视口的交集。单元格点选与拖动使用这份物理坐标范围。单列 CSV 的空值输出为 `""`，防止读取器跳过整条记录。
-- 点选、Shift 延伸与拖动：实现 `host.DragView` 时先处理滚动条自身命令、`table.Resize`（以及需要时的 `table.Reorder`），再把剩余表格拖动转发给 `table.DragCells(src, total, pt, start)`。`DragCells` 只认领落在已绘制数据单元格上的按下，表头（排序、`Reorder`）、表头分隔线调宽（`Resize`）和滚动条均返回 false 不被抢占。由于宿主协议在 `Drag` 的 `start=true` 返回 true 后把后续移动和抬起交给 `Drag` 而不再派发 `Activate`，`DragCells` 在按下瞬间完成单击选中（或按住 Shift 时按 `win32.Shift()` 延伸锚点），后续拖动向四个方向延伸并把越出表格边缘的点钳制到最后可见行列；拖动移动只查命中行的已校验索引提示，不扫描全量数据、不调用 `CellText`。需要显式修饰键参数的程序化点选/Shift+单击调用 `table.SelectCellAt(src, total, pt, shift)`（当次调用立即生效）。单元格模式下正文拖动不触发 `Activate` 的 `Double` 行编辑回调，若需双击编辑请在转发前自行处理；`CellSelection == nil` 时原有点击编辑路径不变。
+- 点选、Shift 延伸与拖动：实现 `host.DragView` 时先处理滚动条自身命令、`table.Resize`（以及需要时的 `table.Reorder`），再把剩余表格拖动转发给 `table.DragCells(src, total, pt, start)`。`DragCells` 只认领落在已绘制数据单元格上的按下，表头（排序、`Reorder`）、表头分隔线调宽（`Resize`）和滚动条均返回 false 不被抢占。由于宿主协议在 `Drag` 的 `start=true` 返回 true 后把后续移动和抬起交给 `Drag` 而不再派发 `Activate`，`DragCells` 在按下瞬间完成单击选中（或按住 Shift 时按 `win32.Shift()` 延伸锚点），后续拖动向四个方向延伸；越出正文四边时 `Draw` 用 `Frame.WakeAt` 在 UI 线程按时间继续滚动（`Offset` 每次一行的增量、横向 `ScrollX` 每次 48 逻辑像素的增量，受 `MaxScrollX` 与冻结列约束），即使指针停止移动也会推进端点；回到视口、抬键、捕获丢失、失焦、外部换页（`Offset`/`ScrollX` 被外部改动）、浮层/模态或关窗都会停止。每帧绘制前的自动滚动判断只读取上一帧视口、当前指针和 O(1) 端点提示，不扫描百万行、不调用 `CellText`。需要显式修饰键参数的程序化点选/Shift+单击调用 `table.SelectCellAt(src, total, pt, shift)`（当次调用立即生效）。需要双击正文编辑时实现可选 `host.DragPressView.DragPress`，通过 `w.PressInfo()` 读取本次按下的 `Widget/Command/Point/Pointer/Double/Ctrl/Shift`，把拖动转发给 `table.DragCellsWithPress(src, total, pt, start, press)`；对可编辑单元格的系统双击，它在 start 返回 false，宿主沿用原协议在抬起时派发一次 `Activate(Double=true)`。`w.DragOwner()` 在拖动认领期间返回当前归属（捕获丢失/失焦/取消即清除），供视图在 `Draw` 中停止自己的拖动状态。`CellSelection == nil` 时旧行模式行为不变。
+- 键盘导航与 Ctrl+A：`table.Key(src, total, cols, ev)` 处理单元格模式的 ↑↓←→、Shift 扩展、Home/End（到当前行首尾可见列）、Ctrl+Home/End（整表首尾非隐藏列）、PageUp/PageDown（每次一视口）、Ctrl+A（以当前过滤结果首尾行键和首尾非隐藏列键直接建立选区，只读 2 个 `RowKey`、不调用 `CellText`、不建行键 map；空表或全隐藏列清空）。左右移动按 `cols` 非隐藏顺序跳过隐藏列并遵循重排；水平滚动按列宽增量定位并保留冻结列；F2 通过 `BeginEditSelection`/`BeginEdit` 进入编辑，重复/未启用时不消费行模式。`SelectAllCells` 与 `RevalidateCells` 也可直接调用；排序/过滤/翻页/列显隐/重排或换源后调用 `RevalidateCells`，选区与活动编辑器按稳定键定位，失效的行/列会清理（编辑器取消且不写入）。
+- 单元格编辑：`CellEditor{Edit host.Edit, Editable, Apply, Submit, Cancel, Tab}` 由调用方持有并赋给 `table.Editor`；`Editable` 缺省全部正文格可编辑，`Apply(target CellTarget, text string) error` 负责业务校验与提交（返回错误保留草稿、错误文本和原生焦点）。`BeginEdit(src,total,cols,row,col)` / `BeginEditSelection` 以稳定行列键和递增 `EditToken()` 建立独立草稿，`Table.Draw` 用 `CellRect` 和表格视口挂载唯一 `host.Edit`（离屏时保留/停放焦点但不重挂或丢失草稿）。`SubmitEdit(src,total,cols)` 是 Enter 尝试提交（重复调用幂等，不再 Apply）；`CancelEdit()` 是 Esc 取消；`TabEdit(w,src,total,cols,back)` 提交成功后按当前可见非隐藏列/源顺序移到下一个或上一个 `Editable` 格，跳过不可编辑格与隐藏列，到头不环绕（关闭编辑器）。校验失败或 `ErrCellEditTarget`（行/可见列失效）不会调用 Apply；失焦只取消草稿，绝不自动写入。`Editing()`、`EditTarget()`、`EditError()` 可查询当前状态。原生 EDIT 继续优先获得 Ctrl+A/C、方向键与中文 IME；IME 组合中的 Enter/Tab 仍由 IME 处理，第一次 Esc 取消组合而不取消草稿。`host.Edit.Tab` 是显式命令路由（Shift 通过 `Activation.Shift` 传递），零值保持原控件 Tab 顺序。
 - 数据或列变化后的显式重校验：在排序、筛选、分组、翻页、替换数据源或列显隐/重排之后、下一次 `Draw` 之前调用 `sel.Revalidate(src, total, cols)`（或在 `TableView`/业务视图更新后统一调用）。端点行号提示先按 `RowKey` O(1) 校验，失配才按稳定键做一次线性查找；若任一端点行键不存在，或端点列已隐藏/移除，或源为空，则安全 `Clear()` 并返回 false。`Draw` 本身绝不扫描全量数据（每帧至多 2 次提示索引 `RowKey` 校验，高亮不额外调用 `CellText`），未重校验且提示失效时暂不画旧位置高亮；`Write` 内部也会先调用 `Revalidate`，因此调用方漏调时也不会复制错误记录，而是清空或按新位置导出。仅滚动画布不需要调用。
-- 流式导出：`sel.Write(w, src, total, cols, format, header)` 直接写入 `io.Writer`（内部 4 KiB `bufio.Writer` 缓冲，不拼整张大字符串），支持 `ExportTSV`（`ExportFormat` 零值）与 `ExportCSV`，`header` 控制是否写列标签，`CRLF` 分隔记录。TSV 对含制表符/CR/LF/双引号的单元格加双引号并把 `"` 写成 `""`（与 `Table.TSV` 同规则），CSV 对含逗号/CR/LF/双引号的单元格做同样引号转义；引号内原始文本（中文、空值、内嵌 CR/LF）原样保留。无选区（或 `s` 为 nil）、源为空时写 0 字节并返回 nil（即使 `header=true` 也不单独写表头）；无效 `format` 或 nil `w` 在有选区时返回错误；writer 写入或最终 `Flush` 失败立即返回错误。`Write` 从不操作剪贴板；需要复制到剪贴板时先写入有界缓冲并用 `w.CopyText` 异步提交、用回调和返回值回报失败，并像 `examples/controls` 一样限制最大复制格数保护大选区。
+- 流式导出：`sel.Write(w, src, total, cols, format, header)` 直接写入 `io.Writer`（内部 4 KiB `bufio.Writer` 缓冲，不拼整张大字符串），支持 `ExportTSV`（`ExportFormat` 零值）与 `ExportCSV`，`header` 控制是否写列标签，`CRLF` 分隔记录。TSV 对含制表符/CR/LF/双引号的单元格加双引号并把 `"` 写成 `""`（与 `Table.TSV` 同规则），CSV 对含逗号/CR/LF/双引号的单元格做同样引号转义；引号内原始文本（中文、空值、内嵌 CR/LF）原样保留。无选区（或 `s` 为 nil）、源为空时写 0 字节并返回 nil（即使 `header=true` 也不单独写表头）；无效 `format` 或 nil `w` 在有选区时返回错误；writer 写入或最终 `Flush` 失败立即返回错误。`Write` 现在委托给同一个 `Export(ctx, w, src, total, cols, format, header, progress)` 实现；`Export` 逐行检查 context 取消，`ExportProgress{Rows,Total,Bytes}` 只报告已处理的数据行与已刷新字节，进度约 20Hz 限频且成功 Flush 后必报最终值。`Write` 从不操作剪贴板；直接复制到剪贴板时先写入有界缓冲（`examples/controls` 保留 4096 格并新增 4 MiB UTF-8 总限额，包含表头和转义；在写入过程中超限即拒绝，不先拼完整巨串，并提示改用流式文件导出），再用 `w.CopyText` 异步提交并回报失败。
+- 后台导出与原子文件：`CellExport`（零值可用，作为视图字段）通过 `Start(w, sel, src, total, cols, CellExportOptions{Path 或 Writer, Format, Header, Progress, Done})` 在 UI 线程快照选区端点与所选可见列键/标签后启动后台流式写入，旧入口 `Write` 与 `Export` 共用编码实现。`src` 必须是在导出期间不可变或由调用方保证并发安全的 `TableRows`（例如示例的不可变过滤/排序/稀疏修改快照）；工作线程不访问 HWND、Frame、可变视图或列切片。`Progress` 与 `Done` 通过 `Window.Post` 回到 UI 线程，`Done` 只在窗口仍存活且代次匹配时交付；`CellExport.Cancel()`、关窗和新的 `Start`（过时代次）不会误报成功。`Path` 模式在目标目录创建 `.winui-cell-export-*` 临时文件，写完后 Flush/Close 并原子重命名；取消、关窗、写入或重命名失败都会删除临时文件且不破坏原目标。`Writer` 模式直接写调用方提供的并发独占 `io.Writer`，不能回滚已写字节。无选区返回 `ErrNoCellSelection`；关窗导致的中止为 `ErrCellExportClosed`/`context.Canceled` 并带 `CellExportResult.Canceled`。
 
 ~~~go
 var cells widget.CellSelection // 调用方持有；零值即无选区
@@ -103,6 +108,55 @@ if err := cells.Write(&buf, src, total, cols, widget.ExportCSV, true); err != ni
 } else if err := w.CopyText(buf.String(), report); err != nil {
     report(err) // 未启动异步任务时也要回报
 }
+~~~
+
+最小单元格编辑与自动滚动接入：
+
+~~~go
+var cells widget.CellSelection
+var edit widget.CellEditor
+var exportJob widget.CellExport
+
+table.CellSelection = &cells
+edit.Edit.Submit, edit.Edit.Cancel, edit.Edit.Tab = submitCmd, cancelCmd, tabCmd
+edit.Editable = func(row, col uint64) bool { return col != 1 }
+edit.Apply = func(target widget.CellTarget, text string) error {
+    if err := validate(target, text); err != nil { return err } // 失败保留草稿/焦点
+    store(target, text)
+    return nil
+}
+table.Editor = &edit
+
+// Activate 中：
+switch cmd {
+case submitCmd:
+    table.SubmitEdit(src, total, cols)
+case cancelCmd:
+    table.CancelEdit()
+case tabCmd:
+    table.TabEdit(w, src, total, cols, w.Activation().Shift)
+}
+
+// View.Key（K 为 host.KeyView）：单元格模式直接转交表格。
+func (v *view) Key(_ *host.Window, ev host.KeyEvent) bool {
+    return v.cellMode && v.table.Key(v.src, v.total, v.cols, ev)
+}
+
+// DragView 的升级版 host.DragPressView：
+func (v *view) DragPress(w *host.Window, id host.WidgetID, cmd host.CommandID, pt gfx.Point, start bool) bool {
+    if v.table.Resize(v.cols, id, pt.X, start) { return true }
+    return v.table.DragCellsWithPress(v.src, v.total, pt, start, w.PressInfo())
+}
+
+// 排序/过滤/换源/列变化后：同时重校验选区与编辑目标。
+table.RevalidateCells(src, total, cols)
+
+// 后台大选区导出（srcSnap 必须是不可变或并发安全的 TableRows 快照）：
+_ = exportJob.Start(w, &cells, srcSnap, totalSnap, colsSnap, widget.CellExportOptions{
+    Format: widget.ExportCSV, Header: true, Path: target,
+    Progress: func(p widget.ExportProgress) { /* UI 线程：p.Rows/p.Total/p.Bytes */ },
+    Done: func(r widget.CellExportResult) { /* UI 线程：r.Err/r.Canceled/r.Path */ },
+})
 ~~~
 - `TableView.Reset(src,total,keep,compare)` 在源或条件改变时建立索引，两个回调均接受原始行号。先筛选后稳定排序，可按多列比较。用 `Page(offset,limit)` 切页，传 `v.Len()` 和 `&v` 给表格。`Count()` 返回分页前的筛选条数。不要每帧重建索引。
 - 远端分页由视图持有一个 `PageLoader`。在 UI 线程调用 `Load(w,offset,limit,fetch,apply)`，后台的 fetch 接受 context、偏移和页大小，返回从零索引的独立 TableRows、页内行数和错误。fetch 应响应取消，不能直接操作窗口。只有最新结果在 UI 线程触发 apply。在 UI 线程读取 `Loading()`。从请求被接受到结果交付前（含等待 UI 回调期间）返回 true，进入 apply 前、调用 Cancel 或窗口关闭后返回 false。再次加载会作废旧请求。网络访问、缓存策略和错误展示由业务层处理。
