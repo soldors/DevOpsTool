@@ -336,6 +336,41 @@ func TestP20TabShiftTabButtonAndOverlayRouting(t *testing.T) {
 			t.Fatalf("overlay Esc close state wrong: open=%v focus=%x ovCalls=%d", w.overlay.view != nil, w.input.focus.id, v.ovCalls)
 		}
 
+		// Non-composition Esc on native EDIT with Edit.Cancel set fires Cancel once when no overlay;
+		// while overlay is open, Esc sent to child HWND must NOT fire Edit.Cancel.
+		p20DrawNow(w)
+		hEsc := w.children[p20EditID].hwnd
+		win32.SetFocus(hEsc)
+		cancelBefore := v.cancelCalls
+		subBeforeEsc := v.submitCalls
+		// Overlay currently closed after previous Esc check; first verify non-composition Esc fires Cancel:
+		if w.overlay.view == nil {
+			win32.Send(hEsc, wmKeyDown, 27, 0)
+			if v.cancelCalls != cancelBefore+1 || v.submitCalls != subBeforeEsc {
+				t.Fatalf("non-composition Esc did not fire Cancel cleanly: cancel %d->%d submit %d", cancelBefore, v.cancelCalls, v.submitCalls)
+			}
+		}
+		// Reopen overlay -> Esc to child HWND must not trigger Edit.Cancel:
+		if !w.OpenOverlay(p20BtnID, ov) {
+			t.Fatal("overlay reopen for Esc guard failed")
+		}
+		p20DrawNow(w)
+		cancelMid := v.cancelCalls
+		win32.Send(hEsc, wmKeyDown, 27, 0)
+		if v.cancelCalls != cancelMid {
+			t.Fatalf("child Esc under overlay leaked Cancel command: %d -> %d", cancelMid, v.cancelCalls)
+		}
+		// Close overlay via Esc to owner window -> subsequent child Esc fires Cancel again:
+		win32.Send(w.hwnd, wmKeyDown, 27, 0)
+		p20DrawNow(w)
+		if w.overlay.view != nil {
+			t.Fatal("overlay did not close via Esc before final Esc check")
+		}
+		win32.Send(hEsc, wmKeyDown, 27, 0)
+		if v.cancelCalls != cancelMid+1 {
+			t.Fatalf("post-overlay Esc Cancel count wrong: got %d want %d", v.cancelCalls, cancelMid+1)
+		}
+
 		// Disable focused button -> removed from hit/tab order -> Enter does nothing.
 		p20DrawNow(w)
 		v.btnEnabled = false

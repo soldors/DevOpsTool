@@ -378,12 +378,44 @@ func p20NewDummyProvider(t *testing.T, hwnd uintptr) *SimpleProvider {
 	t.Cleanup(func() { p.Invalidate(); p.Release() })
 	return p
 }
-func TestP20Win32UiaReturnProviderFailureClosesTempRef(t *testing.T) {
+
+// TestP20Win32UiaReturnProviderFailurePreservesRefs verifies that declined/failed
+// UiaReturnProvider calls never add or drop COM references on the caller's provider.
+func TestP20Win32UiaReturnProviderFailurePreservesRefs(t *testing.T) {
 	base := LiveSimpleProviderCount()
-	p := NewSimpleProvider(p20CreateHWND(t), &UIARootInput{Name: "x"})
+	hwnd := p20CreateHWND(t)
+	p := NewSimpleProvider(hwnd, &UIARootInput{Name: "ref guard", Enabled: true})
+	refsOf := func() int {
+		r, _, _ := syscall.SyscallN(p.MethodEntry(1), p.Ptr()) // IUnknown::AddRef
+		n := int(uint32(r)) - 1
+		syscall.SyscallN(p.MethodEntry(2), p.Ptr()) // IUnknown::Release
+		return n
+	}
+	refsBefore := refsOf()
+
+	// 1. Zero hwnd -> decline without touching refs.
+	if r, ok := UiaReturnProvider(0, 0, p20RootLParamSign(), p); ok || r != 0 {
+		t.Fatalf("UiaReturnProvider(hwnd=0) unexpectedly succeeded: r=%x ok=%v", r, ok)
+	}
+	// 2. Nil provider -> decline cleanly.
+	if r, ok := UiaReturnProvider(hwnd, 0, p20RootLParamSign(), nil); ok || r != 0 {
+		t.Fatalf("UiaReturnProvider(p=nil) unexpectedly succeeded: r=%x ok=%v", r, ok)
+	}
+	// 3. Capability unavailable -> decline without touching refs.
+	origProbe := uiaProviderProbe
+	uiaProviderProbe = func() bool { return false }
+	rCap, okCap := UiaReturnProvider(hwnd, 0, p20RootLParamSign(), p)
+	uiaProviderProbe = origProbe
+	if okCap || rCap != 0 {
+		t.Fatalf("UiaReturnProvider with unavailable capability succeeded: r=%x ok=%v", rCap, okCap)
+	}
+	if got := refsOf(); got != refsBefore {
+		t.Fatalf("failure paths changed provider ref count: before=%d after=%d", refsBefore, got)
+	}
+
 	p.Invalidate()
-	p.Release()
+	p.Release() // owner ref; refsBefore was 1 -> now released
 	if LiveSimpleProviderCount() != base {
-		t.Fatalf("temp provider leaked: %d vs %d", LiveSimpleProviderCount(), base)
+		t.Fatalf("provider count after release = %d, want baseline %d", LiveSimpleProviderCount(), base)
 	}
 }

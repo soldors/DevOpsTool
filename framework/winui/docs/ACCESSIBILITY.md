@@ -299,7 +299,7 @@ P20A **未接线**任何 IME 消息；P20B 如需把计算结果用于自绘候�
 - `TestP20Win32SimpleProviderABI`
 - `TestP20Win32SimpleProviderExternalRefAfterWindowGone`
 - `TestP20Win32SimpleProviderConcurrentReadersAndMissingSystemAPI`
-- `TestP20Win32UiaReturnProviderFailureClosesTempRef`
+- `TestP20Win32UiaReturnProviderFailurePreservesRefs`
 
 （以上 4 个函数位于 `internal/win32/p20_accessibility_windows_test.go`；包内既有 `isolation_windows_test.go` 的 `TestMain` 已用 `host.RunChecks(0, m.Run)` 隔离。）
 
