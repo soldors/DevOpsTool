@@ -104,6 +104,10 @@ type Window struct {
 	input                    inputState
 	overlay                  overlayState
 	wake                     time.Time
+	reclaimAt                time.Time
+	reclaimGen               uint64
+	idleReclaimed            bool
+	drawing                  bool
 	children                 map[WidgetID]*childSlot
 	editBrush                uintptr
 	iconLarge                uintptr
@@ -516,6 +520,10 @@ func (w *Window) closeGraphics() {
 }
 
 func (w *Window) detach() {
+	win32.StopReclaim(w.hwnd)
+	w.reclaimAt = time.Time{}
+	w.reclaimGen = 0
+	w.idleReclaimed = false
 	if !w.wake.IsZero() {
 		win32.StopWake(w.hwnd)
 		w.wake = time.Time{}
@@ -621,6 +629,7 @@ const (
 	wmDouble                = 0x203
 	wmCaptureChanged        = 0x215
 	wmLeave                 = 0x2a3
+	wmShowWindow            = 0x18
 	wmDPI                   = 0x2e0
 	wmDwmCompositionChanged = 0x31e
 	wmSetCursor             = 0x20
@@ -667,6 +676,17 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.Invalidate()
 			return 0
 		}
+		if wp == win32.ReclaimID {
+			w.handleReclaimTimer()
+			return 0
+		}
+	case wmShowWindow:
+		if wp == 0 {
+			w.armIdleReclaim()
+		} else {
+			w.cancelIdleReclaim()
+		}
+		return 0
 	case 0x7b: // WM_CONTEXTMENU
 		if wp == hwnd && w.contextMenu(lp) {
 			return 0
@@ -751,10 +771,13 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 1
 	case wmSize:
 		w.resetLayout()
-		if wp != 1 { // SIZE_MINIMIZED has no visible frame.
-			w.syncWindowShadow()
-			w.Invalidate()
+		if wp == 1 { // SIZE_MINIMIZED has no visible frame.
+			w.armIdleReclaim()
+			return 0
 		}
+		w.cancelIdleReclaim()
+		w.syncWindowShadow()
+		w.Invalidate()
 		return 0
 	case wmMinMax:
 		m := win32.MessageData[win32.MinMax](lp)
@@ -804,6 +827,12 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		p := win32.ClientPoint(hwnd, mousePoint(lp))
 		return w.nonClient(p, win32.Client(hwnd), win32.Zoomed(hwnd))
 	case wmPaint:
+		if w.idleReclaimEligible() {
+			var p win32.Paint
+			win32.Begin(hwnd, &p)
+			win32.End(hwnd, &p)
+			return 0
+		}
 		var p win32.Paint
 		win32.Begin(hwnd, &p)
 		if p.DC != 0 {

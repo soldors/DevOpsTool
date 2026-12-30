@@ -25,31 +25,32 @@ func spinnerAt(f *host.Frame, r gfx.Rect, color gfx.Color, phase float64) {
 	phase -= math.Floor(phase)
 	ox, oy := r.Left+(w-side)/2, r.Top+(h-side)/2
 	oxf, oyf := float64(ox), float64(oy)
-	mask := make([]uint8, int(side)*int(side))
 	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
 	orbit := float64(side) * 0.30
 	dotR := math.Max(1, float64(side)*0.055)
-	for i := 0; i < 8; i++ {
-		ang := 2 * math.Pi * (phase + float64(i)/8)
-		px := float64(cx) + math.Cos(ang)*orbit
-		py := float64(cy) + math.Sin(ang)*orbit
-		rad := dotR * (0.45 + 0.55*float64(i+1)/8)
-		weight := 0.28 + 0.72*float64(i+1)/8
-		x0, x1 := int32(math.Floor(px-rad-1-oxf)), int32(math.Ceil(px+rad+1-oxf))
-		y0, y1 := int32(math.Floor(py-rad-1-oyf)), int32(math.Ceil(py+rad+1-oyf))
-		x0, y0 = max(0, x0), max(0, y0)
-		x1, y1 = min(side, x1), min(side, y1)
-		for y := y0; y < y1; y++ {
-			for x := x0; x < x1; x++ {
-				d := math.Hypot(float64(ox+x)+0.5-px, float64(oy+y)+0.5-py) - rad
-				cov := uint8(float64(gfx.Coverage(d)) * weight)
-				if i := int(y)*int(side) + int(x); cov > mask[i] {
-					mask[i] = cov
+	f.Raster.WithMask(side, side, func(mask []byte) {
+		for i := 0; i < 8; i++ {
+			ang := 2 * math.Pi * (phase + float64(i)/8)
+			px := float64(cx) + math.Cos(ang)*orbit
+			py := float64(cy) + math.Sin(ang)*orbit
+			rad := dotR * (0.45 + 0.55*float64(i+1)/8)
+			weight := 0.28 + 0.72*float64(i+1)/8
+			x0, x1 := int32(math.Floor(px-rad-1-oxf)), int32(math.Ceil(px+rad+1-oxf))
+			y0, y1 := int32(math.Floor(py-rad-1-oyf)), int32(math.Ceil(py+rad+1-oyf))
+			x0, y0 = max(0, x0), max(0, y0)
+			x1, y1 = min(side, x1), min(side, y1)
+			for y := y0; y < y1; y++ {
+				for x := x0; x < x1; x++ {
+					d := math.Hypot(float64(ox+x)+0.5-px, float64(oy+y)+0.5-py) - rad
+					cov := uint8(float64(gfx.Coverage(d)) * weight)
+					if i := int(y)*int(side) + int(x); cov > mask[i] {
+						mask[i] = cov
+					}
 				}
 			}
 		}
-	}
-	f.Raster.Composite(f.DC, gfx.Point{X: ox, Y: oy}, mask, side, side, color, color)
+		f.Raster.Composite(f.DC, gfx.Point{X: ox, Y: oy}, mask, side, side, color, color)
+	})
 }
 
 // Spinner paints an antialiased rotating dot ring. It requests one ~30fps

@@ -273,6 +273,8 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 }
 
 func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
+	w.drawing = true
+	defer func() { w.drawing = false }()
 	if b.Right <= 0 || b.Bottom <= 0 {
 		return
 	}

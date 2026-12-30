@@ -202,14 +202,17 @@ func (b *BarChart) drawHorizontal(f *host.Frame, r gfx.Rect, axisMax float64) in
 	return hot
 }
 
-func gaugeMask(cx, cy, rad, thick, fraction float64) ([]uint8, int32, int32) {
+func gaugeMaskSide(rad, thick float64) int32 {
 	side := int32(math.Ceil(2*(rad+thick/2) + 3))
 	if side <= 0 || side > maxMaskSide {
-		return nil, 0, 0
+		return 0
 	}
-	mask := make([]uint8, int(side)*int(side))
-	left := int32(math.Round(cx - float64(side)/2))
-	top := int32(math.Round(cy - float64(side)/2))
+	return side
+}
+
+func fillGaugeMask(mask []byte, side int32, cx, cy, rad, thick, fraction float64) (left, top int32) {
+	left = int32(math.Round(cx - float64(side)/2))
+	top = int32(math.Round(cy - float64(side)/2))
 	sweep := fraction * 2 * math.Pi
 	for y := int32(0); y < side; y++ {
 		py := float64(top+y) + 0.5
@@ -235,6 +238,17 @@ func gaugeMask(cx, cy, rad, thick, fraction float64) ([]uint8, int32, int32) {
 			mask[int(y)*int(side)+int(x)] = cov
 		}
 	}
+	return left, top
+}
+
+func gaugeMask(cx, cy, rad, thick, fraction float64) ([]uint8, int32, int32) {
+	side := gaugeMaskSide(rad, thick)
+	if side == 0 {
+		return nil, 0, 0
+	}
+	mask := make([]uint8, int(side)*int(side))
+	left, top := fillGaugeMask(mask, side, cx, cy, rad, thick, fraction)
+	_ = top
 	return mask, side, left
 }
 
@@ -258,9 +272,13 @@ func GaugeRing(f *host.Frame, r gfx.Rect, fraction float64, centerLabel, subLabe
 	center := gfx.Point{X: cx, Y: cy}
 	f.Raster.Circle(f.DC, center, radI, c.Border, float32(thickI))
 	if fraction > 0 {
-		mask, side, left := gaugeMask(float64(cx), float64(cy), float64(radI), float64(thickI), fraction)
-		top := int32(math.Round(float64(cy) - float64(side)/2))
-		f.Raster.Composite(f.DC, gfx.Point{X: left, Y: top}, mask, side, side, toneDotColor(c, tone), toneDotColor(c, tone))
+		if side := gaugeMaskSide(float64(radI), float64(thickI)); side > 0 {
+			col := toneDotColor(c, tone)
+			f.Raster.WithMask(side, side, func(mask []byte) {
+				left, top := fillGaugeMask(mask, side, float64(cx), float64(cy), float64(radI), float64(thickI), fraction)
+				f.Raster.Composite(f.DC, gfx.Point{X: left, Y: top}, mask, side, side, col, col)
+			})
+		}
 	}
 	label := centerLabel
 	if label == "" {

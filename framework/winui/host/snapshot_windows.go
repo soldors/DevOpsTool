@@ -15,7 +15,18 @@ func (w *Window) Snapshot() *image.RGBA {
 	if w.hwnd == 0 {
 		return nil
 	}
-	win32.Update(w.hwnd)
+	reclaimed := w.idleReclaimed
+	if w.buffer == nil {
+		// A hidden window after idle reclaim still has a valid Snapshot: draw
+		// once into a temporary frame, copy it, then release the frame again.
+		b := win32.Client(w.hwnd)
+		if b.Right <= 0 || b.Bottom <= 0 {
+			return nil
+		}
+		w.draw(0, b, b)
+	} else {
+		win32.Update(w.hwnd)
+	}
 	s := w.buffer
 	if s == nil {
 		return nil
@@ -63,6 +74,9 @@ func (w *Window) Snapshot() *image.RGBA {
 			}
 		}
 		child.Close()
+	}
+	if reclaimed {
+		w.reclaimIdleGraphics()
 	}
 	return img
 }
