@@ -269,7 +269,7 @@ _ = applied
 - **真实显示器热插拔 / 物理拔插线缆 / 显卡驱动拓扑切换**：测试拓扑全部来自纯函数模拟与 Win32 缺导出模拟；未在物理机器上真实拔插显示器（规范禁止更改真实显示器设置）。
 - **真实 RDP 会话分辨率动态缩小 / 断开重连**：缩小拓扑用纯函数模拟（`2560×1528` → `1280×720`），未建立真实远程桌面连接做动态缩放测试。
 - **真实任务栏在左侧或顶部 / 第三方 dock 工具栏遮挡**：未改动真实 Shell 任务栏位置；非零 `workArea - monitorRect` 偏移由纯函数矩阵与微软 `PlacementEx` 换算公式验证。
-- **Win7 SP1 实机/虚机**：所有新增 API 均已 `Find()` 守卫降级（Win7 SP1 无 `GetDpiForWindow`/`GetDpiForMonitor` 时回退 `GetDeviceCaps`/96），代码保持纯 Go 与双架构兼容；未在真实 Win7 SP1 系统上运行（需 XTLS/go-win7 工具链实机回归）。
+- **Win7 SP1 实机/虚机**：所有新增 API 均已 `Find()` 守卫降级（Win7 SP1 无 `GetDpiForWindow`/`GetDpiForMonitor` 时回退 `GetDeviceCaps`/96），代码保持纯 Go 与双架构兼容；未在真实 Win7 SP1 系统上运行（需 XTLS/go-win7 工具链实机回归）。另注意 MSDN 历史文档称旧版 Windows `GetWindowPlacement` 返回 `flags` 可能恒为 0（本机 Win11 实测最小化恢复最大化返回 `flags=2`）：若旧系统在最小化后确实返回 `flags=0`，该窗口在最小化状态下采集到的 `Maximized` 只能反映当前非最大化态，恢复后普通还原矩形仍正确；在 Win7 实机验收时应核对这一项。
 - **跨 DPI 混合多显示器下 `Options.Placement` 打开**：解析结果已是物理像素矩形；`app.open` 在 `win32.DPI(h)` 与初始 `w.dpi` 不同时会调用一次 `w.changeDPI` 并按同一 `initialBounds()` 重放一次物理矩形，本分支未改动该既有宿主流程。未在真实双高 DPI 混合显示器上实测窗口边框视觉尺寸，只验证了纯几何与隔离桌面行为。
 
 ---
