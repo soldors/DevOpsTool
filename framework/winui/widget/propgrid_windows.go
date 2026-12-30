@@ -40,6 +40,9 @@ type PropertyGrid struct {
 	keys          map[host.WidgetID]uint64
 	groups        map[host.WidgetID]string
 	liveGroups    map[string]bool
+	liveHint      int
+	activeKey     uint64
+	activeID      host.WidgetID
 	keyHint       int
 	groupHint     int
 	splitID       host.WidgetID
@@ -81,9 +84,15 @@ func (p *PropertyGrid) ToggleGroup(group string) bool {
 // pruneCollapsed keeps only the collapsed state of groups still present in
 // Properties, so dynamic grouping cannot grow the map without bound.
 func (p *PropertyGrid) pruneCollapsed() {
-	p.liveGroups = p16ResetMap(p.liveGroups, &p.groupHint, len(p.Properties))
+	if len(p.collapsed) == 0 {
+		p.liveGroups = nil
+		p.liveHint = 0
+		p.collapsed = nil
+		return
+	}
+	p.liveGroups = p16ResetMap(p.liveGroups, &p.liveHint, min(len(p.Properties), len(p.collapsed)))
 	for _, prop := range p.Properties {
-		if prop.Group != "" {
+		if p.collapsed[prop.Group] {
 			p.liveGroups[prop.Group] = true
 		}
 	}
@@ -209,11 +218,17 @@ func (p *PropertyGrid) drawValue(f *host.Frame, prop Property, row, value gfx.Re
 // Split; every row runs under f.PushID(prop.Key) so child Edit/Select IDs and
 // popup anchors stay stable across scrolling and group collapse.
 func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect) {
-	if p == nil || f == nil || b.Right <= b.Left || b.Bottom <= b.Top {
+	if p == nil {
 		return
 	}
-	if p.collapsed == nil {
-		p.collapsed = make(map[string]bool)
+	focus := f.FocusedEditID()
+	if focus == 0 || focus != p.activeID {
+		p.activeKey, p.activeID = p.keys[focus], focus
+	}
+	if f == nil || b.Right <= b.Left || b.Bottom <= b.Top {
+		clear(p.keys)
+		clear(p.groups)
+		return
 	}
 	p.pruneCollapsed()
 	if p.SplitCommand == 0 {
@@ -223,9 +238,10 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 		p.ScrollCommand = hashCommand(id, 5)
 	}
 	p.splitID = host.HashID(id, 6)
-	wantKeys := max(16, len(p.Properties)*4)
+	rows := min(len(p.Properties), int((b.Bottom-b.Top)/max(1, f.Px(28)))+2)
+	wantKeys := rows * 3
 	p.keys = p16ResetMap(p.keys, &p.keyHint, wantKeys)
-	p.groups = p16ResetMap(p.groups, &p.groupHint, max(8, len(p.Properties)/2))
+	p.groups = p16ResetMap(p.groups, &p.groupHint, rows)
 	if p.Split.Fraction <= 0 || p.Split.Fraction >= 1 {
 		p.Split.Fraction = 0.32
 	}
@@ -240,27 +256,31 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 		defer f.PopID()
 		left, right := p.Split.Draw(f, p.splitID, p.SplitCommand, content, Horizontal)
 		clip := intersectField(viewport, f.ClipBounds())
-		shift := content.Top - viewport.Top
-		visible := rect(clip.Left, clip.Top+shift, clip.Right, clip.Bottom+shift)
+		visible := intersectField(clip, content)
+		if visible.Right <= visible.Left || visible.Bottom <= visible.Top {
+			visible = gfx.Rect{}
+		}
 		y := content.Top
 		last := ""
 		for _, prop := range p.Properties {
 			if prop.Group != "" && prop.Group != last {
 				gr := rect(content.Left, y, content.Right, y+f.Px(28))
-				gid := host.HashID(host.HashID(host.HashID(id, 7), tagHash(prop.Group)), prop.Key)
-				p.groups[gid] = prop.Group
-				st := f.Hit(gid, cmd, gr)
-				f.Cursor(gr, host.CursorHand)
-				glyph := gfx.GlyphChevronRight
-				if !p.collapsed[prop.Group] {
-					glyph = gfx.GlyphChevronDown
+				if gr.Bottom > visible.Top && gr.Top < visible.Bottom && visible.Right > visible.Left {
+					gid := host.HashID(host.HashID(host.HashID(id, 7), tagHash(prop.Group)), prop.Key)
+					p.groups[gid] = prop.Group
+					st := f.Hit(gid, cmd, gr)
+					f.Cursor(gr, host.CursorHand)
+					glyph := gfx.GlyphChevronRight
+					if !p.collapsed[prop.Group] {
+						glyph = gfx.GlyphChevronDown
+					}
+					f.Raster.Glyph(f.DC, rect(gr.Left+f.Px(6), gr.Top, gr.Left+f.Px(24), gr.Bottom), glyph, f.Theme.Muted)
+					ink := f.Theme.Text
+					if st.Hovered || st.Focused {
+						ink = f.Theme.AccentText
+					}
+					f.Text(rect(gr.Left+f.Px(26), gr.Top, gr.Right-f.Px(8), gr.Bottom), gfx.FontBodyBold, ink, prop.Group, gfx.AlignLeft)
 				}
-				f.Raster.Glyph(f.DC, rect(gr.Left+f.Px(6), gr.Top, gr.Left+f.Px(24), gr.Bottom), glyph, f.Theme.Muted)
-				ink := f.Theme.Text
-				if st.Hovered || st.Focused {
-					ink = f.Theme.AccentText
-				}
-				f.Text(rect(gr.Left+f.Px(26), gr.Top, gr.Right-f.Px(8), gr.Bottom), gfx.FontBodyBold, ink, prop.Group, gfx.AlignLeft)
 				y += f.Px(28)
 				last = prop.Group
 			}
@@ -268,7 +288,7 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 				continue
 			}
 			row := rect(content.Left, y, content.Right, y+f.Px(30))
-			if row.Bottom > visible.Top && row.Top < visible.Bottom &&
+			if visible.Right > visible.Left && row.Bottom > visible.Top && row.Top < visible.Bottom &&
 				row.Right > visible.Left && row.Left < visible.Right {
 				f.Fill(row, f.Theme.CardSurface)
 				f.Fill(rect(row.Left, row.Bottom-1, row.Right, row.Bottom), f.Theme.SoftBorder)
@@ -279,6 +299,15 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 				f.Text(rect(left.Left+f.Px(8), row.Top, left.Right-f.Px(4), row.Bottom), gfx.FontBody, labelInk, prop.Label, gfx.AlignLeft)
 				f.PushID(prop.Key)
 				p.drawValue(f, prop, row, right, cmd, viewport)
+				f.PopID()
+			} else if p.activeKey != 0 && prop.Key == p.activeKey && !prop.Disabled {
+				// Keep the focused editor alive for IME without creating row hits.
+				f.PushID(prop.Key)
+				if prop.Kind == PropText && prop.Edit != nil && f.ID(2) == focus {
+					_, _ = f.Edit(focus, prop.Edit, row, gfx.Rect{})
+				} else if prop.Kind == PropNumber && prop.Number != nil && f.ID(3) == focus {
+					_, _ = f.Edit(focus, &prop.Number.Edit, row, gfx.Rect{})
+				}
 				f.PopID()
 			}
 			y += f.Px(30)

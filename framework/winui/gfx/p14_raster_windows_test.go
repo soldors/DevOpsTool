@@ -243,3 +243,36 @@ func BenchmarkP14RasterComposite(b *testing.B) {
 		r.Composite(dst.DC(), Point{}, mask, 640, 360, 0, 0xffffff)
 	}
 }
+
+func TestP14RasterMixedPatches(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	dst := NewDIB(0, 64, 64)
+	if dst == nil {
+		t.Fatal("DIB")
+	}
+	defer dst.Close()
+	var r Raster
+	defer r.Close()
+	// Small panels draw many strips and corners; avoid rebuilding each pass.
+	if !r.ensure(dst.DC(), 64, 64) {
+		t.Fatal("initial scratch")
+	}
+	if !r.ensure(dst.DC(), 100, 10) || !r.ensure(dst.DC(), 10, 100) {
+		t.Fatal("alternating strips")
+	}
+	first := r.scratch
+	for range 3 {
+		if !r.ensure(dst.DC(), 100, 10) || !r.ensure(dst.DC(), 10, 100) {
+			t.Fatal("strip reuse")
+		}
+		for range 24 {
+			if !r.ensure(dst.DC(), 1, 1) {
+				t.Fatal("solid patch")
+			}
+		}
+		if !r.ensure(dst.DC(), 64, 64) || r.scratch != first {
+			t.Fatal("small hot DIB churn")
+		}
+	}
+}

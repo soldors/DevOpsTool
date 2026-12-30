@@ -73,26 +73,16 @@ const (
 	enChange      = 0x300
 )
 
-var (
-	parkCreateRgn = windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateRectRgn")
-	parkDeleteObj = windows.NewLazySystemDLL("gdi32.dll").NewProc("DeleteObject")
-	parkSetRgn    = windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowRgn")
-)
-
-// parkChild gives a focused EDIT an empty window region: it paints nothing and
-// cannot be clicked while scrolled out, yet keeps its HWND, focus and IME
-// pre-edit composition until its row scrolls back into view.
-func parkChild(h uintptr) bool {
-	rgn, _, _ := parkCreateRgn.Call(0, 0, 0, 0)
-	if rgn == 0 {
-		return false
+// FocusedEditID returns the native edit holding input focus in this window,
+// including an offscreen edit. It returns zero for all other focus targets.
+// Virtual lists can retain just this row even before the first focus repaint.
+func (f *Frame) FocusedEditID() WidgetID {
+	if f != nil && f.window != nil {
+		if s := f.window.childByHandle(win32.Focus()); s != nil && s.edit != nil {
+			return s.id
+		}
 	}
-	ok, _, _ := parkSetRgn.Call(h, rgn, 1) // TRUE: redraw
-	if ok == 0 {
-		parkDeleteObj.Call(rgn)
-		return false
-	}
-	return true
+	return 0
 }
 
 func (f *Frame) reserve(id WidgetID) {
@@ -156,6 +146,11 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		mode = win32.EditMode{Multiline: e.Multiline, Password: e.Password, ReadOnly: e.ReadOnly}
 	}
 	s := w.children[id]
+	// A stable ID can move to a new slice address. Rebind a focused edit
+	// with the same committed value without interrupting native composition.
+	if s != nil && e != nil && s.edit != nil && e != s.edit && s.mode == mode && s.last == e.Value && win32.Focus() == s.hwnd {
+		s.edit = e
+	}
 	if s != nil && (s.edit != e || s.native != n || s.mode != mode) {
 		if e != nil && e == s.edit && win32.Focus() == s.hwnd {
 			e.RequestFocus()
@@ -217,11 +212,13 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 	if cut.Right <= cut.Left || cut.Bottom <= cut.Top {
 		if e != nil && s.visible && win32.Focus() == s.hwnd {
 			if !s.parked {
-				if !parkChild(s.hwnd) {
+				// Subtract the entire cut, retaining focus but no pixels.
+				if !win32.ClipChild(s.hwnd, s.box, s.cut, s.cut) {
 					s.hide(w)
 					return State{}, nil
 				}
 				s.parked = true
+				w.Invalidate()
 			}
 			return State{}, nil
 		}
@@ -229,6 +226,7 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		s.hide(w)
 		return State{}, nil
 	}
+	wasParked := s.parked
 	if s.parked || !s.visible || s.box != box || s.cut != cut || s.dpi != f.DPI {
 		s.parked = false
 		wasVisible := s.visible
@@ -250,6 +248,9 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 	if !s.visible {
 		s.visible = true
 		win32.Show(s.hwnd, 4) // SW_SHOWNOACTIVATE
+	}
+	if e != nil && wasParked && win32.Focus() == s.hwnd && !w.input.blocked {
+		w.input.focus = target{id: id}
 	}
 	return w.input.add(target{id: id}, cut), nil
 }
@@ -312,7 +313,7 @@ func (w *Window) finishChildren() {
 }
 
 func (w *Window) focusTarget() {
-	if s := w.children[w.input.focus.id]; s != nil && s.visible {
+	if s := w.children[w.input.focus.id]; s != nil && s.visible && !s.parked {
 		win32.SetFocus(s.hwnd)
 	} else {
 		win32.SetFocus(w.hwnd)

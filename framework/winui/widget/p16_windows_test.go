@@ -106,8 +106,7 @@ func p16ExpectedIntersecting(r, view gfx.Rect, rowH, step int32, n int) int {
 	if n <= 0 || step <= 0 || rowH <= 0 || view.Bottom <= view.Top || view.Right <= view.Left || r.Right <= r.Left {
 		return 0
 	}
-	vTop := r.Top
-	vBottom := r.Top + (view.Bottom - view.Top)
+	vTop, vBottom := view.Top, view.Bottom
 	count := 0
 	for i := 0; i < n; i++ {
 		top := r.Top + int32(i)*step
@@ -123,7 +122,9 @@ func p16CheckBounds(t *testing.T, p *p16KVPage, w *host.Window, label string) {
 	hs := scrollEditHandles(win32.Active())
 	visible := p16VisibleHandles(hs)
 	rowH, step := p16RowGeometry(&host.Frame{DPI: w.DPI()})
-	intersecting := p16ExpectedIntersecting(p.r, p.view, rowH, step, len(p.kv.Rows))
+	content := p.r
+	content.Top -= p.scroll.Offset
+	intersecting := p16ExpectedIntersecting(content, p.view, rowH, step, len(p.kv.Rows))
 	limit := 2 * (intersecting + 3)
 	t.Logf("%s: rows=%d mounted=%d visible=%d hits=%d intersecting=%d limit=%d",
 		label, len(p.kv.Rows), len(hs), visible, len(p.kv.rowHits), intersecting, limit)
@@ -133,8 +134,8 @@ func p16CheckBounds(t *testing.T, p *p16KVPage, w *host.Window, label string) {
 	if visible > 2*intersecting+2 {
 		t.Fatalf("%s: visible %d edits exceeds 2*%d+2", label, visible, intersecting)
 	}
-	if len(p.kv.rowHits) > 4*(intersecting+3) {
-		t.Fatalf("%s: rowHits %d exceeds 4*(%d+3)", label, len(p.kv.rowHits), intersecting)
+	if len(p.kv.rowHits) != 4*intersecting {
+		t.Fatalf("%s: rowHits %d want 4*%d", label, len(p.kv.rowHits), intersecting)
 	}
 }
 
@@ -192,27 +193,32 @@ func TestP16KeyValueViewportBound(t *testing.T) {
 						t.Fatalf("rows=%d dark=%v off=%d: %v", rows, dark, off, p.err)
 					}
 					p16CheckBounds(t, p, w, fmt.Sprintf("rows=%d dark=%v step=%d", rows, dark, i))
-				}
-				// Off-screen row IDs must not be hit-resolvable.
-				offScreen := p.kv.Rows[len(p.kv.Rows)-1].ID
-				for widgetID := range p.kv.rowHits {
-					if p.kv.Row(widgetID) == offScreen {
-						t.Fatalf("off-screen row %d resolved from hits", offScreen)
+					rowH, step := p16RowGeometry(&host.Frame{DPI: w.DPI()})
+					counts := make(map[uint64]int)
+					for wid := range p.kv.rowHits {
+						counts[p.kv.Row(wid)]++
+					}
+					for j, row := range p.kv.Rows {
+						top := p.view.Top - p.scroll.Offset + int32(j)*step
+						want := 0
+						if top < p.view.Bottom && top+rowH > p.view.Top {
+							want = 4
+						}
+						if counts[row.ID] != want {
+							t.Fatalf("offset %d row %d: hits=%d want=%d", p.scroll.Offset, row.ID, counts[row.ID], want)
+						}
 					}
 				}
-				// Add button stays at r.Top + n*(rowH+gap) regardless of virtual range.
-				_, step := p16RowGeometry(&host.Frame{DPI: w.DPI()})
-				wantAddY := p.r.Top + int32(len(p.kv.Rows))*step
-				if len(p.kv.Rows) == 100 {
-					// p.r is content rect; compare stored height with computed content.
-					if got := p.kv.Height(&host.Frame{DPI: w.DPI()}); got != int32(len(p.kv.Rows))*step+p.kv.addHeight(&host.Frame{DPI: w.DPI()}) {
-						t.Fatalf("content height %d want %d", got, int32(len(p.kv.Rows))*step+p.kv.addHeight(&host.Frame{DPI: w.DPI()}))
-					}
-					_ = wantAddY
+				// The final offset is clamped to the bottom, including Add.
+				f := &host.Frame{DPI: w.DPI()}
+				_, step := p16RowGeometry(f)
+				wantAddY := p.view.Top - p.scroll.Offset + int32(rows)*step
+				if wantAddY+p.kv.addHeight(f) != p.view.Bottom {
+					t.Fatal("misplaced add button")
 				}
-				// Extreme tiny viewport: clip to a 4px band near the bottom of the editor.
-				if p.onDraw == nil {
-					p.onDraw = func(f *host.Frame) {}
+				kvClick(win32.Active(), gfx.Point{X: p.view.Left + f.Px(22), Y: wantAddY + f.Px(15)})
+				if len(p.kv.Rows) != rows+1 || p.lastRow != uint64(rows+1) {
+					t.Fatal("bottom add action lost")
 				}
 				return nil
 			})
@@ -444,9 +450,7 @@ func TestP16KeyValueReorderAndDrafts(t *testing.T) {
 			t.Fatal("expected Edit address change after append")
 		}
 		wantH := p16EditByText(parent, "typed")
-		t.Logf("after append: active=%x parent=%x focus=%x want=%x activeRow=%d activeField=%d wasFocused=%v pending=%v",
-			win32.Active(), parent, win32.Focus(), wantH, p.kv.activeRow, p.kv.activeField, p.kv.wasFocused, p.kv.pendingFocus)
-		if p.kv.activeRow != p.kv.Rows[3].ID || p.kv.activeEdit != &p.kv.Rows[3].Key || wantH == 0 {
+		if p.kv.activeRow != p.kv.Rows[3].ID || p.kv.activeID == 0 || wantH == 0 {
 			t.Fatal("active row tracking did not follow stable row ID after append")
 		}
 		if win32.Active() == parent && win32.Focus() != wantH {
@@ -623,9 +627,14 @@ func TestP16PropertyGridVirtualization(t *testing.T) {
 		if len(p.pg.collapsed) > 8 {
 			t.Fatalf("collapsed not pruned: %d", len(p.pg.collapsed))
 		}
+		// Restore a long list: the dynamic-group check above leaves only two rows.
+		*p = *newP16PropPage(100)
 		for i := 0; i < 20; i++ {
+			p.pg.scroll.Offset = int32((i % 2) * 1400)
 			p16ForceDraw(w)
 		}
+		p.pg.scroll.Offset = 0
+		p16ForceDraw(w)
 		g0, u0, err := uitest.StableHandleBaseline(scrollHandleCounts)
 		if err != nil {
 			t.Fatal(err)
@@ -634,6 +643,11 @@ func TestP16PropertyGridVirtualization(t *testing.T) {
 			p.pg.scroll.Offset = int32(i * 137)
 			p16ForceDraw(w)
 		}
+		if p.pg.scroll.Offset == 0 {
+			t.Fatal("property grid never scrolled")
+		}
+		p.pg.scroll.Offset = 0
+		p16ForceDraw(w)
 		g1, u1 := scrollHandleCounts()
 		t.Logf("property grid handles: GDI %d -> %d USER %d -> %d", g0, g1, u0, u1)
 		if g1 > g0 || u1 > u0 {
@@ -672,6 +686,10 @@ func p16RunBench(b *testing.B, page *p16KVPage, scroll bool) {
 			p16ForceDraw(w)
 		}
 		b.StopTimer()
+		if scroll {
+			page.scroll.Offset = 0
+			p16ForceDraw(w) // Compare the same viewport, not a variable number of partial rows.
+		}
 		g1, u1 := scrollHandleCounts()
 		if g1 > g0 || u1 > u0 {
 			b.Fatalf("benchmark handle growth: GDI %d->%d USER %d->%d", g0, g1, u0, u1)
@@ -771,5 +789,108 @@ func BenchmarkP16PropertyGridSteady(b *testing.B) {
 	})
 	if err != nil {
 		b.Fatal(err)
+	}
+}
+
+func TestP16ScrolledContentAndImmediateFocus(t *testing.T) {
+	if err := host.Run(func(a *host.App) error {
+		p := newP16KVPage(1000)
+		p.useScroll = true
+		w, err := a.Open(host.Options{Width: 600, Height: 300}, p)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p16ForceDraw(w)
+		f := &host.Frame{DPI: w.DPI()}
+		parent := win32.Active()
+		h, step := p16RowGeometry(f)
+		p.scroll.Offset = 500 * step
+		p16ForceDraw(w)
+		edit := p16EditByText(parent, "k500")
+		if edit == 0 || !scrollVisible(edit) {
+			t.Fatal("middle row 501 has no visible edit")
+		}
+		kvClick(parent, gfx.Point{X: p.view.Left + f.Px(12), Y: p.view.Top + h/2})
+		if p.lastRow != 501 || p.kv.Rows[500].Enabled {
+			t.Fatalf("expected middle row 501, got %d", p.lastRow)
+		}
+		win32.SetFocus(edit)
+		win32.Send(edit, 0x10d, 0, 0)
+		win32.SetText(edit, "unconfirmed")
+		p.scroll.Offset = p.scroll.maxOffset()
+		// The first offscreen frame must also survive a changed slice address.
+		p.kv.Rows = slices.Clone(p.kv.Rows)
+		p16ForceDraw(w)
+		p16ForceDraw(w)
+		if win32.Focus() != edit || win32.ControlText(edit) != "unconfirmed" || p.kv.Rows[500].Key.Value != "k500" {
+			t.Fatal("lost composition before focus repaint")
+		}
+		if last := p16EditByText(parent, "v999"); last == 0 || !scrollVisible(last) {
+			t.Fatal("last row is not visible")
+		}
+		for _, key := range p.kv.rowHits {
+			if key == 501 {
+				t.Fatal("parked row is clickable")
+			}
+		}
+		p.scroll.Offset = 500 * step
+		p16ForceDraw(w)
+		win32.Send(edit, 0x10e, 0, 0)
+		if p.kv.Rows[500].Key.Value != "unconfirmed" {
+			t.Fatal("wrong commit target")
+		}
+		win32.SetFocus(parent)
+		p.kv.Add()
+		p16ForceDraw(w)
+		if win32.Focus() != parent {
+			t.Fatal("edit stole focus after Add")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestP16PropertyGridScrolledContent(t *testing.T) {
+	if err := host.Run(func(a *host.App) error {
+		p := newP16PropPage(100)
+		w, err := a.Open(host.Options{Width: 600, Height: 300}, p)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		p16ForceDraw(w)
+		edit := p16EditByText(win32.Active(), "p0")
+		if edit == 0 {
+			t.Fatal("missing first property")
+		}
+		win32.SetFocus(edit)
+		win32.Send(edit, 0x10d, 0, 0)
+		win32.SetText(edit, "draft")
+		p.pg.scroll.Offset = p.pg.scroll.maxOffset()
+		p16ForceDraw(w)
+		for _, txt := range []string{"p99", "99"} {
+			h := p16EditByText(win32.Active(), txt)
+			if h == 0 || !scrollVisible(h) {
+				t.Fatalf("missing tail edit %q", txt)
+			}
+		}
+		p16ForceDraw(w)
+		if win32.Focus() != edit || win32.ControlText(edit) != "draft" || p.edits[0].Value != "p0" {
+			t.Fatal("offscreen property lost composition")
+		}
+		if len(p.pg.groups) > 10 {
+			t.Fatalf("offscreen group hits: %d", len(p.pg.groups))
+		}
+		p.pg.scroll.Offset = 0
+		p16ForceDraw(w)
+		win32.Send(edit, 0x10e, 0, 0)
+		if p.edits[0].Value != "draft" {
+			t.Fatal("property draft was not restored")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

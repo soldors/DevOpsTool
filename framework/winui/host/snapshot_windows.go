@@ -12,19 +12,27 @@ import (
 // rendering. Call on the UI thread outside Draw. No screen pixels are read.
 // Returns nil for a closed window or when no DIB could be allocated.
 func (w *Window) Snapshot() *image.RGBA {
-	if w.hwnd == 0 {
+	if w == nil || w.hwnd == 0 || w.drawing {
 		return nil
 	}
-	reclaimed := w.idleReclaimed
-	if w.buffer == nil {
-		// A hidden window after idle reclaim still has a valid Snapshot: draw
-		// once into a temporary frame, copy it, then release the frame again.
+	if w.idleReclaimEligible() {
+		// A minimized client may only be the icon rectangle. Laying the
+		// view out at that size can unmount editors and discard their drafts.
 		b := win32.Client(w.hwnd)
+		if win32.IsIconic(w.hwnd) && w.lastClient.Right > 0 {
+			b = w.lastClient
+		}
 		if b.Right <= 0 || b.Bottom <= 0 {
 			return nil
 		}
+		if w.idleReclaimed {
+			defer w.reclaimIdleGraphics()
+		}
 		w.draw(0, b, b)
 	} else {
+		if w.buffer == nil {
+			w.Invalidate()
+		}
 		win32.Update(w.hwnd)
 	}
 	s := w.buffer
@@ -50,7 +58,7 @@ func (w *Window) Snapshot() *image.RGBA {
 	// WS_CLIPCHILDREN leaves the parent DIB without the edit. Ask the edit
 	// itself to print, then copy only the portion inside its viewport.
 	for _, c := range w.children {
-		if !c.visible || c.edit == nil {
+		if !c.visible || c.parked || c.edit == nil {
 			continue
 		}
 		b := c.box
@@ -63,8 +71,9 @@ func (w *Window) Snapshot() *image.RGBA {
 		win32.Fill(child.DC(), gfx.Rect{Right: child.Width(), Bottom: child.Height()}, w.options.Theme.Search.ColorRef())
 		win32.Send(c.hwnd, 0x318, child.DC(), 4|8) // WM_PRINTCLIENT, PRF_CLIENT | PRF_ERASEBKGND
 		gfx.Flush()
-		for y := c.cut.Top; y < c.cut.Bottom; y++ {
-			for x := c.cut.Left; x < c.cut.Right; x++ {
+		cut := intersect(c.cut, gfx.Rect{Right: s.Width(), Bottom: s.Height()})
+		for y := cut.Top; y < cut.Bottom; y++ {
+			for x := cut.Left; x < cut.Right; x++ {
 				if contains(c.hole, gfx.Point{X: x, Y: y}) {
 					continue
 				}
@@ -74,9 +83,6 @@ func (w *Window) Snapshot() *image.RGBA {
 			}
 		}
 		child.Close()
-	}
-	if reclaimed {
-		w.reclaimIdleGraphics()
 	}
 	return img
 }

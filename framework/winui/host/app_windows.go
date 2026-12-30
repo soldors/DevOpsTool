@@ -107,6 +107,7 @@ type Window struct {
 	reclaimAt                time.Time
 	reclaimGen               uint64
 	idleReclaimed            bool
+	lastClient               gfx.Rect
 	drawing                  bool
 	children                 map[WidgetID]*childSlot
 	editBrush                uintptr
@@ -681,12 +682,16 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case wmShowWindow:
-		if wp == 0 {
+		// WM_SHOWWINDOW precedes visibility changes. Always let Windows
+		// process owner-driven show/hide before checking the actual state.
+		result := win32.Default(hwnd, msg, wp, lp)
+		if wp == 0 || win32.IsIconic(hwnd) {
 			w.armIdleReclaim()
 		} else {
 			w.cancelIdleReclaim()
+			w.Invalidate()
 		}
-		return 0
+		return result
 	case 0x7b: // WM_CONTEXTMENU
 		if wp == hwnd && w.contextMenu(lp) {
 			return 0
@@ -775,7 +780,11 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 			w.armIdleReclaim()
 			return 0
 		}
-		w.cancelIdleReclaim()
+		if w.idleReclaimEligible() {
+			w.armIdleReclaim()
+		} else {
+			w.cancelIdleReclaim()
+		}
 		w.syncWindowShadow()
 		w.Invalidate()
 		return 0
@@ -827,15 +836,9 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		p := win32.ClientPoint(hwnd, mousePoint(lp))
 		return w.nonClient(p, win32.Client(hwnd), win32.Zoomed(hwnd))
 	case wmPaint:
-		if w.idleReclaimEligible() {
-			var p win32.Paint
-			win32.Begin(hwnd, &p)
-			win32.End(hwnd, &p)
-			return 0
-		}
 		var p win32.Paint
 		win32.Begin(hwnd, &p)
-		if p.DC != 0 {
+		if p.DC != 0 && !w.idleReclaimEligible() {
 			w.draw(p.DC, win32.Client(hwnd), p.Dirty)
 		}
 		win32.End(hwnd, &p)

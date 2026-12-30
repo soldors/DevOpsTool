@@ -33,7 +33,7 @@ func (s *RowSelection) replaceMap(target int) {
 	}
 	if s.keys != nil {
 		peak := max(s.peak, len(s.keys))
-		if target*2 >= peak && target <= peak*4 {
+		if int64(target)*2 >= int64(peak) && int64(target) <= int64(peak)*4 {
 			clear(s.keys)
 			s.peak = peak
 			return
@@ -59,7 +59,7 @@ func (s *RowSelection) shrinkAfterDelete() {
 		return
 	}
 	peak := max(s.peak, n)
-	if peak > rowSelSmallMap && n*4 <= peak {
+	if peak > rowSelSmallMap && n <= peak/4 {
 		next := make(map[uint64]int, n)
 		for k, v := range s.keys {
 			next[k] = v
@@ -116,35 +116,20 @@ func (t *Table) SelectRow(id host.WidgetID, src TableRows, total int, ctrl, shif
 	if shift {
 		anchor = findKey(src, total, s.anchor, s.anchorIndex)
 	}
-	if !ctrl {
-		target, lo, hi := 1, 0, 0
-		rangeOK := shift && anchor >= 0
-		if rangeOK {
-			lo, hi = min(anchor, index), max(anchor, index)
-			target = hi - lo + 1
+	if anchor >= 0 {
+		lo, hi := min(anchor, index), max(anchor, index)
+		if !ctrl || len(s.keys) == 0 {
+			s.replaceMap(hi - lo + 1)
 		}
-		s.replaceMap(target)
-		if rangeOK {
-			s.anchorIndex = anchor
-			for i := lo; i <= hi; i++ {
-				s.keys[src.RowKey(i)] = i
-			}
-			s.noteSize()
-			return true
+		s.anchorIndex = anchor
+		for i := lo; i <= hi; i++ {
+			s.keys[src.RowKey(i)] = i
 		}
-	} else {
-		if s.keys == nil {
-			s.keys = make(map[uint64]int)
-			s.peak = 0
-		}
-		if shift && anchor >= 0 {
-			s.anchorIndex = anchor
-			for i := min(anchor, index); i <= max(anchor, index); i++ {
-				s.keys[src.RowKey(i)] = i
-			}
-			s.noteSize()
-			return true
-		}
+		s.noteSize()
+		return true
+	}
+	if !ctrl || s.keys == nil {
+		s.replaceMap(1)
 	}
 	s.anchor, s.anchorIndex = r.key, index
 	if ctrl && !shift && s.Contains(r.key) {

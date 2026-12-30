@@ -761,3 +761,25 @@ func TestP15WindowGDIHandles(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestP15DiffViewReleaseOnDraw(t *testing.T) {
+	f, _ := p15OffscreenDIB(t, 96, false, 640, 400)
+	var v DiffView
+	v.Reset(p15InsertDiffLines(10000, func(i int) DiffOp {
+		if i%2 == 0 {
+			return DiffEqual
+		}
+		return DiffInsert
+	}))
+	v.Lines = []DiffLine{{Op: DiffInsert}}
+	v.Draw(f, 1, 0, f.Bounds)
+	if v.hunkData != nil && v.hunkData != &v.Lines[0] || cap(v.hunks) > 1 {
+		t.Fatal("draw retained replaced Lines and index")
+	}
+	v.NextHunk()
+	v.Lines = nil
+	v.Draw(f, 1, 0, f.Bounds)
+	if v.hunkData != nil || v.hunks != nil || v.hunkValid {
+		t.Fatal("empty draw retained previous data")
+	}
+}

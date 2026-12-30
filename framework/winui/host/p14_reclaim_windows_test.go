@@ -321,3 +321,33 @@ func TestP14WindowIdleReclaimThirtyCycles(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestP14IdleResizeAndMinimizedSnapshot(t *testing.T) {
+	if err := Run(func(a *App) error {
+		w, err := a.Open(Options{Width: 540, Height: 340}, &testView{cmd: 1})
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.Hide()
+		win32.Place(w.hwnd, win32.Rect{Right: 640, Bottom: 420})
+		if w.reclaimAt.IsZero() {
+			t.Fatal("hidden resize cancelled reclaim")
+		}
+		if img := w.Snapshot(); img == nil || img.Bounds().Dx() != 640 {
+			t.Fatal("stale hidden frame")
+		}
+		w.Show()
+		win32.Update(w.hwnd)
+		before := w.Snapshot()
+		win32.Show(w.hwnd, 6)
+		w.reclaimAt = time.Now().Add(-time.Second)
+		w.handleReclaimTimer()
+		if img := w.Snapshot(); img == nil || img.Bounds() != before.Bounds() || w.buffer != nil {
+			t.Fatal("minimized snapshot changed layout or retained temporary DIB")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

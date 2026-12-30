@@ -432,6 +432,14 @@ func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	if v == nil {
 		return
 	}
+	// A directly replaced slice must not keep the old backing array
+	// alive via hunkData, even if no hunk navigation follows the swap.
+	if v.hunkCache && (v.hunkLen != len(v.Lines) || v.hunkData != diffFirstLine(v.Lines)) {
+		v.hunks, v.hunkData, v.hunkLen, v.hunkCache = nil, nil, 0, false
+		if len(v.Lines) == 0 {
+			v.hunk, v.hunkValid = 0, false
+		}
+	}
 	v.barID = 0
 	clear(v.hits)
 	if f == nil || b.Right <= b.Left || b.Bottom <= b.Top {

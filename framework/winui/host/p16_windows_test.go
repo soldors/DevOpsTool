@@ -76,6 +76,19 @@ func TestP16ParkedFocusedEdit(t *testing.T) {
 			t.Fatalf("composition leaked or lost: model=%q edit=%q", p.edit.Value, win32.ControlText(slot.hwnd))
 		}
 
+		if snap := w.Snapshot(); snap == nil {
+			t.Fatal("snapshot missing")
+		} else {
+			for y := slot.cut.Top; y < slot.cut.Bottom; y++ {
+				for x := slot.cut.Left; x < slot.cut.Right; x++ {
+					pix := snap.RGBAAt(int(x), int(y))
+					want := w.buffer.Pixels()[y*w.buffer.Width()+x]
+					if pix.R != byte(want>>16) || pix.G != byte(want>>8) || pix.B != byte(want) {
+						t.Fatal("snapshot composited a parked edit")
+					}
+				}
+			}
+		}
 		p.off = false
 		draw()
 		if slot.parked || !slot.visible {

@@ -217,3 +217,53 @@ func TestControlsCellSelectionExample(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Example of a reusable, scoped mask for a custom gradient strip.
+func Example_mask() {
+	var raster gfx.Raster
+	defer raster.Close()
+	dst := gfx.NewDIB(0, 32, 1)
+	if dst == nil {
+		return
+	}
+	defer dst.Close()
+	theme := gfx.DefaultTheme(false)
+	raster.WithMask(32, 1, func(mask []byte) {
+		for i := range mask {
+			mask[i] = byte(255 * i / (len(mask) - 1))
+		}
+		raster.Composite(dst.DC(), gfx.Point{}, mask, 32, 1, theme.Accent, theme.Accent)
+	})
+}
+
+// This page observes native focus using only the public host API.
+type editFocusExample struct {
+	edit    host.Edit
+	focused bool
+}
+
+func (p *editFocusExample) Draw(f *host.Frame) {
+	id := f.ID(1)
+	p.focused = f.FocusedEditID() == id
+	_, _ = widget.TextField(f, id, &p.edit, box(f.Px(10), f.Bounds.Top+f.Px(10), f.Px(200), f.Bounds.Top+f.Px(44)))
+}
+func (*editFocusExample) Activate(*host.Window, host.WidgetID, host.CommandID) {}
+
+func TestControlsEditFocus(t *testing.T) {
+	if err := host.Run(func(a *host.App) error {
+		p := new(editFocusExample)
+		p.edit.RequestFocus()
+		w, err := a.Open(host.Options{Width: 320, Height: 180}, p)
+		if err != nil {
+			return err
+		}
+		defer w.Close()
+		w.Invalidate()
+		if w.Snapshot() == nil || !p.focused {
+			t.Fatal("focus did not resolve to the edit in this frame")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

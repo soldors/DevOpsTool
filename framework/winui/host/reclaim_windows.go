@@ -17,11 +17,10 @@ func (w *Window) idleReclaimEligible() bool {
 	return !win32.IsWindowVisible(w.hwnd) || win32.IsIconic(w.hwnd)
 }
 
-// armIdleReclaim starts (or restarts) the private reclaim timer. Every arm
-// advances the generation so an old timer message can never reclaim a newer
-// frame. It uses ReclaimID, separate from the view WakeAt timer.
+// armIdleReclaim starts the private reclaim timer. The current deadline protects against
+// stale messages even when the timer ID is reused after a restore. It uses ReclaimID, separate from the view WakeAt timer.
 func (w *Window) armIdleReclaim() {
-	if w == nil || w.hwnd == 0 || !w.idleReclaimEligible() {
+	if w == nil || w.hwnd == 0 || w.idleReclaimed || !w.reclaimAt.IsZero() {
 		return
 	}
 	w.reclaimGen++
@@ -40,9 +39,7 @@ func (w *Window) cancelIdleReclaim() {
 	if w.hwnd != 0 {
 		win32.StopReclaim(w.hwnd)
 	}
-	if !w.idleReclaimEligible() {
-		w.idleReclaimed = false
-	}
+	w.idleReclaimed = false
 }
 
 func (w *Window) handleReclaimTimer() {

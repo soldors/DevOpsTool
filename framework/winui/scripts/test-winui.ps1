@@ -75,7 +75,18 @@ try {
         $required += @('TestCellSelectionZeroValueAndDirections','TestCellSelectionShiftDragAndStaleHighlight','TestCellSelectionTSVAndCSV',
                        'TestCellSelectionSortFilterAndRevalidate','TestCellSelectionColumnsHiddenMovedAndReordered',
                        'TestTableCellWindowSelectionAndChrome','TestTableCellRowModeCompatibility','TestTableCellFrozenScrollAndLastVisible',
-                       'TestTableCellMillionRowVirtualization','TestTableCellThemesDPIAndHandles','TestTableCellParentClip','TestControlsCellSelectionExample')
+                       'TestTableCellMillionRowVirtualization','TestTableCellThemesDPIAndHandles','TestTableCellParentClip','TestControlsCellSelectionExample','TestControlsEditFocus')
+        $required += @('TestP14IdleResizeAndMinimizedSnapshot','TestP14MaskReuseAllocations','TestP14RasterBudgetGuard')
+        $required += @('TestP14RasterChunkFidelity','TestP14RasterMixedPatches','TestP14RasterScratchBudgetAndShrink')
+        $required += @('TestP14RasterWithMaskReuseAndNesting','TestP14WindowIdleReclaimDelayed','TestP14WindowIdleReclaimThirtyCycles')
+        $required += @('TestP14WindowReclaimCancelAndGuards','TestP14WindowReclaimDualWindowIsolation','TestP14WindowReclaimKeepsNativeEdit')
+        $required += @('TestP15DiffViewCacheInvalidationAndLiterals','TestP15DiffViewNavigationAllocation','TestP15DiffViewReleaseOnDraw')
+        $required += @('TestP15DiffViewSteadyDrawAllocations','TestP15DiffViewThemesDPIHighlight','TestP15RowSelectionSemanticsAndGradualShrink')
+        $required += @('TestP15RowSelectionShrinkRetention','TestP15TableViewCapacityShrink','TestP15TableViewHysteresisAndSort')
+        $required += @('TestP15TreeTableReuseAndHighWater','TestP15TreeTableSemanticsAndMultiFrame','TestP15WindowGDIHandles')
+        $required += @('TestP16KeyValueEmptyAndHits','TestP16KeyValueFocusIMEAndStress','TestP16KeyValueReorderAndDrafts')
+        $required += @('TestP16KeyValueRepro','TestP16KeyValueViewportBound','TestP16ParkedFocusedEdit')
+        $required += @('TestP16PropertyGridScrolledContent','TestP16PropertyGridVirtualization','TestP16ScrolledContentAndImmediateFocus')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {

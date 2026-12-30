@@ -42,6 +42,8 @@
 
 ### 输入框与回车
 
+`Frame.FocusedEditID()` 返回本窗口中当前持有原生焦点的 `Edit` 标识，其他情况返回 0。虚拟列表在刷新上一帧的命中表前，用此标识定位活动行。即使焦点消息之后立即滚动，也能保留正在组合的文字。滚出视口的活动输入框不参与点击、Tab 顺序或快照合成。
+
 单行输入框的中文及混排占位提示复用当前窗口的正文字体与中文回退字体。设置 `host.Edit{Submit: applySettings}` 后，按回车先同步 `Value`，再以输入框的 WidgetID 和指定命令调用 `View.Activate`。默认值 0 不提交。输入法组合时回车由 IME 处理。所属窗口有模态子窗、文件选窗或浮层时暂停提交。应用逻辑负责校验和决定是否关闭弹窗。
 
 单行编辑默认按 Esc 清空内容，在模态窗口中默认关闭弹窗。可通过 `Cancel` 指定 Esc 命令。输入法组合过程中第一次 Esc 仅取消组合。只读框和多行框在普通窗口按 Esc 不清空。模式切换会重建原生控件，保留已提交的文本，选区和撤销历史会重置。
@@ -54,6 +56,8 @@
 - `ComboBox.Draw` 将回车和下拉按钮绑定到同一命令。收到命令调用 `Open(w,items)` 按输入内容做不区分大小写的子串筛选，选中后用 `Choose(items,cmd)` 回填。保持组件实例稳定，保证命令号互不冲突。
 
 ### 表格与交互
+
+`RowSelection` 仍按稳定行键保存选区。Shift 选择百万行时，时间和存储量随选中行数增长。大幅缩小范围或逐步取消选择时，框架会重建小映射。`TableView` 的过滤索引和 `TreeTable` 的可见行索引在结果大幅缩小时也会释放原数组。
 
 表格行键和列键均应稳定、唯一、非零。列定义建议使用具名字段。默认沿用单选 `Selected`，需要多选时在初始化阶段设置 `table.Selection = &widget.RowSelection{}`。
 
@@ -127,7 +131,7 @@ if err := cells.Write(&buf, src, total, cols, widget.ExportCSV, true); err != ni
 - `TagChip{Label, Text, Command}` 描述单项胶囊（`Text` 为 `Label` 别名）。`MultiSelect{Items []MenuItem, Placeholder, Disabled}` 的 `Draw(f,id,cmd,r) host.State` 画选中芯片，芯片命中 `host.HashID(id,Command)` 并使用该 `Command` 作切换命令；放不下时右侧折叠显示 `+N`，空选择显示 `Placeholder`。`Open(w) bool` 用 `OpenMenu` 传入带 `Checked` 的当前列表（必须先在 Draw 后，anchor 已记录）；`Toggle(cmd) bool` 切换可用项并返回是否变化；`Selected() []host.CommandID` 返回已勾选命令。
 - `TagInput{Tags []string, Edit host.Edit, MaxTags int}`：`Draw(f,id,submitCmd,r,viewport) error` 画芯片行，输入框跟随最后一个标签或溢出计数。没有标签时从左侧开始输入。内联 `host.Edit`（`Edit.Submit = submitCmd`，widget id 为 `host.HashID(id,1)`，芯片命中为 `tagCommand(id, 标签)`）。在 Activate 收到 submitCmd 时调用 `Commit()`：用 `Add(text) bool` 做 `TrimSpace`、拒绝空串/重复/超过 `MaxTags`，成功才清空 `Edit.Value`；`Remove(cmd) bool` 用芯片命令删除对应标签。
 - `DateRange{Start, End time.Time}` 是本地日期零点闭区间并保证 `!End.Before(Start)`。`OpenDateRangePicker(owner, initial, choose) (*host.Window, error)` 打开模态：顶部四个预设「今天」「近 7 天」「近 30 天」「本月」（本月为 1 日至今天），月导航，两次点击日期确定起止（第二次早于第一次自动交换），区间内 `Theme.AccentSoft`、首尾 `Theme.Primary` 高亮；仅「应用」调用 `choose`. `DateRangeField(f,id,cmd,r,v,placeholder,disabled) host.State` 画表单触发框，空范围显示 `placeholder`，禁用无 hit。
-- `KeyValueRow{ID, Enabled, Key, Value}` 的 `ID` 是稳定主键（不能用行号）。`KeyValueEditor{Rows}` 的 `Draw(f,id,addCmd,toggleCmd,deleteCmd,r,viewport) error` 逐行画 CheckBox + `Key`/`Value` `TextFieldIn` + 右侧「删除」按钮，底部「+ 添加行」；`f.PushID(row.ID)/f.PopID()` 隔离行内控件，Draw 建立 `Row(id) uint64` 的命中到行主键映射。`Toggle(rowID)`、`Remove(rowID)`/`Delete(rowID)` 操作状态，`Add() uint64` 生成不复用的新 ID，`Height(f)` 供 `ScrollView` 内容高度。
+- `KeyValueRow{ID, Enabled, Key, Value}` 的 `ID` 是稳定主键（不能用行号）。`KeyValueEditor{Rows}` 的 `Draw(f,id,addCmd,toggleCmd,deleteCmd,r,viewport) error` 只为视口内的行绘制 CheckBox + `Key`/`Value` `TextFieldIn` + 右侧「删除」按钮，底部「+ 添加行」；`f.PushID(row.ID)/f.PopID()` 隔离行内控件，Draw 建立 `Row(id) uint64` 的命中到行主键映射。`Toggle(rowID)`、`Remove(rowID)`/`Delete(rowID)` 操作状态，`Add() uint64` 生成不复用的新 ID，`Height(f)` 供 `ScrollView` 内容高度。将回调中的 content 与 viewport 原样传入，无需再次扣除滚动量。上下各最多预挂载一行，另保留实际有焦点的行。为了检查重复键，仍会遍历全部行 ID。
 - `Link(f,id,cmd,r,label,disabled) host.State` 用主题强调色文字；悬停或聚焦显示 1px 下划线并登记手型光标，禁用态零 State 不登记命中。`ButtonGroup(f,group,r,items []Tab,active host.CommandID)` 画外圆角、内部每界仅一条 1px 共用分隔线的紧凑相连按钮组；`active` 项用强调柔底高亮，每段命令由 `host.HashID(group,uint64(tab.Command))` 注册。
 
 ### 导航壳与容器
@@ -160,10 +164,12 @@ func (v *view) Key(w *host.Window, key host.KeyEvent) bool {
 ### 结构视图
 
 - `TreeTableNode{Key, Depth, Expanded, HasChild}` 以前序深度描述树；`TreeTableRows.CellText(key, column)` 按主键取文本。`TreeTable` 嵌入 `Table`（可用 `Selection`/`Selected`、`Offset`/`Visible`、`Horizontal`、`ScrollX`、`Resize(cols,id,x,start)`、`SelectRow(id, tt.Rows(), tt.Count(), ctrl, shift)`、`TSV`、`CellRect` 等）；`Reset(nodes) error` 校验并重建平坦可见索引，`Toggle(key) bool` 翻转有子节点并重建（`HasChild` 支持异步懒加载），`Count()`、`Node(id host.WidgetID) uint64`、`Rows() TableRows`、`Wheel(pt,delta)`。`Draw(f,id,cmd,toggleCmd,b,cols,src)` 复用 `Table.Draw` 表头/列宽拖拽/横向滚动/主键多选，首列用 PaintCell 画缩进 + chevron + 缩进文本，箭头用独立 `toggleCmd`（`Node` 可解析）和 `CursorHand` 命中。
-- `PropKind` 为 `PropReadOnly`/`PropText`/`PropNumber`/`PropBool`/`PropSelect`；`Property{Key,Group,Label,Kind,TextValue,Edit,Number,Checked,Items,Disabled}` 稳定主键。`PropertyGrid{Properties,Split,SplitCommand,ScrollCommand,NumberDec,NumberInc}` 的 `Draw(f,id,cmd,b)` 在 `ScrollView` 内用 `Split.Draw(...,Horizontal)` 分标签/值两列（`Split.Fraction` 可拖），分组按序聚类、`ToggleGroup(group)` 折展（按组名保存），逐行 `f.PushID(prop.Key)/PopID()` 隔离子控件；`Key(id)` 解析命中属性、`Group(id)` 解析组头，`OpenSelect(w,id)` 弹出 PropSelect 菜单，`SplitDrag(id,cmd,pt,start)`/`Wheel`/`ScrollDrag` 转发交互。`PropNumber` 用 `NumberDec`/`NumberInc` 命令（零时按 cmd+1/+2）。
+- `PropKind` 为 `PropReadOnly`/`PropText`/`PropNumber`/`PropBool`/`PropSelect`；`Property{Key,Group,Label,Kind,TextValue,Edit,Number,Checked,Items,Disabled}` 稳定主键。`PropertyGrid{Properties,Split,SplitCommand,ScrollCommand,NumberDec,NumberInc}` 的 `Draw(f,id,cmd,b)` 在 `ScrollView` 内用 `Split.Draw(...,Horizontal)` 分标签/值两列（`Split.Fraction` 可拖），分组按序聚类、`ToggleGroup(group)` 折展（按组名保存，离屏保留，组从数据中移除后清理），逐行 `f.PushID(prop.Key)/PopID()` 隔离子控件；`Key(id)` 解析命中属性、`Group(id)` 解析组头，`OpenSelect(w,id)` 弹出 PropSelect 菜单，`SplitDrag(id,cmd,pt,start)`/`Wheel`/`ScrollDrag` 转发交互。`PropNumber` 用 `NumberDec`/`NumberInc` 命令（零时按 cmd+1/+2）。
 - `CardGrid{MinCardWidth,CardHeight,Gap,Offset,bar,view,cols}`：`MinCardWidth/CardHeight/Gap` 默认 240/132/12 逻辑像素；`Draw(f,id,cmd,r,total,drawCard)` 按可用宽度算 `cols=max(1,(viewW+gap)/(minW+gap))` 与均匀卡宽，内容超视口时让出 `f.Px(12)` 滚动条并重算；只对 `VisibleRange(total)` 的 `[first,end)` 调 `drawCard(index,cardRect)`（10 万卡仅画可见部分）。`Cols()`、`VisibleRange(total)`、`Wheel(pt,delta)`、`Drag(y,start)`、`EnsureVisible(index)` 按物理像素 `Offset` 工作。
 
 ### 日志与差异视图
+
+`DiffView.Reset(lines)` 重建差异段索引。直接替换底层切片或改变长度也会使缓存失效。**在同一底层数组内原地改写 Op 后，调用 `v.Reset(v.Lines)`**，避免导航和高亮读取旧索引。
 
 - 日志和差异视图初始都没有选区。`SetSelection(0, 0)` 显式选择第一行，`SetSelection(-1, -1)` 清除选择。无选区时 `SelectedText` 返回空串，首次 Shift 单击只选择当前行。仍可使用大于零的行号初始化 `Anchor` 和 `Active`。
 - 两个视图的 `Draw` 传入 `cmd=0` 时仅展示，行和滚动条都不会登记命中。启用交互后，在 `DragView.Drag` 里返回 `view.IsScrollBar(id) && view.Drag(pt.Y, start)`，在 `Activate` 中调用 `view.Click(id, w.Activation().Shift)`。按下滑块时即使位置未变，`Drag` 也会返回 true 来接管拖拽。完整交互见 [Gallery 日志与差异](../examples/gallery/text_windows.go)。
@@ -210,7 +216,7 @@ path, confirmed, err := w.ChooseFile(host.FileDialog{
 - 使用窗口 Theme 的语义颜色。gfx.Rect 的 Left、Top、Right、Bottom 与 gfx.Point 的 X、Y 均为 int32 物理像素，右边和下边不包含在命中区域内。Color 以 RGB 表示，调用 Windows API 时通过 ColorRef 转换。无需导入内部 win32 包。
 - Frame.Text 使用字体角色。独立测量可使用 FontSet.Font 返回的 Font 和 MeasureText。用 `Font.WrappedSize(dc, text, width)` 测量折行后的宽、高，无法折行的长单词可能超过可用宽度。字体质量变化时重建字体集，使用 Regular 或 Bold。窗口以外创建的字体、图标缓存、Raster、Surface 由创建者按 [资源规范](UI_DESIGN_SPEC.md) 释放。
 - NewDIB 支持像素访问。先检查返回值，GDI 写入后调用 Flush 再读 Pixels。Surface.DC、Bitmap、Width、Height 描述当前表面。Present 拷贝脏区，Blend 使用预乘透明度。Close 后不可持有像素切片或句柄。NewCompatible 仅作设备相关绘制。Window.Snapshot 复制窗口帧，包含托管 Edit，第三方子窗需自行绘制。
-- 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。Raster scratch 按本次请求的精确矩形分配，单块上限 16,777,216 像素；Composite/FillArea 的超预算请求自动分条/分块，不截断渐变或裁剪。连续 16 次请求面积不足当前高水位 1/4 时缩容到当前请求；隐藏或最小化约 2 秒后宿主释放主 DIB、Raster 与图标缓存。
+- 局部半透明使用 `gfx.Raster.FillAlpha(dc, rect, color, alpha)` 和 `RoundedAlpha(dc, rect, radius, color, alpha)`；`Frame.FillAlpha` 会先裁剪到 Bounds。alpha 0 不绘制、255 走原实色路径、1..254 经 AlphaBlend 混合；圆角矩形按互不重叠的角块与条带绘制，内部像素不会因重叠出现暗缝。`widget.PanelAlpha(f, r, radius, edge, fill, alpha)` 提供同样的单像素描边面板。Raster 暂存位图按请求尺寸分配，小图块可在 64 KiB 内合并宽高，单块上限 16,777,216 像素；Composite/FillArea 的超预算请求自动分条/分块，不截断渐变或裁剪。大于 64 KiB 的暂存位图连续 16 次只用到至多四分之一面积时尝试缩容。首次缩容后，对大小图混合负载再等 250 ms，避免每帧反复创建位图。窗口隐藏或最小化约 2 秒后释放主 DIB、Raster 与图标缓存。此后快照只临时重绘，最小化时沿用最近的正常客户区尺寸。
 - `gfx.Raster.WithMask(w, h, draw func([]byte)) bool` 提供窗口本地复用的临时覆盖率掩码：进入回调前清零，作用域仅在回调期间，不得保存切片；嵌套回调获得独立缓冲不别名，超过 1 MiB 的请求回退临时分配。无效尺寸或 nil 回调返回 false。GaugeRing、Spinner、RoundedAlpha、alphaRing 等按面积生成的覆盖掩码通过它复用。
 - `Frame.WithClip(r, paint)` 可嵌套地同时收窄 GDI 绘制、Hit 与 Edit/MountChild 的视口交集，`paint` 始终执行以保留已挂载的原生子窗，退出（含 panic）必恢复 DC 状态与 clip；空交集也不会误销毁滚出视口的 Edit。
 - `gfx.NewImage(image.Image)` 将任意标准库图像（调用方可用 image/png、image/jpeg、image/gif 解码）转为预乘 BGRA 的 32 位 top-down DIB，`Width`/`Height`/`Draw(dc,dst)` 支持透明与缩放，`Close` 释放 GDI 句柄；`Frame.Image(r,img)` 会裁剪到当前可见客户区。

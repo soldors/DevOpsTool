@@ -273,11 +273,15 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 }
 
 func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
+	if w.drawing {
+		return
+	}
 	w.drawing = true
 	defer func() { w.drawing = false }()
 	if b.Right <= 0 || b.Bottom <= 0 {
 		return
 	}
+	w.lastClient = b
 	if w.buffer == nil || w.buffer.Width() != b.Right || w.buffer.Height() != b.Bottom {
 		w.buffer.Close()
 		w.buffer = gfx.NewDIB(dest, b.Right, b.Bottom)
@@ -285,6 +289,8 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	dc := dest
 	if w.buffer != nil {
 		dc = w.buffer.DC()
+	} else if dc == 0 {
+		return
 	}
 	if w.fonts == nil {
 		w.fonts = gfx.NewFontSet(w.dpi, gfx.QualityStandard)
@@ -342,7 +348,7 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	}
 	w.finishChildren()
 	w.finishInput()
-	if w.buffer != nil {
+	if dest != 0 && w.buffer != nil {
 		w.buffer.Present(dest, dirty)
 	}
 }

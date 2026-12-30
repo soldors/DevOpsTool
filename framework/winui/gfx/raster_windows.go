@@ -2,6 +2,7 @@ package gfx
 
 import (
 	"math"
+	"time"
 
 	"github.com/soldors/winui/internal/win32"
 )
@@ -14,6 +15,7 @@ type Raster struct {
 	tempMask  []byte
 	tempBusy  bool
 	smallUses int
+	lastLarge time.Time
 	budget    int64
 }
 
@@ -32,6 +34,7 @@ const maxMask = 16 << 20
 const (
 	// A scratch larger than a request by at least this factor is a candidate
 	// for shrinking after scratchShrinkAfter consecutive small uses.
+	smallPatchPixels   = 16 * 1024 // at most 64 KiB of BGRA
 	scratchShrinkSlack = 4
 	scratchShrinkAfter = 16
 	// Window-local reusable masks are capped to keep a pathological view from
@@ -61,21 +64,34 @@ func (r *Raster) ensure(dc uintptr, w, h int32) bool {
 	if s := r.scratch; s != nil {
 		current := int64(s.Width()) * int64(s.Height())
 		if s.Width() >= w && s.Height() >= h {
-			if current >= need*scratchShrinkSlack {
-				r.smallUses++
-				if r.smallUses >= scratchShrinkAfter {
-					next := NewDIB(dc, w, h)
-					if next == nil {
-						return false
-					}
-					r.scratch.Close()
-					r.scratch, r.smallUses = next, 0
-					return true
+			// Keep small patches hot. After a shrink, mixed workloads
+			// (e.g. a chart followed by many tiny glyphs every frame) must
+			// stay small for a while before shrinking again.
+			if current > smallPatchPixels && current >= need*scratchShrinkSlack {
+				if r.smallUses < scratchShrinkAfter {
+					r.smallUses++
+				}
+				if r.smallUses >= scratchShrinkAfter && (r.lastLarge.IsZero() || time.Since(r.lastLarge) >= 250*time.Millisecond) {
+					r.lastLarge = time.Now()
+					r.smallUses = 0
+					if next := NewDIB(dc, w, h); next != nil {
+						r.scratch.Close()
+						r.scratch = next
+					} // A failed optional shrink must not drop this draw.
 				}
 			} else {
+				if r.smallUses != 0 && !r.lastLarge.IsZero() {
+					r.lastLarge = time.Now()
+				}
 				r.smallUses = 0
 			}
 			return true
+		}
+		// Small horizontal and vertical icons often alternate. Only merge
+		// dimensions within a fixed small-patch budget, never at chart scale.
+		mw, mh := max(w, s.Width()), max(h, s.Height())
+		if validMaskWithin(mw, mh, min(smallPatchPixels, r.pixelBudget())) {
+			w, h = mw, mh
 		}
 		r.smallUses = 0
 	}
@@ -105,7 +121,7 @@ func (r *Raster) WithMask(w, h int32, draw func([]byte)) bool {
 	if cap(r.tempMask) < n {
 		r.tempMask = make([]byte, n)
 	}
-	buf := r.tempMask[:n]
+	buf := r.tempMask[:n:n]
 	clear(buf)
 	r.tempBusy = true
 	defer func() { r.tempBusy = false }()
@@ -165,9 +181,9 @@ func (r *Raster) Composite(dc uintptr, at Point, mask []byte, w, h int32, from, 
 		return
 	}
 	for y0 := int32(0); y0 < h; {
-		y1 := min(h, y0+tileH)
+		y1 := y0 + min(h-y0, tileH)
 		for x0 := int32(0); x0 < w; {
-			x1 := min(w, x0+tileW)
+			x1 := x0 + min(w-x0, tileW)
 			cw, ch := x1-x0, y1-y0
 			if !r.ensure(dc, cw, ch) {
 				return
@@ -317,9 +333,9 @@ func (r *Raster) FillArea(dc uintptr, rect Rect, color Color, alphaTop float64, 
 	}
 	red, green, blue := uint32(color>>16)&255, uint32(color>>8)&255, uint32(color)&255
 	for y0 := int32(0); y0 < h; {
-		y1 := min(h, y0+tileH)
+		y1 := y0 + min(h-y0, tileH)
 		for x0 := int32(0); x0 < w; {
-			x1 := min(w, x0+tileW)
+			x1 := x0 + min(w-x0, tileW)
 			cw, ch := x1-x0, y1-y0
 			if !r.ensure(dc, cw, ch) {
 				return

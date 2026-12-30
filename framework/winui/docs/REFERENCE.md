@@ -393,6 +393,8 @@ type Edit struct {
 
 func (e *Edit) RequestFocus()
 
+func (f *Frame) FocusedEditID() WidgetID
+
 func (f *Frame) MountChild(id WidgetID, n *NativeChild, box, viewport gfx.Rect) (State, error)
 
 func (f *Frame) Edit(id WidgetID, e *Edit, box, viewport gfx.Rect) (State, error)

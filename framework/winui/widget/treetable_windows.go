@@ -61,6 +61,9 @@ func (t *TreeTable) hasChild(i int) bool {
 }
 
 func (t *TreeTable) rebuild() {
+	// A reset or collapse invalidates hits even before the next Draw.
+	clear(t.nodeHits)
+	clear(t.Table.rows)
 	t.visible = t.visible[:0]
 	hiddenBelow := -1
 	for i, n := range t.nodes {
@@ -105,9 +108,6 @@ func (t *TreeTable) Reset(nodes []TreeTableNode) error {
 	}
 	t.nodes = slices.Clone(nodes)
 	t.index = index
-	// Drop hit entries from a previous tree so stale IDs never resolve before Draw.
-	clear(t.nodeHits)
-	clear(t.Table.rows)
 	t.visible = t.visible[:0]
 	t.Table.Offset = 0
 	if _, ok := index[t.Table.Selected]; !ok {

@@ -28,11 +28,8 @@ type KeyValueEditor struct {
 	hitHint  int
 	seenHint int
 
-	activeRow    uint64 // stable row ID whose edit last held focus
-	activeField  uint8  // 1 = Key, 2 = Value
-	activeEdit   *host.Edit
-	wasFocused   bool
-	pendingFocus bool
+	activeRow uint64
+	activeID  host.WidgetID
 }
 
 func (e *KeyValueEditor) rowHeight(f *host.Frame) int32 { return f.Px(34) }
@@ -123,16 +120,6 @@ func (e *KeyValueEditor) Row(id host.WidgetID) uint64 {
 	return e.rowHits[id]
 }
 
-func (e *KeyValueEditor) activeFieldEdit(i int) *host.Edit {
-	if e.activeField == 1 {
-		return &e.Rows[i].Key
-	}
-	if e.activeField == 2 {
-		return &e.Rows[i].Value
-	}
-	return nil
-}
-
 // Draw renders the rows intersecting viewport (with one row of overscan on
 // each side, plus the active row when needed) followed by an add button.
 // Pass the same viewport from ScrollView.Draw; every native edit is clipped to
@@ -143,6 +130,13 @@ func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd
 	if e == nil {
 		return errors.New("winui: missing key value editor")
 	}
+	// Focus may have changed since the previous Draw. Resolve the new
+	// native target before recycling the previous frame's hit map.
+	focus := f.FocusedEditID()
+	if focus == 0 || focus != e.activeID {
+		e.activeRow, e.activeID = e.rowHits[focus], focus
+	}
+	clear(e.rowHits)
 	if f == nil || r.Right <= r.Left || r.Bottom <= r.Top {
 		return nil
 	}
@@ -151,54 +145,39 @@ func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd
 	}
 	n := len(e.Rows)
 	e.seen = p16ResetMap(e.seen, &e.seenHint, n)
-	for _, row := range e.Rows {
+	activeIdx := -1
+	for i := range e.Rows {
+		row := &e.Rows[i]
+		if row.ID == e.activeRow {
+			activeIdx = i
+		}
 		if row.ID == 0 || e.seen[row.ID] {
 			return errors.New("winui: key value rows require unique nonzero IDs")
 		}
 		e.seen[row.ID] = true
 	}
-	if e.activeRow == 0 || !e.seen[e.activeRow] {
-		e.activeRow, e.activeField, e.activeEdit = 0, 0, nil
-		e.wasFocused, e.pendingFocus = false, false
+	if activeIdx < 0 {
+		e.activeRow, e.activeID = 0, 0
 	}
 	rowH, gap, addH := e.rowHeight(f), e.rowGap(f), e.addHeight(f)
 	step := rowH + gap
 	clip := intersectField(viewport, f.ClipBounds())
-	shift := r.Top - viewport.Top
-	visible := intersectField(r, rect(clip.Left, clip.Top+shift, clip.Right, clip.Bottom+shift))
+	// ScrollView has already translated r to client coordinates.
+	visible := intersectField(r, clip)
 	first, last := p16VisibleRows(r, visible, rowH, gap, n)
 	start, end := max(0, first-1), min(n, last+1)
 	wantHits := max(16, (end-start+2)*8)
 	e.rowHits = p16ResetMap(e.rowHits, &e.hitHint, wantHits)
 
-	// Appending or deleting rows may reallocate e.Rows and move the Edit
-	// address. Follow the active row by stable ID, restoring focus on the new
-	// instance so committed drafts stay with their row.
-	activeIdx := -1
-	if e.activeRow != 0 {
-		activeIdx = e.indexOf(e.activeRow)
-		if activeIdx >= 0 {
-			cur := e.activeFieldEdit(activeIdx)
-			if cur != nil {
-				if e.activeEdit != nil && e.activeEdit != cur && e.wasFocused {
-					cur.RequestFocus()
-					e.pendingFocus = true
-				}
-				e.activeEdit = cur
-			}
-		}
-	}
-
 	f.PushID(uint64(id))
 	defer f.PopID()
 	y := r.Top + int32(n)*step
 	var firstErr error
-	activeVisible, activeFocusedNow := false, false
 	drawRow := func(i int) {
 		row := &e.Rows[i]
 		rowTop := r.Top + int32(i)*step
 		rowR := rect(r.Left, rowTop, r.Right, rowTop+rowH)
-		clickable := rowR.Right > visible.Left && rowR.Left < visible.Right &&
+		clickable := i >= first && i < last && rowR.Right > visible.Left && rowR.Left < visible.Right &&
 			rowR.Bottom > visible.Top && rowR.Top < visible.Bottom
 		f.PushID(row.ID)
 		cbID := f.ID(1)
@@ -219,25 +198,13 @@ func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd
 		fieldW := max(0, (bodyRight-bodyLeft-fieldGap)/2)
 		keyR := rect(bodyLeft, rowR.Top, bodyLeft+fieldW, rowR.Bottom)
 		valR := rect(keyR.Right+fieldGap, rowR.Top, bodyRight, rowR.Bottom)
-		ks, kerr := TextFieldIn(f, keyID, &row.Key, keyR, viewport)
+		_, kerr := TextFieldIn(f, keyID, &row.Key, keyR, viewport)
 		if kerr != nil && firstErr == nil {
 			firstErr = kerr
 		}
-		vs, verr := TextFieldIn(f, valID, &row.Value, valR, viewport)
+		_, verr := TextFieldIn(f, valID, &row.Value, valR, viewport)
 		if verr != nil && firstErr == nil {
 			firstErr = verr
-		}
-		if ks.Focused || vs.Focused {
-			e.activeRow, e.wasFocused = row.ID, true
-			if ks.Focused {
-				e.activeField, e.activeEdit = 1, &row.Key
-			} else {
-				e.activeField, e.activeEdit = 2, &row.Value
-			}
-		}
-		if i == activeIdx {
-			activeVisible = clickable
-			activeFocusedNow = ks.Focused || vs.Focused
 		}
 		f.PopID()
 	}
@@ -245,18 +212,11 @@ func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd
 		for i := start; i < end; i++ {
 			drawRow(i)
 		}
-		if activeIdx >= start && activeIdx < end {
-			activeIdx = -1 // already drawn in the visible range
-		}
-		if activeIdx >= 0 {
+		if activeIdx >= 0 && (activeIdx < start || activeIdx >= end) {
 			drawRow(activeIdx)
 		}
 		addR := rect(r.Left, y, min(r.Left+f.Px(118), r.Right), y+addH)
 		Button(f, f.ID(1), addCmd, addR, "+ 添加行", 0)
 	})
-	if activeIdx >= 0 && activeVisible && !activeFocusedNow && !e.pendingFocus && e.wasFocused {
-		e.activeRow, e.activeField, e.activeEdit, e.wasFocused = 0, 0, nil, false
-	}
-	e.pendingFocus = false
 	return firstErr
 }
