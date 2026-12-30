@@ -274,6 +274,60 @@ func Mix(a, b Color, t float64) Color
 
 ## host
 
+### [accessibility_semantics_windows.go](../host/accessibility_semantics_windows.go)
+
+~~~go
+type AccessibilityRole string
+
+const (
+	AccessibilityRoleButton   AccessibilityRole = "button"
+	AccessibilityRoleText     AccessibilityRole = "text"
+	AccessibilityRoleLabel    AccessibilityRole = "label"
+	AccessibilityRoleCheckBox AccessibilityRole = "check-box"
+	AccessibilityRoleRadio    AccessibilityRole = "radio-button"
+	AccessibilityRoleTab      AccessibilityRole = "tab"
+	AccessibilityRoleListItem AccessibilityRole = "list-item"
+	AccessibilityRoleStatus   AccessibilityRole = "status"
+	AccessibilityRoleGroup    AccessibilityRole = "group"
+)
+
+type AccessibilityNode struct {
+	ID      WidgetID
+	Role    AccessibilityRole
+	Name    string
+	Enabled bool
+	Rect    gfx.Rect
+}
+
+type AccessibilityContent struct {
+	WindowName string
+	Enabled    bool
+	Nodes      []AccessibilityNode
+}
+
+type AccessibilityView interface {
+	AccessibilityContent() AccessibilityContent
+}
+
+type AccessibilityNodeSnapshot struct {
+	ID         WidgetID
+	Role       AccessibilityRole
+	Name       string
+	Enabled    bool
+	Focused    bool
+	ScreenRect gfx.Rect
+}
+
+type AccessibilitySnapshot struct {
+	WindowName string
+	Enabled    bool
+	Focused    bool
+	Nodes      []AccessibilityNodeSnapshot
+}
+
+func (w *Window) AccessibilitySnapshot() (AccessibilitySnapshot, bool)
+~~~
+
 ### [app_windows.go](../host/app_windows.go)
 
 ~~~go
@@ -500,6 +554,45 @@ func (f *Frame) PushID(key uint64)
 func (f *Frame) PopID()
 
 func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State
+~~~
+
+### [ime_geometry_windows.go](../host/ime_geometry_windows.go)
+
+~~~go
+type PhysicalPoint struct {
+	X, Y int64
+}
+
+type PhysicalRect struct {
+	Left, Top, Right, Bottom int64
+}
+
+type IMECandidatePlacementKind uint8
+
+const (
+	IMECandidateBelow IMECandidatePlacementKind = iota + 1
+	IMECandidateAbove
+)
+
+type IMECandidateGeometryInput struct {
+	Caret        PhysicalRect
+	Clip         PhysicalRect
+	ScreenOrigin PhysicalPoint
+	WorkArea     PhysicalRect
+
+	CandidateWidth  int64
+	CandidateHeight int64
+}
+
+type IMECandidatePlacement struct {
+	X, Y      int64
+	Width     int64
+	Height    int64
+	Kind      IMECandidatePlacementKind
+	Available bool
+}
+
+func ComputeIMECandidatePlacement(in IMECandidateGeometryInput) IMECandidatePlacement
 ~~~
 
 ### [input_windows.go](../host/input_windows.go)
