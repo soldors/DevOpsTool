@@ -61,6 +61,7 @@ type childSlot struct {
 	last, placeholder         string
 	mounted, visible, refresh bool
 	writing, composing        bool
+	parked                    bool
 }
 
 const (
@@ -71,6 +72,28 @@ const (
 	wmWheel       = 0x20a
 	enChange      = 0x300
 )
+
+var (
+	parkCreateRgn = windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateRectRgn")
+	parkDeleteObj = windows.NewLazySystemDLL("gdi32.dll").NewProc("DeleteObject")
+	parkSetRgn    = windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowRgn")
+)
+
+// parkChild gives a focused EDIT an empty window region: it paints nothing and
+// cannot be clicked while scrolled out, yet keeps its HWND, focus and IME
+// pre-edit composition until its row scrolls back into view.
+func parkChild(h uintptr) bool {
+	rgn, _, _ := parkCreateRgn.Call(0, 0, 0, 0)
+	if rgn == 0 {
+		return false
+	}
+	ok, _, _ := parkSetRgn.Call(h, rgn, 1) // TRUE: redraw
+	if ok == 0 {
+		parkDeleteObj.Call(rgn)
+		return false
+	}
+	return true
+}
 
 func (f *Frame) reserve(id WidgetID) {
 	if id == 0 {
@@ -192,10 +215,22 @@ func (f *Frame) mount(id WidgetID, e *Edit, n *NativeChild, box, viewport gfx.Re
 		}
 	}
 	if cut.Right <= cut.Left || cut.Bottom <= cut.Top {
+		if e != nil && s.visible && win32.Focus() == s.hwnd {
+			if !s.parked {
+				if !parkChild(s.hwnd) {
+					s.hide(w)
+					return State{}, nil
+				}
+				s.parked = true
+			}
+			return State{}, nil
+		}
+		s.parked = false
 		s.hide(w)
 		return State{}, nil
 	}
-	if !s.visible || s.box != box || s.cut != cut || s.dpi != f.DPI {
+	if s.parked || !s.visible || s.box != box || s.cut != cut || s.dpi != f.DPI {
+		s.parked = false
 		wasVisible := s.visible
 		if !win32.PositionChild(s.hwnd, box, cut) {
 			s.hide(w)
@@ -248,7 +283,7 @@ func (w *Window) finishChildren() {
 	// A replacement may request focus in this frame. Destroy stale children
 	// first so map iteration order cannot trigger an early focus-loss publish.
 	for _, s := range w.children {
-		if !s.mounted || !s.visible {
+		if !s.mounted || !s.visible || s.parked {
 			continue
 		}
 		hole := intersect(s.cut, cover)

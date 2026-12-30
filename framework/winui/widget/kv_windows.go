@@ -18,10 +18,21 @@ type KeyValueRow struct {
 }
 
 // KeyValueEditor owns a list of key/value rows and their hit-to-row map.
+// Only rows intersecting the current viewport (plus at most one row of
+// overscan on each side and the active row) are mounted.
 type KeyValueEditor struct {
-	Rows    []KeyValueRow
-	nextID  uint64
-	rowHits map[host.WidgetID]uint64
+	Rows     []KeyValueRow
+	nextID   uint64
+	rowHits  map[host.WidgetID]uint64
+	seen     map[uint64]bool
+	hitHint  int
+	seenHint int
+
+	activeRow    uint64 // stable row ID whose edit last held focus
+	activeField  uint8  // 1 = Key, 2 = Value
+	activeEdit   *host.Edit
+	wasFocused   bool
+	pendingFocus bool
 }
 
 func (e *KeyValueEditor) rowHeight(f *host.Frame) int32 { return f.Px(34) }
@@ -49,11 +60,11 @@ func (e *KeyValueEditor) nextRowID() uint64 {
 	}
 	e.nextID++
 	if e.nextID == 0 {
-		used := make(map[uint64]bool, len(e.Rows))
+		e.seen = p16ResetMap(e.seen, &e.seenHint, len(e.Rows))
 		for _, row := range e.Rows {
-			used[row.ID] = true
+			e.seen[row.ID] = true
 		}
-		for e.nextID = 1; used[e.nextID]; e.nextID++ {
+		for e.nextID = 1; e.seen[e.nextID]; e.nextID++ {
 		}
 	}
 	return e.nextID
@@ -112,10 +123,22 @@ func (e *KeyValueEditor) Row(id host.WidgetID) uint64 {
 	return e.rowHits[id]
 }
 
-// Draw renders every row followed by an add button. Pass the same viewport
-// from ScrollView.Draw; every native edit is clipped to it. addCmd, toggleCmd
-// and deleteCmd are distinct caller commands. In Activate resolve the hit
-// with Row(id) and call Toggle or Remove for the corresponding command.
+func (e *KeyValueEditor) activeFieldEdit(i int) *host.Edit {
+	if e.activeField == 1 {
+		return &e.Rows[i].Key
+	}
+	if e.activeField == 2 {
+		return &e.Rows[i].Value
+	}
+	return nil
+}
+
+// Draw renders the rows intersecting viewport (with one row of overscan on
+// each side, plus the active row when needed) followed by an add button.
+// Pass the same viewport from ScrollView.Draw; every native edit is clipped to
+// it. addCmd, toggleCmd and deleteCmd are distinct caller commands. In
+// Activate resolve the hit with Row(id) and call Toggle or Remove for the
+// corresponding command.
 func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd, deleteCmd host.CommandID, r, viewport gfx.Rect) error {
 	if e == nil {
 		return errors.New("winui: missing key value editor")
@@ -126,53 +149,114 @@ func (e *KeyValueEditor) Draw(f *host.Frame, id host.WidgetID, addCmd, toggleCmd
 	if id == 0 || addCmd == 0 || toggleCmd == 0 || deleteCmd == 0 {
 		return errors.New("winui: key value editor requires widget id and three commands")
 	}
-	px := f.Px
-	e.rowHits = make(map[host.WidgetID]uint64, len(e.Rows)*4)
-	seen := make(map[uint64]bool, len(e.Rows))
+	n := len(e.Rows)
+	e.seen = p16ResetMap(e.seen, &e.seenHint, n)
 	for _, row := range e.Rows {
-		if row.ID == 0 || seen[row.ID] {
+		if row.ID == 0 || e.seen[row.ID] {
 			return errors.New("winui: key value rows require unique nonzero IDs")
 		}
-		seen[row.ID] = true
+		e.seen[row.ID] = true
+	}
+	if e.activeRow == 0 || !e.seen[e.activeRow] {
+		e.activeRow, e.activeField, e.activeEdit = 0, 0, nil
+		e.wasFocused, e.pendingFocus = false, false
 	}
 	rowH, gap, addH := e.rowHeight(f), e.rowGap(f), e.addHeight(f)
+	step := rowH + gap
+	clip := intersectField(viewport, f.ClipBounds())
+	shift := r.Top - viewport.Top
+	visible := intersectField(r, rect(clip.Left, clip.Top+shift, clip.Right, clip.Bottom+shift))
+	first, last := p16VisibleRows(r, visible, rowH, gap, n)
+	start, end := max(0, first-1), min(n, last+1)
+	wantHits := max(16, (end-start+2)*8)
+	e.rowHits = p16ResetMap(e.rowHits, &e.hitHint, wantHits)
+
+	// Appending or deleting rows may reallocate e.Rows and move the Edit
+	// address. Follow the active row by stable ID, restoring focus on the new
+	// instance so committed drafts stay with their row.
+	activeIdx := -1
+	if e.activeRow != 0 {
+		activeIdx = e.indexOf(e.activeRow)
+		if activeIdx >= 0 {
+			cur := e.activeFieldEdit(activeIdx)
+			if cur != nil {
+				if e.activeEdit != nil && e.activeEdit != cur && e.wasFocused {
+					cur.RequestFocus()
+					e.pendingFocus = true
+				}
+				e.activeEdit = cur
+			}
+		}
+	}
+
 	f.PushID(uint64(id))
 	defer f.PopID()
-	y := r.Top
+	y := r.Top + int32(n)*step
 	var firstErr error
-	f.WithClip(viewport, func() {
-		for i := range e.Rows {
-			row := &e.Rows[i]
-			f.PushID(row.ID)
-			cbID := f.ID(1)
-			keyID := f.ID(2)
-			valID := f.ID(3)
-			delID := f.ID(4)
+	activeVisible, activeFocusedNow := false, false
+	drawRow := func(i int) {
+		row := &e.Rows[i]
+		rowTop := r.Top + int32(i)*step
+		rowR := rect(r.Left, rowTop, r.Right, rowTop+rowH)
+		clickable := rowR.Right > visible.Left && rowR.Left < visible.Right &&
+			rowR.Bottom > visible.Top && rowR.Top < visible.Bottom
+		f.PushID(row.ID)
+		cbID := f.ID(1)
+		keyID := f.ID(2)
+		valID := f.ID(3)
+		delID := f.ID(4)
+		if clickable {
 			e.rowHits[cbID], e.rowHits[keyID], e.rowHits[valID], e.rowHits[delID] = row.ID, row.ID, row.ID, row.ID
-			rowR := rect(r.Left, y, r.Right, y+rowH)
-			checkR := rect(rowR.Left, rowR.Top, min(rowR.Right, rowR.Left+px(26)), rowR.Bottom)
-			CheckBox(f, cbID, toggleCmd, checkR, "", row.Enabled, false)
-			delW := min(px(56), max(px(30), (rowR.Right-rowR.Left)/5))
-			delR := rect(rowR.Right-delW, rowR.Top, rowR.Right, rowR.Bottom)
-			Button(f, delID, deleteCmd, delR, "删除", 0)
-			bodyLeft := checkR.Right + px(8)
-			bodyRight := delR.Left - px(6)
-			fieldGap := px(6)
-			fieldW := max(0, (bodyRight-bodyLeft-fieldGap)/2)
-			keyR := rect(bodyLeft, rowR.Top, bodyLeft+fieldW, rowR.Bottom)
-			valR := rect(keyR.Right+fieldGap, rowR.Top, bodyRight, rowR.Bottom)
-			if _, err := TextFieldIn(f, keyID, &row.Key, keyR, viewport); err != nil && firstErr == nil {
-				firstErr = err
-			}
-			if _, err := TextFieldIn(f, valID, &row.Value, valR, viewport); err != nil && firstErr == nil {
-				firstErr = err
-			}
-			f.PopID()
-			y += rowH + gap
 		}
-		addID := f.ID(1)
-		addR := rect(r.Left, y, min(r.Left+px(118), r.Right), y+addH)
-		Button(f, addID, addCmd, addR, "+ 添加行", 0)
+		checkR := rect(rowR.Left, rowR.Top, min(rowR.Right, rowR.Left+f.Px(26)), rowR.Bottom)
+		CheckBox(f, cbID, toggleCmd, checkR, "", row.Enabled, false)
+		delW := min(f.Px(56), max(f.Px(30), (rowR.Right-rowR.Left)/5))
+		delR := rect(rowR.Right-delW, rowR.Top, rowR.Right, rowR.Bottom)
+		Button(f, delID, deleteCmd, delR, "删除", 0)
+		bodyLeft := checkR.Right + f.Px(8)
+		bodyRight := delR.Left - f.Px(6)
+		fieldGap := f.Px(6)
+		fieldW := max(0, (bodyRight-bodyLeft-fieldGap)/2)
+		keyR := rect(bodyLeft, rowR.Top, bodyLeft+fieldW, rowR.Bottom)
+		valR := rect(keyR.Right+fieldGap, rowR.Top, bodyRight, rowR.Bottom)
+		ks, kerr := TextFieldIn(f, keyID, &row.Key, keyR, viewport)
+		if kerr != nil && firstErr == nil {
+			firstErr = kerr
+		}
+		vs, verr := TextFieldIn(f, valID, &row.Value, valR, viewport)
+		if verr != nil && firstErr == nil {
+			firstErr = verr
+		}
+		if ks.Focused || vs.Focused {
+			e.activeRow, e.wasFocused = row.ID, true
+			if ks.Focused {
+				e.activeField, e.activeEdit = 1, &row.Key
+			} else {
+				e.activeField, e.activeEdit = 2, &row.Value
+			}
+		}
+		if i == activeIdx {
+			activeVisible = clickable
+			activeFocusedNow = ks.Focused || vs.Focused
+		}
+		f.PopID()
+	}
+	f.WithClip(viewport, func() {
+		for i := start; i < end; i++ {
+			drawRow(i)
+		}
+		if activeIdx >= start && activeIdx < end {
+			activeIdx = -1 // already drawn in the visible range
+		}
+		if activeIdx >= 0 {
+			drawRow(activeIdx)
+		}
+		addR := rect(r.Left, y, min(r.Left+f.Px(118), r.Right), y+addH)
+		Button(f, f.ID(1), addCmd, addR, "+ 添加行", 0)
 	})
+	if activeIdx >= 0 && activeVisible && !activeFocusedNow && !e.pendingFocus && e.wasFocused {
+		e.activeRow, e.activeField, e.activeEdit, e.wasFocused = 0, 0, nil, false
+	}
+	e.pendingFocus = false
 	return firstErr
 }

@@ -39,6 +39,9 @@ type PropertyGrid struct {
 	collapsed     map[string]bool
 	keys          map[host.WidgetID]uint64
 	groups        map[host.WidgetID]string
+	liveGroups    map[string]bool
+	keyHint       int
+	groupHint     int
 	splitID       host.WidgetID
 }
 
@@ -65,8 +68,30 @@ func (p *PropertyGrid) ToggleGroup(group string) bool {
 	if p.collapsed == nil {
 		p.collapsed = make(map[string]bool)
 	}
-	p.collapsed[group] = !p.collapsed[group]
-	return p.collapsed[group]
+	if p.collapsed[group] {
+		// Expanded groups carry no collapsed state; delete instead of
+		// accumulating false entries across long-lived dynamic property sets.
+		delete(p.collapsed, group)
+		return false
+	}
+	p.collapsed[group] = true
+	return true
+}
+
+// pruneCollapsed keeps only the collapsed state of groups still present in
+// Properties, so dynamic grouping cannot grow the map without bound.
+func (p *PropertyGrid) pruneCollapsed() {
+	p.liveGroups = p16ResetMap(p.liveGroups, &p.groupHint, len(p.Properties))
+	for _, prop := range p.Properties {
+		if prop.Group != "" {
+			p.liveGroups[prop.Group] = true
+		}
+	}
+	for group, collapsed := range p.collapsed {
+		if !collapsed || !p.liveGroups[group] {
+			delete(p.collapsed, group)
+		}
+	}
 }
 
 func (p *PropertyGrid) Wheel(pt gfx.Point, delta int) bool {
@@ -190,6 +215,7 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 	if p.collapsed == nil {
 		p.collapsed = make(map[string]bool)
 	}
+	p.pruneCollapsed()
 	if p.SplitCommand == 0 {
 		p.SplitCommand = hashCommand(id, 4)
 	}
@@ -197,8 +223,9 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 		p.ScrollCommand = hashCommand(id, 5)
 	}
 	p.splitID = host.HashID(id, 6)
-	p.keys = make(map[host.WidgetID]uint64)
-	p.groups = make(map[host.WidgetID]string)
+	wantKeys := max(16, len(p.Properties)*4)
+	p.keys = p16ResetMap(p.keys, &p.keyHint, wantKeys)
+	p.groups = p16ResetMap(p.groups, &p.groupHint, max(8, len(p.Properties)/2))
 	if p.Split.Fraction <= 0 || p.Split.Fraction >= 1 {
 		p.Split.Fraction = 0.32
 	}
@@ -212,6 +239,9 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 		f.PushID(uint64(id))
 		defer f.PopID()
 		left, right := p.Split.Draw(f, p.splitID, p.SplitCommand, content, Horizontal)
+		clip := intersectField(viewport, f.ClipBounds())
+		shift := content.Top - viewport.Top
+		visible := rect(clip.Left, clip.Top+shift, clip.Right, clip.Bottom+shift)
 		y := content.Top
 		last := ""
 		for _, prop := range p.Properties {
@@ -238,16 +268,19 @@ func (p *PropertyGrid) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID,
 				continue
 			}
 			row := rect(content.Left, y, content.Right, y+f.Px(30))
-			f.Fill(row, f.Theme.CardSurface)
-			f.Fill(rect(row.Left, row.Bottom-1, row.Right, row.Bottom), f.Theme.SoftBorder)
-			labelInk := f.Theme.Text
-			if prop.Disabled {
-				labelInk = f.Theme.DisabledText
+			if row.Bottom > visible.Top && row.Top < visible.Bottom &&
+				row.Right > visible.Left && row.Left < visible.Right {
+				f.Fill(row, f.Theme.CardSurface)
+				f.Fill(rect(row.Left, row.Bottom-1, row.Right, row.Bottom), f.Theme.SoftBorder)
+				labelInk := f.Theme.Text
+				if prop.Disabled {
+					labelInk = f.Theme.DisabledText
+				}
+				f.Text(rect(left.Left+f.Px(8), row.Top, left.Right-f.Px(4), row.Bottom), gfx.FontBody, labelInk, prop.Label, gfx.AlignLeft)
+				f.PushID(prop.Key)
+				p.drawValue(f, prop, row, right, cmd, viewport)
+				f.PopID()
 			}
-			f.Text(rect(left.Left+f.Px(8), row.Top, left.Right-f.Px(4), row.Bottom), gfx.FontBody, labelInk, prop.Label, gfx.AlignLeft)
-			f.PushID(prop.Key)
-			p.drawValue(f, prop, row, right, cmd, viewport)
-			f.PopID()
 			y += f.Px(30)
 		}
 	})
