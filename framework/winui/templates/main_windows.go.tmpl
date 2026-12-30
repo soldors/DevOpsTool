@@ -1,0 +1,75 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
+)
+
+type page struct {
+	input  host.Edit
+	status string
+	err    error
+}
+
+const apply host.CommandID = 1
+
+func (p *page) Draw(f *host.Frame) {
+	b, px := f.Bounds, f.Px
+	left, y := b.Left+px(20), b.Top+px(20)
+	right := b.Right - px(20)
+	_, p.err = widget.TextField(f, f.ID(1), &p.input, gfx.Rect{Left: left, Top: y, Right: right - px(96), Bottom: y + px(32)})
+	widget.Button(f, f.ID(2), apply, gfx.Rect{Left: right - px(84), Top: y, Right: right, Bottom: y + px(32)}, "应用", widget.Primary)
+	f.Text(gfx.Rect{Left: left, Top: y + px(44), Right: right, Bottom: y + px(76)}, gfx.FontBody, f.Theme.Text, p.status, gfx.AlignLeft)
+}
+
+func (p *page) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
+	if cmd == apply {
+		p.status = "已应用 · " + p.input.Value
+		w.Invalidate()
+	}
+}
+
+func run(smoke bool) error {
+	return host.Run(func(a *host.App) error {
+		p := &page{input: host.Edit{Placeholder: "输入名称", Submit: apply}, status: "就绪"}
+		w, err := a.Open(host.Options{Title: "我的工具", Width: 460, Height: 200, MinWidth: 320, MinHeight: 160, Theme: gfx.DefaultTheme(false)}, p)
+		if err != nil {
+			return err
+		}
+		if smoke {
+			defer w.Close()
+			if w.Snapshot() == nil || p.err != nil {
+				return errors.New("initial edit unavailable")
+			}
+			p.input.Value = "示例"
+			p.Activate(w, 2, apply)
+			if w.Snapshot() == nil || p.err != nil || p.status != "已应用 · 示例" {
+				return errors.New("apply failed")
+			}
+		}
+		return nil
+	})
+}
+
+func main() {
+	smoke := flag.Bool("smoke", false, "run on a private desktop and exit")
+	flag.Parse()
+	check := func() int {
+		if err := run(*smoke); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
+	if *smoke {
+		os.Exit(host.RunChecks(30*time.Second, check))
+	}
+	os.Exit(check())
+}

@@ -17,6 +17,16 @@ git diff -- docs/REFERENCE.md
 
 脚本同时测试 amd64 和 386，检查实际依赖、vet、构建和必跑用例。外部消费测试在空目录另建模块，复制各示例的生产源码，通过 replace 引用本地框架，关闭代理并执行独立桌面自检。跨项目测试不依赖父项目。
 
+## 兼容性和独立消费
+
+保留上一版经评审的 REFERENCE.md，再从模块根目录运行以下命令。基线是显式文件，解压后的检查无需 Git 历史。
+
+~~~powershell
+.\scripts\check-winui-api.ps1 -Baseline ..\previous\docs\REFERENCE.md
+~~~
+
+检查按包、接收类型和名字对照声明，忽略注释、换行和文件移动。新增项会列出，删除、签名或类型变化、结构体字段变化返回失败。新增字段也可能影响无键字面量。声明对比不推断行为、隐式接口满足或全部 Go 兼容性。仍须运行外部消费测试。hello 校验深色 PNG，其余 monitor、controls、gallery、accessibility、textviewer、workspace 通过隔离桌面自检。模板也会在独立项目中运行。
+
 ## 生成本地候选
 
 使用干净的 Git 检出，输出目录放到模块外。把示例 SDK 位置改为已安装的 XTLS/go-win7 路径。先备好两套工具链和 go.sum 对应的模块缓存。

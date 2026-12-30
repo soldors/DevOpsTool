@@ -1,10 +1,20 @@
 # Build a local candidate from the committed module, never from untracked files.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Build')]
 param(
-    [Parameter(Mandatory)][string]$OutDir,
-    [Parameter(Mandatory)][string]$Win7GoExe
+    [Parameter(Mandatory,ParameterSetName='Build')][string]$OutDir,
+    [Parameter(Mandatory,ParameterSetName='Build')][string]$Win7GoExe,
+    [Parameter(Mandatory,ParameterSetName='Verify')][string]$Archive,
+    [Parameter(Mandatory,ParameterSetName='Verify')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSHA256
 )
 $ErrorActionPreference = 'Stop'
+function Assert-WinUIHash([string]$Path, [string]$Expected) {
+    if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $Expected) { throw 'WinUI SHA256 mismatch.' }
+}
+if ($PSCmdlet.ParameterSetName -eq 'Verify') {
+    Assert-WinUIHash $Archive $ExpectedSHA256
+    'SHA256 MATCH'
+    return
+}
 $Sdk = (Get-Command -Name $Win7GoExe -CommandType Application).Source
 $source = Split-Path -Parent $PSScriptRoot
 $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
@@ -49,7 +59,10 @@ try {
     if ($LASTEXITCODE) { throw 'Windows 7 SDK failed.' }
     $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
     [IO.File]::Copy($zip, $final, $false)
-    [IO.File]::WriteAllText("$final.sha256", "$sha  $name" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+    Assert-WinUIHash $final $sha
+    $sum = Join-Path $work "$name.sha256"
+    [IO.File]::WriteAllText($sum, "$sha  $name" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+    [IO.File]::Copy($sum, "$final.sha256", $false)
     "REVISION=$rev"
     "SOURCE=$final"
     "SHA256=$sha"
