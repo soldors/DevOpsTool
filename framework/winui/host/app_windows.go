@@ -123,6 +123,7 @@ type Window struct {
 	traySeq                  uint32
 	externalOwner, prevFocus uintptr
 	onClose                  func()
+	a11y                     *a11yWindowState
 
 	mu    sync.Mutex
 	queue []func()
@@ -521,6 +522,7 @@ func (w *Window) closeGraphics() {
 }
 
 func (w *Window) detach() {
+	w.destroyAccessibility() // invalidate and release root provider before teardown
 	win32.StopReclaim(w.hwnd)
 	w.reclaimAt = time.Time{}
 	w.reclaimGen = 0
@@ -670,6 +672,10 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 0
 	}
 	switch msg {
+	case wmGetObject:
+		if ret, handled := w.handleA11yGetObject(hwnd, wp, lp); handled {
+			return ret
+		}
 	case 0x113: // WM_TIMER
 		if wp == win32.WakeID {
 			win32.StopWake(hwnd)
@@ -686,6 +692,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		// process owner-driven show/hide before checking the actual state.
 		result := win32.Default(hwnd, msg, wp, lp)
 		if wp == 0 || win32.IsIconic(hwnd) {
+			w.invalidateAccessibility()
 			w.armIdleReclaim()
 		} else {
 			w.cancelIdleReclaim()
@@ -840,6 +847,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		win32.Begin(hwnd, &p)
 		if p.DC != 0 && !w.idleReclaimEligible() {
 			w.draw(p.DC, win32.Client(hwnd), p.Dirty)
+			w.finishAccessibilityFrame(hwnd)
 		}
 		win32.End(hwnd, &p)
 		return 0
