@@ -48,7 +48,7 @@ func TestN08G203PendingAcrossSwitches(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}, {id: "r2", name: "订单列表", method: "GET"}}}}
-	d.mock = newMockService()
+	v11DemoEvents(d) // Keep worker callbacks off the test/UI thread until pumped.
 	d.sendAPI()
 	if !d.app.api.pending {
 		t.Fatal("未进入 pending")
@@ -118,16 +118,16 @@ func TestN08G204NonSuccessLayouts(t *testing.T) {
 func TestN08G205RecoveryAfterFailures(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	d.mock = newMockService()
+	events := v11DemoEvents(d)
 	a := &d.app.api
 	// 失败后可重发。
 	a.url = "https://api.example.com/error"
 	d.sendAPI()
-	waitForAPIIdle(t, d, 2*time.Second)
+	waitForAPIIdle(t, d, events, 2*time.Second)
 	first := a.response
 	a.url = "https://api.example.com/health"
 	d.sendAPI()
-	waitForAPIIdle(t, d, 2*time.Second)
+	waitForAPIIdle(t, d, events, 2*time.Second)
 	if a.response == nil || a.response.code != 200 || a.response == first {
 		t.Fatal("失败后未恢复成功路径")
 	}
@@ -140,20 +140,25 @@ func TestN08G205RecoveryAfterFailures(t *testing.T) {
 	a.sent = true
 	a.response = nil
 	d.sendAPI()
-	waitForAPIIdle(t, d, 2*time.Second)
+	waitForAPIIdle(t, d, events, 2*time.Second)
 	if a.response == nil || a.response.code != 200 {
 		t.Fatal("取消后未恢复")
 	}
 }
 
-func waitForAPIIdle(t *testing.T, d *nativeWindow, max time.Duration) {
+func waitForAPIIdle(t *testing.T, d *nativeWindow, events <-chan func(), max time.Duration) {
 	t.Helper()
-	deadline := time.Now().Add(max)
-	for d.app.api.pending && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if d.app.api.pending {
-		t.Fatal("等待响应超时")
+	// onAPIEvent clears pending before publishing the response. Dispatch the
+	// entire callback here, like the real UI, before checking the terminal state.
+	timer := time.NewTimer(max)
+	defer timer.Stop()
+	for d.app.api.pending {
+		select {
+		case fn := <-events:
+			fn()
+		case <-timer.C:
+			t.Fatal("等待响应超时")
+		}
 	}
 }
 
@@ -254,12 +259,12 @@ func TestN08G208LongValuesBrowse(t *testing.T) {
 func TestN08G209SlowResponseDeterministic(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	d.mock = newMockService()
+	events := v11DemoEvents(d)
 	a := &d.app.api
 	a.url = "https://api.example.com/timeout"
 	start := time.Now()
 	d.sendAPI()
-	waitForAPIIdle(t, d, 4*time.Second)
+	waitForAPIIdle(t, d, events, 4*time.Second)
 	if a.response == nil || a.response.errKind != "timeout" && a.response.err == "" {
 		t.Fatalf("慢响应终态：%+v", a.response)
 	}
