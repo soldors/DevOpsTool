@@ -70,6 +70,31 @@ const (
 type DragView interface {
 	Drag(WidgetID, CommandID, gfx.Point, bool) bool
 }
+
+// DragPressView is an opt-in drag protocol that receives the window alongside
+// the legacy DragView callbacks. It lets a view read PressInfo and DragOwner
+// without changing the original DragView contract; when implemented it
+// replaces DragView for all drag callbacks on that view. The host still uses
+// the same capture/claim/release routing: returning false on start leaves the
+// normal same-target release path to deliver Activate once.
+type DragPressView interface {
+	DragPress(*Window, WidgetID, CommandID, gfx.Point, bool) bool
+}
+
+// PressInfo is read-only state for the pointer press in progress. It is valid
+// during a mouse-down/double-click drag callback and while the button is held;
+// outside that lifetime all fields are zero. Double is the system-generated
+// double-click classification, never a caller-invented time threshold.
+type PressInfo struct {
+	Widget  WidgetID
+	Command CommandID
+	Point   gfx.Point
+	Pointer bool
+	Double  bool
+	Ctrl    bool
+	Shift   bool
+}
+
 type caption uint8
 
 const (
@@ -103,6 +128,8 @@ type inputState struct {
 	ids              map[WidgetID]struct{}
 	pressed, focus   target
 	dragCursor       Cursor
+	pressCtrl        bool
+	pressShift       bool
 }
 
 func contains(r gfx.Rect, p gfx.Point) bool {
@@ -206,6 +233,8 @@ func (w *Window) resetLayout() {
 
 func (w *Window) cancelPress() {
 	w.input.dragging = false
+	w.input.pressCtrl = false
+	w.input.pressShift = false
 	if w.input.pressed != (target{}) {
 		w.input.pressed = target{}
 		if w.overlay.view == nil {
@@ -213,6 +242,59 @@ func (w *Window) cancelPress() {
 		}
 		w.Invalidate()
 	}
+}
+
+// PressInfo returns read-only information about the pointer press currently
+// held by this window. It is zero when no press is active, while an overlay,
+// modal child or file dialog owns input, or after the button was released.
+func (w *Window) PressInfo() PressInfo {
+	if w == nil {
+		return PressInfo{}
+	}
+	s := &w.input
+	if s.blocked || w.overlay.view != nil || w.dialog != nil || w.choosingFile ||
+		(s.pressed == (target{}) && !s.dragging) {
+		return PressInfo{}
+	}
+	return PressInfo{
+		Widget: s.pressed.id, Command: s.pressed.command, Point: s.point,
+		Pointer: true, Double: s.double, Ctrl: s.pressCtrl, Shift: s.pressShift,
+	}
+}
+
+// DragOwner returns the widget and command currently owning the pointer drag.
+// A released button, capture loss, focus loss, overlay, modal child or close
+// clears the owner. The legacy DragView final release callback runs after the
+// press is cancelled, so DragOwner is zero during that final callback.
+func (w *Window) DragOwner() (WidgetID, CommandID, bool) {
+	if w == nil {
+		return 0, 0, false
+	}
+	s := &w.input
+	if !s.dragging || s.pressed == (target{}) || s.blocked ||
+		w.overlay.view != nil || w.dialog != nil || w.choosingFile {
+		return 0, 0, false
+	}
+	return s.pressed.id, s.pressed.command, true
+}
+
+// PressInfo exposes the same read-only press state to a Draw callback so a
+// virtual control can stop time-driven drag work after capture/focus loss,
+// overlay/modal activation or source changes without retaining Frame/Window.
+func (f *Frame) PressInfo() PressInfo {
+	if f == nil || f.window == nil || f.input == nil || f.input.blocked {
+		return PressInfo{}
+	}
+	return f.window.PressInfo()
+}
+
+// DragOwner exposes the active drag target to Draw. It is zero when the
+// window has no live drag ownership (including overlay/modal/file dialog).
+func (f *Frame) DragOwner() (WidgetID, CommandID, bool) {
+	if f == nil || f.window == nil || f.input == nil || f.input.blocked {
+		return 0, 0, false
+	}
+	return f.window.DragOwner()
 }
 
 // HT codes let Windows handle the native move/size loop, snapping and
@@ -303,7 +385,12 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 			s.tracking = win32.WatchLeave(w.hwnd)
 		}
 		if msg == wmMoveMouse && s.dragging {
-			w.view.(DragView).Drag(s.pressed.id, s.pressed.command, s.point, false)
+			switch v := w.view.(type) {
+			case DragPressView:
+				v.DragPress(w, s.pressed.id, s.pressed.command, s.point, false)
+			case DragView:
+				v.Drag(s.pressed.id, s.pressed.command, s.point, false)
+			}
 		}
 		if msg == wmMoveMouse && w.overlay.view != nil {
 			if hit := s.at(s.point); hit.command != 0 {
@@ -321,14 +408,21 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				}
 				s.pressed = hit
 				s.double = msg == wmDouble
+				s.pressCtrl = wp&8 != 0
+				s.pressShift = wp&4 != 0
 				if hit.id != 0 {
 					s.focus = hit
 				}
 				if hit != (target{}) && w.overlay.view == nil {
 					win32.Capture(w.hwnd)
 				}
-				if v, ok := w.view.(DragView); ok && hit.command != 0 && w.overlay.view == nil {
-					s.dragging = v.Drag(hit.id, hit.command, s.point, true) && s.pressed == hit
+				if hit.command != 0 && w.overlay.view == nil {
+					switch v := w.view.(type) {
+					case DragPressView:
+						s.dragging = v.DragPress(w, hit.id, hit.command, s.point, true) && s.pressed == hit
+					case DragView:
+						s.dragging = v.Drag(hit.id, hit.command, s.point, true) && s.pressed == hit
+					}
 					if s.dragging {
 						s.dragCursor = s.cursorAt(s.point)
 					}
@@ -342,7 +436,12 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				dragging := s.dragging
 				w.cancelPress()
 				if dragging {
-					w.view.(DragView).Drag(pressed.id, pressed.command, s.point, false)
+					switch v := w.view.(type) {
+					case DragPressView:
+						v.DragPress(w, pressed.id, pressed.command, s.point, false)
+					case DragView:
+						v.Drag(pressed.id, pressed.command, s.point, false)
+					}
 				} else if pressed != (target{}) && pressed == hit {
 					w.activateWith(hit, Activation{Point: s.point, Pointer: true, Double: double, Ctrl: wp&8 != 0, Shift: wp&4 != 0})
 					if w.hwnd != 0 && hit.id != 0 && w.dialog == nil && win32.Active() == w.hwnd {

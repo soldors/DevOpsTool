@@ -135,6 +135,7 @@ func (t *Table) layoutColumns(f *host.Frame, b gfx.Rect, cols []Column) {
 	}
 	x, cut := int64(b.Left), int64(b.Left)
 	frozen := t.Frozen
+	t.frozenUsed = 0
 	colPos := 0
 	for i, c := range cols {
 		if c.Hidden {
@@ -157,6 +158,7 @@ func (t *Table) layoutColumns(f *host.Frame, b gfx.Rect, cols []Column) {
 			// Always leave a scrollable strip on narrow viewports.
 			frozen--
 			cut = x + width
+			t.frozenUsed++
 		} else {
 			frozen = 0
 			left -= shift

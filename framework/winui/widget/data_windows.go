@@ -2,6 +2,7 @@ package widget
 
 import (
 	"math"
+	"time"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
@@ -75,11 +76,22 @@ type Table struct {
 	Frozen              int                               // Leading visible columns pinned in horizontal mode, space permitting.
 	ScrollX, MaxScrollX int32                             // Logical pixels. Draw clamps ScrollX and updates MaxScrollX.
 	PaintCell           func(*host.Frame, TableCell) bool // Return true to skip default text.
+	Editor              *CellEditor                       // Optional single native cell editor; nil keeps cell mode read-only.
 	rows                map[host.WidgetID]visibleRow
 	body                gfx.Rect // drawn data body bounds (rows and visible columns) of the last Draw
 	line                int32
 	columns             []visibleColumn
 	cellDrag            bool
+	view                gfx.Rect
+	dpi                 int32
+	frozenUsed          int
+	dragPoint           gfx.Point
+	dragWidget          host.WidgetID
+	dragCommand         host.CommandID
+	auto                bool
+	autoAt              time.Time
+	autoOffset          int
+	autoScrollX         int32
 	drag                struct {
 		id                   host.WidgetID
 		key                  uint64
@@ -169,9 +181,9 @@ func (t *Table) Resize(cols []Column, id host.WidgetID, x int32, start bool) boo
 func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.Rect, cols []Column, total int, src TableRows) {
 	clear(t.rows)
 	t.columns = t.columns[:0]
-	t.body = gfx.Rect{}
-	t.Visible = 0
-	t.MaxScrollX = 0
+	t.view = b
+	t.dpi = f.DPI
+	t.frozenUsed = 0
 	if t.drag.dpi != f.DPI {
 		t.drag.id = 0
 		t.drag.dpi = f.DPI
@@ -180,12 +192,21 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 	t.line = line
 	top := b.Top + f.Px(32)
 	if line <= 0 || top > b.Bottom || b.Right <= b.Left || len(cols) == 0 {
+		t.stopCellDrag()
+		t.body = gfx.Rect{}
+		t.Visible = 0
+		t.MaxScrollX = 0
 		return
 	}
 	f.Fill(b, f.Theme.CardSurface)
 	f.Fill(rect(b.Left, b.Top, b.Right, top), f.Theme.Bar)
+	autoMoved := t.beforeCellDraw(f, total, top, line)
+	t.body = gfx.Rect{}
+	t.Visible = 0
+	t.MaxScrollX = 0
 	t.layoutColumns(f, rect(b.Left, b.Top, b.Right, top), cols)
 	if len(t.columns) == 0 {
+		t.stopCellDrag()
 		return
 	}
 	for i := range t.columns {
@@ -210,11 +231,13 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 	}
 	t.Visible = int((b.Bottom - top) / line)
 	if t.Visible == 0 {
+		t.stopCellDrag()
 		return
 	}
 	first, end := ListRange(total, t.Offset, b.Bottom-top, line)
 	t.Offset = first
 	if first == end || src == nil {
+		t.stopCellAuto()
 		return
 	}
 	if t.rows == nil {
@@ -222,8 +245,13 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 	}
 	scope := host.HashID(id, 2)
 	clip := f.ClipBounds()
+	rowTop := top
 	t.body = rect(max(clip.Left, t.columns[0].box.Left), max(clip.Top, top),
 		min(clip.Right, t.columns[len(t.columns)-1].box.Right), min(clip.Bottom, top+int32(end-first)*line))
+	if autoMoved {
+		t.extendAutoCell(src, total, t.dragPoint, rowTop)
+	}
+	t.validateCellEdit(src, total, cols)
 	loR, loC, hiR, hiC, hasRange := t.CellSelection.highlightBounds(src, total, cols)
 	selRow := func(i int) bool { return hasRange && i >= loR && i <= hiR }
 	selCol := func(p int) bool { return p >= loC && p <= hiC }
@@ -251,6 +279,7 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		for ci := range t.columns {
 			c := &t.columns[ci]
 			cell := rect(c.box.Left, top, c.box.Right, top+line)
+			editingCell := t.Editor != nil && t.Editor.editing && t.Editor.target.Row == k && t.Editor.target.Column == c.key
 			cellSelected := selected
 			if t.CellSelection != nil {
 				cellSelected = selRow(i) && selCol(c.colPos)
@@ -266,7 +295,13 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 					}
 				}
 			}
+			if editingCell {
+				f.Fill(cell, f.Theme.Search)
+			}
 			if t.PaintCell != nil && t.PaintCell(f, TableCell{Row: k, Column: c.key, Index: i, Rect: cell, Selected: cellSelected}) {
+				continue
+			}
+			if editingCell {
 				continue
 			}
 			col := cols[c.index]
@@ -281,5 +316,10 @@ func (t *Table) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b gfx.
 		f.Fill(rect(selBox.Left, selBox.Bottom-1, selBox.Right, selBox.Bottom), edge)
 		f.Fill(rect(selBox.Left, selBox.Top, selBox.Left+1, selBox.Bottom), edge)
 		f.Fill(rect(selBox.Right-1, selBox.Top, selBox.Right, selBox.Bottom), edge)
+	}
+	t.drawCellEditor(f, id, cols, src, total, rowTop)
+	if t.cellDrag {
+		t.autoOffset = t.Offset
+		t.autoScrollX = t.ScrollX
 	}
 }

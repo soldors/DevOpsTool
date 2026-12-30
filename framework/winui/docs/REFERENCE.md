@@ -383,6 +383,7 @@ type Edit struct {
 	Placeholder string
 	Submit      CommandID
 	Cancel      CommandID
+	Tab         CommandID
 	Navigate    bool
 	Monospace   bool
 	Multiline   bool
@@ -552,6 +553,28 @@ const (
 type DragView interface {
 	Drag(WidgetID, CommandID, gfx.Point, bool) bool
 }
+
+type DragPressView interface {
+	DragPress(*Window, WidgetID, CommandID, gfx.Point, bool) bool
+}
+
+type PressInfo struct {
+	Widget  WidgetID
+	Command CommandID
+	Point   gfx.Point
+	Pointer bool
+	Double  bool
+	Ctrl    bool
+	Shift   bool
+}
+
+func (w *Window) PressInfo() PressInfo
+
+func (w *Window) DragOwner() (WidgetID, CommandID, bool)
+
+func (f *Frame) PressInfo() PressInfo
+
+func (f *Frame) DragOwner() (WidgetID, CommandID, bool)
 ~~~
 
 ### [overlay_windows.go](../host/overlay_windows.go)
@@ -803,6 +826,103 @@ func Link(f *host.Frame, id host.WidgetID, cmd host.CommandID, r gfx.Rect, label
 func ButtonGroup(f *host.Frame, group host.WidgetID, r gfx.Rect, items []Tab, active host.CommandID)
 ~~~
 
+### [data_cell_edit_windows.go](../widget/data_cell_edit_windows.go)
+
+~~~go
+type CellTarget struct {
+	Row, Column uint64
+}
+
+var ErrCellEditTarget = errors.New("winui: cell edit target is no longer available")
+
+type CellEditor struct {
+	Edit     host.Edit
+	Editable func(row, column uint64) bool
+	Apply    func(target CellTarget, text string) error
+	Submit   host.CommandID
+	Cancel   host.CommandID
+	Tab      host.CommandID
+	// contains filtered or unexported fields
+}
+
+func (t *Table) BeginEdit(src TableRows, total int, cols []Column, rowKey, colKey uint64) bool
+
+func (t *Table) BeginEditSelection(src TableRows, total int, cols []Column) bool
+
+func (t *Table) SubmitEdit(src TableRows, total int, cols []Column) bool
+
+func (t *Table) TabEdit(w *host.Window, src TableRows, total int, cols []Column, back bool) bool
+
+func (t *Table) CancelEdit() bool
+
+func (t *Table) Editing() bool
+
+func (t *Table) EditTarget() (row, column uint64)
+
+func (t *Table) EditToken() uint64
+
+func (t *Table) EditError() error
+~~~
+
+### [data_cell_export_windows.go](../widget/data_cell_export_windows.go)
+
+~~~go
+type ExportProgress struct {
+	Rows, Total int
+	Bytes       int64
+}
+
+var ErrCellExportClosed = errors.New("winui: cell export window closed")
+
+var ErrNoCellSelection = errors.New("winui: no cell selection to export")
+
+func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Column, format ExportFormat, header bool) error
+
+func (s *CellSelection) Export(ctx context.Context, w io.Writer, src TableRows, total int,
+	cols []Column, format ExportFormat, header bool, progress func(ExportProgress)) error
+
+type CellExport struct {
+	// contains filtered or unexported fields
+}
+
+type CellExportOptions struct {
+	Format   ExportFormat
+	Header   bool
+	Path     string
+	Writer   io.Writer
+	Progress func(ExportProgress)
+	Done     func(CellExportResult)
+}
+
+type CellExportResult struct {
+	Rows     int
+	Total    int
+	Bytes    int64
+	Err      error
+	Canceled bool
+	Path     string
+}
+
+func (e *CellExport) Running() bool
+
+func (e *CellExport) Cancel()
+
+func (e *CellExport) Start(w *host.Window, sel *CellSelection, src TableRows, total int,
+	cols []Column, opts CellExportOptions) error
+~~~
+
+### [data_cell_nav_windows.go](../widget/data_cell_nav_windows.go)
+
+~~~go
+func (t *Table) SelectAllCells(src TableRows, total int, cols []Column) bool
+
+func (t *Table) RevalidateCells(src TableRows, total int, cols []Column) bool
+
+func (t *Table) Key(src TableRows, total int, cols []Column, ev host.KeyEvent) bool
+
+func (t *Table) DragCellsWithPress(src TableRows, total int, pt gfx.Point, start bool, press host.PressInfo) bool
+~~~
+
 ### [data_cells_windows.go](../widget/data_cells_windows.go)
 
 ~~~go
@@ -833,8 +953,6 @@ func (s *CellSelection) Revalidate(src TableRows, total int, cols []Column) bool
 func (t *Table) SelectCellAt(src TableRows, total int, pt gfx.Point, shift bool) bool
 
 func (t *Table) DragCells(src TableRows, total int, pt gfx.Point, start bool) bool
-
-func (s *CellSelection) Write(w io.Writer, src TableRows, total int, cols []Column, format ExportFormat, header bool) error
 ~~~
 
 ### [data_columns_windows.go](../widget/data_columns_windows.go)
@@ -931,6 +1049,7 @@ type Table struct {
 	Frozen              int
 	ScrollX, MaxScrollX int32
 	PaintCell           func(*host.Frame, TableCell) bool
+	Editor              *CellEditor
 	// contains filtered or unexported fields
 }
 
