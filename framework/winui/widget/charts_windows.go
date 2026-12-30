@@ -241,17 +241,6 @@ func fillGaugeMask(mask []byte, side int32, cx, cy, rad, thick, fraction float64
 	return left, top
 }
 
-func gaugeMask(cx, cy, rad, thick, fraction float64) ([]uint8, int32, int32) {
-	side := gaugeMaskSide(rad, thick)
-	if side == 0 {
-		return nil, 0, 0
-	}
-	mask := make([]uint8, int(side)*int(side))
-	left, top := fillGaugeMask(mask, side, cx, cy, rad, thick, fraction)
-	_ = top
-	return mask, side, left
-}
-
 func GaugeRing(f *host.Frame, r gfx.Rect, fraction float64, centerLabel, subLabel string, tone Tone) {
 	if f == nil || f.Raster == nil || f.DC == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
 		return

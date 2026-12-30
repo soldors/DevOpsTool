@@ -37,6 +37,7 @@ const (
 	smallPatchPixels   = 16 * 1024 // at most 64 KiB of BGRA
 	scratchShrinkSlack = 4
 	scratchShrinkAfter = 16
+	maxCachedMask      = 16 << 10 // bytes per cached line or circle
 	// Window-local reusable masks are capped to keep a pathological view from
 	// pinning an unbounded per-window buffer. Larger temporary masks still
 	// work but fall back to a scoped allocation.
@@ -135,17 +136,28 @@ type maskKey struct {
 	circle bool
 }
 
-func (r *Raster) store(key maskKey, mask []byte) {
-	if len(mask) > 16*1024 {
+// Small shapes own their cached coverage. Larger shapes must finish compositing
+// inside WithMask so the cache never retains a borrowed buffer.
+func (r *Raster) drawShape(dc uintptr, at Point, w, h int32, ink Color, key maskKey, fill func([]byte)) {
+	if !validMaskWithin(w, h, maxCachedMask) {
+		r.WithMask(w, h, func(mask []byte) {
+			fill(mask)
+			r.Composite(dc, at, mask, w, h, ink, ink)
+		})
 		return
 	}
-	if r.masks == nil {
-		r.masks = make(map[maskKey][]byte)
+	mask := r.masks[key]
+	if mask == nil {
+		mask = make([]byte, int(w)*int(h))
+		fill(mask)
+		if r.masks == nil {
+			r.masks = make(map[maskKey][]byte)
+		} else if len(r.masks) >= 256 {
+			clear(r.masks)
+		}
+		r.masks[key] = mask
 	}
-	if len(r.masks) >= 256 {
-		clear(r.masks)
-	}
-	r.masks[key] = mask
+	r.Composite(dc, at, mask, w, h, ink, ink)
 }
 
 // Coverage 把有符号距离换算为 0~255 覆盖率（距离 0 处为 50%）。
@@ -407,22 +419,6 @@ func fillCircleMask(mask []byte, size, offset int32, radius int32, stroke float3
 	}
 }
 
-// circleMask 生成圆形覆盖率掩码，返回掩码、边长与圆心到掩码左上角的偏移。
-func (r *Raster) circleMask(radius int32, stroke float32) ([]uint8, int32, int32) {
-	size, offset := circleGeometry(radius, stroke)
-	if size == 0 {
-		return nil, 0, 0
-	}
-	key := maskKey{circle: true, dx: radius, stroke: stroke}
-	if mask, ok := r.masks[key]; ok {
-		return mask, size, offset
-	}
-	mask := make([]uint8, int(size)*int(size))
-	fillCircleMask(mask, size, offset, radius, stroke)
-	r.store(key, mask)
-	return mask, size, offset
-}
-
 // Circle draws a filled circle (stroke=0) or a centered outline.
 func (r *Raster) Circle(dc uintptr, center Point, radius int32, color Color, stroke float32) {
 	if dc == 0 || radius <= 0 || radius > 32768 || !(stroke >= 0 && stroke <= 32768) {
@@ -433,20 +429,9 @@ func (r *Raster) Circle(dc uintptr, center Point, radius int32, color Color, str
 		return
 	}
 	key := maskKey{circle: true, dx: radius, stroke: stroke}
-	if mask, ok := r.masks[key]; ok {
-		r.Composite(dc, Point{X: center.X - offset, Y: center.Y - offset}, mask, size, size, color, color)
-		return
-	}
-	if int64(size)*int64(size) <= 16*1024 {
-		mask, _, _ := r.circleMask(radius, stroke)
-		if mask != nil {
-			r.Composite(dc, Point{X: center.X - offset, Y: center.Y - offset}, mask, size, size, color, color)
-		}
-		return
-	}
-	r.WithMask(size, size, func(mask []byte) {
+	at := Point{X: center.X - offset, Y: center.Y - offset}
+	r.drawShape(dc, at, size, size, color, key, func(mask []byte) {
 		fillCircleMask(mask, size, offset, radius, stroke)
-		r.Composite(dc, Point{X: center.X - offset, Y: center.Y - offset}, mask, size, size, color, color)
 	})
 }
 
@@ -474,9 +459,7 @@ func (r *Raster) Line(dc uintptr, from, to Point, color Color, width float32) {
 		return
 	}
 	key := maskKey{dx: x2 - x1, dy: y2 - y1, stroke: width}
-	mask, ok := r.masks[key]
-	if !ok {
-		mask = make([]uint8, int(w)*int(h))
+	r.drawShape(dc, Point{X: left, Y: top}, w, h, color, key, func(mask []byte) {
 		dx, dy := bx-ax, by-ay
 		lengthSquared := dx*dx + dy*dy
 		for y := int32(0); y < h; y++ {
@@ -497,7 +480,5 @@ func (r *Raster) Line(dc uintptr, from, to Point, color Color, width float32) {
 				mask[row+x] = Coverage(dist)
 			}
 		}
-		r.store(key, mask)
-	}
-	r.Composite(dc, Point{X: left, Y: top}, mask, w, h, color, color)
+	})
 }

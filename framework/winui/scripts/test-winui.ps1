@@ -76,7 +76,7 @@ try {
                        'TestCellSelectionSortFilterAndRevalidate','TestCellSelectionColumnsHiddenMovedAndReordered',
                        'TestTableCellWindowSelectionAndChrome','TestTableCellRowModeCompatibility','TestTableCellFrozenScrollAndLastVisible',
                        'TestTableCellMillionRowVirtualization','TestTableCellThemesDPIAndHandles','TestTableCellParentClip','TestControlsCellSelectionExample','TestControlsEditFocus')
-        $required += @('TestP14IdleResizeAndMinimizedSnapshot','TestP14MaskReuseAllocations','TestP14RasterBudgetGuard')
+        $required += @('TestP14IdleResizeAndMinimizedSnapshot','TestP14MaskReuseAllocations','TestP14RasterBudgetGuard','TestRasterLineMaskReuse')
         $required += @('TestP14RasterChunkFidelity','TestP14RasterMixedPatches','TestP14RasterScratchBudgetAndShrink')
         $required += @('TestP14RasterWithMaskReuseAndNesting','TestP14WindowIdleReclaimDelayed','TestP14WindowIdleReclaimThirtyCycles')
         $required += @('TestP14WindowReclaimCancelAndGuards','TestP14WindowReclaimDualWindowIsolation','TestP14WindowReclaimKeepsNativeEdit')

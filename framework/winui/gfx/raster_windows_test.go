@@ -3,6 +3,7 @@ package gfx
 import (
 	"math"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/soldors/winui/internal/win32"
@@ -63,6 +64,92 @@ func TestRasterCompositeStrideAndLifetime(t *testing.T) {
 	dst.Close()
 	if dst.DC() != 0 || dst.Bitmap() != 0 || dst.Pixels() != nil {
 		t.Fatal("retained released surface")
+	}
+}
+
+func TestRasterLineMaskReuse(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	const side = 320
+	dst := NewDIB(0, side, side)
+	if dst == nil {
+		t.Fatal("DIB")
+	}
+	defer dst.Close()
+	var r Raster
+	defer r.Close()
+	ink := DefaultTheme(false).Accent
+	from := Point{X: 6, Y: 6}
+	line := func(span int32) {
+		r.Line(dst.DC(), from, Point{X: from.X + span, Y: from.Y + span}, ink, 1.5)
+	}
+	// With two pixels of padding on each side these masks are 128² and 129².
+	line(123)
+	if len(r.masks) != 1 || r.tempMask != nil {
+		t.Fatal("16 KiB mask should stay in the shape cache")
+	}
+	line(124)
+	if len(r.masks) != 1 || len(r.tempMask) != 129*129 {
+		t.Fatalf("above cache limit: cached=%d temporary=%d", len(r.masks), len(r.tempMask))
+	}
+	Flush()
+	clear(dst.Pixels())
+	line(300)
+	Flush()
+	want := slices.Clone(dst.Pixels())
+	if alphaRGB(want[156*side+156]) != uint32(ink) || want[156*side+6] != 0 {
+		t.Fatal("unexpected diagonal coverage")
+	}
+	buf := &r.tempMask[0]
+	// Reuse the same storage for a different shape before reversing the line.
+	r.Circle(dst.DC(), Point{X: 156, Y: 156}, 100, ink, 0)
+	Flush()
+	clear(dst.Pixels())
+	r.Line(dst.DC(), Point{X: 306, Y: 306}, from, ink, 1.5)
+	Flush()
+	if !slices.Equal(dst.Pixels(), want) || &r.tempMask[0] != buf {
+		t.Fatal("reused mask changed line pixels or allocated a new buffer")
+	}
+	// Compare against the cached path to exclude platform-specific AlphaBlend costs.
+	cached := testing.AllocsPerRun(20, func() { line(123) })
+	large := testing.AllocsPerRun(20, func() { line(300) })
+	if large > cached {
+		t.Fatalf("allocations per line: large=%v cached=%v", large, cached)
+	}
+	line(1020) // 1025² bytes exceeds the per-raster reuse budget.
+	if len(r.masks) != 1 || &r.tempMask[0] != buf || cap(r.tempMask) > maxReusableMask {
+		t.Fatal("oversized line retained its mask")
+	}
+}
+
+func BenchmarkRasterLine(b *testing.B) {
+	for _, tc := range []struct {
+		name   string
+		dx, dy int32
+	}{
+		{"cached", 123, 123},
+		{"300x300", 300, 300},
+		{"800x600", 800, 600},
+		{"1600x900", 1600, 900},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			dst := NewDIB(0, tc.dx+16, tc.dy+16)
+			if dst == nil {
+				b.Fatal("DIB")
+			}
+			defer dst.Close()
+			var r Raster
+			defer r.Close()
+			ink := DefaultTheme(false).Accent
+			from, to := Point{X: 6, Y: 6}, Point{X: tc.dx + 6, Y: tc.dy + 6}
+			r.Line(dst.DC(), from, to, ink, 1.5)
+			b.ReportAllocs()
+			for b.Loop() {
+				r.Line(dst.DC(), from, to, ink, 1.5)
+			}
+		})
 	}
 }
 

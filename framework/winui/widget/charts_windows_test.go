@@ -9,8 +9,10 @@ import (
 )
 
 func TestBarChartAndGaugeRingThemesAndDPI(t *testing.T) {
-	if mask, _, _ := gaugeMask(0, 0, 32768, 8, 1); len(mask) != 0 {
-		t.Fatal("unbounded mask allocation")
+	// The outer diameter includes the stroke and three pixels of padding.
+	const limitRadius = (maxMaskSide - 8 - 3) / 2.0
+	if gaugeMaskSide(limitRadius, 8) != maxMaskSide || gaugeMaskSide(limitRadius+0.5, 8) != 0 || gaugeMaskSide(32768, 8) != 0 {
+		t.Fatal("gauge mask size limit")
 	}
 	if barFraction(120, 100) != 1 || barFraction(-5, 100) != 0 || barFraction(math.NaN(), 100) != 0 || barFraction(50, 0) != 0 {
 		t.Fatal("bar fraction clamp")
