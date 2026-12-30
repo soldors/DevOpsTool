@@ -2,8 +2,8 @@ package host
 
 import (
 	"errors"
+	"math"
 
-	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/internal/win32"
 )
 
@@ -21,7 +21,11 @@ func clampPlacement(p Placement) Placement {
 	if p.Height < 1 {
 		p.Height = 1
 	}
-	work := win32.WorkAreaForRect(gfx.Rect{Left: p.Left, Top: p.Top, Right: p.Left + p.Width, Bottom: p.Top + p.Height})
+	// Compute Left+Width and Top+Height in int64 (saturated to int32, never
+	// inverted) before querying MonitorFromRect, then clamp inside that work area
+	// so returned Left+Width also fits int32 for initialBounds.
+	probe := placementProbeRect(p)
+	work := win32.WorkAreaForRect(probe)
 	ww, wh := int64(work.Right)-int64(work.Left), int64(work.Bottom)-int64(work.Top)
 	if ww <= 0 || wh <= 0 {
 		return p
@@ -49,19 +53,54 @@ func clampPlacement(p Placement) Placement {
 	return p
 }
 
-// Placement reads the actual window rectangle. While maximized it reports the
-// restore rectangle from GetWindowPlacement with Maximized set.
+// WPF_RESTORETOMAXIMIZED (0x0002) in WINDOWPLACEMENT.Flags.
+const placementRestoreToMaximizedFlag uint32 = 2
+
+// Placement reads the window rectangle in physical screen pixels. While normal
+// (visible or hidden), it uses GetWindowRect directly (already physical screen
+// coordinates). While maximized or minimized it uses GetWindowPlacement's
+// rcNormalPosition converted from workspace coordinates to screen coordinates
+// for ordinary top-level windows (WS_EX_TOOLWINDOW windows already return screen
+// coordinates and receive zero offset), and sets Maximized for maximized windows
+// and minimized windows flagged WPF_RESTORETOMAXIMIZED.
 func (w *Window) Placement() Placement {
 	if w == nil || w.hwnd == 0 {
 		return Placement{}
 	}
-	if wp, ok := win32.GetWindowPlacement(w.hwnd); ok {
-		r := wp.NormalPosition
-		return Placement{Left: r.Left, Top: r.Top, Width: r.Right - r.Left, Height: r.Bottom - r.Top,
-			Maximized: wp.ShowCmd == 3 || win32.Zoomed(w.hwnd)}
+	b := win32.Bounds(w.hwnd)
+	wp, ok := win32.GetWindowPlacement(w.hwnd)
+	if ok {
+		zoomed := win32.Zoomed(w.hwnd)
+		iconic := win32.IsIconic(w.hwnd)
+		maximized := wp.ShowCmd == 3 || zoomed
+		if wp.ShowCmd == 2 || iconic {
+			maximized = wp.Flags&placementRestoreToMaximizedFlag != 0
+		}
+		if maximized || wp.ShowCmd == 2 || iconic {
+			r := wp.NormalPosition
+			if sr, okSR := placementNormalFromWP(r, w.hwnd); okSR {
+				r = sr
+			}
+			rw := int64(r.Right) - int64(r.Left)
+			rh := int64(r.Bottom) - int64(r.Top)
+			if rw >= 1 && rh >= 1 && rw <= math.MaxInt32 && rh <= math.MaxInt32 &&
+				int64(r.Left)+rw <= math.MaxInt32 && int64(r.Top)+rh <= math.MaxInt32 {
+				return Placement{Left: r.Left, Top: r.Top, Width: int32(rw), Height: int32(rh), Maximized: maximized}
+			}
+		}
 	}
-	r := win32.Bounds(w.hwnd)
-	return Placement{Left: r.Left, Top: r.Top, Width: r.Right - r.Left, Height: r.Bottom - r.Top}
+	width := minInt64(maxInt64(int64(b.Right)-int64(b.Left), 1), math.MaxInt32-int64(b.Left))
+	height := minInt64(maxInt64(int64(b.Bottom)-int64(b.Top), 1), math.MaxInt32-int64(b.Top))
+	return Placement{Left: b.Left, Top: b.Top, Width: int32(width), Height: int32(height), Maximized: false}
+}
+
+func placementNormalFromWP(r win32.Rect, hwnd uintptr) (win32.Rect, bool) {
+	mi, ok := win32.MonitorInfoForRect(r)
+	if !ok {
+		return win32.Rect{}, false
+	}
+	sr, okSR := workspaceToScreenRect(r, mi.Monitor, mi.WorkArea, win32.IsToolWindow(hwnd))
+	return sr, okSR
 }
 
 // SetTopMost switches the topmost band without moving or activating the window.
