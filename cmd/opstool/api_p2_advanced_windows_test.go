@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
+	"github.com/soldors/winui/uitest"
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/apicfg"
@@ -177,35 +177,57 @@ func TestAPINetworkModalMTLSAndRedirectGDINoLeak(t *testing.T) {
 	d.app.api.clientCertPath = `C:\certs\client.crt`
 	d.app.api.clientKeyPath = `C:\certs\client.key`
 	d.app.api.clientKeyPassRef = "cred://api/keypass"
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
-	if d.modal.kind != modalAPINetwork || !d.modal.open {
+	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.winuiWin == nil {
 		t.Fatal("mTLS-aware network modal did not open")
 	}
-	if d.modal.network == nil || !d.modal.network.noFollowRedirects || d.modal.network.clientCertPath != d.app.api.clientCertPath {
+	if d.modal.network == nil || !d.modal.network.noFollowRedirects || d.modal.network.clientCertPath != d.app.api.clientCertPath ||
+		d.modal.networkUI == nil {
 		t.Fatalf("modal draft missing mTLS/no-follow: %+v", d.modal.network)
 	}
-	if d.modal.networkUI.certEdit == 0 || d.modal.networkUI.keyEdit == 0 || d.modal.networkUI.passEdit == 0 {
-		t.Fatal("mTLS native edit fields missing")
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 760)
+	edits := p19VisibleModalEdits(t, d)
+	if len(edits) != 3 {
+		t.Fatalf("direct mode native edits=%d want cert/key/pass 3", len(edits))
+	}
+	for _, want := range []string{`C:\certs\client.crt`, `C:\certs\client.key`, "cred://api/keypass"} {
+		if edit := p19VisibleEditWithText(t, d, want); edit == 0 {
+			t.Fatalf("mTLS native field value missing: %q", want)
+		}
 	}
 	d.closeModal()
 	for i := 0; i < 2; i++ {
+		p19ActivateOwner(d.hwnd)
 		d.openAPINetworkModal()
 		d.closeModal()
 	}
-	before, _ := stableModalHandleCounts(t)
+	flushIconGDI.Call()
+	before, beforeU, err := uitest.StableHandleBaseline(func() (int, int) { return gdiHandleCount(), userHandleCount() })
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 3; i++ {
+		p19ActivateOwner(d.hwnd)
 		d.openAPINetworkModal()
-		if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI.certEdit == 0 {
+		if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil || d.modal.winuiWin == nil {
 			t.Fatalf("cycle %d mTLS modal missing", i)
+		}
+		h = snapshotOwnedModal(t, d)
+		p19ResizeModal(t, d, h, 560, 760)
+		if len(p19VisibleModalEdits(t, d)) != 3 {
+			t.Fatalf("cycle %d mTLS edits missing", i)
 		}
 		d.closeModal()
 	}
-	runtime.GC()
+	flushIconGDI.Call()
 	after := gdiHandleCount()
-	if after > before {
-		t.Fatalf("API network mTLS modal GDI grew: before=%d after=%d", before, after)
+	afterU := userHandleCount()
+	t.Logf("API network mTLS modal 3 cycles GDI before=%d after=%d USER %d -> %d", before, after, beforeU, afterU)
+	if before <= 0 || beforeU <= 0 || after > before || afterU > beforeU {
+		t.Fatalf("API network mTLS modal handles grew: GDI %d -> %d USER %d -> %d", before, after, beforeU, afterU)
 	}
-	t.Logf("API network mTLS modal 3 cycles GDI before=%d after=%d", before, after)
 }
 
 func TestAPINetworkModalShortHeightScrollClipsEdits(t *testing.T) {
@@ -224,87 +246,98 @@ func TestAPINetworkModalShortHeightScrollClipsEdits(t *testing.T) {
 	d.app.api.clientCertPath = `C:\certs\client.crt`
 	d.app.api.clientKeyPath = `C:\certs\client.key`
 	d.app.api.clientKeyPassRef = "cred://api/keypass"
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
-	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil {
+	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil || d.modal.winuiWin == nil {
 		t.Fatal("network modal did not open")
 	}
-	ui := d.modal.networkUI
-	shortW, shortH := d.modal.width, d.px(520)
-	wapi.MoveWindow(d.modal.hwnd, 0, 0, shortW, shortH, false)
-	d.modal.width, d.modal.height = shortW, shortH
-	surf := testOffscreenSurface(t, max(shortW, shortH))
-
-	ctrlRect := func(hwnd uintptr) wapi.RECT {
-		var r wapi.RECT
-		wapi.GetWindowRect(hwnd, &r)
-		pt := wapi.POINT{X: r.Left, Y: r.Top}
-		procScreenToClient.Call(d.modal.hwnd, uintptr(unsafe.Pointer(&pt)))
-		return box(pt.X, pt.Y, r.Right-r.Left, r.Bottom-r.Top)
+	st := d.modal.networkUI
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 520)
+	if st.body.Top >= st.body.Bottom || st.footerTop != st.body.Bottom {
+		t.Fatalf("unexpected body/footer geometry: body=%+v footerTop=%d", st.body, st.footerTop)
+	}
+	// 1. 未滚动时底部私钥口令框低于 body 视口，原生 EDIT 必须隐藏/裁剪，点击其原位置不得触发清空。
+	for _, e := range p19OwnedModalEdits(t, d) {
+		if !wapi.IsWindowVisible(e) {
+			continue
+		}
+		x, y, w, hh := p19ControlRect(e, h)
+		cx, cy := x+w/2, y+hh/2
+		if cx >= st.passShell.Left && cx < st.passShell.Right && cy >= st.passShell.Top && cy < st.passShell.Bottom {
+			t.Fatalf("pass edit escaped body viewport at scroll 0: %d,%d %dx%d shell=%+v body=%+v", x, y, w, hh, st.passShell, st.body)
+		}
+	}
+	if st.scroll.Offset != 0 || st.passShell.Top < st.body.Bottom {
+		t.Fatalf("short modal content not clipped at scroll 0: offset=%d pass=%+v body=%+v", st.scroll.Offset, st.passShell, st.body)
+	}
+	clickOwnedModal(t, d, st.clearCertRect)
+	if !d.modal.open || st.draft.clientCertPath == "" || d.app.api.clientCertPath == "" {
+		t.Fatal("scrolled-out clearCertRect position hijacked click outside body viewport")
 	}
 
-	// 1. 未滚动（scrollY=0）时，底部私钥口令框低于 bodyViewport，原生 EDIT 必须隐藏，点击其原位置不得触发清空。
-	l0 := d.apiNetworkModalLayout()
-	if l0.bodyViewport.Top != d.px(apiNetHeaderH) || l0.footerTop != shortH-d.px(apiNetFooterH) {
-		t.Fatalf("unexpected bodyViewport/footerTop: %+v footerTop=%d", l0.bodyViewport, l0.footerTop)
+	// 2. 通过真实 WM_MOUSEWHEEL 路径向下滚动，再持续滚到底，验证底栏不遮挡且控件落入视口。
+	p19Wheel(h, -120)
+	_ = d.modal.winuiWin.Snapshot()
+	if st.scroll.Offset != st.wheelStep || st.scroll.Offset <= 0 {
+		t.Fatalf("WM_MOUSEWHEEL did not scroll one notch: offset=%d want=%d", st.scroll.Offset, st.wheelStep)
 	}
-	d.paintAPINetworkModal(surf.dc, box(0, 0, shortW, shortH))
-	d.apiNetworkRelayoutEdits(0)
-	if wapi.IsWindowVisible(ui.passEdit) {
-		t.Fatalf("passEdit escaped bodyViewport at scroll 0: rect=%+v viewport=%+v", ctrlRect(ui.passEdit), l0.bodyViewport)
+	if d.modal.networkScrollY != st.scroll.Offset {
+		t.Fatalf("networkScrollY mirror=%d want %d", d.modal.networkScrollY, st.scroll.Offset)
 	}
-	cx0, cy0 := (l0.clearCertRect.Left+l0.clearCertRect.Right)/2, (l0.clearCertRect.Top+l0.clearCertRect.Bottom)/2
-	if d.apiNetworkModalClick(cx0, cy0) || d.modal.network.clientCertPath == "" {
-		t.Fatal("scrolled-out clearCertRect position hijacked click outside bodyViewport")
+	// Warm lazy paint/font caches on a full scroll down/up cycle before measuring
+	// net handle growth, then return to the equivalent top state.
+	for range 3 {
+		for range 20 {
+			p19Wheel(h, -120)
+		}
+		_ = d.modal.winuiWin.Snapshot()
+		for range 20 {
+			p19Wheel(h, 120)
+		}
+		_ = d.modal.winuiWin.Snapshot()
 	}
-
-	// 2. 通过真实 WM_MOUSEWHEEL 路径向下滚动一格，再继续滚到底，验证底栏不遮挡且控件完全落入视口。
-	wheelWParam := func(delta int32) uintptr {
-		v := int16(delta)
-		return uintptr(uint16(v)) << 16
-	}
-	modalProc(d.modal.hwnd, 0x020A, wheelWParam(-120), 0)
-	if d.modal.networkScrollY != d.px(28) {
-		t.Fatalf("WM_MOUSEWHEEL did not route to apiNetworkModalWheel: scrollY=%d want %d", d.modal.networkScrollY, d.px(28))
+	if st.scroll.Offset != 0 {
+		t.Fatalf("scroll warm-up did not return to top: %d", st.scroll.Offset)
 	}
 	flushIconGDI.Call()
-	gdiBefore, _ := stableModalHandleCounts(t)
+	gdiBefore, userBefore, err := uitest.StableHandleBaseline(func() (int, int) { return gdiHandleCount(), userHandleCount() })
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 20; i++ {
-		d.apiNetworkModalWheel(-120)
-		d.paintAPINetworkModal(surf.dc, box(0, 0, shortW, shortH))
+		p19Wheel(h, -120)
+		_ = d.modal.winuiWin.Snapshot()
 	}
 	flushIconGDI.Call()
 	gdiAfter := gdiHandleCount()
-	if gdiAfter > gdiBefore {
-		t.Fatalf("network modal scroll/paint GDI leak: before=%d after=%d", gdiBefore, gdiAfter)
+	userAfter := userHandleCount()
+	if gdiBefore <= 0 || userBefore <= 0 || gdiAfter > gdiBefore || userAfter > userBefore {
+		t.Fatalf("network modal scroll/paint handles grew: GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
 	}
-
-	lEnd := d.apiNetworkModalLayout()
-	if lEnd.clearCertRect.Bottom > lEnd.footerTop || lEnd.passShell.Bottom > lEnd.footerTop {
-		t.Fatalf("scrolled clearCert/passShell crossed footerTop: clear=%+v pass=%+v footerTop=%d", lEnd.clearCertRect, lEnd.passShell, lEnd.footerTop)
+	if st.clearCertRect.Bottom > st.footerTop || st.passShell.Bottom > st.footerTop {
+		t.Fatalf("scrolled clearCert/passShell crossed footerTop: clear=%+v pass=%+v footerTop=%d", st.clearCertRect, st.passShell, st.footerTop)
 	}
-	if ui.clearCertRect.Bottom > lEnd.footerTop || ui.passShell.Bottom > lEnd.footerTop {
-		t.Fatalf("painted ui rect crossed footerTop: clear=%+v pass=%+v", ui.clearCertRect, ui.passShell)
-	}
-	passR := ctrlRect(ui.passEdit)
-	if !wapi.IsWindowVisible(ui.passEdit) || passR.Top < lEnd.bodyViewport.Top || passR.Bottom > lEnd.footerTop {
-		t.Fatalf("passEdit native rect outside bodyViewport after scroll: visible=%v rect=%+v view=%+v", wapi.IsWindowVisible(ui.passEdit), passR, lEnd.bodyViewport)
+	passR := st.passShell
+	passEdit := p19VisibleEditInRect(t, d, passR)
+	x, y, w, hh := p19ControlRect(passEdit, h)
+	if int32(y) < st.body.Top || int32(y)+hh > st.footerTop || int32(x) < st.body.Left || int32(x)+w > st.body.Right {
+		t.Fatalf("pass edit rect %d,%d %dx%d outside body %+v footerTop=%d", x, y, w, hh, st.body, st.footerTop)
 	}
 
 	// 3. 滚到底后点击「清空证书」真实生效且不关闭弹窗；向上滚轮可回滚。
-	d.modal.network.clientCertPath, d.modal.network.clientKeyPath = `C:\c.crt`, `C:\k.key`
-	ccx, ccy := (ui.clearCertRect.Left+ui.clearCertRect.Right)/2, (ui.clearCertRect.Top+ui.clearCertRect.Bottom)/2
-	if !d.apiNetworkModalClick(ccx, ccy) || d.modal.network.clientCertPath != "" || d.modal.network.clientKeyPath != "" {
-		t.Fatalf("scrolled clearCert click failed: cert=%q key=%q", d.modal.network.clientCertPath, d.modal.network.clientKeyPath)
+	clickOwnedModal(t, d, st.clearCertRect)
+	_ = d.modal.winuiWin.Snapshot()
+	if !d.modal.open || st.draft.clientCertPath != "" || st.draft.clientKeyPath != "" || st.draft.clientKeyPassRef != "" {
+		t.Fatalf("scrolled clearCert click failed: open=%v cert=%q key=%q pass=%q", d.modal.open, st.draft.clientCertPath, st.draft.clientKeyPath, st.draft.clientKeyPassRef)
 	}
-	if !d.modal.open {
-		t.Fatal("clearCert unexpectedly closed modal")
+	beforeUp := st.scroll.Offset
+	p19Wheel(h, 120)
+	_ = d.modal.winuiWin.Snapshot()
+	if st.scroll.Offset >= beforeUp {
+		t.Fatalf("upward wheel did not decrease offset: before=%d after=%d", beforeUp, st.scroll.Offset)
 	}
-	beforeUp := d.modal.networkScrollY
-	modalProc(d.modal.hwnd, 0x020A, wheelWParam(120), 0)
-	if d.modal.networkScrollY >= beforeUp {
-		t.Fatalf("upward wheel did not decrease scrollY: before=%d after=%d", beforeUp, d.modal.networkScrollY)
-	}
-	t.Logf("network modal 150%%/short-height scroll GDI before=%d after=%d", gdiBefore, gdiAfter)
+	t.Logf("network modal short-height scroll GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
 }
 
 func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
@@ -323,7 +356,11 @@ func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
 	certPath, keyPath := `C:\tmp\client.pem`, `C:\tmp\client.key`
 	origPick := apiNetworkPickFile
 	defer func() { apiNetworkPickFile = origPick }()
-	apiNetworkPickFile = func(_ uintptr, title string) (string, bool) {
+	var pickedOwner uintptr
+	var pickedTitles []string
+	apiNetworkPickFile = func(owner uintptr, title string) (string, bool) {
+		pickedOwner = owner
+		pickedTitles = append(pickedTitles, title)
 		if title == "选择客户端证书文件" {
 			return certPath, true
 		}
@@ -331,57 +368,56 @@ func TestAPINetworkModalBrowseSyncsEditsAndPersistsOnSave(t *testing.T) {
 	}
 
 	wapi.SetWindowPos(d.hwnd, 0, 0, 0, 1200, 900, 0x0002|0x0004)
+	p19ActivateOwner(d.hwnd)
 	d.openAPINetworkModal()
-	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil {
+	if d.modal.kind != modalAPINetwork || !d.modal.open || d.modal.networkUI == nil || d.modal.winuiWin == nil {
 		t.Fatal("network modal did not open")
 	}
-	ui := d.modal.networkUI
-	l := d.apiNetworkModalLayout()
-
-	// 预热一次离屏绘制，避免首绘惰性资源影响 GDI 净增长读数。
-	surf := testOffscreenSurface(t, max(l.certBrowse.Right, l.keyBrowse.Bottom+d.px(80)))
-	d.paintAPINetworkModal(surf.dc, box(0, 0, l.certBrowse.Right+d.px(80), l.keyBrowse.Bottom+d.px(80)))
+	st := d.modal.networkUI
+	h := snapshotOwnedModal(t, d)
+	p19ResizeModal(t, d, h, 560, 760)
+	// 预热一次快照，避免首绘惰性资源影响 GDI 净增长读数。
 	flushIconGDI.Call()
-	gdiBefore, _ := stableModalHandleCounts(t)
-
-	clickBrowse := func(get func() wapi.RECT, name string) {
-		for i := 0; i < 20; i++ {
-			r := get()
-			if inside(l.bodyViewport, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
-				if !d.apiNetworkModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
-					t.Fatalf("%s click not handled at %+v (viewport=%+v)", name, r, l.bodyViewport)
-				}
-				return
-			}
-			d.apiNetworkModalWheel(-120)
-			l = d.apiNetworkModalLayout()
-		}
-		t.Fatalf("%s never scrolled into bodyViewport: %+v view=%+v", name, get(), l.bodyViewport)
+	gdiBefore, userBefore, err := uitest.StableHandleBaseline(func() (int, int) { return gdiHandleCount(), userHandleCount() })
+	if err != nil {
+		t.Fatal(err)
 	}
 	// 分别点击证书与私钥「浏览…」按钮选中文件。
-	clickBrowse(func() wapi.RECT { return l.certBrowse }, "certBrowse")
-	clickBrowse(func() wapi.RECT { return l.keyBrowse }, "keyBrowse")
-	if got := nativeEditText(ui.certEdit); got != certPath {
-		t.Fatalf("certEdit not synced after browse: got %q want %q", got, certPath)
+	clickOwnedModal(t, d, st.certBrowse)
+	_ = d.modal.winuiWin.Snapshot()
+	clickOwnedModal(t, d, st.keyBrowse)
+	_ = d.modal.winuiWin.Snapshot()
+	if pickedOwner == 0 || pickedOwner != snapshotOwnedModal(t, d) {
+		t.Fatalf("file picker owner=%#x want owned modal=%#x", pickedOwner, snapshotOwnedModal(t, d))
 	}
-	if got := nativeEditText(ui.keyEdit); got != keyPath {
-		t.Fatalf("keyEdit not synced after browse: got %q want %q", got, keyPath)
+	if len(pickedTitles) != 2 || pickedTitles[0] != "选择客户端证书文件" || pickedTitles[1] != "选择客户端私钥文件" {
+		t.Fatalf("file picker titles=%q", pickedTitles)
+	}
+	if got := nativeEditText(p19VisibleEditWithText(t, d, certPath)); got != certPath {
+		t.Fatalf("cert edit not synced after browse: got %q want %q", got, certPath)
+	}
+	if got := nativeEditText(p19VisibleEditWithText(t, d, keyPath)); got != keyPath {
+		t.Fatalf("key edit not synced after browse: got %q want %q", got, keyPath)
+	}
+	if st.draft.clientCertPath != certPath || st.draft.clientKeyPath != keyPath {
+		t.Fatalf("browse draft not synced: cert=%q key=%q", st.draft.clientCertPath, st.draft.clientKeyPath)
 	}
 
-	// 点击应用（内部先 apiNetworkSyncDraftFromEdits）：路径不得被空输入框覆盖。
-	d.apiNetworkModalSave()
-	if d.modal.open {
-		t.Fatalf("network modal failed to save/close: err=%q", d.modal.network.err)
+	// 点击应用：路径不得被空输入框覆盖，保存后关闭并回到运行态请求。
+	clickOwnedModal(t, d, st.saveRect)
+	if d.modal.open || !isWindowEnabledTest(d.hwnd) {
+		t.Fatalf("network modal failed to save/close: open=%v err=%q", d.modal.open, st.draft.err)
 	}
 	if d.app.api.clientCertPath != certPath || d.app.api.clientKeyPath != keyPath {
 		t.Fatalf("saved paths lost after sync: cert=%q key=%q", d.app.api.clientCertPath, d.app.api.clientKeyPath)
 	}
 	flushIconGDI.Call()
 	gdiAfter := gdiHandleCount()
-	if gdiAfter > gdiBefore {
-		t.Fatalf("network browse/save GDI leak: before=%d after=%d", gdiBefore, gdiAfter)
+	userAfter := userHandleCount()
+	if gdiAfter > gdiBefore || userAfter > userBefore {
+		t.Fatalf("network browse/save handles grew: GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
 	}
-	t.Logf("network browse/save GDI before=%d after=%d", gdiBefore, gdiAfter)
+	t.Logf("network browse/save GDI %d -> %d USER %d -> %d", gdiBefore, gdiAfter, userBefore, userAfter)
 }
 
 func TestAPIEnvBulkEditorUnavailableCannotSave(t *testing.T) {

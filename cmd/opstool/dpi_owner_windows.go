@@ -40,7 +40,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 		d.layoutFlatSingleLineEdit(s.filterHwnd, insetRect(d.snippetManagerLayout().filterShell, d.px(8), d.px(3)), flatEditUI, 0)
 	}
 	if m := &d.modal; m.open && m.winuiWin == nil && m.hwnd != 0 {
-		m.networkScrollY = scale(m.networkScrollY)
 		m.connScrollY = scale(m.connScrollY)
 		place(m.hwnd, m.backdrop, &m.width, &m.height)
 		switch m.kind {
@@ -52,8 +51,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 			d.sshConfigRelayoutEdits()
 		case modalAPIAuth:
 			d.apiAuthRelayoutEdits()
-		case modalAPINetwork:
-			d.apiNetworkRelayoutEdits(m.hwnd)
 		case modalProcDebug:
 			d.procLayoutEdits()
 		case modalSafeUpdate:
@@ -64,17 +61,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 				st.editShells = [5]wapi.RECT{l.sourceDB, l.sourceSchema, l.targetDB, l.targetSchema, l.searchR}
 				for i, e := range st.edits {
 					d.layoutFlatSingleLineEdit(e, st.editShells[i], flatEditUI, 0)
-				}
-			}
-		case modalScopeFilter:
-			l := d.scopeFilterLayoutOf()
-			d.scopeFilterLayoutCalc(l)
-			d.layoutFlatSingleLineEdit(m.edit, l.search, flatEditUI, 0)
-		case modalSSHSnippetVars:
-			if st := m.snippetVars; st != nil {
-				for i, e := range st.edits {
-					st.editRects[i] = d.sshSnippetVarsEditRect(i, len(st.edits), m.width)
-					d.layoutFlatSingleLineEdit(e, st.editRects[i], flatEditUI, 0)
 				}
 			}
 		default:

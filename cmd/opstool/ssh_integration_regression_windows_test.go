@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 func TestSSHIntegrationImportChangedEndpointDropsCredentials(t *testing.T) {
 	d := sshP2Window(t, sshP2Hosts())
@@ -46,8 +49,10 @@ func TestSSHIntegrationLiveBroadcastSkipsProduction(t *testing.T) {
 }
 
 func TestSSHIntegrationTemplateNeverRedirectsToActiveSession(t *testing.T) {
-	d := sshP2Window(t, sshP2Hosts())
-	b := sshP2Session(t, d, "h1")
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, b := sshViewportNativeWindow(t)
+	defer d.closeModal()
 	d.app.ssh.active = 0
 	old := sshTestWriteSessionHook
 	defer func() { sshTestWriteSessionHook = old }()
@@ -55,7 +60,29 @@ func TestSSHIntegrationTemplateNeverRedirectsToActiveSession(t *testing.T) {
 		t.Errorf("target gone, redirected to %d (current=%d)", id, b.id)
 		return true
 	}
-	d.modal.snippetVars = &sshSnippetVarsState{sessionID: 9999, snippet: sshSnippet{Command: "echo first"}}
+	d.openSSHSnippetVarsModal(sshSnippet{Name: "Echo", Command: "echo {{x:first}}"}, b)
+	if !d.modal.open || d.modal.kind != modalSSHSnippetVars || d.modal.snippetVars == nil {
+		t.Fatal("vars modal did not open")
+	}
+	snapshotOwnedModal(t, d)
+	st := d.modal.snippetVars
+	edits := p19OwnedModalEdits(t, d)
+	if len(edits) != 1 {
+		t.Fatalf("native var edits=%d want 1", len(edits))
+	}
+	p19SetEditText(edits[0], "changed")
+	// Simulate reconnecting the original host under the same session ID:
+	// the pinned generation no longer matches, so the current active tab must
+	// not receive the command and the modal must still close cleanly.
+	b.gen++
+	clickOwnedModal(t, d, st.okRect)
+	if d.modal.open {
+		t.Fatal("vars modal remained open after rejected target")
+	}
+	if d.app.toast != "原目标已断开或重连，未发送" {
+		t.Fatalf("reconnect toast=%q", d.app.toast)
+	}
+	// A second action message after teardown must remain a no-op.
 	d.sshSnippetVarsAction(true)
 }
 

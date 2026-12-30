@@ -9,9 +9,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"syscall"
-
-	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
@@ -40,6 +37,7 @@ var scopeFilterKindLabels = []string{"全部", "表", "视图", "存储过程", 
 
 // scopeFilterState 保存一次作用域筛选的全部状态。
 type scopeFilterState struct {
+	d        *nativeWindow
 	connID   string
 	connName string
 	database string
@@ -51,10 +49,21 @@ type scopeFilterState struct {
 	kindIdx int
 	sel     int
 	scrollY int32
+	scroll  modalScroll
 
 	loadingCatalog bool
 
 	policy EffectiveReadOnlyPolicy
+
+	// 多选只属于列表选中状态，使用与 nodeID 无关的稳定对象键；activeKey 与
+	// sel 指向同一个当前项，定位/预览/DDL 只作用于该明确当前项。
+	selectedKeys map[string]bool
+	anchorKey    string
+	activeKey    string
+
+	ui         *scopeFilterUI
+	modalSeq   uint64
+	catalogGen uint64
 }
 
 // scopeFilterScopeLabel 生成 Header 作用域胶囊文案（1 · IcsHis6 / dbo）。
@@ -141,7 +150,7 @@ func (d *nativeWindow) collectScopeFilterItems(s *session, root *explorerNode, d
 				detail = n.entry.Comment
 			}
 			out = append(out, scopeFilterItem{
-				nodeID: n.id, name: n.entry.Name, schema: entrySchema,
+				nodeID: n.id, name: n.entry.Name, schema: entrySchema, database: entryDB,
 				kind: n.entry.Kind, detail: detail,
 			})
 		}
@@ -219,7 +228,13 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 		parent.Kind = browse.ExplorerDatabase
 		parent.Name = target.Database
 	}
+	seq := st.modalSeq
+	st.catalogGen++
+	gen := st.catalogGen
 	st.loadingCatalog = true
+	if ui := st.ui; ui != nil {
+		ui.refresh()
+	}
 	go func() {
 		var items []scopeFilterItem
 		for _, kind := range []browse.ExplorerKind{
@@ -250,7 +265,8 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 			}
 		}
 		d.postToUI(func() {
-			if d.modal.kind != modalScopeFilter || d.modal.scopeFilter != st {
+			if d.modal.kind != modalScopeFilter || d.modal.scopeFilter != st || d.modal.winuiWin == nil ||
+				st.modalSeq != seq || st.catalogGen != gen {
 				return
 			}
 			st.loadingCatalog = false
@@ -258,8 +274,8 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 				// 目录结果优先（比"仅已展开节点"完整）；nodeID 从树节点回填保留。
 				st.all = mergeScopeFilterItems(st.all, items)
 			}
-			d.scopeFilterApply()
-			invalidatePopup(d.modal.hwnd, nil)
+			st.applyScopeFilter()
+			d.invalidateScopeFilter(st)
 		})
 	}()
 }
@@ -316,98 +332,21 @@ func mergeScopeFilterItems(existing, catalog []scopeFilterItem) []scopeFilterIte
 	return out
 }
 
-// openScopeFilterModal 创建 ModalDialogFrame（modalScopeFilter）。
-func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
-	if d == nil || d.hwnd == 0 || st == nil || !ensureModalClass(d.instance) {
-		return
-	}
-	d.ensureMainWindowVisibleForModal()
-	d.closeModal()
-	d.clearToast()
-	var client wapi.RECT
-	wapi.GetClientRect(d.hwnd, &client)
-	var origin wapi.POINT
-	wapi.ClientToScreen(d.hwnd, &origin)
-	cw, ch := client.Right, client.Bottom
-	if cw <= 0 || ch <= 0 {
-		return
-	}
-	width := d.px(600)
-	height := d.px(460)
-	maxH := int32(float64(ch) * 0.85)
-	if height > maxH && maxH > 0 {
-		height = maxH
-	}
-	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
-	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
-	x, y = clampRectToMonitorWork(d.hwnd, x, y, width, height)
-	cardLocal = box(x-origin.X, y-origin.Y, width, height)
-	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
-		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
-	if backdrop != 0 {
-		disableWindowTransitions(backdrop)
-		modalOwners.Store(backdrop, d)
-		d.paintModalBackdrop(backdrop, cardLocal, cw, ch, false)
-	}
-	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
-		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
-	if hwnd == 0 {
-		if backdrop != 0 {
-			modalOwners.Delete(backdrop)
-			procDestroyWindow.Call(backdrop)
-		}
-		return
-	}
-	disableWindowTransitions(hwnd)
-	d.modal = modalDialog{
-		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
-		kind: modalScopeFilter, title: "筛选对象", pressed: -1, hover: -1, scopeFilter: st,
-	}
-	// 顶部搜索框：统一字体 + 垂直居中。控件 id=1，父窗据此接收 EN_CHANGE。
-	edit := d.createFlatEditID(hwnd, editAutoHScroll, flatEditUI, scopeFilterEditID)
-	d.modal.edit = edit
-	d.scopeFilterApply()
-	l := d.scopeFilterLayoutOf()
-	d.scopeFilterLayoutCalc(l)
-	if edit != 0 {
-		editSubclass.Call(edit, syscall.NewCallback(scopeFilterEditProc), 21, hwnd)
-		d.layoutFlatSingleLineEdit(edit, l.search, flatEditUI, 0)
-		showWindowNative.Call(edit, 5)
-	}
-	modalOwners.Store(hwnd, d)
-	applyPopupRegion(hwnd, width, height, d.px(10))
-	procEnableWindow.Call(d.hwnd, 0)
-	d.showModalPairFirstFrame(hwnd, backdrop, x, y, d.modal.width, d.modal.height, true, func(dc uintptr) {
-		d.paintModal(dc)
-	})
-	if edit != 0 {
-		wapi.SetFocus(edit)
-	}
-	wapi.SetForegroundWindow(hwnd)
-}
-
 // scopeFilterApply 重新计算命中集合。
 func (d *nativeWindow) scopeFilterApply() {
 	st := d.modal.scopeFilter
 	if st == nil {
 		return
 	}
-	st.matched = filterScopeItems(st.all, st.filter, st.kindIdx, st.schema)
-	if st.sel >= len(st.matched) {
-		st.sel = len(st.matched) - 1
-	}
-	if st.sel < -1 {
-		st.sel = -1
-	}
+	st.applyScopeFilter()
 }
 
 // scopeFilterCurrent 返回当前选中项。
 func (d *nativeWindow) scopeFilterCurrent() (scopeFilterItem, bool) {
-	st := d.modal.scopeFilter
-	if st == nil || st.sel < 0 || st.sel >= len(st.matched) {
+	if d == nil || d.modal.scopeFilter == nil {
 		return scopeFilterItem{}, false
 	}
-	return st.all[st.matched[st.sel]], true
+	return d.modal.scopeFilter.currentItem()
 }
 
 // scopeFilterMatchLabel 生成「匹配 24 / 960」。
@@ -446,42 +385,4 @@ func (d *nativeWindow) closeAndLocateScopeItem(item scopeFilterItem) {
 	d.focusExplorerNode(node)
 	d.invalidate()
 	d.setToast("已定位对象 " + item.name)
-}
-
-// scopeFilterEditID 是作用域筛选搜索框的控件 id（用于 WM_COMMAND/EN_CHANGE）。
-const scopeFilterEditID = 1
-
-// scopeFilterSyncFromEdit 从原生 EDIT 读取最新文本并重算命中（EN_CHANGE 处理）。
-func (d *nativeWindow) scopeFilterSyncFromEdit() bool {
-	st := d.modal.scopeFilter
-	if st == nil || d.modal.edit == 0 {
-		return false
-	}
-	text := nativeEditText(d.modal.edit)
-	if text == st.filter {
-		return false
-	}
-	st.filter = text
-	st.sel = -1
-	d.scopeFilterApply()
-	invalidatePopup(d.modal.hwnd, nil)
-	return true
-}
-
-// scopeFilterEditProc 让搜索框内的 ↑/↓/Enter/Esc 仍驱动列表导航与定位。
-func scopeFilterEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
-	var d *nativeWindow
-	if v, ok := modalOwners.Load(ref); ok {
-		d, _ = v.(*nativeWindow)
-	}
-	if msg == 0x0100 && d != nil && d.modal.kind == modalScopeFilter {
-		switch wParam {
-		case 0x28, 0x26, 0x0D, 0x1B: // Down/Up/Enter/Esc
-			if d.scopeModalKey(wParam) {
-				return 0
-			}
-		}
-	}
-	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
-	return ret
 }

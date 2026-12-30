@@ -8,11 +8,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 	"unsafe"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/ssh"
@@ -348,6 +350,8 @@ func TestSSHP2SnippetTemplateNoVarAutoEnterProdConfirm(t *testing.T) {
 }
 
 func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	sshP2ResetHooks(t)
 	d, sess := sshViewportNativeWindow(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -365,45 +369,39 @@ func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
 		return true
 	}
 	svID := sshP2SaveSnippet(t, d, "Deploy {{name:world}}", "echo {{name:world}} {{name}} {{n:2}}", "ops", false)
-	paintModal := func() {
-		buf := testOffscreenSurface(t, 800)
-		d.hits.reset()
-		d.paintModal(buf.dc)
-	}
 
 	d.useSSHSnippet(svID)
 	if !d.modal.open || d.modal.kind != modalSSHSnippetVars || d.modal.snippetVars == nil {
 		t.Fatal("vars modal did not open")
 	}
+	snapshotOwnedModal(t, d)
 	st := d.modal.snippetVars
 	if len(st.vars) != 2 || st.vars[0].Name != "name" || st.vars[1].Name != "n" ||
 		st.vars[0].Default != "world" || st.vars[1].Default != "2" {
 		t.Fatalf("vars state=%+v", st.vars)
 	}
-	if len(st.edits) != 2 || st.edits[0] == 0 || st.edits[1] == 0 {
+	edits := p19OwnedModalEdits(t, d)
+	if len(edits) != 2 || edits[0] == 0 || edits[1] == 0 {
 		t.Fatal("vars modal did not create one native edit per unique var")
 	}
-	if nativeEditText(st.edits[0]) != "world" || nativeEditText(st.edits[1]) != "2" {
-		t.Fatalf("prefilled defaults=%q/%q", nativeEditText(st.edits[0]), nativeEditText(st.edits[1]))
+	if nativeEditText(edits[0]) != "world" || nativeEditText(edits[1]) != "2" {
+		t.Fatalf("prefilled defaults=%q/%q", nativeEditText(edits[0]), nativeEditText(edits[1]))
 	}
 	// 用户输入 → 实时预览展开。
 	// 直接用 WM_SETTEXT 写入输入框。
 	setEditText := func(h uintptr, s string) {
 		wapi.SendMessageW(h, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(s))))
 	}
-	setEditText(st.edits[0], "hi")
-	setEditText(st.edits[1], "3")
+	setEditText(edits[0], "hi")
+	setEditText(edits[1], "3")
 	if got := d.sshSnippetVarsExpanded(); got != "echo hi hi 3" {
 		t.Fatalf("live preview expansion=%q", got)
 	}
 	// 填充到终端：不执行（无回车），关闭后焦点回终端。
-	paintModal()
-	if d.modal.altRect == (wapi.RECT{}) {
+	if st.altRect == (gfx.Rect{}) {
 		t.Fatal("fill button rect not laid out")
 	}
-	if !d.sshSnippetVarsClick((d.modal.altRect.Left+d.modal.altRect.Right)/2, (d.modal.altRect.Top+d.modal.altRect.Bottom)/2) {
-		t.Fatal("fill click not consumed")
-	}
+	clickOwnedModal(t, d, st.altRect)
 	if d.modal.open {
 		t.Fatal("fill action did not close modal")
 	}
@@ -417,10 +415,10 @@ func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
 	// 测试环境直接执行：展开 + 回车，关闭弹窗。
 	writes = nil
 	d.useSSHSnippet(svID)
-	paintModal()
-	if !d.sshSnippetVarsClick((d.modal.okRect.Left+d.modal.okRect.Right)/2, (d.modal.okRect.Top+d.modal.okRect.Bottom)/2) {
-		t.Fatal("execute click not consumed")
+	if st = d.modal.snippetVars; st == nil {
+		t.Fatal("reopened vars modal has no state")
 	}
+	clickOwnedModal(t, d, st.okRect)
 	if len(writes) != 1 || writes[0] != "echo world world 2\r" {
 		t.Fatalf("test execute writes=%q", writes)
 	}
@@ -429,8 +427,10 @@ func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
 	sess.hostID = "hprod"
 	writes = nil
 	d.useSSHSnippet(svID)
-	paintModal()
-	d.sshSnippetVarsClick((d.modal.okRect.Left+d.modal.okRect.Right)/2, (d.modal.okRect.Top+d.modal.okRect.Bottom)/2)
+	if st = d.modal.snippetVars; st == nil {
+		t.Fatal("production vars modal has no state")
+	}
+	clickOwnedModal(t, d, st.okRect)
 	if !d.confirm.open || len(writes) != 0 {
 		t.Fatalf("prod execute must confirm first: open=%v writes=%q", d.confirm.open, writes)
 	}
@@ -439,8 +439,10 @@ func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
 		t.Fatalf("cancelled prod execute wrote %q", writes)
 	}
 	d.useSSHSnippet(svID)
-	paintModal()
-	d.sshSnippetVarsClick((d.modal.okRect.Left+d.modal.okRect.Right)/2, (d.modal.okRect.Top+d.modal.okRect.Bottom)/2)
+	if st = d.modal.snippetVars; st == nil {
+		t.Fatal("production vars modal (accepted flow) has no state")
+	}
+	clickOwnedModal(t, d, st.okRect)
 	if !d.confirm.open {
 		t.Fatal("prod execute confirmation missing")
 	}
@@ -453,10 +455,10 @@ func TestSSHP2SnippetTemplateVarsModalFlow(t *testing.T) {
 	sess.hostID = "h1"
 	writes = nil
 	d.useSSHSnippet(svID)
-	paintModal()
-	if !d.sshSnippetVarsClick((d.modal.noRect.Left+d.modal.noRect.Right)/2, (d.modal.noRect.Top+d.modal.noRect.Bottom)/2) {
-		t.Fatal("cancel click not consumed")
+	if st = d.modal.snippetVars; st == nil {
+		t.Fatal("cancel vars modal has no state")
 	}
+	clickOwnedModal(t, d, st.noRect)
 	if d.modal.open || len(writes) != 0 || d.app.ssh.termFocus != sess.id {
 		t.Fatalf("cancel state open=%v writes=%q focus=%d", d.modal.open, writes, d.app.ssh.termFocus)
 	}
