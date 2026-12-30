@@ -10,7 +10,7 @@ import (
 
 func TestTracerTopSQLScrollAndMultiColumnSort(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := d.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
 	for i := 0; i < 50; i++ {
 		ev := msEvent(int64(i+1), float64(100+i), fmt.Sprintf("SELECT * FROM t%d WHERE id = %d", i, i))
@@ -135,7 +135,7 @@ func TestTracerTopSQLScrollAndMultiColumnSort(t *testing.T) {
 func TestTracerSidebarEnginePillsNoOverlapAndMySQLPGRouting(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, dpi == 144)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.app.module = moduleTrace
 		d.app.tracer = newTracerState()
 		d.app.tracer.enabled = true

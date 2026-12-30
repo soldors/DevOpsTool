@@ -10,7 +10,9 @@ import (
 
 func TestV12RankColumnsFirst(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ctx := sqltext.CompletionContext{Prefix: "vis"}
 	ctx.Sources = []sqltext.CompletionSource{{Schema: "dbo", Table: "biz_visit_info"}}
 	items := []sqltext.CompletionItem{
@@ -49,7 +51,9 @@ func TestV12CompletionMetaDedup(t *testing.T) {
 
 func TestV12CompletionScrollKeepsSelectionVisible(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.completionPopup = completionPopup{open: true, rows: make([]compRow, 12)}
 	for i := range d.completionPopup.rows {
 		d.completionPopup.rows[i] = compRow{label: "item"}

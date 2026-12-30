@@ -39,6 +39,7 @@ func TestIMECommitEchoAndCancel(t *testing.T) {
 
 func TestIMEFallbackAndViewSwitch(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.api.body = ""
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 100, 30), act("api-body", "", 0), "正文")
@@ -198,6 +199,7 @@ func TestIMESSHSingleSendAndReconnect(t *testing.T) {
 
 func TestClipboardAPICutFailureRetainsURL(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 200, 32), act("api-url", "", 0), "URL")
 	d.focusIndex = 0

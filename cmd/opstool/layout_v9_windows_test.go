@@ -10,7 +10,9 @@ import (
 
 func TestV9NewQueryFixedRightAndTabsClipped(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	for i := 0; i < 11; i++ {
 		s := &session{id: d.app.nextID, name: "查询 " + string(rune('A'+i)) + ".sql", view: defaultView()}
@@ -67,7 +69,9 @@ func TestV9NewQueryFixedRightAndTabsClipped(t *testing.T) {
 
 func TestV9ToolbarRunStopFirstAndNoTruncation(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1100), Bottom: d.px(720)})
 	surface, _, ok := newIconBitmap(0, d.px(1100))
@@ -122,7 +126,9 @@ func TestV9ToolbarRunStopFirstAndNoTruncation(t *testing.T) {
 
 func TestV9TxnHiddenForReadOnly(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1100), Bottom: d.px(720)})
 	surface, _, ok := newIconBitmap(0, d.px(1100))

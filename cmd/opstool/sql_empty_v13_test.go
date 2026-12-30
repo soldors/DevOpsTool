@@ -10,7 +10,7 @@ import (
 
 func TestV13SQLEmptyLayoutAndCreate(t *testing.T) {
 	d, _ := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions = nil
 	d.app.active = -1
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)}

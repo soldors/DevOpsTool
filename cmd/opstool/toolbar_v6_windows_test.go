@@ -11,8 +11,10 @@ import (
 
 func TestV6ToolbarStatusSinglePrefix(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	_ = s
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	label := d.wsToolbarStatus()
 	if strings.Count(label, "UTF-8") != 1 || strings.Count(label, "LF")+strings.Count(label, "CRLF") != 1 {
@@ -25,7 +27,9 @@ func TestV6ToolbarStatusSinglePrefix(t *testing.T) {
 
 func TestV6ToolPopupItemsAndChoose(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	db := s.explorer.nodes[root.children[0]]
 	s.assetID = "pg1"
@@ -75,6 +79,7 @@ func TestV6ToolPopupItemsAndChoose(t *testing.T) {
 // TestV6ChipNotInteractive 顶部芯片不再是连接选择入口。
 func TestV6ChipNotInteractive(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(268)
 	surface, _, ok := newIconBitmap(0, edge)
 	if !ok {
@@ -96,7 +101,7 @@ func TestSQLToolsMenuAndToolbarAnchors(t *testing.T) {
 	d := d24EditorWindow(t)
 	d.app.module = moduleSQL
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.layout = d.computeLayout(box(0, 0, 1400, 800))
 	surface, _, ok := newIconBitmap(0, 1400)
 	if !ok {
@@ -173,7 +178,7 @@ func TestSQLToolsMenuIcons(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			menuItems := d.toolPopupItems("sql-tools")
 			w, h := d.toolMenuSizeFor("sql-tools", menuItems, 0)
 			buf := testOffscreenSurface(t, max(w, d.px(600)))

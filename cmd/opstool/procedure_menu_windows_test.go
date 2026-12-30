@@ -9,7 +9,7 @@ import (
 
 func TestProcedureMenuLeavesAndPinnedOrdering(t *testing.T) {
 	d, s := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	first := &explorerNode{id: "one", asset: s.assetID, entry: browse.ExplorerEntry{OID: 1, Kind: browse.ExplorerProcedure, Database: "db", Schema: "dbo", Name: "one"}}
 	second := &explorerNode{id: "two", asset: s.assetID, entry: browse.ExplorerEntry{OID: 2, Kind: browse.ExplorerProcedure, Database: "db", Schema: "dbo", Name: "two"}}
 	s.explorer.nodes = map[string]*explorerNode{"one": first, "two": second}

@@ -68,6 +68,7 @@ func TestTermHistoryPreservesANSICells(t *testing.T) {
 
 func TestSettingsSSHPageControls(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.settingsDlg.working = defaultSettings()
 	if w := d.settingsDlg.working; !w.SSHTermColor || !w.SSHKeywordHighlight {
 		t.Fatalf("默认应开启终端文本色彩与关键词局部高亮: color=%v highlight=%v", w.SSHTermColor, w.SSHKeywordHighlight)

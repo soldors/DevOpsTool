@@ -13,6 +13,7 @@ import (
 
 func TestAPI050TraceWindowAndSSH(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s := d.tracerSessionForTest(tracer.EngineMSSQL, nil)
 	start := time.Now()
 	win := apiTimeWindow{start, start.Add(time.Millisecond * 50)}
@@ -35,6 +36,7 @@ func TestAPI050TraceWindowAndSSH(t *testing.T) {
 }
 func TestAPI050ReportCancel(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	b := &d.app.api.batch
 	*b = apiBatchState{active: true, cancel: true, order: []apiBatchItem{{name: "one"}, {name: "two"}, {name: "three"}}}
 	b.record("成功", "", &apiResponse{code: 200, elapsed: 25 * time.Millisecond})
@@ -47,6 +49,7 @@ func TestAPI050ReportCancel(t *testing.T) {
 }
 func TestAPI050DetailTiming(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	r := &apiResponse{code: 200, elapsed: time.Second}
 	r.measure(&httpsvc.Response{CompletedAt: time.Now(), Elapsed: time.Second, Reused: true, Hops: 1, StagesCollected: httpsvc.StageReadBit | httpsvc.StageWaitBit | httpsvc.StageFirstByteBit, StageRead: time.Millisecond * 50, StageWait: time.Millisecond * 900, StageFirstByte: time.Millisecond * 950})
 	if len(r.timing) != 3 || !r.window.valid() || !r.reused {

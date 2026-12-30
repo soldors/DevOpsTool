@@ -12,7 +12,7 @@ func v34tlAt(t *testing.T, w, h int32) (*nativeWindow, *session, uintptr) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), mock: newMockService()}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	// mock 事件默认在后台 goroutine 回投；测试无消息泵，改为入待处理队列由等待器排空。
 	d.mock.emitToUI = func(fn func()) {
 		d.eventMu.Lock()
@@ -115,7 +115,7 @@ func TestV34StripDark(t *testing.T) {
 func TestV34StripHighDPI(t *testing.T) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 192, painter: newNativePainter(192, app.theme)}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

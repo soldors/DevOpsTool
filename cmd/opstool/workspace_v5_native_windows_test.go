@@ -19,6 +19,7 @@ func v5PaneWindow(t *testing.T) (*nativeWindow, *session) {
 	t.Helper()
 	d := d24EditorWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
@@ -164,7 +165,7 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 			d.app.theme = newTheme(dark)
 			d.painter = newNativePainter(dpi, d.app.theme)
 			d.live = &liveWorkbench{ctx: context.Background(), assets: store, catalog: catalog}
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			s.status = statusDone
 			pal := d.activeTheme()
 			client := box(0, 0, d.px(1060), d.px(720))

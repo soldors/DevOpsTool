@@ -20,7 +20,7 @@ func v33win(t *testing.T) (*nativeWindow, uintptr) {
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	// Paint layout for focus assertions in memory, independent of desktop windows.
 	buffer, _, ok := newIconBitmap(0, 1280)
 	if !ok {

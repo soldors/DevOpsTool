@@ -32,6 +32,8 @@ func TestD20HistoryThemeTokens(t *testing.T) {
 		th := newTheme(dark)
 		_ = th
 		p := newNativePainter(96, th)
+		defer p.release()
+		defer p.release()
 		c := p.col()
 		if c.Text == 0 || c.Muted == 0 {
 			t.Fatalf("dark=%v theme tokens missing", dark)
@@ -42,6 +44,7 @@ func TestD20HistoryThemeTokens(t *testing.T) {
 // 缩小工作区下历史详情仍可开/关；键盘关闭回焦标志。
 func TestD20HistoryShrinkOpenClose(t *testing.T) {
 	d := d10win()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 紧凑 1000x720 布局有效。
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1000, Bottom: 720})
 	if d.layout.results.Bottom <= d.layout.results.Top {
@@ -63,6 +66,7 @@ func TestD20HistoryShrinkOpenClose(t *testing.T) {
 // 新记录前插（含长文本 title）后详情仍显示原选中记录。
 func TestD20HistoryPrependLongText(t *testing.T) {
 	d := d10win()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.sqlHistoryOpenByIndex(1) // 查询 B
 	sel := d.sqlHistory.detail
 	longTitle := "查询 " + "很长的标题文本用于验证长字段不裁切与不覆盖当前选中记录" + " END"

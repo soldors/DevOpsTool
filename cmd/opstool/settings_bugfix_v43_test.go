@@ -116,7 +116,7 @@ func TestEditorDirectWriteSettingDefaultToggleAndRoundTrip(t *testing.T) {
 		t.Fatal("default EditorDirectWrite must be false (lightweight GDI)")
 	}
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 1}
 	surface := testOffscreenSurface(t, 2000)
@@ -157,7 +157,7 @@ func TestSFTPDownloadSelectAndReset(t *testing.T) {
 		return picked, true
 	}
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalPath("download", "path:download:select")
@@ -192,7 +192,7 @@ func TestResolveEditorPreviewFontSwitches(t *testing.T) {
 
 func TestSettingsSSHPageRegistersReconnectAndPathButtons(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 3, width: 900, height: 700}
 	buf := popupBackBuffer(0, 900, 700)
@@ -216,7 +216,7 @@ func TestSettingsSSHPageRegistersReconnectAndPathButtons(t *testing.T) {
 
 func TestSettingsEditorPreviewFontInvalidatesCache(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(func() {
 		if d.settingsDlg.previewFont != 0 {
 			procDeleteObject.Call(d.settingsDlg.previewFont)
@@ -254,7 +254,7 @@ func TestSSHAutoReconnectMigratesFromV1(t *testing.T) {
 func TestSettingsSSHReconnectTogglePersists(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalToggle("sshreconnect")

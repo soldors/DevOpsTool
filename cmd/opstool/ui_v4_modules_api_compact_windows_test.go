@@ -10,6 +10,7 @@ import (
 
 func TestG91CompactLayoutPanels(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI // computeLayout 按 SQL 布局处理 SQL 模块；API 需显式设置
 	for _, sz := range [][2]int{{1100, 720}, {800, 600}} {
 		rect := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(sz[0]))), Bottom: int32(d.px(int32(sz[1])))}
@@ -38,6 +39,7 @@ func TestG91CompactLayoutPanels(t *testing.T) {
 
 func TestG91SendAndAuthReachableAtCompact(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// G-v5：页头移除后请求面板从工作区顶部开始（1000 窗、侧栏 180）。
 	r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(1000 - 180 - 12)), Bottom: int32(d.px(720 - 52 - 28))}
 	_, urlR, sendR, saveR := apiRequestRowRects(r, func(v int32) int32 { return d.px(v) })
@@ -62,6 +64,7 @@ func TestG91SendAndAuthReachableAtCompact(t *testing.T) {
 
 func TestG91CancelVisibleInPendingState(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(404)), Bottom: int32(d.px(400))} // 紧凑响应面板
 	inner := inset(r, int32(d.px(14)), int32(d.px(10)))
 	ty := inner.Top + int32(d.px(26)) + int32(d.px(30)) // 子标签高 26 + 间距 30

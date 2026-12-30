@@ -55,7 +55,7 @@ func TestSQLEditorShot(t *testing.T) {
 			d.app.theme = newTheme(tc.dark)
 			d.dpi = tc.dpi
 			d.painter = newNativePainter(tc.dpi, d.app.theme)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.paintHover = &d.windowHover
 			pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 			pane.ApplyTheme(tc.dark, tc.dpi)
@@ -132,7 +132,7 @@ func TestSQLEditorShot(t *testing.T) {
 func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 	d, s, pane := completionTestWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 	const sql = "SELECT 42;\n-- theme test\n"
 	pane.SetText(sql)
@@ -178,7 +178,7 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 func TestSQLEditorSelectionAndExecutionColors(t *testing.T) {
 	d, _, pane := completionTestWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	pane.SetTechnology(0) // GDI for WM_PRINTCLIENT capture below.
 	pane.Resize(0, 0, 400, 110)
 	surface, pixels, ok := newIconBitmap(0, 400)

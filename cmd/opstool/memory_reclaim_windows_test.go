@@ -327,7 +327,7 @@ func TestMinimizeReclaimCancelsOnRestore(t *testing.T) {
 func TestReclaimStatusBarHit(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, dpi == 192)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.app.module = moduleHome
 		surface := testOffscreenSurface(t, 1000)
 		bar := box(0, 0, 1000, d.px(28))

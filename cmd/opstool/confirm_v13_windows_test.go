@@ -46,6 +46,7 @@ func TestV13ExitConfirmListsDirtyTabs(t *testing.T) {
 
 func TestV13SnippetSaveClearsDirty(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.name = "查询 9.sql"
 	s.savedHash = sessionTextHash("SELECT 1")
 	s.text = "SELECT 2"

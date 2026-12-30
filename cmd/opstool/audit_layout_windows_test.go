@@ -117,7 +117,7 @@ func TestAuditLayoutSnapshots(t *testing.T) {
 				runtime.LockOSThread()
 				defer runtime.UnlockOSThread()
 				d := uiGateWindow(dpi, theme == "dark")
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.app.history = auditLayoutHistory()
 				widths := []int32{800, 980, 1280}
 				if dpi == 144 && dir != "" {

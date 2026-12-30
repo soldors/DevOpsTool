@@ -139,7 +139,7 @@ func TestResultGridDragNativeCaptureEndsWithoutButton(t *testing.T) {
 func TestResultGridDragRepaintsOnlyTheGrid(t *testing.T) {
 	d := makeAnchorWindow()
 	d.hwnd = v22CreateParent(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.windowBuffer.release)
 	previous := nativeUI
 	nativeUI = d

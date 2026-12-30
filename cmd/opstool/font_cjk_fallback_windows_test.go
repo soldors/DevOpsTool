@@ -10,6 +10,8 @@ import (
 
 func TestMonoCJKFallbackRegistryAndRelease(t *testing.T) {
 	p := newNativePainter(96, newTheme(false))
+	defer p.release()
+	defer p.release()
 	pairs := []struct {
 		name     string
 		mono, ui uintptr
@@ -41,6 +43,8 @@ func TestMonoCJKTextWidthAdditive(t *testing.T) {
 	}
 	for _, dpi := range []int32{96, 144} {
 		p := newNativePainter(dpi, newTheme(false))
+		defer p.release()
+		defer p.release()
 		buf := testOffscreenSurface(t, 1200)
 		for _, s := range samples {
 			total := textWidth(buf.dc, p.code, s)
@@ -78,6 +82,8 @@ func TestMonoCJKTextWidthAdditive(t *testing.T) {
 
 func TestMonoCJKDrawNativeTextNoCrashAndEllipsis(t *testing.T) {
 	p := newNativePainter(96, newTheme(false))
+	defer p.release()
+	defer p.release()
 	buf := testOffscreenSurface(t, 800)
 	dc := buf.dc
 	rect := wapi.RECT{Left: 4, Top: 4, Right: 240, Bottom: 34}
@@ -116,6 +122,8 @@ func TestMonoCJKDrawNativeTextNoCrashAndEllipsis(t *testing.T) {
 
 func TestMonoCJKNarrowRectClampsRightBoundary(t *testing.T) {
 	p := newNativePainter(96, newTheme(false))
+	defer p.release()
+	defer p.release()
 	defer p.release()
 	buf := testOffscreenSurface(t, 80)
 	dc := buf.dc

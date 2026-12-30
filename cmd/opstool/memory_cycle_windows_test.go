@@ -19,7 +19,7 @@ func TestMemoryCycle(t *testing.T) {
 		t.Skip("set OPSTOOL_MEMORY_STRESS=1 for real window stress")
 	}
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions = mockSessions()
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -133,7 +133,7 @@ func TestMemoryCycle(t *testing.T) {
 
 func TestMemoryTabCycles(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.openTabs = nil
 	d.app.ssh.sessions = nil

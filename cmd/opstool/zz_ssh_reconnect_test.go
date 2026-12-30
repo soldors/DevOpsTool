@@ -9,7 +9,7 @@ import (
 func sshReconnectWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.ssh = sshState{}
 	d.app.settings = defaultSettings()
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "主机", host: "127.0.0.1", port: "22", user: "u"}}

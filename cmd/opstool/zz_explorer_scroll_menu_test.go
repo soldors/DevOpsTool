@@ -25,7 +25,7 @@ import (
 func explorerScrollFixture(t *testing.T, rows int) (*nativeWindow, *session) {
 	t.Helper()
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -363,7 +363,7 @@ func TestExplorerLongNameHorizontalScrollAndTooltip(t *testing.T) {
 // ⑦ 多屏/负坐标：工作区查询不再用 MonitorFromPoint 的指针误传。
 func TestWorkAreaAtPointHandlesNegativeAndRightScreens(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 
 	for _, pt := range []wapi.POINT{{X: -800, Y: 300}, {X: 2400, Y: 300}, {X: 40, Y: 40}} {
@@ -397,7 +397,7 @@ func TestWorkAreaAtPointHandlesNegativeAndRightScreens(t *testing.T) {
 // 空态双击所需的列表行命中：确保 explorerHit 的 session id 与空态会话一致。
 func TestExplorerEmptyStateHitIdentity(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.emptyExplorer = &session{id: -1, explorer: s.explorer, view: defaultView()}
 	a := d.explorerHit(d.emptyExplorer, "explorer-node", "node-1")
 	if a.n != -1 || a.a != "node-1" || a.kind != "explorer-node" {

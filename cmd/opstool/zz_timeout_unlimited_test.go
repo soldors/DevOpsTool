@@ -14,7 +14,7 @@ import (
 // ① 工具栏超时下拉必须同时提供 30/60/300 与「不限」。
 func TestTimeoutPopupOffersUnlimited(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	items := d.toolPopupItems("timeout")
 	if len(items) != 4 {
 		t.Fatalf("timeout items=%d want 4: %+v", len(items), items)
@@ -40,7 +40,7 @@ func TestTimeoutPopupOffersUnlimited(t *testing.T) {
 // ② 选择「不限」：运行时投影、设置、持久化值、勾选态与文案一致。
 func TestTimeoutUnlimitedSelectionPersists(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	// 隔离写盘：测试绝不触碰真实 %AppData% 配置。
 	prevPersist := settingsPersist
 	settingsPersist = func(string, AppSettings) error { return nil }
@@ -80,7 +80,7 @@ func TestTimeoutUnlimitedSelectionPersists(t *testing.T) {
 // ③ 超时 → 时长映射：不限为负、未设置为默认、显式保留。
 func TestQueryTimeoutMapping(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 
 	d.app.settings.TimeoutSec = -1
 	if got := d.queryTimeout(); got >= 0 {
@@ -99,7 +99,7 @@ func TestQueryTimeoutMapping(t *testing.T) {
 // ④ 设置页文案：检查器「查询超时」必须显示「不限」。
 func TestInspectorTimeoutLabelUnlimited(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings.TimeoutSec = -1
 	if got := d.inspectorQueryTimeoutLabel(); got != timeoutUnlimitedLabel {
 		t.Fatalf("inspector label=%q want %q", got, timeoutUnlimitedLabel)
@@ -113,7 +113,7 @@ func TestInspectorTimeoutLabelUnlimited(t *testing.T) {
 // ⑤ 执行链路：选择「不限」时提交给执行服务的请求必须带 NoTimeout 且不带截止时间。
 func TestSubmitLiveQueryCarriesNoTimeout(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings.TimeoutSec = -1
 	d.app.sqlTimeoutSec = -1
 	d.app.module = moduleSQL
@@ -155,7 +155,7 @@ func (d *nativeWindow) chooseTimeoutItem(value string) {
 // ⑥ 设置页「执行超时」分段同样提供「不限」，选择后草稿为 -1（不得退化成 30）。
 func TestSettingsTimeoutSegmentOffersUnlimited(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	prevPersist := settingsPersist
 	settingsPersist = func(string, AppSettings) error { return nil }
 	t.Cleanup(func() { settingsPersist = prevPersist })

@@ -93,7 +93,7 @@ func TestLiveGridUpdateSQLServer(t *testing.T) {
 	d := &nativeWindow{hwnd: parent, instance: wapi.GetModuleHandleW(""), dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &d.windowHover
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	wb, err := openLiveWorkbench(t.TempDir(), func(evt core.Event) { d.postToUI(func() { d.onLiveEvent(evt) }) })
 	if err != nil {
 		t.Fatal(err)

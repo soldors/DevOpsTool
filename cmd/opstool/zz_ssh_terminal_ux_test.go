@@ -17,6 +17,7 @@ import (
 func sshUXWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSSH
 	nightResetSSH(d)
 	d.app.ssh.hosts = []sshHost{

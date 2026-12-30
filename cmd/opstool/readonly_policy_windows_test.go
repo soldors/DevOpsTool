@@ -15,7 +15,7 @@ import (
 
 func TestExplorerQueryCarriesOracleSchema(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := d.newExplorerQuerySchema("ora", "ORCL", "SCOTT", "emp", "SELECT 1 FROM DUAL")
 	if s == nil || s.ctxSchema != "SCOTT" || s.Context().Schema != "SCOTT" {
 		t.Fatalf("schema context=%+v", s)
@@ -33,7 +33,7 @@ func TestMultiStatementBatchBlocksSecondWrite(t *testing.T) {
 	} {
 		t.Run(policy.name, func(t *testing.T) {
 			d, s := v4TestSession()
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			s.assetID = "ro"
 			d.app.assets = []asset{{id: "ro", name: "ro", driver: "PostgreSQL", readOnly: true}}
 			d.app.settings.ReadOnlyPolicy = policy.setting
@@ -55,7 +55,7 @@ func TestMultiStatementBatchBlocksSecondWrite(t *testing.T) {
 
 func TestMultiStatementBatchAllowsSelectUnderWritable(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s.assetID = "rw"
 	d.app.assets = []asset{{id: "rw", name: "rw", driver: "PostgreSQL", readOnly: false}}
 	d.app.settings.ReadOnlyPolicy = ReadOnlyDefaultWritable
@@ -134,7 +134,7 @@ func TestEffectiveReadOnlyPolicyMatrix(t *testing.T) {
 	s.assetID = "ro"
 	s.explorer = explorerSession{}
 	d.app.assets = []asset{{id: "ro", name: "ro", driver: "Oracle", readOnly: true}}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	rec := connRecord{ReadOnly: true}
 
 	d.app.settings.ReadOnlyPolicy = ReadOnlyDefaultReadOnly

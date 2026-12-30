@@ -42,6 +42,7 @@ func newConnBarWindow(t *testing.T) (*nativeWindow, *session) {
 	app.active = 0
 	app.nextID = 2
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme)}
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	s := app.sessions[0]
 	s.explorer.status = map[string]explorerHealth{"conn1": {ok: true, ms: 12}}
@@ -244,7 +245,7 @@ func publishConnHealthEvent(t *testing.T, d *nativeWindow, s *session, target *c
 // 连接身份变化后旧健康失效，迟到旧目标事件不得让新目标在线。
 func TestConnStatusIdentityChangeInvalidatesHealth(t *testing.T) {
 	d, s := newConnBarWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.explorer.status = map[string]explorerHealth{}
 	store, err := assetstore.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
@@ -311,7 +312,7 @@ func ptrTarget(t core.Target) *core.Target { return &t }
 // 用户取消或被替代保留最近一次已确认状态；明确失败仍更新。
 func TestConnStatusCancelPreservesConfirmedHealth(t *testing.T) {
 	d, s := newConnBarWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	if !d.statusBarConnState().Online {
 		t.Fatal("fixture target must be online")
 	}
@@ -348,7 +349,7 @@ func TestConnStatusCancelPreservesConfirmedHealth(t *testing.T) {
 // 旧连接身份的迟到超时不得影响新目标。
 func TestConnStatusTimeoutMarksCurrentTargetOffline(t *testing.T) {
 	d, s := newConnBarWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.explorer.status = map[string]explorerHealth{}
 	store, err := assetstore.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {

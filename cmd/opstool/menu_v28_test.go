@@ -101,7 +101,9 @@ func TestCategoryMenuHeaderLoadStates(t *testing.T) {
 
 func TestTableStructureMenuItemsComplete(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	table := &explorerNode{id: "t-structure", asset: "pg1", label: "2022年121",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "public", Name: "2022年121"}}
 	items := d.explorerMenuItems(s, table)
@@ -140,6 +142,7 @@ func TestTableStructureMenuItemsComplete(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, newTheme(false))
+		defer p17ReleaseWindowGDI(d, d.painter)
 		if !d.paintTableMenuInkCheck(t, s, table, want) {
 			t.Fatalf("%d%% DPI 下结构与分析菜单行没有渲染出图标/文字像素", dpi*100/96)
 		}
@@ -186,6 +189,7 @@ func (d *nativeWindow) paintTableMenuInkCheck(t *testing.T, s *session, table *e
 
 func TestCollapseSubtreeIsAvailableForTableCategory(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	schema := &explorerNode{id: "schema-dbo", asset: "pg1", label: "dbo",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerSchema, Schema: "dbo"}}
 	if menuHasKind(d.explorerMenuItems(s, schema), "collapse-subtree") {

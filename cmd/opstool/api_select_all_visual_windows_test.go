@@ -15,7 +15,7 @@ func apiSelectAllWindow(t *testing.T, dark bool) *nativeWindow {
 	d.app.module = moduleAPI
 	d.app.theme = newTheme(dark)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	a := &d.app.api
 	a.response = &apiResponse{status: "200 OK", code: 200, body: `{"ok":true}`}
 	a.sent = true

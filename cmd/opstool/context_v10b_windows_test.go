@@ -10,6 +10,7 @@ import (
 
 func TestV10NewQueryKeepsExplorerState(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	dbID := root.children[0]
 	dbLabel := s.explorer.nodes[dbID].label
@@ -43,6 +44,7 @@ func TestV10NewQueryKeepsExplorerState(t *testing.T) {
 
 func TestV10DatabaseDropdownUsesCache(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.rememberDatabase("pg1", "IcsHis6")
 	d.rememberDatabase("pg1", "DBTEST")
 	d.rememberDatabase("pg1", "master")
@@ -63,6 +65,7 @@ func TestV10DatabaseDropdownUsesCache(t *testing.T) {
 
 func TestV10FirstBindSyncsDatabase(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.assetID = ""
 	s.queryDatabase = ""
 	s.assetID = "pg1"

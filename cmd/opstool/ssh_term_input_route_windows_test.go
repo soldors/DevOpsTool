@@ -65,7 +65,7 @@ func TestSSHConnectedTerminalRoutesNativeInputAndBlinks(t *testing.T) {
 
 func TestSSHNativeTerminalSpecialKeysAreSentOnce(t *testing.T) {
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.newSSHSession("h1")
 	sess := d.app.ssh.activeSession()
 	sess.status = sshConnected

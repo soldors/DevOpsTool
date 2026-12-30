@@ -10,6 +10,7 @@ import (
 
 func TestV13NextQueryTabTitle(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions = []*session{{id: 1, name: "查询 1.sql"}, {id: 2, name: "查询 3.sql"}, s}
 	if got := d.nextQueryTabTitle(); got != "查询 4" {
 		t.Fatalf("命名=%q want 查询 4", got)
@@ -18,6 +19,7 @@ func TestV13NextQueryTabTitle(t *testing.T) {
 
 func TestV13SessionDirtyBaseline(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.text, s.savedHash = "SELECT 1", sessionTextHash("SELECT 1")
 	if d.sessionDirty(s) {
 		t.Fatal("未修改不应为脏")
@@ -34,6 +36,7 @@ func TestV13SessionDirtyBaseline(t *testing.T) {
 
 func TestV13BlankTabBindsTreeContextAtomically(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.assetID, s.browse, s.queryDatabase, s.ctxSchema = "", "", "", ""
 	dbID := s.explorer.nodes[explorerRootID("pg1")].children[0]
 	n := s.explorer.nodes[dbID]
@@ -50,6 +53,7 @@ func TestV13BlankTabBindsTreeContextAtomically(t *testing.T) {
 
 func TestV13ToolbarConnKeepsDatabaseAndTree(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.assetID, s.browse, s.queryDatabase = "pg1", "pg1", "IcsHis6"
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	root.open = true

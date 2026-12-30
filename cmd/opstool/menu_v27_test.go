@@ -10,6 +10,7 @@ import (
 func TestV27MenuHeaderAndSections(t *testing.T) {
 	d, s, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	n := &explorerNode{id: "t", asset: "pg1", label: "2023年明细1",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "2023年明细1"}}
@@ -31,7 +32,9 @@ func TestV27MenuHeaderAndSections(t *testing.T) {
 
 func TestV27KeyboardSkipsSectionRows(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.explorerMenu = explorerMenuState{open: true, focus: -1, hover: -1, items: []explorerMenuEntry{
 		{section: true, label: "分组"},
 		{label: "预览前 100 行", kind: "preview100"},

@@ -783,6 +783,7 @@ func TestSettingsTermColorMigration(t *testing.T) {
 	}
 	// 偏好投影透传。
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.settings = off
 	if prefs := d.preferences(); prefs.SSHTermColor || prefs.SSHHighlight != off.SSHKeywordHighlight {
 		t.Fatalf("偏好投影 color=%v highlight=%v", prefs.SSHTermColor, prefs.SSHHighlight)

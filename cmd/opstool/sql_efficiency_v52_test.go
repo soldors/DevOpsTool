@@ -198,7 +198,7 @@ func TestSnippetTriggerExpandsAndPlacesCursor(t *testing.T) {
 
 func TestOpenHistorySearchFocusesHistoryTab(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s.explorer.tab = v4TabObjects
 	d.app.filterHistory = "needle"
 	d.openHistorySearch()

@@ -73,7 +73,7 @@ func TestAssetsLayoutSnapshots(t *testing.T) {
 					runtime.LockOSThread()
 					defer runtime.UnlockOSThread()
 					d := uiGateWindow(dpi, theme == "dark")
-					defer d.painter.release()
+					defer p17ReleaseWindowGDI(d, d.painter)
 					d.app.module = moduleAssets
 					d.app.assets = assetsLayoutSamples()
 					d.live = &liveWorkbench{}

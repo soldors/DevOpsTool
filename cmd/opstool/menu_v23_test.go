@@ -9,6 +9,7 @@ import (
 func TestV23ExplorerRightClickCustom(t *testing.T) {
 	d, s, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	n := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit_info",
 		entry: browseEntryTable()}

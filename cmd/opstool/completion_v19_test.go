@@ -11,7 +11,9 @@ import (
 
 func TestV19ColumnsBeforeFunctions(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ctx := sqltext.CompletionContext{Prefix: "vis", Sources: []sqltext.CompletionSource{{Schema: "dbo", Table: "biz_visit_info"}}}
 	items := []sqltext.CompletionItem{
 		{Name: "f_hms_get_visit_total", Kind: sqltext.CompletionFunction},
@@ -53,7 +55,9 @@ func TestV19BoundaryAndAlphabetical(t *testing.T) {
 		}
 	}
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ctx := sqltext.CompletionContext{Mode: sqltext.CompleteRelation}
 	items := []sqltext.CompletionItem{
 		{Name: "biz_qc", Kind: sqltext.CompletionTable},
@@ -68,7 +72,9 @@ func TestV19BoundaryAndAlphabetical(t *testing.T) {
 
 func TestV19SelectStarFiltersFunctions(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	text := "SELECT * f"
 	ctx := sqltext.CompletionContext{Prefix: "f", Start: len(text) - 1, End: len(text), Caret: len(text)}
 	view := &sqlCompletionView{text: text, ctx: ctx}
@@ -95,7 +101,9 @@ func TestV19SelectStarFiltersFunctions(t *testing.T) {
 
 func TestV19RelationBoundaryAugmentation(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	text := "SELECT * FROM vi"
 	ctx := sqltext.CompletionContext{Mode: sqltext.CompleteRelation, Prefix: "vi", Start: len(text) - 2, End: len(text), Caret: len(text)}
 	view := &sqlCompletionView{text: text, ctx: ctx}

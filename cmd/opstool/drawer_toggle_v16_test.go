@@ -12,7 +12,9 @@ import (
 
 func TestV16DrawerToggleHitTestNotCaption(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)}
 	for _, maximized := range []bool{false, true} {
 		d.maximized = maximized
@@ -31,7 +33,9 @@ func TestV16DrawerToggleHitTestNotCaption(t *testing.T) {
 func TestV16DrawerToggleState(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	if d.explorerCollapsed {
 		t.Fatal("默认应展开左侧栏")

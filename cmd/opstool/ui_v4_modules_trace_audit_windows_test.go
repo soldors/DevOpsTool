@@ -21,6 +21,7 @@ func traceSample() []historyEntry {
 // G101 · 工具栏锚点：搜索 300×28、门槛 120×28、起点 20/门槛 376。
 func TestG101TraceToolbarAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	r := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 872}
 	// 搜索框相对页头底：Left+20、Top+10（页头底 = Top+64）。
@@ -42,6 +43,7 @@ func TestG101TraceToolbarAnchors(t *testing.T) {
 // G102 · 表格锚点：表头 30、行高 34、列序（时间/脚本/目标/状态/耗时/行数）、耗时右对齐。
 func TestG102TraceTableAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = traceSample()
 
@@ -81,6 +83,7 @@ func TestG102TraceTableAnchors(t *testing.T) {
 // G103 · 审计工具栏与追踪页对齐：搜索起点 20、模块筛选 396。
 func TestG103AuditToolbarAligns(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	r := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 872}
 	_ = r
@@ -103,6 +106,7 @@ func TestG103AuditToolbarAligns(t *testing.T) {
 // G104 · 审计表格：模块筛选、搜索命中状态标签、行反馈（选中）。
 func TestG104AuditTableFiltering(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	now := time.Now()
 	d.app.history = []historyEntry{
 		{time: now.Format("15:04:05"), title: "健康检查", module: "API",

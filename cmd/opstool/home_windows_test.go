@@ -244,7 +244,7 @@ func TestHomeScrollbarsDragAndRenderAcrossThreeCards(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleHome
 
 	// Build enough items in all three lists to overflow their visible viewports.

@@ -169,7 +169,7 @@ func TestWorkspaceExportSnapshotAndPlanImportEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.liveDataDir = target
 	d.live = &liveWorkbench{assets: aStore, api: &apiLive{store: apiStore}}
 	d.app = newAppState()
@@ -230,7 +230,7 @@ func TestWorkspaceImportModalLifecycleAndGDINoLeak(t *testing.T) {
 		plan.Items = append(plan.Items, workspace.PlanItem{Section: "requests", ID: "extra", Name: "额外条目", Action: "add"})
 	}
 	d, _ := polishModalWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	defer d.closeModal()
 	cycle := func() {
 		if !d.openWorkspaceImportModal("workspace.json", pkg, plan, src, nil, nil) {
@@ -277,7 +277,7 @@ func TestWorkspaceImportModalLifecycleAndGDINoLeak(t *testing.T) {
 func TestSettingsGeneralExposesWorkspaceBackupActions(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s := defaultSettings()
 	d.app.settings = s
 	d.settingsDlg = settingsModalState{open: true, working: s, page: 4, width: 900, height: 700}

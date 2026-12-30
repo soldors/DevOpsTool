@@ -66,7 +66,7 @@ func TestUIPolishAHomeProgramsScrollbarVisible(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	surface := testOffscreenSurface(t, d.px(400))
 	rows := make([]homemon.Program, 30)
@@ -119,7 +119,7 @@ func TestUIPolishASettingsAccentPickerThreeWayHit(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.app.theme = newTheme(false)
 	d.painter.theme = d.app.theme

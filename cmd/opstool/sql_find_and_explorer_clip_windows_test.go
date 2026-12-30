@@ -240,7 +240,7 @@ func TestExplorerHistoryClearNotHijackedWhenScrolled(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(300), Bottom: d.px(760)}
 	d.layout = d.computeLayout(rect)
 	edge := max(rect.Right, rect.Bottom)

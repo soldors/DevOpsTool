@@ -17,6 +17,7 @@ import (
 
 func TestV40HistoryStatusesAndMetricsAtTerminal(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dir := t.TempDir()
 	d.historyStore = sqlstore.OpenHistory(filepath.Join(dir, "sql_history.jsonl"))
 	run := func(runID string, status status, result *resultSnapshot, msg string, diag *coreexec.Diagnostic) {
@@ -49,6 +50,7 @@ func TestV40HistoryStatusesAndMetricsAtTerminal(t *testing.T) {
 
 func TestV40DenseFavoriteRowsAndSubfilters(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dir := t.TempDir()
 	d.favoritesStore = sqlstore.OpenFavorites(filepath.Join(dir, "favorites.json"))
 	if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{
@@ -103,6 +105,7 @@ func TestV40DenseFavoriteRowsAndSubfilters(t *testing.T) {
 
 func TestV40HistoryGroupsStatusAndCurrentDBFilters(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	e := &s.explorer
 	e.tab = v4TabHistory
 	now := time.Now()
@@ -150,8 +153,10 @@ func TestV40HistoryGroupsStatusAndCurrentDBFilters(t *testing.T) {
 func TestV40SnippetDialogLayoutIs520AtAllDPI(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		d, _ := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		l := d.snippetLayout()
 		if l.width != d.px(520) {
 			t.Fatalf("dpi=%d width=%d want %d", dpi, l.width, d.px(520))
@@ -173,6 +178,7 @@ func TestV40SnippetDialogLayoutIs520AtAllDPI(t *testing.T) {
 
 func TestV40TooltipTextUsesFullSQL(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.explorer.hist = []explorerHistoryEntry{{sql: "SELECT 1;\nSELECT 2;"}}
 	if got := d.historyTooltip(s, "0"); !strings.Contains(got, "SELECT 1") || !strings.Contains(got, "SELECT 2") {
 		t.Fatalf("history tooltip=%q", got)
@@ -181,6 +187,7 @@ func TestV40TooltipTextUsesFullSQL(t *testing.T) {
 
 func TestV40FavoriteLegacyIDMatchesNodeAndRemoves(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.favoritesStore = sqlstore.OpenFavorites(filepath.Join(t.TempDir(), "favorites.json"))
 	leafID := s.explorer.nodes[explorerRootID("pg1")].children[0] + "/schema:public/group:table/t1"
 	leaf := s.explorer.nodes[leafID]
@@ -217,6 +224,7 @@ func TestV40FavoriteLegacyIDMatchesNodeAndRemoves(t *testing.T) {
 
 func TestV40FilterBarHits(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.favoritesStore = sqlstore.OpenFavorites("")
 	_ = d.favoritesStore.Upsert(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet, ID: "s1", Title: "q", SQL: "select 1"})
 	edge := d.px(268)
@@ -248,6 +256,7 @@ func TestV40FilterBarHits(t *testing.T) {
 
 func TestV40InsertButtonOwnsTheHit(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.favoritesStore = sqlstore.OpenFavorites("")
 	_ = d.favoritesStore.Upsert(sqlstore.FavoriteItem{ID: "s1", Kind: sqlstore.FavoriteKindSnippet,
 		Title: "q", SQL: "select 1"})
@@ -274,6 +283,7 @@ func TestV40InsertButtonOwnsTheHit(t *testing.T) {
 
 func TestV40ClearHistoryAllSessions(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.historyStore = sqlstore.OpenHistory(filepath.Join(t.TempDir(), "sql_history.jsonl"))
 	if err := d.historyStore.Append(sqlstore.SQLHistoryEntry{ID: "h1", SQL: "SELECT 1"}); err != nil {
 		t.Fatal(err)
@@ -294,6 +304,7 @@ func TestV40ClearHistoryAllSessions(t *testing.T) {
 
 func TestV40HistoryMenuActionsDeleteAndDetail(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.historyStore = sqlstore.OpenHistory(filepath.Join(t.TempDir(), "sql_history.jsonl"))

@@ -41,7 +41,7 @@ func TestOnLiveEventPreservesServerErrorPaging(t *testing.T) {
 	d, s := d2Window()
 	d.dpi = 96
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	surface, _, ok := newIconBitmap(0, 400)
 	if !ok {
 		t.Fatal("bitmap")

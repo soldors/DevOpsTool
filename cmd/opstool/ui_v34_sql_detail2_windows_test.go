@@ -167,7 +167,7 @@ func TestV34DetailHighDPI(t *testing.T) {
 	t.Skip("旧 SQL 右侧属性抽屉已移除")
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 144, painter: newNativePainter(144, app.theme)}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

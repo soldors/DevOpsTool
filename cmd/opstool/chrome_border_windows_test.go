@@ -16,7 +16,7 @@ func borderTestWindow(t *testing.T, dpi int32, dark bool) *nativeWindow {
 	d.app.theme = newTheme(dark)
 	d.painter = newNativePainter(dpi, d.app.theme)
 	d.paintHover = &d.windowHover
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	return d
 }
 

@@ -11,6 +11,7 @@ import (
 // TestV610G384ModuleScaleThemeState：切模块/缩放/主题不破坏各模块状态。
 func TestV610G384ModuleScaleThemeState(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "POST", url: "/keep"}}}}
@@ -24,16 +25,19 @@ func TestV610G384ModuleScaleThemeState(t *testing.T) {
 	for _, m := range []module{moduleSSH, moduleTrace, moduleAudit, moduleAssets, moduleAPI} {
 		d.app.module = m
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 	}
 	// 缩放/主题。
 	for _, dpi := range []int32{120, 144, 96} {
 		d.dpi = dpi
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.paintAPIRequest(0, v5WorkArea(1000, 720))
 	}
 	for _, theme := range []bool{true, false} {
 		d.app.theme = newTheme(theme)
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 	}
 	if a.url != "/draft-keep" || a.editField != "url" || a.activeReq != 0 {
 		t.Fatal("API 草稿被破坏")
@@ -46,6 +50,7 @@ func TestV610G384ModuleScaleThemeState(t *testing.T) {
 // TestV610G387PendingSwitchEnvReturn：发送中切页/切环境/返回后状态一致并可取消重发。
 func TestV610G387PendingSwitchEnvReturn(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	a := &d.app.api
@@ -97,6 +102,7 @@ func TestV610G387PendingSwitchEnvReturn(t *testing.T) {
 // TestV610G389LongInputPath：长输入键盘路径（多轮打字/退格内容正确）。
 func TestV610G389LongInputPath(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	a := &d.app.api
@@ -124,6 +130,7 @@ func TestV610G389LongInputPath(t *testing.T) {
 // TestV610G402DoubleCloseSafety：重复关闭/窗口关闭后的异步资源安全。
 func TestV610G402DoubleCloseSafety(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
@@ -153,6 +160,7 @@ func TestV610G402DoubleCloseSafety(t *testing.T) {
 // TestV610G404ZeroResourcePaths：零资源/失败/缺数据的用户路径汇总回归。
 func TestV610G404ZeroResourcePaths(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	area := v5WorkArea(1000, 720)
 	// API：无集合。

@@ -154,7 +154,7 @@ func TestWorkspaceInstancePolicy(t *testing.T) {
 func toggleWorkspaceSetting(t *testing.T) {
 	t.Helper()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = loadSettingsFile(settingsPath())
 	d.settingsDlg = settingsModalState{open: true, page: 4, working: d.app.settings}
 	buffer := popupBackBuffer(0, 900, 700)

@@ -18,7 +18,7 @@ func TestPaneContrastNativeDivider(t *testing.T) {
 				d.app.module = moduleSQL
 				d.explorerV4 = true
 				d.painter = newNativePainter(dpi, d.app.theme)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.paintHover = &d.windowHover
 				s := d.app.currentSession()
 				if err := d.ensurePane(s); err != nil {

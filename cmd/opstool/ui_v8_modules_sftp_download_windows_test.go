@@ -192,6 +192,7 @@ func TestV804G607G599CancelPhasesAndNoTarget(t *testing.T) {
 // TestV804G453StaleTransferEvents：旧代/错 ID 的传输事件不进入新会话状态。
 func TestV804G453StaleTransferEvents(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}

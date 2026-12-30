@@ -38,6 +38,7 @@ func v4PaintPanel(t *testing.T, d *nativeWindow, s *session) (uintptr, []uint32,
 // TestV4SelectionSpansFullRow 深层节点选中时背景通栏、竖条贴容器左缘。
 func TestV4SelectionSpansFullRow(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	db := s.explorer.nodes[root.children[0]]
 	schema := s.explorer.nodes[db.children[0]]
@@ -79,6 +80,7 @@ func TestV4SelectionSpansFullRow(t *testing.T) {
 // TestV4ScrollbarsAppearAndClamp 内容超高/超宽时出现滚动条且滚动钳位。
 func TestV4ScrollbarsAppearAndClamp(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	tables := s.explorer.nodes[s.explorer.nodes[root.children[0]].children[0]]
 	tables = s.explorer.nodes[tables.children[0]]
@@ -124,6 +126,7 @@ func TestV4ScrollbarsAppearAndClamp(t *testing.T) {
 // TestV4BadgePaddingAndDotSize 徽章文字留白与状态灯尺寸/间距。
 func TestV4BadgePaddingAndDotSize(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(268)
 	height := int(d.px(760))
 	side := edge
@@ -183,6 +186,7 @@ func TestV4BadgePaddingAndDotSize(t *testing.T) {
 // TestV4ScrollbarDragAndPaging 模拟滑块拖动与轨道翻页。
 func TestV4ScrollbarDragAndPaging(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	db := s.explorer.nodes[root.children[0]]
 	schema := s.explorer.nodes[db.children[0]]
@@ -239,6 +243,7 @@ func TestV4ScrollbarDragAndPaging(t *testing.T) {
 // TestV4HorizontalWheelAndClamp 横向滚轮/触控板滚动并钳位。
 func TestV4HorizontalWheelAndClamp(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.explorer.maxScrollX = d.px(120)
 	d.onMouseHWheel(uintptr(uint16(120)) << 16)
 	if s.explorer.scrollX <= 0 {
@@ -256,8 +261,10 @@ func TestV4HorizontalWheelAndClamp(t *testing.T) {
 func TestV4TextInkCentered(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		d := makeAnchorWindow()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		edge := d.px(200)
 		surface, pixels, ok := newIconBitmap(0, edge)
 		if !ok {
@@ -298,8 +305,10 @@ func TestV4TextInkCentered(t *testing.T) {
 func TestV4RowIconTextCentered(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		d, s := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		edge := d.px(268)
 		height := int(d.px(760))
 		side := edge
@@ -385,8 +394,10 @@ func TestV4IconGridGeometry(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		for _, ic := range icons {
 			d := makeAnchorWindow()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.dpi = dpi
 			d.painter = newNativePainter(dpi, d.app.theme)
+			defer p17ReleaseWindowGDI(d, d.painter)
 			scale := float64(dpi) / 96
 			size := int32(math.Round(13 * scale))
 			if size < 13 {

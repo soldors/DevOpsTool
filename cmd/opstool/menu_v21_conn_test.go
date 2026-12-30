@@ -4,7 +4,9 @@ import "testing"
 
 func TestV21ConnectionMenuItems(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	if s.assetID == "" {
 		s.assetID = "pg1"
 	}

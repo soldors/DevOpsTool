@@ -21,6 +21,7 @@ func osWriteFile(path string, data []byte) error {
 // TestV710G534ShutdownBaselines：无请求/单会话/API+SFTP 同时关闭基线。
 func TestV710G534ShutdownBaselines(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	// 空状态：零会话关闭为 nil。
 	d.cancelWindowWork()
@@ -74,6 +75,7 @@ func TestV710G534ShutdownBaselines(t *testing.T) {
 // TestV710G536RapidSwitchLateEvents：快速切换 + 迟到事件不串行。
 func TestV710G536RapidSwitchLateEvents(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleSSH
 	ss := v704Sessions(d, 2)
@@ -99,6 +101,7 @@ func TestV710G536RapidSwitchLateEvents(t *testing.T) {
 // TestV710G541UnwritableDir：不可写目录 → initLive 失败 → 就地门禁（可恢复路径）。
 func TestV710G541UnwritableDir(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	// 用一个文件路径冒充目录 → openLiveWorkbench 打开失败。
 	blocked := t.TempDir() + "\\occupied"
@@ -144,6 +147,7 @@ func TestV710G546GateInventory(t *testing.T) {
 // TestV710G538DownloadIntegrity：有 SFTP 下载时断开/关窗，目标文件保护（状态机）。
 func TestV710G538DownloadIntegrity(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "target.log", pending: true, id: "t1"}

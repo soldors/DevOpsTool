@@ -13,7 +13,7 @@ import (
 func day26ResultWindow(t *testing.T) (*nativeWindow, *session, wapi.RECT) {
 	t.Helper()
 	d := nightPaintWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "run", columns: []column{{key: "c", label: "值"}}}
 	for i := 0; i < 24; i++ {

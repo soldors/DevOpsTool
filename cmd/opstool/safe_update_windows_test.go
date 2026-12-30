@@ -25,7 +25,7 @@ func TestSafeUpdateNoTopmostBase(t *testing.T) {
 // WHERE 改动触发预检哈希失效。
 func TestSafeUpdatePrecheckInvalidation(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	st := &safeUpdateState{
 		dialect: "postgres", schema: "public", table: "users",
 		sets:   []safeSetRow{{Column: "name", Value: "x"}},
@@ -54,7 +54,7 @@ func TestSafeUpdatePrecheckInvalidation(t *testing.T) {
 // 只读策略禁直连执行。
 func TestSafeUpdateReadOnlyBlocksExec(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	for _, policy := range []EffectiveReadOnlyPolicy{PolicyLockedReadOnly, PolicyDefaultReadOnly} {
 		st := &safeUpdateState{
 			dialect: "postgres", table: "t", where: "id=1", policy: policy,
@@ -78,7 +78,7 @@ func TestSafeUpdateRealWindowGDIStress(t *testing.T) {
 	parent := v22CreateParent(t)
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

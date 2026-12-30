@@ -15,7 +15,7 @@ func testPolishSurfaces(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			func() {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				edge := d.px(980)
 				client := box(0, 0, edge, d.px(720))
 				buf, pixels, ok := newIconBitmap(0, edge)

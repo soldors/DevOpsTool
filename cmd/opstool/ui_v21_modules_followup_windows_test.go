@@ -21,7 +21,7 @@ import (
 
 func TestNV21SFTPDownloadEnterAfterCancel(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "host", name: "fixture", env: envTest}}
@@ -186,7 +186,7 @@ func TestNV21G6BrokenSSHHealthyModules(t *testing.T) {
 	open := func() *nativeWindow {
 		t.Helper()
 		d := makeAnchorWindow()
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		d.paintHover = &hoverState{}
 		d.hwnd = 1 // Queue callbacks; drainPending is the fixture's UI pump.
 		if err := d.initLive(dir); err != nil {

@@ -32,6 +32,7 @@ func v6SSHSetup(d *nativeWindow, n int) []*sshSession {
 // TestV602G291ActionInventory：SSH 页可达动作清点（门禁/演示）。
 func TestV602G291ActionInventory(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v6SSHSetup(d, 1)
 	area := v5WorkArea(1000, 720)
 	d.paintSSH(0, area)
@@ -66,6 +67,7 @@ func TestV602G291ActionInventory(t *testing.T) {
 // TestV602G296FingerprintFirstAndText：首次指纹确认路径与确认文本。
 func TestV602G296FingerprintFirstAndText(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "worker.example", port: "22", env: envTest}}
 	nightResetSSH(d)
 	d.newSSHSession("h1")
@@ -93,6 +95,7 @@ func TestV602G296FingerprintFirstAndText(t *testing.T) {
 // TestV602G297TrustStatesDistinction：已信任/变更阻断/拒绝/取消的区别。
 func TestV602G297TrustStatesDistinction(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "worker.example", port: "22", env: envTest}}
 	nightResetSSH(d)
 	d.newSSHSession("h1")
@@ -122,6 +125,7 @@ func TestV602G297TrustStatesDistinction(t *testing.T) {
 // TestV602G299SessionGenerations：连接/重连/断开的代次与迟到事件。
 func TestV602G299SessionGenerations(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v6SSHSetup(d, 1)[0]
 	gen0 := sess.gen
 	d.reconnectSSH()
@@ -153,6 +157,7 @@ func TestV602G299SessionGenerations(t *testing.T) {
 // TestV602G300ReconnectFocusRestore：同一会话重连后焦点与输入保持 + 竞态回归。
 func TestV602G300ReconnectFocusRestore(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v6SSHSetup(d, 1)[0]
 	area := v5WorkArea(1000, 720)
 	sess.input = "uptime"
@@ -190,6 +195,7 @@ func TestV602G300ReconnectFocusRestore(t *testing.T) {
 // TestV602G301LongOutputScrollStay：长输出截取与滚动停留、输入标签。
 func TestV602G301LongOutputScrollStay(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v6SSHSetup(d, 1)[0]
 	for i := 0; i < 2200; i++ {
 		sess.lines = append(sess.lines, sshLine{value: "out-" + string(rune('a'+i%26)), tone: ""})
@@ -217,6 +223,7 @@ func TestV602G301LongOutputScrollStay(t *testing.T) {
 // TestV602G302DisconnectInputHint：断开后输入提示与提交无操作。
 func TestV602G302DisconnectInputHint(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v6SSHSetup(d, 1)[0]
 	sess.status = sshDisconnected
 	area := v5WorkArea(1000, 720)
@@ -236,6 +243,7 @@ func TestV602G302DisconnectInputHint(t *testing.T) {
 // TestV602G298CloseSessionCleanup：关闭会话取消传输/浏览并保留其它会话。
 func TestV602G298CloseSessionCleanup(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v6SSHSetup(d, 2)
 	s0, s1 := d.app.ssh.sessions[0], d.app.ssh.sessions[1]
 	s0.sftpOpen = true
@@ -256,6 +264,7 @@ func TestV602G298CloseSessionCleanup(t *testing.T) {
 // TestV602G317ResourceRelease：打开/断开/关闭后的资源释放路径（UI 侧）。
 func TestV602G317ResourceRelease(t *testing.T) {
 	d := v6SSHWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v6SSHSetup(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpEntries = []sftpEntry{{name: "logs", isDir: true}}

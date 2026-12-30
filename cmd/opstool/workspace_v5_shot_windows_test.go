@@ -33,6 +33,7 @@ func TestV5WorkspaceShot(t *testing.T) {
 		d.app.theme = newTheme(dark)
 		d.dpi = tc.dpi
 		d.painter = newNativePainter(tc.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		const w, h = 1100, 700
 		edge := d.px(w)
 		surface, pixels, ok := newIconBitmap(0, edge)

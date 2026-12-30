@@ -14,6 +14,7 @@ import (
 
 func TestP1SFTPMenuItemSets(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	sess := sshTestSession(sshConnected, "host")
 	sess.sftpOpen = true
@@ -170,7 +171,7 @@ func newSFTPEditorTestWindow(t *testing.T) (*nativeWindow, uintptr) {
 		hwnd: parent, instance: wapi.GetModuleHandleW(""), dpi: 96, app: app,
 		painter: newNativePainter(96, app.theme), editorLib: lib,
 	}
-	t.Cleanup(func() { d.painter.release() })
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	return d, parent
 }
 
@@ -238,6 +239,7 @@ func TestP1SFTPEditorGDIAndHWNDLeak(t *testing.T) {
 // 立即跳转并带出目标；已在同一目录时不重复刷新、不谎报同步。
 func TestP1SFTPFollowToastIsHonest(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	sess := sshTestSession(sshConnected, "host")
 	sess.sftpOpen = true

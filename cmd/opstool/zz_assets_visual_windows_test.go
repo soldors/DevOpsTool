@@ -23,7 +23,7 @@ func assetsVisualWindow(t *testing.T, dpi int32, dark bool) *nativeWindow {
 	d.app.theme = newTheme(dark)
 	d.painter = newNativePainter(dpi, d.app.theme)
 	d.paintHover = &hoverState{}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	return d
 }
 

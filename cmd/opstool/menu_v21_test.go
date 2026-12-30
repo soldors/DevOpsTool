@@ -9,7 +9,9 @@ import (
 
 func TestV21MenuFlipWithinClient(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 贴近屏幕右下角时应向上/向左翻转，且不越出工作区。
 	work := workAreaAt(0, 0)
 	x, y := work.Right-20, work.Bottom-10
@@ -25,7 +27,9 @@ func TestV21MenuFlipWithinClient(t *testing.T) {
 
 func TestV21TableMenuHasCascades(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit_info",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "biz_visit_info"}}
 	items := d.explorerMenuItems(s, n)

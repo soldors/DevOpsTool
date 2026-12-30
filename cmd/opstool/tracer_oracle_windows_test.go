@@ -15,7 +15,7 @@ func (*oracleTestReader) ReadBindings(context.Context, tracer.TraceEvent) ([]tra
 }
 func TestTracerOracleBindingIsolation(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := d.tracerSessionForTest(tracer.EngineOracle, &oracleTestReader{})
 	s.runCtx, s.cancel = context.WithCancel(context.Background())
 	defer d.tracerStop(s)
@@ -42,7 +42,7 @@ func TestTracerOracleBindingIsolation(t *testing.T) {
 }
 func TestTracerOracleRejectLateStart(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	impl := &fakeTracerEngine{}
 	s := d.tracerSessionForTest(tracer.EngineOracle, impl)
 	s.runCtx, s.cancel = context.WithCancel(context.Background())
@@ -67,7 +67,7 @@ func (*oraclePollFailure) Poll(context.Context) ([]tracer.TraceEvent, error) {
 }
 func TestTracerOraclePollFailureStopsRecording(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	impl := &oraclePollFailure{}
 	sess := d.tracerSessionForTest(tracer.EngineOracle, impl)
 	sess.runCtx, sess.cancel = context.WithCancel(context.Background())

@@ -22,7 +22,7 @@ func settingsDropdownHarness(t *testing.T, dpi int32, dark bool, items []string)
 	d := &nativeWindow{dpi: dpi, app: newAppState()}
 	d.app.theme = newThemeAccent(dark, AccentIndigo)
 	d.painter = newNativePainter(dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := defaultSettings()
 	s.Theme, s.Accent = "light", AccentIndigo
 	if dark {
@@ -402,7 +402,7 @@ func TestSettingsDropdownRealWindowGDIStable(t *testing.T) {
 	parent := v22CreateParent(t)
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

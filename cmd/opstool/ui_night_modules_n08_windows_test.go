@@ -14,6 +14,7 @@ import (
 // TestN08G202APIEmptyStates：无环境/无集合/未选中请求的单一文案与可用入口。
 func TestN08G202APIEmptyStates(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.collections = nil
@@ -46,6 +47,7 @@ func TestN08G202APIEmptyStates(t *testing.T) {
 // TestN08G203PendingAcrossSwitches：发送中切模块/切选择，pending 归属 API 且可取消。
 func TestN08G203PendingAcrossSwitches(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}, {id: "r2", name: "订单列表", method: "GET"}}}}
 	v11DemoEvents(d) // Keep worker callbacks off the test/UI thread until pumped.
@@ -81,6 +83,7 @@ func TestN08G203PendingAcrossSwitches(t *testing.T) {
 // TestN08G204NonSuccessLayouts：非 2xx/截断/仅错误响应的布局路径。
 func TestN08G204NonSuccessLayouts(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	cases := []struct {
@@ -117,6 +120,7 @@ func TestN08G204NonSuccessLayouts(t *testing.T) {
 // TestN08G205RecoveryAfterFailures：取消/超时/失败后发送恢复。
 func TestN08G205RecoveryAfterFailures(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	events := v11DemoEvents(d)
 	a := &d.app.api
@@ -165,6 +169,7 @@ func waitForAPIIdle(t *testing.T, d *nativeWindow, events <-chan func(), max tim
 // TestN08G206VarFailuresAndSecretVars：变量缺失定位提示与环境切换反馈；秘密变量不外显。
 func TestN08G206VarFailuresAndSecretVars(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.environments = []apiEnvironment{
@@ -199,6 +204,7 @@ func TestN08G206VarFailuresAndSecretVars(t *testing.T) {
 // TestN08G207SecretsNeverEcho：服务失败/凭据失效路径的秘密不进入响应展示。
 func TestN08G207SecretsNeverEcho(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.headers = []apiHeader{{key: "Authorization", value: "Bearer sk-live-secret", secret: true}}
@@ -227,6 +233,7 @@ func TestN08G207SecretsNeverEcho(t *testing.T) {
 // TestN08G208LongValuesBrowse：响应头超长值、多行正文的绘制与关闭。
 func TestN08G208LongValuesBrowse(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.sent = true
@@ -258,6 +265,7 @@ func TestN08G208LongValuesBrowse(t *testing.T) {
 // TestN08G209SlowResponseDeterministic：慢响应（timeout 模式 2s）终态确定性。
 func TestN08G209SlowResponseDeterministic(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	events := v11DemoEvents(d)
 	a := &d.app.api
@@ -276,6 +284,7 @@ func TestN08G209SlowResponseDeterministic(t *testing.T) {
 // TestN08G211SSHEmptyStates：空主机/无会话/门禁的单一状态与下一步入口。
 func TestN08G211SSHEmptyStates(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	nightResetSSH(d)
 	d.app.ssh.hosts = nil
@@ -301,6 +310,7 @@ func TestN08G211SSHEmptyStates(t *testing.T) {
 // TestN08G212SessionLabelsDuringTransitions：慢连接/重连/断开的标签与状态点。
 func TestN08G212SessionLabelsDuringTransitions(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -326,6 +336,7 @@ func TestN08G212SessionLabelsDuringTransitions(t *testing.T) {
 // TestN08G213PromptCancelRecovery：指纹弹层取消前后状态恢复。
 func TestN08G213PromptCancelRecovery(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -354,6 +365,7 @@ func TestN08G213PromptCancelRecovery(t *testing.T) {
 // TestN08G214TerminalLongOutputAndError：终端 2000 行上限、错误文本与光标行。
 func TestN08G214TerminalLongOutputAndError(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -380,6 +392,7 @@ func TestN08G214TerminalLongOutputAndError(t *testing.T) {
 // TestN08G216SFTPErrorPaths：空目录/不可达顶层/刷新恢复。
 func TestN08G216SFTPErrorPaths(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -444,6 +457,7 @@ func TestN08G216SFTPErrorPaths(t *testing.T) {
 // TestN08G217SFTPBusyScope：列表请求代次归属与会话切换。
 func TestN08G217SFTPBusyScope(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -472,6 +486,7 @@ func TestN08G217SFTPBusyScope(t *testing.T) {
 // TestN08G218TransferStateMachine：同名确认前的取消/失败/关闭语义（状态机级）。
 func TestN08G218TransferStateMachine(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -504,6 +519,7 @@ func TestN08G218TransferStateMachine(t *testing.T) {
 // TestN08G219DisconnectDrawerRestore：断开后抽屉可见状态与重连恢复。
 func TestN08G219DisconnectDrawerRestore(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -546,6 +562,7 @@ func TestN08G221EmptyVsNoMatchVsError(t *testing.T) {
 		t.Fatal("审计空态文案缺失")
 	}
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	area := v5WorkArea(1000, 720)
 	// 空缺：历史为 nil。
@@ -561,6 +578,7 @@ func TestN08G221EmptyVsNoMatchVsError(t *testing.T) {
 // TestN08G222LongTextMissingFieldsOrder：一页内长文本、缺失时间/耗时与筛选重置行序。
 func TestN08G222LongTextMissingFieldsOrder(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{
 		{title: strings.Repeat("长操作名", 40), target: strings.Repeat("t", 60), module: "SQL", status: statusDone},
@@ -584,6 +602,7 @@ func TestN08G222LongTextMissingFieldsOrder(t *testing.T) {
 // TestN08G223AssetsZeroItems：零资产时新建与清除条件仍可用。
 func TestN08G223AssetsZeroItems(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nil
 	d.app.inventory.search = "zzz"
@@ -630,8 +649,11 @@ func TestN08G224ConnDialogInputRetention(t *testing.T) {
 // TestN08G226DarkNarrowErrorStates：窄窗深色下错误/恢复按钮绘制与焦点。
 func TestN08G226DarkNarrowErrorStates(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(true)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.sent = true
 	d.app.api.response = &apiResponse{err: "dial tcp: connection refused", errKind: "network"}

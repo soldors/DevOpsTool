@@ -8,7 +8,7 @@ import (
 func TestSSHTerminalCJKFontRegistrationAndZeroGDILeak(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, dpi == 192)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		defer d.releaseSSHPreferenceFont()
 		buf := testOffscreenSurface(t, 1024)
 		sess := &sshSession{grid: termGridNew(3, 30, termSGR{})}
@@ -65,7 +65,7 @@ func TestSSHToolbarOverflowFitsNarrowAndWideWidths(t *testing.T) {
 	buf := testOffscreenSurface(t, 1600)
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, dpi == 192)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		defer d.releaseSSHPreferenceFont()
 		defer d.stopSSHCursorBlink()
 		d.app.module = moduleSSH

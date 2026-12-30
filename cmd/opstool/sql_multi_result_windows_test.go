@@ -52,8 +52,10 @@ func resultSetSelectHits(d *nativeWindow) []hitRegion {
 
 func TestMultiResultSetTabStripSwitchingCopyAndRowDetail(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
-	t.Cleanup(d.painter.release)
+	defer p17ReleaseWindowGDI(d, d.painter)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL
@@ -132,8 +134,10 @@ func TestMultiResultSetTabStripSwitchingCopyAndRowDetail(t *testing.T) {
 
 func TestMultiResultSetMessagesAndMemoryRelease(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
-	t.Cleanup(d.painter.release)
+	defer p17ReleaseWindowGDI(d, d.painter)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 	s.result = liveSnapshot(multiResultCoreSnapshot())
 	if len(s.result.serverMessages) != 2 || s.result.serverMessages[0] != "PRINT: hello from server" {

@@ -16,7 +16,7 @@ import (
 func fontPickerHarness(t *testing.T) (*nativeWindow, *settingsHit) {
 	t.Helper()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	prevPersist := settingsPersist
 	settingsPersist = func(string, AppSettings) error { return nil }
 	t.Cleanup(func() { settingsPersist = prevPersist })

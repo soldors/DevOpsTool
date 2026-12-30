@@ -82,6 +82,7 @@ func TestAPI023DraftBodyType(t *testing.T) {
 
 func TestAPI023TruncatedExport(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	p := filepath.Join(t.TempDir(), "body.txt")
 	if err := os.WriteFile(p, []byte("original"), 0600); err != nil {
 		t.Fatal(err)
@@ -109,6 +110,7 @@ func TestAPI023Fields(t *testing.T) {
 	for _, kind := range []string{"api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-sidebar-search", "api-resp-find"} {
 		t.Run(kind, func(t *testing.T) {
 			d := v8API()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			a := &d.app.api
 			a.headers = []apiHeader{{key: "old", value: "old"}}
 			a.body = "old"
@@ -146,6 +148,7 @@ func TestAPI023CutCopy(t *testing.T) {
 	copied := ""
 	clipboardWriter = func(_ uintptr, s string) bool { copied = s; return true }
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://example.org?q=a%20b#fragment"
 	a.headers = []apiHeader{{key: "Authorization", value: "private"}}
@@ -173,6 +176,7 @@ func TestAPI023CutCopy(t *testing.T) {
 
 func TestAPI023NoCrossModuleInput(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.api.url = "unchanged"
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 10, 10), act("api-url", "", 0), "")

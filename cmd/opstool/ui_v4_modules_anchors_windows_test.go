@@ -20,7 +20,7 @@ func makeAnchorWindow() *nativeWindow {
 	// G90：初始化真实主题色板（GDI 字体/画笔在无窗口下可构造），
 	// 使颜色断言（成功/危险/Muted）有意义。
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	runtime.SetFinalizer(d, func(w *nativeWindow) { w.painter.release() })
+	runtime.SetFinalizer(d, func(w *nativeWindow) { p17ReleaseWindowGDI(w) })
 	return d
 }
 
@@ -34,6 +34,7 @@ func approx(got, want int) bool { return int(got) >= want-2 && int(got) <= want+
 // TestG81TopAndStatusBars 顶栏 52 / 状态栏 28（三档尺寸一致）。
 func TestG81TopAndStatusBars(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, sz := range [][2]int{{1440, 900}, {1024, 768}, {1000, 720}} {
 		rect := wapi.RECT{Left: 0, Top: 0, Right: int32(sz[0]), Bottom: int32(sz[1])}
 		l := d.computeLayout(rect)
@@ -53,6 +54,7 @@ func TestG81TopAndStatusBars(t *testing.T) {
 // TestG81CompactThreshold 紧凑阈值：1024 以下 compact。
 func TestG81CompactThreshold(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	l1440 := d.computeLayout(wapi.RECT{Right: 1440, Bottom: 900})
 	if l1440.compact {
 		t.Error("1440 宽不应为紧凑")
@@ -70,6 +72,7 @@ func TestG81CompactThreshold(t *testing.T) {
 // TestG81ModuleWorkArea 非 SQL 模块工作区 = 顶栏与状态栏之间。
 func TestG81ModuleWorkArea(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, m := range []module{moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets} {
 		d.app.module = m
 		rect := wapi.RECT{Right: 1440, Bottom: 900}
@@ -91,6 +94,7 @@ func TestG81ModuleWorkArea(t *testing.T) {
 // G-v5 更新锚点：独立页头移除（ctx 退化为空矩形），侧栏占工作区整高 820。
 func TestG81APILayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	r := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 872} // 工作区物理矩形（96 DPI）
 	ctx, side, work, _ := d.apiLayout(r)
@@ -133,6 +137,7 @@ func TestG81APILayoutAnchors(t *testing.T) {
 // TestG81SSHLayoutAnchors SSH 页：侧栏与 SQL/API 统一（sidebarDefault），上下文 64。
 func TestG81SSHLayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	// paintSSH 内部布局：页头 64，侧栏 230，余下为主区。
 	ctxR := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 52 + int32(d.px(64))}
@@ -168,6 +173,7 @@ func TestG81TableRowAndToolbarAnchors(t *testing.T) {
 // TestG81TraceToolbarAnchors 追踪页工具栏：搜索 300×28、起点 20。
 func TestG81TraceToolbarAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	r := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 872}
 	// 页头 64（paintTrace 内部 y = r.Top+64）。
@@ -186,6 +192,7 @@ func TestG81TraceToolbarAnchors(t *testing.T) {
 // TestG81AuditToolbarAnchors 审计页与追踪页工具栏对齐。
 func TestG81AuditToolbarAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	// 追踪与审计页头高度一致（均为 paint 代码冻结值 64）。
 	yTrace := 52 + int(d.px(64))
@@ -200,6 +207,7 @@ func TestG81AuditToolbarAnchors(t *testing.T) {
 // TestG81AssetToolbarAnchors 资产页工具栏：类型/环境/新建按钮行。
 func TestG81AssetToolbarAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	// 新建按钮锚点（paintAssets 内部矩形）：Right-120 起、100×28、Top+10（工具栏 48 内）。
 }

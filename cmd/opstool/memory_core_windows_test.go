@@ -13,7 +13,7 @@ func TestMemoryCore(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	b := testOffscreenSurface(t, 1280)
 	measure := func(name string, limit uint64, fn func()) {
 		var a, z runtime.MemStats

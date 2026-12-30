@@ -19,7 +19,7 @@ func apiPolishWindow(t *testing.T, dpi int32) *nativeWindow {
 	t.Helper()
 	d := &nativeWindow{dpi: dpi, app: newAppState()}
 	d.painter = newNativePainter(dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleAPI
 	d.app.api = newAPIState()
 	return d

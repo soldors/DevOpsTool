@@ -16,6 +16,7 @@ import (
 // TestV906CopySummarySafe：复制摘要仅含安全字段（结构边界）。
 func TestV906CopySummarySafe(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{{
@@ -41,6 +42,7 @@ func TestV906CopySummarySafe(t *testing.T) {
 // TestV906PagingFilterReset：筛选变更归零分页。
 func TestV906PagingFilterReset(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.paintTrace(0, area)
@@ -76,6 +78,7 @@ func TestV908AssetEditByID(t *testing.T) {
 // TestV910AllModuleZeroResource：五模块零资源路径（终验）。
 func TestV910AllModuleZeroResource(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.history = nil
 	d.app.assets = nil

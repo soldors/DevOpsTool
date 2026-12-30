@@ -16,7 +16,7 @@ import (
 func v4TestSession() (*nativeWindow, *session) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), explorerV4: true}
-	runtime.SetFinalizer(d, func(w *nativeWindow) { w.painter.release() })
+	runtime.SetFinalizer(d, func(w *nativeWindow) { p17ReleaseWindowGDI(w) })
 	d.paintHover = &d.windowHover
 	app.assets = []asset{
 		{id: "pg1", name: "orders-prod", env: envProd, driver: "PostgreSQL", host: "10.0.0.8", port: "5432", db: "orders", kind: moduleSQL, readOnly: true},
@@ -56,6 +56,7 @@ func v4TestSession() (*nativeWindow, *session) {
 // TestV4PanelGeometry 面板四区、行高与缩进公式。
 func TestV4PanelGeometry(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
 	header, search, _, tabbar := d.v4Geometry(rect)
 	if got := d.unpx(header.Bottom - header.Top); got != v4HeaderH {
@@ -128,6 +129,7 @@ func TestV4CountFormatting(t *testing.T) {
 // TestV4RowsFilteringAndEmpty 行模型、搜索过滤与空结果。
 func TestV4RowsFilteringAndEmpty(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
 	content := d.v4VisibleContent(rect, s)
 	rows := d.v4BuildRows(s, content)
@@ -174,6 +176,7 @@ func TestV4RowsFilteringAndEmpty(t *testing.T) {
 // TestV4FavoritesAndHistory 收藏切换、收藏视图定位与历史插入。
 func TestV4FavoritesAndHistory(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	e := &s.explorer
 	leafID := e.nodes[explorerRootID("pg1")].children[0] + "/schema:public/group:table/t1"
 	e.fav[leafID] = true
@@ -221,6 +224,7 @@ func TestV4FavoritesAndHistory(t *testing.T) {
 // TestV4PaintHitsAndPixels 生产绘制路径：命中区与选中/切换栏像素。
 func TestV4PaintHitsAndPixels(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(268)
 	surface, pixels, ok := newIconBitmap(0, edge)
 	if !ok {
@@ -261,9 +265,11 @@ func TestV4PaintHitsAndPixels(t *testing.T) {
 func TestV4DarkAndHighDPI(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		d, s := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = dpi
 		d.app.theme = newTheme(true)
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		edge := d.px(268)
 		surface, _, ok := newIconBitmap(0, edge)
 		if !ok {
@@ -288,6 +294,7 @@ func TestV4DarkAndHighDPI(t *testing.T) {
 // TestV4ExpandableRowTogglesOnClickAndDoubleClick 目录行单击/双击都展开折叠，不弹详情。
 func TestV4ExpandableRowTogglesOnClickAndDoubleClick(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	e := &s.explorer
 	dbID := e.nodes[explorerRootID("pg1")].children[0]
 	db := e.nodes[dbID]
@@ -325,6 +332,7 @@ func TestV4ExpandableRowTogglesOnClickAndDoubleClick(t *testing.T) {
 // TestV4CountPillHiddenWhenEmpty 未统计/为 0 时隐藏计数胶囊。
 func TestV4CountPillHiddenWhenEmpty(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	e := &s.explorer
 	dbID := e.nodes[explorerRootID("pg1")].children[0]
 	e.nodes[dbID].total = 0
@@ -341,6 +349,7 @@ func TestV4CountPillHiddenWhenEmpty(t *testing.T) {
 // TestV5TableHeadGradient 表头渐变两端色（浅/深）。
 func TestV5TableHeadGradient(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	if from, to := d.wsTableHeadColors(); from != 0xFAFBFD || to != 0xF8F9FB {
 		t.Fatalf("light head=%06X/%06X", from, to)
@@ -353,7 +362,7 @@ func TestV5TableHeadGradient(t *testing.T) {
 
 func TestSQLNewConnectionIgnoresAssetCategory(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app = newWorkbenchState()
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(box(0, 0, 1200, 760))

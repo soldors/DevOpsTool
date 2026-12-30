@@ -52,7 +52,7 @@ func p0Sorted(evs []tracer.TraceEvent, key string, descending bool) bool {
 
 func TestTracerMultiColumnSortAndHeaderHits(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := d.tracerSessionForTest(tracer.EngineOracle, &fakeTracerEngine{})
 	mk := func(id string, cpu, reads, gets int64, exec int64, dur float64, rows, spid int64, clientpid int, sid string) tracer.TraceEvent {
 		return tracer.TraceEvent{ID: id, Engine: tracer.EngineOracle, Kind: tracer.KindBatch,
@@ -142,7 +142,7 @@ func TestTracerMSSQLPollBackoffAndStopsAfterThreshold(t *testing.T) {
 	t.Cleanup(func() { tracerMSSQLPollInterval, tracerPollBackoffUnit = oldInterval, oldBackoff })
 
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	impl := &p0FailTracerEngine{err: errors.New("mssql: temporary network failure")}
 	sess := d.tracerSessionForTest(tracer.EngineMSSQL, impl)
 	ctx, cancel := context.WithCancel(context.Background())

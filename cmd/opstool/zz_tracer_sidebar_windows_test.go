@@ -66,6 +66,7 @@ func TestTracerSidebarMenuAndSegments(t *testing.T) {
 
 func TestTracerContextMenuEditAndGotoExplorer(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.tracer = newTracerState()
 	d.app.tracer.enabled = true
@@ -105,6 +106,7 @@ func TestTracerContextMenuEditAndGotoExplorer(t *testing.T) {
 
 func TestResultTruncHintShowsToast(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.result = &resultSnapshot{status: statusDone}
 	d.app.toast = ""
 	d.dispatch(act("result-trunc-hint", "", 0))

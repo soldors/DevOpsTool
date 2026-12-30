@@ -11,7 +11,9 @@ import (
 func tabsFixture(t *testing.T, count int) *nativeWindow {
 	t.Helper()
 	d, _ := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.theme = newTheme(false)
 	for i := 0; i < count; i++ {
 		s := &session{id: d.app.nextID, name: "新建查询 " + string(rune('1'+i)) + ".sql", view: defaultView()}

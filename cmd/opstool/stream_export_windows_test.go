@@ -34,7 +34,7 @@ func TestCommaInt(t *testing.T) {
 // Per-Tab 隔离：streamExportValid 仅对发起标签 + 同一状态对象有效。
 func TestStreamExportPerTabIsolation(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	a := d.app.currentSession()
 	b := &session{id: a.id + 1, name: "B", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, b)

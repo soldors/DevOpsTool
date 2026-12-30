@@ -31,6 +31,7 @@ func v6APISamples() (longURL string, dupHeaders []apiHeader) {
 // TestV602G263DraftOwnership：无选中草稿归属与新建继承；切换不串行。
 func TestV602G263DraftOwnership(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{
 		{id: "r1", name: "健康检查", method: "GET", url: "/health"},
@@ -93,6 +94,7 @@ func TestV602G263DraftOwnership(t *testing.T) {
 // TestV602G264FocusRetention：取消/预置响应/重新选择后的编辑焦点。
 func TestV602G264FocusRetention(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://api.example.com/health"
 	a.editField = "url"
@@ -125,6 +127,7 @@ func TestV602G264FocusRetention(t *testing.T) {
 // TestV602G266URLCaretModel：URL 编辑模型（末尾插入/退格）与焦点光标绘制路径。
 func TestV602G266URLCaretModel(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.editField = "url"
 	a.url = "https://api.example.com"
@@ -203,6 +206,7 @@ func TestV602G267ParamModel(t *testing.T) {
 // TestV602G267ParamEditingFlow：参数点击编辑（编辑位复用 editHeader）+ 打字路由 + 删除。
 func TestV602G267ParamEditingFlow(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://api.example.com/orders?page=1&size=20"
 	area := v5WorkArea(1000, 720)
@@ -243,6 +247,7 @@ func TestV602G267ParamEditingFlow(t *testing.T) {
 // TestV602G268HeaderDeleteAndMask：请求头删除、重复键与受保护遮蔽。
 func TestV602G268HeaderDeleteAndMask(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	sampleURL, dupHeaders := v6APISamples()
 	a.url = sampleURL
@@ -283,6 +288,7 @@ func TestV602G268HeaderDeleteAndMask(t *testing.T) {
 // TestV602G269BodyRoundtrip：正文长文本/多行原值进入发送快照。
 func TestV602G269BodyRoundtrip(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.method = "POST"
 	a.url = "https://api.example.com/orders"
@@ -308,6 +314,7 @@ func TestV602G269BodyRoundtrip(t *testing.T) {
 // TestV602G271EmptyPaths：无集合/无请求/空草稿/创建首条。
 func TestV602G271EmptyPaths(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = nil
 	// 无集合：新建集合自动创建首条请求并进入编辑。
@@ -332,6 +339,7 @@ func TestV602G271EmptyPaths(t *testing.T) {
 // TestV602G272SaveVisibility：保存命中随真实状态出现/撤下。
 func TestV602G272SaveVisibility(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	area := v5WorkArea(1000, 720)
 	_, row2, _ := d.apiWorkRows(area)
@@ -365,6 +373,7 @@ func TestV602G272SaveVisibility(t *testing.T) {
 // TestV602G274SameNameAndMultiEnv：同名请求与多环境切换的未保存/已保存状态。
 func TestV602G274SameNameAndMultiEnv(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "同名请求", method: "GET", url: "/a"},
@@ -401,6 +410,7 @@ func TestV602G274SameNameAndMultiEnv(t *testing.T) {
 // TestV602G277EnvSwitchKeepsSnapshot：发送中切环境不影响已开始的发送快照。
 func TestV602G277EnvSwitchKeepsSnapshot(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.environments = []apiEnvironment{{id: "e1", name: "测试", vars: []apiVar{{key: "base_url", value: "https://t.example.com"}}}}
 	a.activeEnv = 0
@@ -424,6 +434,7 @@ func TestV602G277EnvSwitchKeepsSnapshot(t *testing.T) {
 // TestV602G276VarHintsInParams：未解析变量在参数行/预览的就地提示。
 func TestV602G276VarHintsInParams(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.environments = []apiEnvironment{{id: "e1", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example.com"}}}}
 	a.activeEnv = 0
@@ -449,6 +460,7 @@ func TestV602G276VarHintsInParams(t *testing.T) {
 // TestV602G278AuthModalFocusRestore：认证弹窗关闭后请求字段焦点恢复。
 func TestV602G278AuthModalFocusRestore(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.editField = "url"
 	a.url = "https://api.example.com/health"
@@ -477,6 +489,7 @@ func TestV602G278AuthModalFocusRestore(t *testing.T) {
 // TestV602G283TypingRouting：既有键盘路由下 URL/请求头/正文打字与退格。
 func TestV602G283TypingRouting(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
@@ -513,6 +526,7 @@ func TestV602G283TypingRouting(t *testing.T) {
 // TestV602G284ThemeDPIDraftRetention：主题/DPI 切换不触碰草稿与选择。
 func TestV602G284ThemeDPIDraftRetention(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "POST", url: "/x"}}}}
 	a.activeColl, a.activeReq = 0, 0
@@ -521,11 +535,15 @@ func TestV602G284ThemeDPIDraftRetention(t *testing.T) {
 	for _, theme := range []bool{true, false} {
 		d.app.theme = newTheme(theme)
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.paintAPIRequest(0, v5WorkArea(1000, 720))
 	}
 	for _, dpi := range []int32{120, 144} {
 		d.dpi = dpi
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.paintAPIRequest(0, v5WorkArea(1200, 800))
 	}
 	if a.url != "/draft" || a.editField != "url" || a.activeReq != 0 || a.collections[0].reqs[0].method != "POST" {

@@ -29,6 +29,7 @@ func (a sqlQueryReviewRunner) RunQuery(ctx context.Context, target core.Target, 
 func newSQLQueryReviewWindow(t *testing.T, driver core.Driver, failSQL string) (*nativeWindow, *session, <-chan string, <-chan core.Event) {
 	t.Helper()
 	d, s := v4TestSession()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	a, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +101,7 @@ func TestSQLQueryReviewBatchExecutesEveryStatement(t *testing.T) {
 
 func TestSQLQueryReviewBatchStopsOnSubmissionRejection(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.startScriptBatch(s, []string{"SELECT 1", "SELECT 2"}, "SELECT 1; SELECT 2", false, "review")
 	if s.batchRun != nil || s.runID != "" {
 		t.Fatalf("rejected batch left a running chain: %v", s.batchLog)
@@ -122,6 +124,7 @@ func TestSQLQueryReviewOnlyPlanRunCanSetPlanView(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, s := v4TestSession()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			s.runID, s.planRunID = "explain", "explain"
 			d.onRunEvent(runEvent{sessionID: s.id, runID: "old", kind: evtResult, status: statusFailed})
 			if s.planRunID != "explain" {

@@ -10,7 +10,9 @@ import (
 
 func TestV11SidebarDefaultsAndManualToggle(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
 	if d.explorerCollapsed {
@@ -39,7 +41,9 @@ func TestV11SidebarDefaultsAndManualToggle(t *testing.T) {
 
 func TestV11LeftSidebarToggle(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	before := d.explorerCollapsed
 	d.dispatch(act("toggle-left", "", 0))
@@ -54,6 +58,7 @@ func TestV11LeftSidebarToggle(t *testing.T) {
 
 func TestV11DrawerWidthClamp(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.drawerWidth = 900
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1400), Bottom: d.px(800)})
 	d.app.inspector = true

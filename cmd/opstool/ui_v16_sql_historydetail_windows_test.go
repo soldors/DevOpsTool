@@ -101,7 +101,7 @@ func TestD1HistoryDetailCloseRefocus(t *testing.T) {
 
 func TestSQLHistoryDetailWindowActions(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.app.history = d1Hist().app.history
 	session := d.app.currentSession()

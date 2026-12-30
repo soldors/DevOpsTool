@@ -35,6 +35,7 @@ func TestAssetPermissionPersistReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.live = &liveWorkbench{assets: reopened}
 	d.reloadLiveAssets()
 	if len(d.app.assets) != 3 {
@@ -144,7 +145,7 @@ func TestAssetFormFirstFrameOrder(t *testing.T) {
 func TestAssetConnectionFeedbackWidth(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, false)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		dc := testOffscreenSurface(t, d.px(650)).dc
 		test, cancel := box(0, 0, d.px(96), d.px(32)), box(d.px(330), 0, d.px(80), d.px(32))
 		area := d.connectionFeedbackRect(test, cancel)

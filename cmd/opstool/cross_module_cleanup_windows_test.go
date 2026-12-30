@@ -13,7 +13,7 @@ import (
 
 func TestCloseSSHAllSessionsDisconnectsClearsInventoryAndSignalsReclaim(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.reclaim.enabled = true
 	defer d.reclaim.stop()
 
@@ -66,7 +66,7 @@ func TestCloseSQLTabsForAssetReleasesPanesAndSignalsReclaim(t *testing.T) {
 		panes: map[int]*editor.Pane{}, explorerV4: true,
 	}
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	defer d.releaseAllPanes()
 	d.app.module = moduleSQL
 	d.app.sessions = []*session{
@@ -153,7 +153,7 @@ func TestAPICloseLastTabSignalsLastReclaimAndHistoryDraftDedup(t *testing.T) {
 
 func TestPrependAuditHistoryRespectsMemoryCap(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = nil
 	total := auditMemoryLimit + 50
 	for i := 0; i < total; i++ {

@@ -177,7 +177,7 @@ func verifyLiveObjectMenus(t *testing.T, db explorerObjectFixture, target core.T
 func verifyObjectMenuNativeDispatch(t *testing.T, target core.Target, secrets core.Secrets, table, view, fn, trigger browse.ExplorerEntry) {
 	t.Helper()
 	d, owner := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd, d.instance = v22CreateParent(t), wapi.GetModuleHandleW("")
 	lib, err := editor.Load()
 	if err != nil {

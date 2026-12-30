@@ -69,7 +69,7 @@ func TestAuditProjectionMetadata(t *testing.T) {
 
 func TestAuditRowsCombinedFilters(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	now := time.Now()
 	match := audit.Record{ID: "hit", RefID: "Run42", CorrID: "Trace17", Target: "DbWest/master", Module: audit.ModuleSQL,
 		Action: "run-query", Environment: core.EnvProduction, State: "failed", Duration: 500 * time.Millisecond,
@@ -142,6 +142,7 @@ func TestAuditEnvironmentDisplayAndSSHAttribution(t *testing.T) {
 		}
 	}
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	if _, _, env := d.sshAuditParts(nil); env != "" {
 		t.Fatal("missing session got default environment")
 	}

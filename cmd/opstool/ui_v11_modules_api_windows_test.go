@@ -71,6 +71,7 @@ func TestV1102G1214EchoFixture(t *testing.T) {
 // TestV1102G1216UnicodeClickEdit：中文字符位置点击后插入。
 func TestV1102G1216UnicodeClickEdit(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://x.com/订单服务/api"
 	a.editField = "url"
@@ -84,6 +85,7 @@ func TestV1102G1216UnicodeClickEdit(t *testing.T) {
 // TestV1102G1219TabFocusMutex：URL/参数/请求头编辑互斥焦点。
 func TestV1102G1219TabFocusMutex(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://local.invalid/?first=one"
 	a.editField = "url"
@@ -112,6 +114,7 @@ func TestV1102G1221DupQueryOrder(t *testing.T) {
 // TestV1102G1222SameNameDraftRetention：同名请求各自编辑保留。
 func TestV1102G1222SameNameDraftRetention(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "同名", method: "GET", url: "/a?from=r1"},
@@ -152,6 +155,7 @@ func TestV1102G1224JSONBodyRoundtrip(t *testing.T) {
 // TestV1102G1236SingleRequestPerClick：连续点击只发一个请求（ID 守卫）。
 func TestV1102G1236SingleRequestPerClick(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://api.example.com/health"
 	events := v11DemoEvents(d)
@@ -187,6 +191,7 @@ func TestV1102G1237SnapshotFrozen(t *testing.T) {
 // TestV1102G1238OutOfOrderResponses：sendID/viewID 双守卫（直调 onAPIEvent）。
 func TestV1102G1238OutOfOrderResponses(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.activeSendID, a.sendViewID, a.viewID, a.pending = 2, 1, 2, true
 	a.response = nil
@@ -208,6 +213,7 @@ func TestV1102G1238OutOfOrderResponses(t *testing.T) {
 // TestV1102G1239CancelTimeoutRetry：超时、取消和重试。
 func TestV1102G1239CancelTimeoutRetry(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	events := v11DemoEvents(d)
 	a.url = "https://api.example.com/timeout"

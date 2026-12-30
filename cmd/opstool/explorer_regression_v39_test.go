@@ -12,6 +12,7 @@ import (
 
 func TestExplorerPanelRectsDoNotOverlap(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(320), Bottom: d.px(760)}
 	r := d.explorerPanelRects(rect, s)
 	for name, pair := range map[string][2]wapi.RECT{
@@ -39,9 +40,11 @@ func rectsIntersect(a, b wapi.RECT) bool {
 
 func TestExplorerEmptyMenuNewQueryAndControls(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = v22CreateParent(t)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	lib, err := editor.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -74,9 +77,11 @@ func TestExplorerEmptyMenuNewQueryAndControls(t *testing.T) {
 
 func TestExplorerSubmenuChildrenAndLayout(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = v22CreateParent(t)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	db := s.explorer.nodes[s.explorer.nodes[explorerRootID("pg1")].children[0]]
 	d.openExplorerMenu(s, db, 20, 30)
 	surface, _, ok := newIconBitmap(0, 600)
@@ -109,9 +114,11 @@ func TestExplorerSubmenuChildrenAndLayout(t *testing.T) {
 
 func TestExplorerEmptyServerStatusDoesNotPanic(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = v22CreateParent(t)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	lib, err := editor.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +147,7 @@ func TestExplorerEmptyServerStatusDoesNotPanic(t *testing.T) {
 
 func TestExplorerSearchClickFocusesAndFilters(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	lib, err := editor.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +156,8 @@ func TestExplorerSearchClickFocusesAndFilters(t *testing.T) {
 	t.Cleanup(d.releaseAllPanes)
 	d.hwnd = v22CreateParent(t)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(320), Bottom: d.px(760)}
 	d.hits.reset()
@@ -181,6 +190,7 @@ func TestExplorerSearchClickFocusesAndFilters(t *testing.T) {
 
 func TestExplorerEmptyTopAndBottomControls(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions, d.app.active = nil, -1
 	d.emptyExplorer = &session{id: -1, explorer: s.explorer, view: defaultView()}
 	root := d.emptyExplorer.explorer.nodes[explorerRootID("pg1")]
@@ -223,8 +233,10 @@ func TestExplorerEmptyTopAndBottomControls(t *testing.T) {
 
 func TestExplorerMenuClickClosesBeforeCallback(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	d.openExplorerMenu(s, root, 20, 30)
 	surface, _, ok := newIconBitmap(0, 600)
@@ -270,6 +282,7 @@ func TestExplorerMenuClickClosesBeforeCallback(t *testing.T) {
 
 func TestExplorerFavoritesAndHistoryPersist(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dir := t.TempDir()
 	d.favoritesStore = sqlstore.OpenFavorites(filepath.Join(dir, "favorites.json"))
 	d.historyStore = sqlstore.OpenHistory(filepath.Join(dir, "sql_history.jsonl"))
@@ -289,6 +302,7 @@ func TestExplorerFavoritesAndHistoryPersist(t *testing.T) {
 
 func TestExplorerEmptyCollapseKeepsDefaultDatabase(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions, d.app.active = nil, -1
 	d.emptyExplorer = &session{id: -1, explorer: s.explorer, view: defaultView()}
 	root := d.emptyExplorer.explorer.nodes[explorerRootID("pg1")]

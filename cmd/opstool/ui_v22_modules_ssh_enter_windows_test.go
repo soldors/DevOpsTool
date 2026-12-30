@@ -8,7 +8,7 @@ import (
 
 func TestG22SSHButtonsHandleEnterOnPaintedFocus(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "test-ssh", name: "Test SSH", host: "127.0.0.1", port: "22", env: envTest}}

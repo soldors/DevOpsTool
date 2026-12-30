@@ -36,6 +36,7 @@ func auditFocusIndex(d *nativeWindow, kind string, index int) int {
 
 func TestFollowupAuditClickUsesPaintedRecord(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.audit.moduleFilter = "API"
 	area := box(0, 52, 1440, 820)
 	selected := d.app.history[1]
@@ -66,6 +67,7 @@ func TestFollowupAuditClickUsesPaintedRecord(t *testing.T) {
 
 func TestFollowupAuditFilterDoesNotSwitchRecords(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	area := box(0, 52, 1000, 650)
 	selected := d.app.history[0]
 	d.auditRowOpen(selected)
@@ -88,6 +90,7 @@ func TestFollowupAuditFilterDoesNotSwitchRecords(t *testing.T) {
 
 func TestFollowupAuditDistinctSameNameRecords(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	first := d.app.history[0]
 	second := first
 	second.target = "other-db"
@@ -107,12 +110,14 @@ func TestFollowupAuditDistinctSameNameRecords(t *testing.T) {
 
 func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	if d.onKeyDown(vkF5Key) {
 		t.Fatal("audit must not dispatch SQL run shortcuts")
 	}
 	d.app.theme = newTheme(true)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history[1].target = strings.Repeat("very.long.target.", 12)
 	for _, width := range []int32{800, 640} {
 		area := box(0, 52, width, 520)
@@ -139,6 +144,7 @@ func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 
 func TestFollowupSQLHistoryUsesSeparateAction(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	d.app.currentSession().view.resultTab = resultTabHistory
 	d.paintResultHistory(0, box(0, 0, 760, 400))

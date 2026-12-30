@@ -9,6 +9,7 @@ import (
 func TestV26RightClickKeepsNodeExpanded(t *testing.T) {
 	d, s, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	n := &explorerNode{id: "t1", asset: "pg1", label: "biz", open: true,
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "biz"}}

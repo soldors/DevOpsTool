@@ -17,6 +17,7 @@ import (
 func assetsBugfixWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleAssets
 	d.app.assets = []asset{
 		{id: "db1", name: "orders-prod", driver: "PostgreSQL", host: "10.0.0.8", port: "5432", db: "orders", kind: moduleSQL},

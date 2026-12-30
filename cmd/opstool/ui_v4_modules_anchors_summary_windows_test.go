@@ -69,6 +69,7 @@ func (l *layout) compactInt() int {
 
 func TestG109AnchorSummaryTable(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sizes := [][2]int{{1440, 900}, {1024, 768}, {1000, 720}}
 	modules := []module{moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
 	failures := 0
@@ -89,6 +90,7 @@ func TestG109AnchorSummaryTable(t *testing.T) {
 
 func TestG109SummaryCoversAllModules(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	rows := collectAnchors(d, 1440, 900)
 	pages := map[string]bool{}

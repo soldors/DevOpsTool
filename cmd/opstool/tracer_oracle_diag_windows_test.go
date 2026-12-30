@@ -59,7 +59,7 @@ func TestTracerOracleTraceReplayUI(t *testing.T) {
 
 func TestTracerOracleExitStopsCapture(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s := d.tracerSessionForTest(tracer.EngineOracle, &fakeTracerEngine{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

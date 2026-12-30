@@ -84,7 +84,7 @@ func TestV13G1761ProtectedSendGate(t *testing.T) {
 
 func TestV13G1811SSHMultiSessionReconnect(t *testing.T) {
 	d := v704SSH()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sessions := v704Sessions(d, 3)
 	d.app.ssh.active = 1
 	d.closeSSHSession(1)
@@ -143,7 +143,7 @@ func TestV13G1861SFTPAtomicity(t *testing.T) {
 
 func TestV13G1911AuditCopySafe(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleAudit
 	const private = "v13-synthetic-raw-body"
 	d.auditRowOpen(historyEntry{
@@ -164,7 +164,7 @@ func TestV13G1911AuditCopySafe(t *testing.T) {
 
 func TestV13G1961AssetSaveReopen(t *testing.T) {
 	d, wb := v708Live(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	c := &connDialogState{live: true, id: core.AssetID("v13-final"), name: "V13 终验",
 		host: "127.0.0.1", port: "5432", db: "orders", tlsMode: "prefer",
 		readOnly: true, username: "ops", password: "synthetic-only"}
@@ -187,7 +187,7 @@ func TestV13G1961AssetSaveReopen(t *testing.T) {
 
 func TestV13G2011ConcurrentCloseDrill(t *testing.T) {
 	d := v704SSH()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sessions := v704Sessions(d, 2)
 	d.app.api.pending, d.app.api.viewID = true, 4
 	gen := [2]int{}

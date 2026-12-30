@@ -7,6 +7,7 @@ import (
 
 func TestV4APISidebarRoutesSearchAndCollapse(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{
@@ -62,6 +63,7 @@ func TestV4APISidebarRoutesSearchAndCollapse(t *testing.T) {
 
 func TestV4ResultPaginationUsesVisibleRows(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(box(0, 0, 1000, 720))

@@ -23,6 +23,7 @@ func TestV25ExplorerRightClickRealPipeline(t *testing.T) {
 	d.reloadLiveAssets()
 	d.explorerV4 = true
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.theme = newTheme(false)
 	if d.app.currentSession() == nil {

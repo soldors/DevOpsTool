@@ -9,7 +9,9 @@ import (
 
 func TestV12ClauseWeights(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ctx := sqltext.CompletionContext{Prefix: "", Sources: []sqltext.CompletionSource{{Table: "t"}}}
 	items := []sqltext.CompletionItem{
 		{Name: "WHEN", Kind: sqltext.CompletionKeyword},

@@ -13,7 +13,7 @@ import (
 // ① 工具栏绘制不再注册 safe-update 命中（避免无表上下文直接报红）。
 func TestToolbarHasNoSafeUpdateAction(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.layout = d.computeLayout(box(0, 0, d.px(1280), d.px(860)))
 	surface, _, ok := newIconBitmap(0, d.px(1100))
@@ -33,7 +33,7 @@ func TestToolbarHasNoSafeUpdateAction(t *testing.T) {
 // 表节点右键不再提供旧批量更新或安全编辑。
 func TestTableMenuHasNoLegacyUpdate(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	node := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "orders",
 			Schema: "public", Name: "biz_visit"}}

@@ -281,7 +281,7 @@ func TestTracerFiltersAdvancedFieldValidation(t *testing.T) {
 
 func TestTracerAdvancedModalConfirm(t *testing.T) {
 	d := uiGateWindow(144, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app = newWorkbenchState()
 	d.app.module = moduleTrace
 	d.hwnd = v22CreateParent(t)

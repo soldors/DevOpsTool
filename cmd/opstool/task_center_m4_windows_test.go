@@ -44,6 +44,7 @@ func openSSHLiveNoAudit(t *testing.T, dir string) (*nativeWindow, *sshLive) {
 	}
 	d := &nativeWindow{dpi: 96, app: newAppState(), hwnd: 1, liveDataDir: dir}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.sshPendingToken = map[int]string{}
 	sl, err := openSSHLive(d, dir, creds, nil)

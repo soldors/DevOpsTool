@@ -9,7 +9,7 @@ import (
 func TestSlimScrollbarsAttachResizeAndVisibility(t *testing.T) {
 	d := d24EditorWindow(t)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
 	if s == nil {

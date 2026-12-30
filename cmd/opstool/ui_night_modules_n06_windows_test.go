@@ -23,6 +23,7 @@ func nightFocusLabels(d *nativeWindow) []string {
 // TestN06G171FocusChainInventory：五页焦点链长度与弹层入口清点。
 func TestN06G171FocusChainInventory(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}}}}
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -60,6 +61,7 @@ func TestN06G171FocusChainInventory(t *testing.T) {
 // TestN06G172SidebarKeyboardNav：侧栏搜索/集合行/请求行的 Enter 通道。
 func TestN06G172SidebarKeyboardNav(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}}}}
 	area := v5WorkArea(1000, 720)
@@ -87,6 +89,7 @@ func TestN06G172SidebarKeyboardNav(t *testing.T) {
 // TestN06G173RequestRowFocusSequence：方法→URL→子标签→请求头→正文→认证的行进顺序。
 func TestN06G173RequestRowFocusSequence(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.headers = []apiHeader{{key: "Accept", value: "application/json"}}
@@ -115,6 +118,7 @@ func TestN06G173RequestRowFocusSequence(t *testing.T) {
 // TestN06G174SendCancelFocusSwap：pending 切换不把焦点留在隐藏控件上。
 func TestN06G174SendCancelFocusSwap(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -147,6 +151,7 @@ func TestN06G174SendCancelFocusSwap(t *testing.T) {
 // TestN06G176AuthModalFocusScope：认证弹层 Tab 循环仅限 api-auth-*。
 func TestN06G176AuthModalFocusScope(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	d.paintAPI(0, area)
@@ -182,6 +187,7 @@ func TestN06G176AuthModalFocusScope(t *testing.T) {
 // TestN06G177AuthStyleSwitchKeepsField：认证方式切换重置编辑位并保持遮蔽提示。
 func TestN06G177AuthStyleSwitchKeepsField(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	d.openAuthModal()
@@ -205,6 +211,7 @@ func TestN06G177AuthStyleSwitchKeepsField(t *testing.T) {
 // TestN06G178DetailsOpenCloseFocus：详情打开-关闭-回焦响应区。
 func TestN06G178DetailsOpenCloseFocus(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	d.paintAPI(0, area)
@@ -238,6 +245,7 @@ func TestN06G178DetailsOpenCloseFocus(t *testing.T) {
 // TestN06G179DisabledReadableNames：禁用/错误/未保存状态下焦点标签全部可读。
 func TestN06G179DisabledReadableNames(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.unavailable = "演示模式"
 	area := v5WorkArea(800, 600)
@@ -259,6 +267,7 @@ func TestN06G179DisabledReadableNames(t *testing.T) {
 func TestN06G180SmallWindowDPIFocusRects(t *testing.T) {
 	d := &nativeWindow{dpi: 120, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	area := v5WorkArea(int32(800*d.dpi/96), int32(600*d.dpi/96)) // 800×600 逻辑客户区
@@ -284,6 +293,7 @@ func TestN06G180SmallWindowDPIFocusRects(t *testing.T) {
 // TestN06G181SSHFocusOrder：主机→会话条→工具条→终端输入→SFTP 的焦点顺序。
 func TestN06G181SSHFocusOrder(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -314,6 +324,7 @@ func TestN06G181SSHFocusOrder(t *testing.T) {
 // TestN06G183HostFormCancelPolicy：弹窗入场/字段写入/取消清空/再次打开。
 func TestN06G183HostFormCancelPolicy(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.openSSHHostForm()
 	d.app.ssh.hostForm.editing = "name"
@@ -348,6 +359,7 @@ func TestN06G183HostFormCancelPolicy(t *testing.T) {
 // TestN06G184FingerprintModalScope：指纹弹层 Tab 循环仅限 hostkey-*。
 func TestN06G184FingerprintModalScope(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -374,6 +386,7 @@ func TestN06G184FingerprintModalScope(t *testing.T) {
 // TestN06G185SFTPKeyboardReachable：SFTP 路径/列表/下载/取消焦点可达。
 func TestN06G185SFTPKeyboardReachable(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -401,6 +414,7 @@ func TestN06G185SFTPKeyboardReachable(t *testing.T) {
 // TestN06G186TraceCompactFocusOrder：小客户区 追踪 搜索→门槛→行 顺序。
 func TestN06G186TraceCompactFocusOrder(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = []historyEntry{{title: "a.sql", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond}}
 	area := v5WorkArea(800, 600)
@@ -428,6 +442,7 @@ func TestN06G186TraceCompactFocusOrder(t *testing.T) {
 // TestN06G187AuditEmptyFocusReturn：审计空结果时仅搜索/筛选可聚焦，恢复后行返回。
 func TestN06G187AuditEmptyFocusReturn(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	d.app.history = nil // 清掉 newAppState 预置演示历史
 	area := v5WorkArea(800, 600)
@@ -450,6 +465,7 @@ func TestN06G187AuditEmptyFocusReturn(t *testing.T) {
 // TestN06G188RowSelectionSemantics：零/一/多行的选择与详情入口语义。
 func TestN06G188RowSelectionSemantics(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = nil
 	d.app.inspector = false
@@ -482,6 +498,7 @@ func TestN06G188RowSelectionSemantics(t *testing.T) {
 // TestN06G189UniqueFocusLabels：重复资产名时焦点标签去歧义。
 func TestN06G189UniqueFocusLabels(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = []asset{
 		{id: "a1", name: "orders-prod", kind: moduleSQL, env: envProd},
@@ -537,6 +554,7 @@ func TestN06G197CJKInputCompose(t *testing.T) {
 // TestN06G191AssetFocusConsistency：分类/环境状态与焦点标签在筛选变化后一致。
 func TestN06G191AssetFocusConsistency(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(4)
 	area := v5WorkArea(1000, 720)
@@ -572,6 +590,7 @@ func TestN06G191AssetFocusConsistency(t *testing.T) {
 // TestN06G192AssetScrollReachabilityPlan：过多资产按网格容量截断；键盘选择随截断。
 func TestN06G192AssetScrollReachabilityPlan(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(24)
 	for _, cx := range []int32{1440, 800} {
@@ -596,6 +615,7 @@ func TestN06G192AssetScrollReachabilityPlan(t *testing.T) {
 // TestN06G193ConnDialogFocusRegistry：连接弹窗使用独立 popupHits（不混入主命中表）。
 func TestN06G193ConnDialogFocusRegistry(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	if d.popupHits.focusCount() != 0 {
 		t.Fatal("弹窗未打开时 popupHits 应为空")
 	}

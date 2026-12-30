@@ -17,7 +17,7 @@ func connFixFixture(t *testing.T, driver string) (*nativeWindow, *connDialogStat
 	parent := v22CreateParent(t)
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

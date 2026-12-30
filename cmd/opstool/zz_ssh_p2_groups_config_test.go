@@ -497,7 +497,7 @@ func TestSSHP2SSHConfigModalOpenConfirm(t *testing.T) {
 	}
 	t.Setenv("USERPROFILE", home)
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")

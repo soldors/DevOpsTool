@@ -98,6 +98,7 @@ func TestV802G567MoveAndUnicode(t *testing.T) {
 // TestV802G564CaretFromX：点击 x → 最近 rune 边界（真实内存 DC 测量）。
 func TestV802G564CaretFromX(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	_ = d
@@ -120,6 +121,7 @@ func TestV802G564CaretFromX(t *testing.T) {
 // TestV802G570HorizontalScroll：光标超出可见窗口时横滚收敛。
 func TestV802G570HorizontalScroll(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	dc, release := v8MemoryDC(t)
 	defer release()
@@ -141,6 +143,7 @@ func TestV802G570HorizontalScroll(t *testing.T) {
 // TestV802G571SameFontMeasure：光标与文本同字体同 DPI 测量（路径核对）。
 func TestV802G571SameFontMeasure(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	u := "https://x.com/订单"
@@ -169,6 +172,7 @@ func TestV704G574ParamRewriteClamp(t *testing.T) {
 // TestV802G569DraftCaretRestore：切换请求恢复该请求的光标与可见窗口。
 func TestV802G569DraftCaretRestore(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "r1", method: "GET", url: "/a"},
@@ -192,6 +196,7 @@ func TestV802G569DraftCaretRestore(t *testing.T) {
 // TestV802G576IMECommitAfterCaret：IME 提交字符串后光标落在提交内容之后。
 func TestV802G576IMECommitAfterCaret(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://x.com/"
 	a.editField = "url"
@@ -234,6 +239,7 @@ func TestV802G576IMECommitAfterCaret(t *testing.T) {
 // TestV802G575NarrowHits：196lp 窄面板主操作命中（沿用 V602 阶梯）。
 func TestV802G575NarrowHits(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
@@ -248,6 +254,7 @@ func TestV802G575NarrowHits(t *testing.T) {
 
 func TestV8APIURLClickThenKeyboardEditAtPaintedPosition(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	a := &d.app.api

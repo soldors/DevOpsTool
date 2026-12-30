@@ -53,7 +53,7 @@ func withTaskCenterPainter(t *testing.T, d *nativeWindow) {
 	t.Helper()
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &hoverState{} // hoverIn 需要（锚点窗口同款）
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 }
 
 // connectTaskCenterFixture 预置已连接会话与已确认指纹。

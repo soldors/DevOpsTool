@@ -8,7 +8,7 @@ import (
 
 func TestAsyncAuditCloseModalCancelsBusyExportAndImport(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, kind := range []modalKind{modalExport, modalWizard} {
 		canceled := 0
 		d.modal = modalDialog{open: true, kind: kind, onCancel: func() { canceled++ }}
@@ -26,7 +26,7 @@ func TestAsyncAuditCloseModalCancelsBusyExportAndImport(t *testing.T) {
 
 func TestAsyncAuditTransferGenerationGuard(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	tr := &sftpTransfer{name: "new.log", pending: true, id: "t1", progress: 0.5}
 	d.app.ssh.sessions = []*sshSession{{id: 1, gen: 2, sftpTrans: tr}}
 	d.onLiveTransferState(1, core.TransferID("t1"), "succeeded", nil, nil, nil, 1)
@@ -41,7 +41,7 @@ func TestAsyncAuditTransferGenerationGuard(t *testing.T) {
 
 func TestAsyncAuditSearchSequenceBumpsOnEmptyQuery(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.modal.open = true
 	d.modal.kind = modalSearch
 	d.modal.searchNode = &explorerNode{}

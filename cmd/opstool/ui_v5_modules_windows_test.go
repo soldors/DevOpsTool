@@ -24,6 +24,7 @@ func v5WorkArea(cx, cy int32) wapi.RECT {
 // TestV5APIHeaderRemovedAndRowAnchors：页头移除 + 请求行四控件锚点。
 func TestV5APIHeaderRemovedAndRowAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	r := v5WorkArea(1440, 900)
 	ctx, side, work, _ := d.apiLayout(r)
@@ -52,6 +53,7 @@ func TestV5APIHeaderRemovedAndRowAnchors(t *testing.T) {
 // TestV5APICompactSendSaveReachable：紧凑窗（800×600）主操作可达。
 func TestV5APICompactSendSaveReachable(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	r := v5WorkArea(800, 600)
 	_, side, req, _ := d.apiLayout(r)
@@ -68,6 +70,7 @@ func TestV5APICompactSendSaveReachable(t *testing.T) {
 // TestV5SSHBodyFromTop：SSH 无页头（paintSSH 顶部即主机清单，uiV4ContextHeight 不再引用）。
 func TestV5SSHBodyFromTop(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	// 侧栏锚点仍在；页头删除表现为 paintSSH 直接以整高工作区布局。
 	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 268 {
@@ -78,6 +81,7 @@ func TestV5SSHBodyFromTop(t *testing.T) {
 // TestV5ToolbarSingleLine：追踪/审计工具带从工作区顶部开始（无页头偏移）。
 func TestV5ToolbarSingleLine(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	// 单行工具带高度沿用 48；说明带已删除（不再占用额外 30）。
 	if h := int(d.unpx(d.px(uiV4ToolbarH))); h != 48 {
@@ -90,6 +94,7 @@ func TestV5ToolbarSingleLine(t *testing.T) {
 // TestV5AssetsSidebarAndCards：资产侧栏 210、卡片网格列数。
 func TestV5AssetsSidebarAndCards(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	if w := int(d.unpx(d.px(uiV5AssetsSidebar))); w != 210 {
 		t.Fatalf("资产侧栏 %d ≠ 210", w)
@@ -122,6 +127,7 @@ func TestV5AssetsSidebarAndCards(t *testing.T) {
 // TestV5AssetsCategoryFilterActions：分类/环境行为与既有筛选语义一致。
 func TestV5AssetsCategoryFilterActions(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = []asset{
 		{name: "a", kind: moduleSQL, env: envProd},
@@ -142,6 +148,7 @@ func TestV5AssetsCategoryFilterActions(t *testing.T) {
 // TestV5NewActionsDispatchSafe：新动作在 dispatch 未接线时不 panic（合并后由 Codex 补 case）。
 func TestV5NewActionsDispatchSafe(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.dispatch(act2("inv-kind-pick", "sql", ""))
 	d.dispatch(act2("inv-env-pick", "prod", ""))
@@ -153,6 +160,7 @@ func TestV5NewActionsDispatchSafe(t *testing.T) {
 // TestV5RemovedElements：原型删减项不再出现（来源标注文本、无说明带文案）。
 func TestV5RemovedElements(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 旧说明带文案已删除：真实来源标注改为「数据来源：本地执行记录」。
 	for _, src := range []string{
 		"本地执行事件 · 模拟适配器提供，未连接服务端追踪数据源",

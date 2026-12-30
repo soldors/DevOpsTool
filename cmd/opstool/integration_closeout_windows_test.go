@@ -11,6 +11,7 @@ import (
 
 func TestIntegrationHistoryOpenNoAutorun(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.assetID, s.queryDatabase = "pg1", "orders"
 	d.app.runningSession = -1
 	s.explorer.hist = []explorerHistoryEntry{{label: "old", sql: "SELECT 42;", at: time.Now(), connID: "pg1", database: "orders"}}
@@ -49,6 +50,7 @@ func TestIntegrationStoresColdReload(t *testing.T) {
 	}
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme)}
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.loadSQLStores()
 	if len(d.app.sessions) == 0 || len(d.app.sessions[0].explorer.hist) != 1 ||
 		d.app.sessions[0].explorer.hist[0].sql != "SELECT 7;" {

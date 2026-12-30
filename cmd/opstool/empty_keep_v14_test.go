@@ -4,7 +4,9 @@ import "testing"
 
 func TestV14ClosingLastTabKeepsExplorerState(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	root.open = true

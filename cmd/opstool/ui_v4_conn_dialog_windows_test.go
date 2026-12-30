@@ -16,7 +16,7 @@ import (
 func v4DialogWindow(t *testing.T) (*nativeWindow, *connDialogState) {
 	t.Helper()
 	d := makeAnchorWindow()
-	t.Cleanup(func() { d.painter.release() })
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	cd := newConnDialog()
 	cd.live = true

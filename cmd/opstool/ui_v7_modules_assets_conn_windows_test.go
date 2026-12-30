@@ -21,6 +21,7 @@ func timeSleep(ms int)                   { time.Sleep(time.Duration(ms) * time.M
 func v708Live(t *testing.T) (*nativeWindow, *liveWorkbench) {
 	t.Helper()
 	d := makeAnchorWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAssets
 	if err := d.initLive(t.TempDir()); err != nil {

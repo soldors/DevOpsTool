@@ -23,8 +23,10 @@ func TestV5ExplorerMenuShot(t *testing.T) {
 	_ = os.MkdirAll(out, 0o755)
 	for _, dark := range []bool{false, true} {
 		d, s := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.app.theme = newTheme(dark)
 		d.painter = newNativePainter(96, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		table := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit_info",
 			entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "biz_visit_info"}}
 		s.explorer.nodes["t1"] = table

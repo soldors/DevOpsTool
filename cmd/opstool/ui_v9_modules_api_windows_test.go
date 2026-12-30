@@ -18,6 +18,7 @@ func v9API() *nativeWindow {
 // TestV902G711EntryActions：URL/参数/请求头动作清点（v8 已接线）。
 func TestV902G711EntryActions(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x.com/p?k=1"}}}}
 	a.activeColl, a.activeReq = 0, 0
@@ -46,6 +47,7 @@ func TestV902G711EntryActions(t *testing.T) {
 // TestV902G712SameNameThreeStates：两个同名请求 + 三种保存状态（已保存/工作稿/未挂靠）。
 func TestV902G712SameNameThreeStates(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "同名", method: "GET", url: "/a"},
@@ -88,6 +90,7 @@ func TestV902G712SameNameThreeStates(t *testing.T) {
 // TestV902G716ClickToCaret：点击位置→rune 边界（用内存 DC 真实测量）。
 func TestV902G716ClickToCaret(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	u := "https://x.com/api/orders"
@@ -105,6 +108,7 @@ func TestV902G716ClickToCaret(t *testing.T) {
 // TestV902G721UnicodeBoundaries：中文与 emoji 位置和删除边界。
 func TestV902G721UnicodeBoundaries(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://x.com/订单服务?tag=🎉"
 	a.editField = "url"
@@ -144,6 +148,7 @@ func TestV902G726ParamRoundTrip(t *testing.T) {
 // TestV902G731CrossSwitchPosition：跨同名切换保留编辑位置（工作稿）。
 func TestV902G731CrossSwitchPosition(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -160,6 +165,7 @@ func TestV902G731CrossSwitchPosition(t *testing.T) {
 // TestV902G732OrphanInheritOnce：未挂靠恰好继承一次。
 func TestV902G732OrphanInheritOnce(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c"}}
 	a.activeColl, a.activeReq = 0, -1
@@ -180,6 +186,7 @@ func TestV902G732OrphanInheritOnce(t *testing.T) {
 // TestV902G735EnvSwitchNoDraftChange：环境切换不修改草稿 URL。
 func TestV902G735EnvSwitchNoDraftChange(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.environments = []apiEnvironment{{id: "e1", name: "t", vars: []apiVar{{key: "base_url", value: "https://t.example.com"}}}}
 	a.activeEnv = 0
@@ -193,6 +200,7 @@ func TestV902G735EnvSwitchNoDraftChange(t *testing.T) {
 // TestV902G741SendSnapshotFrozen：发送中编辑不影响已冻结快照。
 func TestV902G741SendSnapshotFrozen(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://api.example.com/slow"
 	d.mock = newMockService()

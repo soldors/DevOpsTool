@@ -24,7 +24,7 @@ func TestOCIGroupedSidebar(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.app.module = moduleTrace
 			d.app.tracer = newTracerState()
 			st := &d.app.tracer

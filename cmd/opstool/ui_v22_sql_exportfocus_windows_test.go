@@ -16,7 +16,7 @@ func TestD22ExportRestoresControlAfterFilePicker(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			d := makeAnchorWindow()
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			d.hwnd = 1
 			d.mock = newMockService()
 			d.app.module = moduleSQL

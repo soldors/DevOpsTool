@@ -45,7 +45,9 @@ func flattenKinds(items []explorerMenuEntry) []string {
 
 func TestV26TableMenuNoDuplicates(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := &explorerNode{id: "t", asset: "pg1", label: "biz_visit_info",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "biz_visit_info"}}
 	items := d.explorerMenuItems(s, n)
@@ -92,7 +94,9 @@ func TestV26TableMenuNoDuplicates(t *testing.T) {
 
 func TestV26ColumnGroupMenu(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := &explorerNode{id: "cols", asset: "pg1", label: "列", entry: browse.ExplorerEntry{Name: "列"}}
 	items := d.explorerMenuItems(s, n)
 	for _, it := range items {
@@ -107,6 +111,7 @@ func TestV26ColumnGroupMenu(t *testing.T) {
 
 func TestV26CollapseSubtreeKeepsAncestors(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := &explorerNode{id: "root", asset: "pg1", open: true}
 	db := &explorerNode{id: "db", asset: "pg1", parent: "root", open: true}
 	tbl := &explorerNode{id: "tbl", asset: "pg1", parent: "db", open: true}

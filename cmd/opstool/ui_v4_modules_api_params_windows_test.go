@@ -9,6 +9,7 @@ import (
 
 func TestG85ParamsRowGeometryConsistent(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 行距 30 = headerH 26 与表格行 34 之间的过渡（参数区专用）。
 	// 键列 = 面板半宽；值列 = 余宽 - 8 内距。
 	panelW := int(d.px(400))
@@ -56,6 +57,7 @@ func TestG85ParamParsingEdgeCases(t *testing.T) {
 func TestG85EditFocusBorderContract(t *testing.T) {
 	// 编辑焦点：hkey/hval/body 均有焦点登记（命中区域由绘制生成）。
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.headers = []apiHeader{{key: "k", value: "v"}}
 	d.app.api.editField = "hkey"

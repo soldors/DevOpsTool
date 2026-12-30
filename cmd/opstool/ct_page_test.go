@@ -21,7 +21,7 @@ func ctPageHarness(t *testing.T, dpi int32, dialect string) (*nativeWindow, *ses
 	t.Helper()
 	d := &nativeWindow{dpi: dpi, app: newAppState()}
 	d.painter = newNativePainter(dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 	d.app.assets = []asset{{id: "pg1", name: "orders-prod", driver: "PostgreSQL", db: "orders", kind: moduleSQL}}
 	target := &ctTarget{AssetID: "pg1", AssetName: "orders-prod", Database: "orders", Schema: "public",
@@ -295,7 +295,7 @@ func (e errString) Error() string { return string(e) }
 func TestCTOpenDesignerFromBothEntries(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {

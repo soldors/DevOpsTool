@@ -19,6 +19,7 @@ import (
 
 func TestExplorerContextActionMenus(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, tc := range []struct {
 		kind  browse.ExplorerKind
 		group bool
@@ -59,6 +60,7 @@ func TestExplorerContextActionMenus(t *testing.T) {
 
 func TestExplorerContextDefaultDatabasePreservesExistingTabs(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	path := filepath.Join(t.TempDir(), "assets.json")
 	store, err := assets.Open(path)
 	if err != nil {
@@ -91,6 +93,7 @@ func TestExplorerContextDefaultDatabasePreservesExistingTabs(t *testing.T) {
 
 func TestExplorerContextDropsCatalogReplyFromOldConnection(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +132,7 @@ func TestExplorerContextDropsCatalogReplyFromOldConnection(t *testing.T) {
 
 func TestExplorerContextRoutineIdentityInHistory(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +173,7 @@ func TestExplorerContextRoutineIdentityInHistory(t *testing.T) {
 
 func TestExplorerContextMaintenanceWaitsForAcceptedTerminal(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, result := range []status{statusFailed, statusCanceled, statusDone} {
 		s.runID = "current"
 		s.maintenance = &maintenanceRun{runID: s.runID, title: "fixture"}

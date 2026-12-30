@@ -64,7 +64,7 @@ func TestTaskCenterIndependentReviewAuditKeepsOriginalEnvironment(t *testing.T) 
 	}
 	dir := t.TempDir()
 	d, sl := openSSHLiveNoAudit(t, dir)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	defer sl.close()
 	sess, host := connectTaskCenterFixture(t, d, sl, srv)
 	host.env = envProd

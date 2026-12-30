@@ -171,6 +171,7 @@ func mssqlExplorerFixture(t *testing.T) (*nativeWindow, *session, *browse.Servic
 	catalog.RegisterReader(core.DriverMSSQL, explorerMSReader{})
 	d := &nativeWindow{dpi: 96, app: newAppState(), live: &liveWorkbench{ctx: context.Background(), assets: explorerTestAssets(t), catalog: catalog}}
 	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	s := d.app.currentSession()
 	s.assetID = "ms"
@@ -329,6 +330,7 @@ func TestExplorerShot(t *testing.T) {
 			d, s, _, wait := mssqlExplorerFixture(t)
 			d.app.theme = newTheme(dark)
 			d.painter = newNativePainter(96, d.app.theme)
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.dispatch(act("browse", "ms", 0))
 			wait()
 			root := s.explorer.nodes[explorerRootID("ms")]

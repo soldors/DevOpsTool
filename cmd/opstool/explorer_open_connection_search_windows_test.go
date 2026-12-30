@@ -35,7 +35,7 @@ func (crossSearchCatalog) Explore(_ context.Context, target core.Target, _ core.
 
 func TestObjectSearchAcrossOpenConnections(t *testing.T) {
 	d, s := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)

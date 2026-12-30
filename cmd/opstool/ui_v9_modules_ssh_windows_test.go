@@ -130,6 +130,7 @@ func TestV904G773ConfirmOverwriteBytes(t *testing.T) {
 // TestV904G776G604ProgressSemantics：进度/总长度/零字节语义（复验）。
 func TestV904G776G604ProgressSemantics(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "z", pending: true, id: "t1"}
@@ -153,6 +154,7 @@ func TestV904G776G604ProgressSemantics(t *testing.T) {
 // TestV904G786FingerprintRegression：首次确认和变更阻断。
 func TestV904G786FingerprintRegression(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "worker.example", port: "22", env: envTest}}
 	nightResetSSH(d)
 	d.newSSHSession("h1")
@@ -178,6 +180,7 @@ func TestV904G786FingerprintRegression(t *testing.T) {
 // TestV904G793ResourceRecycle：等待服务端归零并记录时间上限。
 func TestV904G793ResourceRecycle(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "a", pending: true, id: "t1"}
@@ -196,6 +199,7 @@ func TestV904G793ResourceRecycle(t *testing.T) {
 // TestV904G795WindowCloseAudit：关窗后无审计重复、无临时文件。
 func TestV904G795WindowCloseAudit(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "a", pending: true, id: "t1"}

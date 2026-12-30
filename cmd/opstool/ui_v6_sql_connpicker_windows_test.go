@@ -70,7 +70,7 @@ func TestV601ConnPickerRendersRows(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &d.windowHover
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc := testOffscreenSurface(t, 1440).dc
 
 	d.connPicker.open = true

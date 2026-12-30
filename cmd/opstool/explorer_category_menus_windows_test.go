@@ -78,6 +78,7 @@ func menuKindIndex(items []explorerMenuEntry, kind string) int {
 
 func TestCategoryMenuCommonAndDialectMatrix(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	common := []string{"refresh", "filter-category", "expand-category", "collapse-subtree", "new-query-category", "sort-name", "sort-name-desc"}
 	for _, kind := range explorerCategoryKinds {
 		n := categoryNodeFor(t, d, s, "pg1", kind)
@@ -133,6 +134,7 @@ func TestCategoryMenuCommonAndDialectMatrix(t *testing.T) {
 
 func TestCategoryMenuFilterClearAndDisabled(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := categoryNodeFor(t, d, s, "pg1", browse.ExplorerView)
 	items := d.explorerMenuItems(s, n)
 	if menuKindIndex(items, "clear-category-filter") >= 0 {
@@ -167,6 +169,7 @@ func TestCategoryMenuFilterClearAndDisabled(t *testing.T) {
 
 func TestCategoryChangeGroupFreezesRequestAndToken(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := categoryNodeFor(t, d, s, "pg1", browse.ExplorerFunction)
 	n.children = []string{"stale-child"}
 	s.explorer.nodes["stale-child"] = &explorerNode{id: "stale-child", asset: "pg1", parent: n.id}
@@ -283,6 +286,7 @@ func TestCategoryTemplatesDialectAndQuoting(t *testing.T) {
 
 func TestCategoryNewQueryWithNoTabsAndSwitchedSession(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := categoryNodeFor(t, d, s, "pg1", browse.ExplorerView)
 	d.app.sessions, d.app.active = nil, -1
 	d.emptyExplorer = &session{id: -1, explorer: s.explorer, view: defaultView()}
@@ -305,6 +309,7 @@ func TestCategoryNewQueryWithNoTabsAndSwitchedSession(t *testing.T) {
 
 	// 菜单打开后切到另一会话：动作仍绑定原会话的冻结身份。
 	d2, s2 := v4TestSession()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	n2 := categoryNodeFor(t, d2, s2, "pg1", browse.ExplorerProcedure)
 	other := &session{id: 999, name: "other", assetID: "ms1", view: defaultView()}
 	d2.app.sessions = append(d2.app.sessions, other)
@@ -319,10 +324,12 @@ func TestCategoryNewQueryWithNoTabsAndSwitchedSession(t *testing.T) {
 
 func TestCategoryMenuMouseAndKeyboardRoute(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := categoryNodeFor(t, d, s, "pg1", browse.ExplorerView)
 	n.open = false
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.openExplorerMenu(s, n, 20, 30)
 	surface, _, ok := newIconBitmap(0, 700)
 	if !ok {
@@ -355,6 +362,7 @@ func TestCategoryMenuMouseAndKeyboardRoute(t *testing.T) {
 
 func TestCategoryMenuOfflineAndTableRegression(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := categoryNodeFor(t, d, s, "pg1", browse.ExplorerSequence)
 	d.live = nil
 	items := d.explorerMenuItems(s, n)
@@ -368,6 +376,7 @@ func TestCategoryMenuOfflineAndTableRegression(t *testing.T) {
 
 	// 表分类菜单保持原有项与路由。
 	d2, s2 := v4TestSession()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	table := s2.explorer.nodes[s2.explorer.nodes[explorerRootID("pg1")].children[0]]
 	_ = table
 	var tableGroup *explorerNode

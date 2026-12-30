@@ -305,7 +305,7 @@ func testLiveProcedureMenu(t *testing.T, reader *mssql.Adapter, target core.Targ
 	}
 
 	d, previous := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.editorLib, err = editor.Load()

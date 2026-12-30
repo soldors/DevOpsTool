@@ -6,6 +6,7 @@ func TestWorkbenchPaste(t *testing.T) {
 	old := clipboardTextReader
 	defer func() { clipboardTextReader = old }()
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = "https://x/end"
 	a.urlCaret = 10
@@ -72,6 +73,7 @@ func TestWorkbenchPaste(t *testing.T) {
 
 func TestPasteAfterClickingEmptyAPIAddress(t *testing.T) {
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	d.app.api.url = ""
@@ -95,6 +97,7 @@ func TestPasteOtherCustomSearchFields(t *testing.T) {
 	defer func() { clipboardTextReader = old }()
 	clipboardTextReader = func(uintptr) string { return "keyword" }
 	d := v8API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, tc := range []struct {
 		m     module
 		kind  string

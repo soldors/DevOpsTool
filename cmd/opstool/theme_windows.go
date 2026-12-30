@@ -325,6 +325,10 @@ func (p nativePainter) release() {
 	for _, pen := range p.iconPens {
 		procDeleteObject.Call(pen)
 	}
+	// release has a value receiver: an explicit deferred release and the
+	// window finalizer can both run. Clear the shared map so the second pass
+	// cannot delete a pen whose GDI slot has already been reused.
+	clear(p.iconPens)
 	p.fonts.Close()
 }
 

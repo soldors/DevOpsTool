@@ -138,6 +138,7 @@ func TestV1004G1015CancelNoTarget(t *testing.T) {
 // TestV1004G1020MultiSessionAttribution：多会话传输归属。
 func TestV1004G1020MultiSessionAttribution(t *testing.T) {
 	d := v10SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ss := v10SSHSetup(d, 2)
 	s0, s1 := ss[0], ss[1]
 	s0.sftpOpen = true
@@ -165,6 +166,7 @@ func TestV1004G1020MultiSessionAttribution(t *testing.T) {
 // TestV1004G1030TrustAndGate：信任/门禁终验（复跑）。
 func TestV1004G1030TrustAndGate(t *testing.T) {
 	d := v10SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "worker.example", port: "22", env: envTest}}
 	nightResetSSH(d)
 	d.newSSHSession("h1")
@@ -190,6 +192,7 @@ func TestV1004G1030TrustAndGate(t *testing.T) {
 // TestV1004G1040ResourceRelease：会话关闭资源释放终验。
 func TestV1004G1040ResourceRelease(t *testing.T) {
 	d := v10SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ss := v10SSHSetup(d, 2)
 	s0 := ss[0]
 	s0.sftpOpen = true

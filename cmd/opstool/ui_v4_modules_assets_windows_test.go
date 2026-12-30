@@ -10,6 +10,7 @@ import (
 // G105 · 资产筛选：类型/环境/搜索三轴、空态、生产徽标。
 func TestG105AssetFiltering(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	// 基线样本含 SQL/API/SSH 资产。
 	all := d.app.assets
@@ -74,6 +75,7 @@ func TestG105AssetRowAnchors(t *testing.T) {
 // 测试/保存按钮、错误信息对齐。conn_dialog 呈现回归。
 func TestG106ConnDialogContract(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 连接窗动作 ID 集合（conn_dialog 命中登记）。
 	actions := []string{
 		"conn-name", "conn-driver", "conn-host", "conn-port", "conn-db",

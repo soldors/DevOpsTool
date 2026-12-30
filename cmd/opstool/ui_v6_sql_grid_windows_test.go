@@ -41,7 +41,7 @@ func wideRes(cols int, rows int) *resultSnapshot {
 func TestV603ColumnWidthsMinAndStretch(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		t.Skip("no DC")
