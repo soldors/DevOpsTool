@@ -83,7 +83,7 @@ func TestRouteContextMenuResultDoesNotOpenExplorer(t *testing.T) {
 	d := d5Window(1)
 	d.hwnd = v22CreateParent(t)
 	d.painter = newNativePainter(96, newTheme(false))
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.layout.results = box(300, 180, 700, 500)
 	d.layout.sqlEmpty = false
 	s := d.app.currentSession()

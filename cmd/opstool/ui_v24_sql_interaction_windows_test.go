@@ -103,7 +103,7 @@ func TestD24ObjectInspectorReturnsFocusToPaintedTree(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := makeAnchorWindow()
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			d.paintHover = &d.windowHover
 			d.app.inspector = true
 			s := d.app.currentSession()

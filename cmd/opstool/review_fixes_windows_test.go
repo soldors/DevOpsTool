@@ -38,7 +38,7 @@ func TestReviewFilterKeyCoversEveryField(t *testing.T) {
 
 func TestReviewTemplateSkipsScopedAndPopulatedTabs(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := &d.app.tracer
 	for i := 0; i < 4; i++ {
 		tab := d.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
@@ -79,7 +79,7 @@ func TestReviewSnapshotPublishAndReplay(t *testing.T) {
 		t.Fatal("overwritten snapshot")
 	}
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.tracerOpenReplay(a)
 	if err := os.Rename(b, a); err != nil {
 		t.Fatal(err)

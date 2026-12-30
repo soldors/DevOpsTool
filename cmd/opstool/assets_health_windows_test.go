@@ -10,6 +10,7 @@ import (
 func connectedEmptyAsset(t *testing.T) (*nativeWindow, *asset) {
 	t.Helper()
 	d, tree := v15TreeState()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	a := d.app.assetFor("pg1")
 	tree.status = nil
 	if d.assetConnected(*a) {

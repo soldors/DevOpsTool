@@ -8,7 +8,7 @@ import (
 
 func TestCompatTracerViewStaysIncrementalAfterRingWrap(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := d.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
 	sess.ring = tracer.NewRing(3)
 	for i := 0; i < 3; i++ {

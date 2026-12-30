@@ -228,7 +228,7 @@ func TestHomePlotFillsFullWidthLeftEdge(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.paintHover = &d.windowHover
 			d.app.module = moduleHome
 			d.home.target = ""
@@ -320,7 +320,7 @@ func TestHomePlotDiskAxisLabelsStayReadable(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 168, 192} {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			p, c := d.painter, d.painter.col()
 			edge := d.px(280)
 			surface, pixels, ok := newIconBitmap(0, edge)
@@ -383,7 +383,7 @@ func TestHomePlotDiskAxisLabelsStayReadable(t *testing.T) {
 
 func TestHomeQuickSSHMenuInfoAndPosition(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleHome
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "web-01", user: "ops", host: "10.20.30.40", port: "22"}}
 	d.home.anchors = make(map[string]wapi.RECT)

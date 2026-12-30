@@ -123,7 +123,9 @@ func TestSQLTabBatchCloseDirtyNoInfiniteLoopAndSingleConfirm(t *testing.T) {
 func newSQLTabOverflowFixture(t *testing.T) *nativeWindow {
 	t.Helper()
 	d, _ := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.theme = newTheme(false)
 	for i := 0; i < 10; i++ {
 		s := &session{id: d.app.nextID, name: fmt.Sprintf("超长查询标签名称用于溢出测试_%02d.sql", i), text: "SELECT 1", view: defaultView()}
@@ -188,6 +190,7 @@ func TestSQLTabOverflowRightmostActiveTabStaysVisibleAcrossRepaints(t *testing.T
 
 func TestSQLHistoryTabDistinctTitleAndTabsPopupSublabel(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	s.queryDatabase = "IcsHis6"
 	s.explorer.hist = []explorerHistoryEntry{

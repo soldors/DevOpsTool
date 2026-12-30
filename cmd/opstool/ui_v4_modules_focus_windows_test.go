@@ -64,7 +64,9 @@ func TestG108ModalEscapeContract(t *testing.T) {
 func TestG108AnchorTestsArePure(t *testing.T) {
 	// 两次构造锚点窗口互不共享状态（无 GDI 残留）。
 	a := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(a, a.painter)
 	b := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(b, b.painter)
 	if a == b || a.app == b.app {
 		t.Fatal("锚点窗口共享状态")
 	}

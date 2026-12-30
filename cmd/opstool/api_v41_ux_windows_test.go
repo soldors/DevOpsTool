@@ -17,7 +17,7 @@ func apiUXWindow(t *testing.T) *nativeWindow {
 	d.app.module = moduleAPI
 	d.app.api = newAPIState()
 	d.paintHover = &hoverState{}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	return d
 }
 

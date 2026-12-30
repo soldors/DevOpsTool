@@ -57,7 +57,7 @@ func (e *ociTestEngine) Finished() bool { e.mu.Lock(); defer e.mu.Unlock(); retu
 
 func TestOCILocalFinishedEngineTransitionsToStopped(t *testing.T) {
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.tracer = newTracerState()
 	eng := &ociTestEngine{notice: "目标进程已退出，追踪已停止", finished: true}
 	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
@@ -87,7 +87,7 @@ func TestOCILocalFinishedEngineTransitionsToStopped(t *testing.T) {
 
 func TestOCILocalPolicyChangeStopsSession(t *testing.T) {
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleAssets
 	st := &d.app.tracer
 	eng := &ociTestEngine{}
@@ -115,7 +115,7 @@ func TestOCILocalPolicyChangeStopsSession(t *testing.T) {
 
 func TestOCILocalFinalBatchBeforeTargetExit(t *testing.T) {
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.tracer = newTracerState()
 	eng := &ociTestEngine{
 		notice: "目标进程已退出，追踪已停止", finishOnPoll: true,
@@ -186,7 +186,7 @@ func TestOCILocalConfirmIgnoresTrailingBackdropMouseUp(t *testing.T) {
 
 func TestOCILocalParamsPaintHasNoServerBindButton(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
 		status: tracerStopped, ring: tracer.NewRing(8)}
 	ev := tracer.TraceEvent{ID: "oci:1", Engine: tracer.EngineOracle, Kind: tracer.KindSQL,
@@ -211,7 +211,7 @@ func TestOCILocalParamsPaintHasNoServerBindButton(t *testing.T) {
 
 func TestOCILocalOverviewColumnsAndEngineFactory(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
 		status: tracerStopped, ring: tracer.NewRing(8), client: ociClient{name: "demo.exe", pid: 4321}}
 	d.app.tracer = newTracerState()
@@ -235,7 +235,7 @@ func TestOCILocalOverviewColumnsAndEngineFactory(t *testing.T) {
 func ociLiveTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleTrace
 	d.app.tracer = newTracerState()
 	d.app.tracer.enabled = true
@@ -469,7 +469,7 @@ func TestOCILocalIdleStaysRecordingPastPollTimeout(t *testing.T) {
 
 func TestOCILocalSQLDetailShowsParamsAndPreview(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := &tracerSession{id: 1, engine: tracer.EngineOracle, mode: tracer.ModeLocalOCI,
 		status: tracerStopped, ring: tracer.NewRing(8)}
 	ev := tracer.TraceEvent{

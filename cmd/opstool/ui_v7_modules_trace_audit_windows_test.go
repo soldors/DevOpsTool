@@ -39,6 +39,7 @@ func v7Seed500(d *nativeWindow) {
 // TestV706G473G474FiveHundred：500 条跨模块/同名记录绘制与绘制期选择。
 func TestV706G473G474FiveHundred(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -57,6 +58,7 @@ func TestV706G473G474FiveHundred(t *testing.T) {
 // TestV706G476PrependKeepsDetail：新事件前插保持详情（帧快照+结构相等）。
 func TestV706G476PrependKeepsDetail(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	rows := d.traceRows()
 	d.traceRowOpen(rows[2])
@@ -70,10 +72,13 @@ func TestV706G476PrependKeepsDetail(t *testing.T) {
 // TestV706G481G482CapacityAndDPI：容量来自实际区域；DPI 变化页码收敛不越界。
 func TestV706G481G482CapacityAndDPI(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	for _, dpi := range []int32{96, 120, 144, 96} {
 		d.dpi = dpi
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.hits.reset()
 		d.paintTrace(0, v5WorkArea(1000, 720))
 		rows := len(d.traceRows())
@@ -87,6 +92,7 @@ func TestV706G481G482CapacityAndDPI(t *testing.T) {
 // TestV706G484NarrowDetailHidesHits：窄窗详情覆盖列表时移除隐藏命中。
 func TestV706G484NarrowDetailHidesHits(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	rows := d.traceRows()
 	d.traceRowOpen(rows[0])
@@ -103,6 +109,7 @@ func TestV706G484NarrowDetailHidesHits(t *testing.T) {
 // TestV706G486FilterReset：筛选指纹变更 → 页码归零；同筛选翻页保持。
 func TestV706G486FilterReset(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -135,6 +142,7 @@ func TestV706G486FilterReset(t *testing.T) {
 // TestV606G491UnknownModuleCompat：旧记录未知模块在审计可检索、无崩溃。
 func TestV606G491UnknownModuleCompat(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	d.app.module = moduleAudit
 	d.app.audit.moduleFilter = "全部"
@@ -150,6 +158,7 @@ func TestV606G491UnknownModuleCompat(t *testing.T) {
 // TestV606G494PrependStress：前插压力下按键与鼠标定位同一记录。
 func TestV606G494PrependStress(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	area := v5WorkArea(1000, 720)
 	d.paintTrace(0, area)
@@ -167,6 +176,7 @@ func TestV606G494PrependStress(t *testing.T) {
 // TestV606G488G489DefaultsAndClip：零值/缺省区分与长字段裁切（绘制路径）。
 func TestV606G488G489DefaultsAndClip(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{
 		{title: "零行", module: "SQL", status: statusDone, elapsed: 0, rows: 0},
 		{title: strings.Repeat("长目标", 40), target: strings.Repeat("t.", 60), module: "SQL", status: statusFailed, elapsed: 5 * time.Millisecond},
@@ -191,6 +201,7 @@ func TestV606G488G489DefaultsAndClip(t *testing.T) {
 // TestV606G490SyntheticSecretBoundary：合成秘密不进入追踪详情投影。
 func TestV606G490SyntheticSecretBoundary(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{{
 		time: "15:00", title: "含秘密标题 sk-synthetic-123", target: "t", module: "SQL",
 		status: statusDone, detail: "SELECT * FROM k WHERE token='sk-synthetic-123'",

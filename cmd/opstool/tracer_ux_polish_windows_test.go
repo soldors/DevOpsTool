@@ -38,7 +38,7 @@ func uxCountPixel(dc uintptr, r wapi.RECT, c uint32) int {
 func TestTracerNetConfigPrimaryButtonUsesPrimaryText(t *testing.T) {
 	// 直接构造配置弹窗状态绘制（不需要真实 HWND，也避免开窗带来的 GDI 残留）。
 	d := uiGateWindow(96, false)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	w, h := d.px(560), d.px(400)
 	d.netCfg = tracerNetConfigState{open: true, kind: "proxy", width: w, height: h, okLabel: "启动代理",
 		okRect: box(w-d.px(144), h-d.px(50), d.px(120), d.px(30))}
@@ -84,7 +84,7 @@ func (e *uxNoticeEngine) Poll(context.Context) ([]tracer.TraceEvent, error) {
 
 func TestTracerPollNoticeOnlyInvalidatesAndStopKeepsStats(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	const initial = "网络嗅探 · 网卡 1 · 端口 1521 · 命中分段 0 · 捕获 SQL 0"
 	const changed = "网络嗅探 · 网卡 1 · 端口 1521 · 命中分段 120 · 捕获 SQL 16"
 	eng := newUXNoticeEngine(initial)
@@ -134,7 +134,7 @@ func TestTracerPollNoticeOnlyInvalidatesAndStopKeepsStats(t *testing.T) {
 
 func TestTracerNetColumnsTemplateAndTopSQLLogicalColumn(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sess := d.tracerSessionForTest(tracer.EngineOracle, &fakeTracerEngine{})
 	sess.mode = tracer.ModeOracleSniff
 	cols := d.tracerColumns(tracer.EngineOracle)
@@ -207,7 +207,7 @@ func TestTracerCaptureContextAttributes(t *testing.T) {
 		}
 	}
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.tracer.selected = 0
 	surface := testOffscreenSurface(t, d.px(900))
 	d.paintTracerBlocking(surface.dc, box(0, 0, d.px(900), d.px(400)), []tracer.TraceEvent{ev})
@@ -304,7 +304,7 @@ func TestTracerSidebarNetworkGroupAndRecordingDots(t *testing.T) {
 
 func TestTracerFirstEventAutoSelects(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	ev := tracer.TraceEvent{
 		Engine: tracer.EngineOracle, Kind: tracer.KindSQL, At: time.Now(), DurationMS: 12,
 		OracleSample: "网络嗅探", AppName: "HIS6.exe", ClientPID: 42, SQL: "SELECT * FROM HIS_PATIENT WHERE ID = 100",
@@ -336,7 +336,7 @@ func TestTracerFirstEventAutoSelects(t *testing.T) {
 
 func TestTracerTopSQLRowSelectsMatchingEvent(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sess := d.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
 	now := time.Now()
 	same := "select * from ta where id=1"
@@ -394,7 +394,7 @@ func TestTracerHideNoiseFilterAndToggle(t *testing.T) {
 		t.Fatal("HideNoise filtered normal SQL")
 	}
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sess := d.tracerSessionForTest(tracer.EngineOracle, &fakeTracerEngine{})
 	sess.status = tracerRecording
 	if !d.tracerDispatch(act("tracer-slow-noise", "", 0)) || !d.app.tracer.filter.HideNoise {
@@ -423,7 +423,7 @@ func TestTracerNetTNSNamesSnippet(t *testing.T) {
 		t.Fatalf("tnsnames snippet parens unbalanced: %s", snip)
 	}
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.tracer.sessions = []*tracerSession{sess}
 	d.app.tracer.active = 0
 	if !d.tracerDispatch(act("tracer-net-copy-tns", "", 0)) {
@@ -438,7 +438,7 @@ func TestTracerNetTNSNamesSnippet(t *testing.T) {
 
 func TestTracerNoTraceFileImportEntryOrMenu(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.tracer.sidebarTab = 2
 	surface := testOffscreenSurface(t, d.px(1200))
 	d.hits.reset()
@@ -469,7 +469,7 @@ func TestTracerNoTraceFileImportEntryOrMenu(t *testing.T) {
 
 func TestTracerTemplateReuseCapAndFilterIsolation(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	for i := 0; i < 10; i++ {
 		d.tracerApplyTemplate(0)
 	}
@@ -478,7 +478,7 @@ func TestTracerTemplateReuseCapAndFilterIsolation(t *testing.T) {
 	}
 
 	d2 := tracerTestWindow(t)
-	t.Cleanup(d2.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d2) })
 	s := &d2.app.tracer
 	s1 := d2.tracerSessionForTest(tracer.EngineMSSQL, &fakeTracerEngine{})
 	s1.assetID, s1.status, s1.filter = "ms1", tracerRecording, tracer.FilterSpec{Keyword: "one"}
@@ -510,7 +510,7 @@ func TestTracerTemplateReuseCapAndFilterIsolation(t *testing.T) {
 
 func TestTracerReplayDedupeRecordMenuAndDelete(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	dir := t.TempDir()
 	d.app.tracer.snapshotDir = dir
 	path, err := tracer.SaveSnapshot(dir, tracer.SnapshotMeta{Name: "orders", Engine: tracer.EngineMSSQL, Mode: tracer.ModeXEvents},
@@ -569,7 +569,7 @@ func TestTracerReplayDedupeRecordMenuAndDelete(t *testing.T) {
 
 func TestTracerQuickSearchFallbackSyncsSessionFilter(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s := &d.app.tracer
 	s.sessions = []*tracerSession{
 		{id: 1, connName: "one", status: tracerStopped, filter: tracer.FilterSpec{Keyword: "alpha"}},
@@ -609,7 +609,7 @@ func TestTracerQuickSearchFallbackSyncsSessionFilter(t *testing.T) {
 
 func TestTracerCloseAllEmptyDoesNotScheduleReclaim(t *testing.T) {
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.reclaim.enabled = true
 	d.reclaim.timer = nil
 	d.reclaim.dropped, d.reclaim.checkLast = 0, false

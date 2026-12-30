@@ -13,7 +13,7 @@ import (
 func sshPolishWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	return d
 }
 
@@ -199,7 +199,7 @@ func TestSSHWorkspaceTabsUnifiedStyle(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.app.module = moduleSSH
 				d.app.ssh = newSSHState()
 				d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22", user: "ops", env: envProd}}

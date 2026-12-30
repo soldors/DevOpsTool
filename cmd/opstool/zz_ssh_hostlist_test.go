@@ -14,7 +14,7 @@ import (
 func sshHostListWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSSH
 	d.app.ssh = sshState{hostSel: -1, hosts: []sshHost{
 		{id: "h1", name: "alpha", host: "10.0.0.1", port: "22", user: "root"},

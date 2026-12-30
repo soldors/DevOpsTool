@@ -23,6 +23,7 @@ func focusV6Action(t *testing.T, d *nativeWindow, kind string, index int) {
 
 func TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s := d.app.currentSession()
 	s.browse = "orders-prod"
 	s.text = "SELECT 'K值'; SELECT 'k值';"
@@ -77,6 +78,7 @@ func TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate(t *testing.T) {
 
 func TestV6APIRequestActionsPreserveFragmentsAndVariables(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.url = "https://local.invalid/path?q={{term}}&tag=a%20b&tag=two&flag#section?old"
@@ -116,6 +118,7 @@ func TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow(t *testing.T) {
 	for _, mod := range []module{moduleTrace, moduleAudit} {
 		t.Run(fmt.Sprint(mod), func(t *testing.T) {
 			d := nightPaintWindow()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.app.module = mod
 			d.app.history = nil
 			for i := 0; i < 40; i++ {
@@ -180,6 +183,7 @@ func TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow(t *testing.T) {
 
 func TestV6DemoConnectionSaveValidatesAndKeepsUniqueIDs(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	n := len(d.app.assets)
 	conn := &connDialogState{name: "重名连接", host: "localhost", port: "65536", cred: "demo", db: "demo"}
 	d.conn = conn

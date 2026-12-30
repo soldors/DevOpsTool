@@ -11,6 +11,7 @@ import (
 func explorerContextFixture(t *testing.T) (*nativeWindow, *session, string, string, string) {
 	t.Helper()
 	d, s := v4TestSession()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	dbID := root.children[0]
 	db := s.explorer.nodes[dbID]
@@ -47,6 +48,7 @@ func TestV10NewQueryBindsExplorerContext(t *testing.T) {
 
 func TestV10TabContextsStayIndependent(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	dbID := root.children[0]
 	dbName := s.explorer.nodes[dbID].label

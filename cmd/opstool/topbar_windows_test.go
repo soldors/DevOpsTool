@@ -44,6 +44,8 @@ func TestTopBarFolderOutlineIsClosedAtEveryDPI(t *testing.T) {
 	for _, dpi := range [...]int32{96, 120, 144, 192} {
 		d := nativeWindow{dpi: dpi}
 		p := newNativePainter(dpi, newTheme(false))
+		defer p.release()
+		defer p.release()
 		var buffer paintBuffer
 		edge := d.px(28)
 		if !buffer.prepare(screen, edge, edge) {

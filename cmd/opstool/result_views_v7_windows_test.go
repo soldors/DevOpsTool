@@ -26,6 +26,7 @@ func TestV7ChartAndPlanHelpers(t *testing.T) {
 		t.Fatalf("oracle explain=%q", sql)
 	}
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	pal := d.ws()
 	if color, bold := planLineColor("  ->  Nested Loop Join", pal); !bold || color != rgb(0x7C, 0x3A, 0xED) {

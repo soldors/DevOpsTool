@@ -107,7 +107,7 @@ func (f *p2RemoteMonitorFactory) list() []*p2RemoteFakeMonitor {
 func p2RemoteMonitorWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.releaseSSHPreferenceFont)
 	d.app.module = moduleSSH
 	d.app.settings = defaultSettings()
@@ -222,7 +222,7 @@ func TestSSHP2RemoteMonitorSettingsDefaultsAndMigration(t *testing.T) {
 func TestSSHP2RemoteMonitorSettingsUIPersists(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 3, width: 900, height: 700}
 
@@ -685,7 +685,7 @@ func TestSSHP2RemoteMonitorStripShrinksTerminal(t *testing.T) {
 		d.app.ssh.sessions = []*sshSession{sess}
 		d.app.ssh.active = 0
 		d.layout.workArea = v5WorkArea(d.px(1200), d.px(800))
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		t.Cleanup(d.releaseSSHPreferenceFont)
 		t.Cleanup(d.stopAllSSHRemoteMonitors)
 

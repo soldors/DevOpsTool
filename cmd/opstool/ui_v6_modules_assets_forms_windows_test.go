@@ -18,6 +18,7 @@ func v6AssetWindow() *nativeWindow {
 // TestV608G351Inventory: classification/environment/search/card/detail/form state inventory.
 func TestV608G351Inventory(t *testing.T) {
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{
 		{id: "a1", name: "orders-prod", kind: moduleSQL, env: envProd, driver: "PostgreSQL", host: "db1", port: "5432", readOnly: true},
 		{id: "a2", name: "orders-prod", kind: moduleAPI, env: envTest, driver: "REST", host: "gw1", port: "443"},
@@ -40,6 +41,7 @@ func TestV608G351Inventory(t *testing.T) {
 // TestV608G353EmptyAndBeyondFold: empty category entry + cards beyond first screen via screen paging.
 func TestV608G353EmptyAndBeyondFold(t *testing.T) {
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{{id: "a1", name: "solo", kind: moduleSQL, env: envTest}}
 	d.app.inventory.kind = "ssh" // Empty category
 	area := v5WorkArea(1000, 720)
@@ -65,6 +67,7 @@ func TestV608G353EmptyAndBeyondFold(t *testing.T) {
 // TestV608G356SameNameAndLong: same-name #N labels, long name clipping, environment badge distinction.
 func TestV608G356SameNameAndLong(t *testing.T) {
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{
 		{id: "a1", name: "orders-prod", kind: moduleSQL, env: envProd},
 		{id: "a2", name: "orders-prod", kind: moduleAPI, env: envTest},
@@ -88,6 +91,7 @@ func TestV608G356SameNameAndLong(t *testing.T) {
 // TestV608G357CompactAndSelection: compact column count, selection kept after detail closed.
 func TestV608G357CompactAndSelection(t *testing.T) {
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{{id: "a1", name: "a", kind: moduleSQL, env: envTest}, {id: "a2", name: "b", kind: moduleAPI, env: envTest}}
 	d.app.assetSelection = "a1"
 	area := v5WorkArea(800, 600)
@@ -106,6 +110,7 @@ func TestV608G357CompactAndSelection(t *testing.T) {
 // SQL asset-open additionally needs openSessionFor (requires real pane infrastructure) → E2E after merge; here verify non-SQL module switching and the detail path.
 func TestV608G358OpenEditCurrentAsset(t *testing.T) {
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{
 		{id: "a1", name: "n1", kind: moduleAPI, env: envTest},
 		{id: "a2", name: "n2", kind: moduleSSH, env: envProd},
@@ -266,6 +271,7 @@ func TestV608G371FieldOrderMatchesVisible(t *testing.T) {
 func TestV608G377AssetOpenBindsSession(t *testing.T) {
 	// SQL 资产 openSessionFor 需真实 pane 基建（合并后 E2E）；此处验证模块切换与选中绑定。
 	d := v6AssetWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{{id: "a1", name: "n", kind: moduleAPI, env: envTest}}
 	d.app.assetSelection = "a1"
 	d.dispatch(act2("asset-open", "a1", ""))

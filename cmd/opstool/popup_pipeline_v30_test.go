@@ -5,7 +5,7 @@ import "testing"
 func TestPopupFirstFrameRendersBeforeShow(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	hwnd := uintptr(0x00C0FFEE)
 	rendered := false
 	ok := popupRenderOffscreen(hwnd, 120, 80, func(mem uintptr) {

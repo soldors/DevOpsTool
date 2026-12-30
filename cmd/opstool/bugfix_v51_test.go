@@ -264,7 +264,7 @@ func TestFindMatchesCaseSensitive(t *testing.T) {
 
 func TestCompletionExplorerFallback(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s.explorer.nodes = map[string]*explorerNode{
 		"t": {id: "t", label: "biz_visit_info", entry: browse.ExplorerEntry{
 			Kind: browse.ExplorerTable, Database: "IcsHis6", Schema: "dbo", Name: "biz_visit_info"}},

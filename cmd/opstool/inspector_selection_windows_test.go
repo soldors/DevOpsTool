@@ -13,7 +13,7 @@ import (
 
 func TestInspectorFollowsCatalogAndIgnoresPreviousColumnResponse(t *testing.T) {
 	d, s := newConnBarWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestInspectorFollowsCatalogAndIgnoresPreviousColumnResponse(t *testing.T) {
 
 func TestInspectorResultReplacesObjectAndScrollsLongRecords(t *testing.T) {
 	d, s := newConnBarWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	s.explorerState()
 	_, table := addConn2ExplorerNodes(t, d, s)
 	d.app.inspector = true
@@ -145,7 +145,7 @@ func TestInspectorResultReplacesObjectAndScrollsLongRecords(t *testing.T) {
 
 func TestInspectorConnectionWithoutQueryTab(t *testing.T) {
 	d, _ := newConnBarWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.sessions, d.app.active = nil, -1
 	d.app.inspector = true
 	d.dispatch(act("explorer-select-conn", "conn2", 0))

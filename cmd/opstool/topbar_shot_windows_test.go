@@ -34,6 +34,7 @@ func TestTopBarShot(t *testing.T) {
 				d.app.theme = newTheme(dark)
 				d.app.module = moduleSQL
 				d.painter = newNativePainter(dpi, d.app.theme)
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.paintHover = &d.windowHover
 				edge := d.px(width)
 				surface, pixels, ok := newIconBitmap(0, edge)

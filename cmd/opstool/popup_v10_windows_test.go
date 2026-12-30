@@ -22,6 +22,7 @@ func pumpMessages() {
 func TestV10PopupLifecycle(t *testing.T) {
 	d := d24EditorWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	wapi.SetWindowPos(d.hwnd, 0, 0, 0, d.px(1200), d.px(800), 0x0002|0x0004)

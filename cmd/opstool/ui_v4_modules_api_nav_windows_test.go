@@ -47,6 +47,7 @@ func TestG83SidebarSearchFiltering(t *testing.T) {
 
 func TestG83CollapseStateSemantics(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "a"}, {id: "b"}}
 	a.activeColl = 0
@@ -67,13 +68,16 @@ func TestG83CollapseStateSemantics(t *testing.T) {
 func TestG83ChevronGlyphPaths(t *testing.T) {
 	// 两个分支均可达且不 panic（dc=0 走无效 DC，GDI 调用安全返回）。
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	drawChevronIcon(0, d.painter, box(0, 0, 14, 14), true, 0)
 	drawChevronIcon(0, d.painter, box(0, 0, 14, 14), false, 0)
 }
 
 func TestG83MethodAbbreviationsStable(t *testing.T) {
 	// 方法缩写色映射覆盖全部五类（GET/POST/PUT/PATCH/DELETE）。
-	c := makeAnchorWindow().painter.col()
+	w := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(w, w.painter)
+	c := w.painter.col()
 	pairs := map[string]uint32{"GET": c.Success, "POST": c.Accent, "PUT": c.Warning, "PATCH": c.Warning, "DELETE": c.Danger}
 	for method, want := range pairs {
 		if got := apiMethodColor(c, method); got != want {

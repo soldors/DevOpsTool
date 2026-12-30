@@ -49,7 +49,7 @@ func TestConnectionDriverOptionsAndPortLinking(t *testing.T) {
 
 func TestOracleConnectionDialogHeightGrows(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	c := newConnDialog()
 	c.live = true
 	s.assetID = ""
@@ -67,7 +67,7 @@ func TestOracleConnectionDialogHeightGrows(t *testing.T) {
 
 func TestExplorerTemplatesForMySQLAndOracle(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.assets = []asset{{id: "my", name: "my", driver: "MySQL", db: "shop"}}
 	s.assetID = "my"
 	entry := browseEntryForTest("shop", "", "orders")

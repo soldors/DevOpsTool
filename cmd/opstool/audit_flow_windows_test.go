@@ -17,6 +17,7 @@ import (
 
 func TestAuditDetailChainDragFocus(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	r := box(0, 52, 1280, 750)
 	d.layout.workArea = r
 	for i := range d.app.history {
@@ -198,6 +199,7 @@ func TestAuditExportFilteredEvidence(t *testing.T) {
 
 func TestAuditContextAndOptions(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = auditLayoutHistory()
 	d.app.history[1].corrID = ""
 	r := box(0, 52, 1280, 750)
@@ -254,6 +256,7 @@ func auditSideHits(d *nativeWindow) []hitRegion {
 // 模块与状态行只按自身字段点亮；无格式参数的导出入口按锚点弹出格式菜单。
 func TestAuditSideSelectionAndExportPopup(t *testing.T) {
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.audit
 	lit := func(want ...string) {
 		t.Helper()
@@ -318,7 +321,7 @@ func TestAuditSideHighlightPixels(t *testing.T) {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
 			d := uiGateWindow(96, dark)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.app.module = moduleAudit
 			d.app.history = auditLayoutHistory()
 			client := box(0, 0, d.px(1280), d.px(800))
@@ -454,6 +457,7 @@ func TestAuditExportFilterTimeFrom(t *testing.T) {
 		}
 	}
 	d := followupWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.audit
 	a.period = "today"
 	crit := a.criteria(now)

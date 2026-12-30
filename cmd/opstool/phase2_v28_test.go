@@ -11,7 +11,9 @@ import (
 
 func TestV28CatalogSQLVariants(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, driver := range []string{"SQL Server", "PostgreSQL", "MySQL", "Oracle"} {
 		assetID := "phase2-" + driver
 		d.app.assets = append(d.app.assets, asset{id: assetID, name: driver, driver: driver, db: "db"})
@@ -52,7 +54,9 @@ func TestV28XLSXWriter(t *testing.T) {
 
 func TestV28Phase2MenuItemsEnabled(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := &explorerNode{id: explorerRootID("pg1"), asset: "pg1", label: "1"}
 	s.explorer.nodes[root.id] = root
 	items := d.explorerMenuItems(s, root)

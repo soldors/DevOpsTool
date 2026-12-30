@@ -267,7 +267,7 @@ func TestLongRunResourceStress(t *testing.T) {
 	}
 
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.sessions = mockSessions()
 	d.app.active = 0
 	d.hwnd = v22CreateParent(t)

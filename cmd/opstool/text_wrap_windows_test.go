@@ -121,7 +121,7 @@ func TestTruncateTextByWidthMatchesLinearReference(t *testing.T) {
 	defer runtime.UnlockOSThread()
 
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	surface := testOffscreenSurface(t, 800)
 	dc, font := surface.dc, d.painter.body
 	const ellipsis = "…"

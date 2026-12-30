@@ -22,7 +22,7 @@ func TestDropdownMenuWithoutIconsHasNoLeftGutterAndRendersCheckmark(t *testing.T
 		for _, dark := range []bool{false, true} {
 			t.Run(fmt.Sprintf("dpi%d-dark%v", dpi, dark), func(t *testing.T) {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				edge := d.px(320)
 				surface, pixels, ok := newIconBitmap(0, edge)
 				if !ok {
@@ -104,7 +104,7 @@ func TestDropdownMenuWithoutIconsHasNoLeftGutterAndRendersCheckmark(t *testing.T
 
 func TestDropdownMenuWidthsAndIconMenuCompatibility(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	surface := testOffscreenSurface(t, 2000)
 	plain := explorerMenuEntry{label: "5 秒", checked: true}
 	withoutIcon := d.menuEntryWidthFor(surface.dc, plain, false, true)

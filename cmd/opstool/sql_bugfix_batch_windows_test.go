@@ -27,7 +27,7 @@ func sqlBugfixEditorWindow(t *testing.T) (*nativeWindow, *session, *editor.Pane)
 	d.app.module = moduleSQL
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	lib, err := editor.Load()
 	if err != nil {
 		t.Fatalf("load editor: %v", err)
@@ -257,7 +257,7 @@ func TestProcDebugExecuteRunsWithoutSilentClose(t *testing.T) {
 	d.app.module = moduleSQL
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	defer d.closeModal()
 	defer func() {
 		if d.toastTimer != nil {
@@ -407,7 +407,7 @@ func TestFlatMultilineEditCueTopAlignedAndSnippetModalNoOverlap(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	parent := v22CreateParent(t)
 
 	ml := d.createFlatMultilineEdit(parent, 0, flatEditUI)
@@ -578,7 +578,7 @@ func TestToastWrapPlanCleanAndFindHighlight(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc := acquireDC(0)
 	if dc == 0 {
 		t.Skip("no screen dc")

@@ -37,6 +37,7 @@ func v7TwoCollections() []apiCollection {
 // TestV702G411ThreeDraftClasses：已保存/未保存/未挂靠三类草稿跨集合行为。
 func TestV702G411ThreeDraftClasses(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -67,6 +68,7 @@ func TestV702G411ThreeDraftClasses(t *testing.T) {
 // TestV702G413ThreeLayers：工作稿/已保存/发送快照三层互不覆盖。
 func TestV702G413ThreeLayers(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -91,6 +93,7 @@ func TestV702G413ThreeLayers(t *testing.T) {
 // TestV702G414Fixtures：同名请求（跨集合）+ 默认集合创建的独立夹具。
 func TestV702G414Fixtures(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -128,6 +131,7 @@ func TestV702G414Fixtures(t *testing.T) {
 // TestV702G415IDAttribution：按 ID 归属——r1 的编辑绝不进 r2/r3 的工作稿或 spec。
 func TestV702G415IDAttribution(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -210,6 +214,7 @@ func TestV702G416SaveFailureRetains(t *testing.T) {
 // TestV702G417PurgeDeleted：删除请求后遗留工作稿被清理。
 func TestV702G417PurgeDeleted(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -226,6 +231,7 @@ func TestV702G417PurgeDeleted(t *testing.T) {
 // TestV702G418ReopenExplicitOnly：重开只呈现显式保存的内容（工作稿为内存态）。
 func TestV702G418ReopenExplicitOnly(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -244,6 +250,7 @@ func TestV702G418ReopenExplicitOnly(t *testing.T) {
 // TestV702G419OrphanOnce：未挂靠草稿只继承一次，重复新建相互独立。
 func TestV702G419OrphanOnce(t *testing.T) {
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c"}}
 	a.activeColl, a.activeReq = 0, -1 // 有效集合 + 未选中请求 → orphan 归属
@@ -305,6 +312,7 @@ func TestV702G431LoopbackOrder(t *testing.T) {
 func TestV702G424BareKeysConsistency(t *testing.T) {
 	u := "https://api.example.com/x?flag&k=v"
 	d := v7APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.url = u
 	// 编辑裸键为有值（本线处理器）。
@@ -337,6 +345,7 @@ func (a *apiState) draftOf(id string) *apiRequestSpec {
 
 func TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft(t *testing.T) {
 	d := v6APIWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "old", reqs: []apiRequestSpec{{id: "r1", method: "GET", url: "/saved"}}}}
 	a.activeColl, a.activeReq = 0, 0

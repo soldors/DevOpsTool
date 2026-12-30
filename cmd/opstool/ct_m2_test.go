@@ -323,7 +323,7 @@ func TestCTDeleteReferencedFieldCleansDependencies(t *testing.T) {
 func TestCTM2EndToEndPlan(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {

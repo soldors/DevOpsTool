@@ -17,6 +17,7 @@ import (
 func nightActionMatrix(t *testing.T) map[module][]string {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	out := map[module][]string{}
 	sample := func(m module, area wapi.RECT, paint func()) {
 		d.app.module = m
@@ -73,6 +74,7 @@ func TestN04G141ActionMatrixCoverage(t *testing.T) {
 // TestN04G142CollectionSearchSwitchScroll：集合搜索过滤、展开折叠、切请求与滚动定位。
 func TestN04G142CollectionSearchSwitchScroll(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{
 		{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}, {id: "r2", name: "订单列表", method: "POST"}}},
@@ -119,6 +121,7 @@ func TestN04G142CollectionSearchSwitchScroll(t *testing.T) {
 // TestN04G143EditStateAcrossTabs：方法/URL/参数/正文切换保存与编辑态保持。
 func TestN04G143EditStateAcrossTabs(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.url = "https://api.example.com/v1/orders?status=paid"
@@ -156,6 +159,7 @@ func TestN04G143EditStateAcrossTabs(t *testing.T) {
 // TestN04G144EnvSwitchAndVarStates：环境切换只影响下次发送；缺失/已解析变量就地呈现。
 func TestN04G144EnvSwitchAndVarStates(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.environments = []apiEnvironment{
@@ -182,6 +186,7 @@ func TestN04G144EnvSwitchAndVarStates(t *testing.T) {
 // TestN04G146MockSendCancelStates：mock 发送成功/失败与取消的状态位（回环夹具语义）。
 func TestN04G146MockSendCancelStates(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.url = "https://api.example.com/health"
@@ -229,6 +234,7 @@ func TestN04G146MockSendCancelStates(t *testing.T) {
 // TestN04G147AuthModalFlow：认证弹窗打开/字段/保存取消命中与遮蔽录入。
 func TestN04G147AuthModalFlow(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	d.openAuthModal()
@@ -276,6 +282,7 @@ func TestN04G147AuthModalFlow(t *testing.T) {
 // TestN04G148LateResponseDiscarded：旧响应不污染新请求（sendID/view 双守卫）。
 func TestN04G148LateResponseDiscarded(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.url = "https://api.example.com/health"
@@ -308,6 +315,7 @@ func TestN04G148LateResponseDiscarded(t *testing.T) {
 // TestN04G149ResponseMaskingTruncationTiming：响应头脱敏、截断提示与耗时单位路径。
 func TestN04G149ResponseMaskingTruncationTiming(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.sent = true
@@ -343,6 +351,7 @@ func TestN04G149ResponseMaskingTruncationTiming(t *testing.T) {
 // 取代，Tab 焦点序由 EDIT 字段集合承担（见 zz_ssh_host_modal_test.go）。
 func TestN04G151HostFormAndTabFocus(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.openSSHHostForm()
 	f := &d.app.ssh.hostForm
@@ -381,6 +390,7 @@ func TestN04G151HostFormAndTabFocus(t *testing.T) {
 // TestN04G152FingerprintChangedBlocked：变更指纹只阻断不提供就地接受。
 func TestN04G152FingerprintChangedBlocked(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -411,6 +421,7 @@ func TestN04G152FingerprintChangedBlocked(t *testing.T) {
 // TestN04G153DisconnectReconnectSwitch：断开/重连/切换后的状态位与输入目标。
 func TestN04G153DisconnectReconnectSwitch(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}, {id: "h2", name: "bastion", port: "22", env: envProd}}
 	nightResetSSH(d)
@@ -457,6 +468,7 @@ func sessLines(s *sshSession) []string {
 // TestN04G154TerminalWrapAndLongTitle：长会话名标签与超长终端行绘制。
 func TestN04G154TerminalWrapAndLongTitle(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -484,6 +496,7 @@ func TestN04G154TerminalWrapAndLongTitle(t *testing.T) {
 // TestN04G156SFTPInputIsolation：抽屉展开不夺走其它会话输入目标。
 func TestN04G156SFTPInputIsolation(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -525,6 +538,7 @@ func TestN04G156SFTPInputIsolation(t *testing.T) {
 // TestN04G157SFTPCnEmptyRefreshFail：中文目录、空目录、刷新与失败态。
 func TestN04G157SFTPCnEmptyRefreshFail(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -575,6 +589,7 @@ func TestN04G157SFTPCnEmptyRefreshFail(t *testing.T) {
 // TestN04G158DownloadProgressClose：下载启动/进度/关闭抽屉状态。
 func TestN04G158DownloadProgressClose(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -606,6 +621,7 @@ func TestN04G158DownloadProgressClose(t *testing.T) {
 // TestN04G159CancelFailRecovery：取消/失败后按钮恢复与迟到事件归属。
 func TestN04G159CancelFailRecovery(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -649,6 +665,7 @@ func TestN04G159CancelFailRecovery(t *testing.T) {
 // TestN04G161TraceThresholdCycle：门槛循环与行过滤联动。
 func TestN04G161TraceThresholdCycle(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = []historyEntry{
 		{title: "快.sql", target: "t1", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond},
@@ -679,6 +696,7 @@ func TestN04G161TraceThresholdCycle(t *testing.T) {
 // TestN04G162TraceRowsMirrorHistory：行集与本地历史一致、缺省显示路径。
 func TestN04G162TraceRowsMirrorHistory(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = []historyEntry{
 		{title: "a.sql", module: "SQL", status: statusDone},
@@ -704,6 +722,7 @@ func TestN04G162TraceRowsMirrorHistory(t *testing.T) {
 // TestN04G163AuditManyEntriesVisible：大量旧历史载入后可见行封顶、无 panic。
 func TestN04G163AuditManyEntriesVisible(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	for i := 0; i < 80; i++ {
 		d.app.history = append(d.app.history, historyEntry{
@@ -727,6 +746,7 @@ func TestN04G163AuditManyEntriesVisible(t *testing.T) {
 // TestN04G164AssetsSearchEmptySelection：搜索空态、分类过滤与选中保持。
 func TestN04G164AssetsSearchEmptySelection(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(5)
 	d.app.assetSelection = d.app.assets[0].id
@@ -789,6 +809,7 @@ func TestN04G166DPIAnchorsScale(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144} {
 		d := &nativeWindow{dpi: dpi, app: newAppState()}
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.paintHover = &hoverState{}
 		// 请求行：1440 面板满档锚点等比。
 		panel := wapi.RECT{Left: 0, Top: 0, Right: d.px(700), Bottom: d.px(620)}
@@ -818,8 +839,11 @@ func TestN04G166DPIAnchorsScale(t *testing.T) {
 // TestN04G167DarkThemePaintMatrix：五页深色令牌绘制与命中完整。
 func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(true)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}}}}
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	d.newSSHSession("h1")

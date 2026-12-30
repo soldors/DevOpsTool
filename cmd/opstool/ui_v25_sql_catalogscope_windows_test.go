@@ -58,7 +58,7 @@ func TestD25PaintedCatalogActionRespectsObjectScope(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := makeAnchorWindow()
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			d.paintHover = &d.windowHover
 			store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 			if err != nil {

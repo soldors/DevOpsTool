@@ -15,6 +15,7 @@ import (
 // TestV1010G1166APIEntryReplay：API 入口重放（请求选择→编辑→发送→切标签）。
 func TestV1010G1166APIEntryReplay(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	a := &d.app.api
@@ -42,6 +43,7 @@ func TestV1010G1166APIEntryReplay(t *testing.T) {
 // TestV1010G1169AuditTraceDetailReplay：审计/追踪检索→详情→复制→回焦重放。
 func TestV1010G1169AuditTraceDetailReplay(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{{
@@ -98,6 +100,7 @@ func TestV1010G1170AssetLifecycleReplay(t *testing.T) {
 // TestV1010G1180AllModuleGates：五模块门禁终验（live 态撤下全部动作）。
 func TestV1010G1180AllModuleGates(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.live = &liveWorkbench{}
 	area := v5WorkArea(1000, 720)

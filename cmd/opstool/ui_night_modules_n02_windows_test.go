@@ -41,6 +41,7 @@ func nightHits(d *nativeWindow) map[string][]string {
 // TestN02G114RequestRowOrderAndFocus：整行地址栏的方法/URL/发送/保存顺序与焦点登记。
 func TestN02G114RequestRowOrderAndFocus(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
 	d.app.api.activeColl, d.app.api.activeReq = 0, 0
@@ -76,6 +77,7 @@ func TestN02G114RequestRowOrderAndFocus(t *testing.T) {
 // TestN02G114URLWrapKeepsHit：窄宽度下地址栏仍保留可编辑 URL 与完整命中。
 func TestN02G114URLWrapKeepsHit(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
 	d.app.api.activeColl, d.app.api.activeReq = 0, 0
@@ -97,6 +99,7 @@ func TestN02G114URLWrapKeepsHit(t *testing.T) {
 // TestN02G115SaveAvailabilityGate：保存只在可用时可达；pending 时发送变取消。
 func TestN02G115SaveAvailabilityGate(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
 	d.app.api.activeColl, d.app.api.activeReq = 0, 0
@@ -136,6 +139,7 @@ func TestN02G115SaveAvailabilityGate(t *testing.T) {
 // TestN02G115SaveFocusLabel：保存/发送焦点标签与动作语义一致。
 func TestN02G115SaveFocusLabel(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
 	d.app.api.activeColl, d.app.api.activeReq = 0, 0
@@ -156,6 +160,7 @@ func TestN02G115SaveFocusLabel(t *testing.T) {
 // 顶部为标题行 → 搜索框 → 集合树，底部为三段胶囊页签。
 func TestN02G116APISidebarHasNoDuplicateEnvRow(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.environments = []apiEnvironment{{id: "e1", name: "超长生产环境名称-生产集群-CN-East-Production-Cluster-01"}}
 	d.app.api.activeEnv = 0
@@ -199,6 +204,7 @@ func TestN02G116APISidebarHasNoDuplicateEnvRow(t *testing.T) {
 // TestN02G117DetailsToggleAndClose：详情面板可开且自带收起命中（原入口被覆盖也可关闭）。
 func TestN02G117DetailsToggleAndClose(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1440, 900)
 	d.paintAPI(0, area)
@@ -240,6 +246,7 @@ func TestN02G117DetailsToggleAndClose(t *testing.T) {
 // TestN02G118LongURLAndSidebarRowsClipped：长 URL 与长集合/请求名在矩形内呈现。
 func TestN02G118LongURLAndSidebarRowsClipped(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	long := "/"
 	for i := 0; i < 60; i++ {
@@ -268,6 +275,7 @@ func TestN02G118LongURLAndSidebarRowsClipped(t *testing.T) {
 // TestN02G119APIStateRendering：缺变量/超时/取消/错误就绪呈现且不 panic。
 func TestN02G119APIStateRendering(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	cases := []struct {
@@ -306,6 +314,7 @@ func TestN02G119APIStateRendering(t *testing.T) {
 // TestN02G121SSHBodyAnchorsAndMinInput：去页头后主机条/会话/终端边框锚点与最小输入面积。
 func TestN02G121SSHBodyAnchorsAndMinInput(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}}
 	d.newSSHSession("h1")
@@ -339,6 +348,7 @@ func TestN02G121SSHBodyAnchorsAndMinInput(t *testing.T) {
 // TestN02G122LiveGateWithdrawsActions：live 门禁下 SSH 命令全部撤下，说明就地呈现。
 func TestN02G122LiveGateWithdrawsActions(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	live := &liveWorkbench{}
 	d.live = live
@@ -359,9 +369,12 @@ func TestN02G122LiveGateWithdrawsActions(t *testing.T) {
 // TestN02G123FingerprintCardLayering：多会话/深色/窄窗下指纹卡置顶且双按钮可达。
 func TestN02G123FingerprintCardLayering(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.theme = newTheme(true) // 深色令牌
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}, {id: "h2", name: "bastion", port: "22", env: envProd}}
 	d.newSSHSession("h1")
 	d.newSSHSession("h2")
@@ -392,6 +405,7 @@ func TestN02G123FingerprintCardLayering(t *testing.T) {
 // TestN02G124SFTPDrawerCoVisible：抽屉展开时路径/传输与终端按钮同屏可达。
 func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}}
 	d.newSSHSession("h1")
@@ -435,6 +449,7 @@ func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
 // TestN02G126TraceToolbarPriority：窄窗省略优先级（标注 <624 隐藏 → 搜索收缩 → 门槛保持）。
 func TestN02G126TraceToolbarPriority(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	for _, tc := range []struct {
 		w          int
@@ -477,6 +492,7 @@ func TestN02G126TraceToolbarPriority(t *testing.T) {
 // TestN02G127TraceAuditDetailExposure：列表/详情只暴露已脱敏真实字段（无连接串/凭据）。
 func TestN02G127TraceAuditDetailExposure(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleTrace
 	d.app.history = []historyEntry{
 		{time: "14:59:42", title: "订单状态核对.sql", target: "orders-prod", module: "SQL",
@@ -502,6 +518,7 @@ func TestN02G127TraceAuditDetailExposure(t *testing.T) {
 // TestN02G128AuditFilterAndEmptyRecovery：搜索/模块组合过滤与空结果恢复。
 func TestN02G128AuditFilterAndEmptyRecovery(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{
 		{title: "打开查询", target: "orders-prod", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond},
@@ -531,6 +548,7 @@ func TestN02G128AuditFilterAndEmptyRecovery(t *testing.T) {
 // TestN02G129CompactListFocus：紧凑窗追踪/审计列表行命中与选择完整。
 func TestN02G129CompactListFocus(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	for _, m := range []module{moduleTrace, moduleAudit} {
 		d.app.module = m
 		d.app.history = []historyEntry{
@@ -602,6 +620,7 @@ func nightAssets(n int) []asset {
 // TestN02G131AssetFilterActionsUnwired：新动作命中已登记，dispatch 未接线时为 no-op。
 func TestN02G131AssetFilterActionsUnwired(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	area := v5WorkArea(1440, 900)
 	d.hits.reset()
@@ -625,6 +644,7 @@ func TestN02G131AssetFilterActionsUnwired(t *testing.T) {
 // TestN02G132AssetFilterEquivalentPath：等效路径验证——既有 cycle 动作仍是唯一本地生效入口。
 func TestN02G132AssetFilterEquivalentPath(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	// 既有 inv-kind cycle 在本地可用（drawSelect 时代遗留语义）：all→sql→api→ssh→all。
 	order := []string{"sql", "api", "ssh", "all"}
@@ -640,6 +660,7 @@ func TestN02G132AssetFilterEquivalentPath(t *testing.T) {
 // TestN02G133AssetCardsBeyondFirstScreen：多于首屏的卡片按可视网格截断并登记真实数量。
 func TestN02G133AssetCardsBeyondFirstScreen(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(24)
 	area := v5WorkArea(1440, 900)
@@ -668,6 +689,7 @@ func TestN02G133AssetCardsBeyondFirstScreen(t *testing.T) {
 // TestN02G134AssetSelectEditNew：卡片选择/详情/打开命中与选择语义、新建连接入口。
 func TestN02G134AssetSelectEditNew(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(6)
 	area := v5WorkArea(1440, 900)
@@ -697,6 +719,7 @@ func TestN02G134AssetSelectEditNew(t *testing.T) {
 // TestN02G135AssetCardOverflowBounds：宽/窄列布局下卡片不越界、长名不溢出。
 func TestN02G135AssetCardOverflowBounds(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	d.app.assets = nightAssets(9)
 	for _, cx := range []int32{1440, 1000, 800} {

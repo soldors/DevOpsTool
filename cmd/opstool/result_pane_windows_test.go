@@ -9,7 +9,7 @@ import (
 
 func TestSQLResultPaneRunCollapseAndRestore(t *testing.T) {
 	d, s := v5PaneWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	wapi.SetWindowPos(d.hwnd, 0, 0, 0, 760, 680, 0x0002|0x0004)
 	s.status, s.result, s.view = statusIdle, nil, defaultView()
 	pane := d.panes[s.id]
@@ -109,7 +109,7 @@ func TestSQLResultPaneRunCollapseAndRestore(t *testing.T) {
 
 func TestSQLResultPaneBackgroundResultAndExplain(t *testing.T) {
 	d, s := v5PaneWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.newQueryTab()
 	active := d.app.currentSession()
 	original := d.layout

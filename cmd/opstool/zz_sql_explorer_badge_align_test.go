@@ -30,7 +30,7 @@ func TestSQLExplorerConnBadgeAlignWithSSH(t *testing.T) {
 		d.dpi = dpi
 		d.painter.release()
 		d.painter = newNativePainter(dpi, d.app.theme)
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		area := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
 		row := connRowForTest(d, d.px(40), "PostgreSQL", true)
 		rowR := box(area.Left, row.y, area.Right-area.Left, row.h)
@@ -74,7 +74,7 @@ func TestSQLExplorerConnDotAtBadgeCorner(t *testing.T) {
 		d.app.theme = newTheme(dark)
 		d.painter.release()
 		d.painter = newNativePainter(96, d.app.theme)
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		surface, pixels, ok := newIconBitmap(0, d.px(268))
 		if !ok {
 			t.Skip("no DIB")
@@ -131,6 +131,7 @@ func TestSQLExplorerConnBadgeGDINoLeak(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	surface, _, ok := newIconBitmap(0, d.px(268))
 	if !ok {
 		t.Skip("no DIB")
@@ -142,6 +143,7 @@ func TestSQLExplorerConnBadgeGDINoLeak(t *testing.T) {
 		d.app.theme = newTheme(dark)
 		d.painter.release()
 		d.painter = newNativePainter(96, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		pal := v4PaletteFor(dark)
 		// 选中态
 		s.explorer.selected = explorerRootID("pg1")
@@ -189,7 +191,7 @@ func TestSQLExplorerDriverBadgeFollowsAccent(t *testing.T) {
 		d.app.theme = newTheme(dark)
 		d.painter.release()
 		d.painter = newNativePainter(96, d.app.theme)
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		surface, pixels, ok := newIconBitmap(0, d.px(268))
 		if !ok {
 			t.Skip("no DIB")

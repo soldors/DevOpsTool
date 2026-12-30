@@ -11,7 +11,7 @@ import (
 func TestMemoryBoundedSessions(t *testing.T) {
 	for _, i := range []int{0, 1, 2} {
 		d := uiGateWindow(96, false)
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		a, b := &d.app.ssh, &d.app.tracer
 		a.sessions = []*sshSession{{id: 1}, {id: 2}, {id: 3}}
 		b.sessions = []*tracerSession{{id: 1}, {id: 2}, {id: 3}}
@@ -41,7 +41,7 @@ func TestMemoryBoundedSessions(t *testing.T) {
 
 func TestMemoryBoundedAPI(t *testing.T) {
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	fill := func() {
 		a.response = &apiResponse{body: "[" + strings.Repeat("123,", 10000) + "0]"}
@@ -95,7 +95,7 @@ func TestMemoryBoundedLists(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := d.app
 	a.audit.moduleFilter = "全部"
 	a.history = make([]historyEntry, 10000)

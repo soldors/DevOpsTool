@@ -19,6 +19,7 @@ func TestG88VarKeysExtract(t *testing.T) {
 
 func TestG88ResolvedVsMissingStates(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	// 环境含 host（已解析），缺 db（缺失）。
 	d.app.api.environments = []apiEnvironment{{

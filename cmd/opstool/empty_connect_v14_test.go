@@ -8,7 +8,9 @@ import (
 
 func TestV14EmptyStateConnectsAndExpands(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.explorerV4 = true
 	d.app.sessions = nil

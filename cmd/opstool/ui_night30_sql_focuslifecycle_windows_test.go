@@ -20,6 +20,7 @@ func n30Win() *nativeWindow {
 // 焦点悬空夹紧：focusIndex 超出重建后 focusCount → 夹到末位有效。
 func TestN30FocusClampAfterShrink(t *testing.T) {
 	d := n30Win()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 60, 20), act("page", "", -1), "上一页")
 	d.hits.addFocus(box(60, 0, 60, 20), act("page", "", 1), "下一页")
@@ -35,6 +36,7 @@ func TestN30FocusClampAfterShrink(t *testing.T) {
 
 func TestN30FocusClampPreservesNoControlFocus(t *testing.T) {
 	d := n30Win()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.focusIndex = 5
 	d.clampFocusIndex()
@@ -52,6 +54,7 @@ func TestN30FocusClampPreservesNoControlFocus(t *testing.T) {
 // 有效范围不变：正常 focusIndex 保持，且可解析。
 func TestN30FocusClampPreserves(t *testing.T) {
 	d := n30Win()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 60, 20), act("filter", "", 0), "筛选")
 	d.hits.addFocus(box(60, 0, 60, 20), act("page", "", 1), "下一页")

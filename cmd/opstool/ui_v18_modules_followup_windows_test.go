@@ -223,6 +223,7 @@ func TestNV18G1DownloadInjectedDialog(t *testing.T) {
 	sess.sftpEntries = []sftpEntry{{name: "day18-g1.log", size: int64(len(contentV2))}}
 	d.paintHover = &hoverState{}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.app.module = moduleSSH
 	d.paintSSH(0, area)
@@ -727,6 +728,7 @@ func TestNV18G5AuditCopySummaryMasked(t *testing.T) {
 	// G100：先关闭旧写者再重开（单写者策略）。
 	d.closeLiveBoth()
 	d2 := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	d2.paintHover = &hoverState{}
 	if err := d2.initLive(d.liveDataDir); err != nil {
 		t.Fatal(err)

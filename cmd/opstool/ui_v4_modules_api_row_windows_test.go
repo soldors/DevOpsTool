@@ -10,6 +10,7 @@ import (
 
 func TestG84RequestRowGeometry(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	px := func(v int32) int32 { return d.px(v) }
 	r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(700)), Bottom: int32(d.px(52))}
 	methodR, urlR, sendR, saveR := apiRequestRowRects(r, px)
@@ -79,6 +80,7 @@ func assertAPIControlsFit(t *testing.T, panel wapi.RECT, controls ...wapi.RECT) 
 func TestG84RequestRowLongURLStillLeftAligned(t *testing.T) {
 	// 长 URL：绘制用 textLeft 截断在矩形内（GDI 裁剪），几何不受影响。
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(700)), Bottom: int32(d.px(52))}
 	_, urlR, _, _ := apiRequestRowRects(r, func(v int32) int32 { return d.px(v) })
 	longURL := "/v1/orders/very/long/path/that/overflows/the/visible/area/entirely/and/keeps/going?with=query&params=1"

@@ -35,7 +35,7 @@ func TestProcDebugNoTopmostBase(t *testing.T) {
 // 只读策略：locked / 未解锁 default 下禁止直接执行，writable 允许。
 func TestProcDebugReadOnlyPolicyGate(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	rec := connRecord{ID: "pg1", ReadOnly: true}
 
 	d.app.settings.ReadOnlyPolicy = ReadOnlyForceLocked
@@ -62,7 +62,7 @@ func TestProcDebugReadOnlyPolicyGate(t *testing.T) {
 // 1000+ 过程模糊检索：性能与准确性。
 func TestProcDebugFuzzyFilterLarge(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	st := &procDebugState{values: map[string]string{}, nulls: map[string]bool{}}
 	for i := 0; i < 1500; i++ {
 		st.procs = append(st.procs, browse.ProcSummary{Schema: "dbo", Name: fmt.Sprintf("GetOrderDetail_%d", i)})
@@ -101,7 +101,7 @@ func TestProcDebugRealWindowGDIStress(t *testing.T) {
 	parent := v22CreateParent(t)
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL
@@ -192,7 +192,7 @@ func TestProcDebugNativeSearchSelectAndEdit(t *testing.T) {
 	moveWindow.Call(parent, 0, 0, 1220, 940, 0)
 	d := &nativeWindow{hwnd: parent, instance: wapi.GetModuleHandleW(""), dpi: 144, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 
 	wb, err := openLiveWorkbench(t.TempDir(), nil)
@@ -575,7 +575,7 @@ func TestProcDebugCloseSignalsMemoryReclaim(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	d := &nativeWindow{hwnd: v22CreateParent(t), instance: wapi.GetModuleHandleW(""), dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	d.reclaim.enabled = true
 	defer d.reclaim.stop()

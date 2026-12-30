@@ -10,6 +10,7 @@ func v24Grid(t *testing.T) (*nativeWindow, *session, map[string]wapi.RECT) {
 	t.Helper()
 	d, s, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.theme = newTheme(false)
 	res := &resultSnapshot{status: statusDone, eivedRows: 6}

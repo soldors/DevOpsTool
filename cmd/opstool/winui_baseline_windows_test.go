@@ -14,7 +14,7 @@ func BenchmarkWinUIHomeRepaint(b *testing.B) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(144, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	defer releaseSDFScratch()
 	buf, _, ok := newIconBitmap(0, d.px(400))
 	if !ok {

@@ -7,6 +7,7 @@ import (
 
 func TestV29BatchStopOnError(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.batchRun = &scriptBatchState{batches: []string{"a", "b", "c"}, idx: 1, stopOnError: true}
 	s.result = &resultSnapshot{status: statusFailed, message: "syntax error"}
 	d.advanceScriptBatch(s.id, statusFailed, "syntax error")
@@ -24,6 +25,7 @@ func TestV29BatchStopOnError(t *testing.T) {
 
 func TestV29BatchUserStopClearsChain(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	s.batchRun = &scriptBatchState{batches: []string{"a", "b", "c"}, idx: 1}
 	d.stopScriptBatch(s, "用户停止")
 	if s.batchRun != nil {

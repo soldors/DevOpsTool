@@ -31,8 +31,10 @@ func TestV8CompactCountFormat(t *testing.T) {
 func TestV8ResultTabsAutoFit(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		d, s := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, newTheme(false))
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.app.theme = newTheme(false)
 		s.result = &resultSnapshot{status: statusDone, eivedRows: 10000, truncated: true,
 			elapsed: 392_000_000}

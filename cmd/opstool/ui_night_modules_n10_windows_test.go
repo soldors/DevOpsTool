@@ -12,6 +12,7 @@ import (
 // TestN10G236APIClosedLoop：集合→环境→编辑→认证→发送→取消 全闭环（回归汇总）。
 func TestN10G236APIClosedLoop(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.mock = newMockService()
 	a := &d.app.api
@@ -53,6 +54,7 @@ func TestN10G236APIClosedLoop(t *testing.T) {
 // TestN10G237ResponseDetailProvenance：详情来源/耗时/截断/遮蔽字段语义。
 func TestN10G237ResponseDetailProvenance(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.environments = []apiEnvironment{{id: "e1", name: "测试"}}
@@ -82,6 +84,7 @@ func TestN10G237ResponseDetailProvenance(t *testing.T) {
 // TestN10G238LongURLNarrowFocusReach：长 URL + 窄窗 + 焦点下主操作可达（终验）。
 func TestN10G238LongURLNarrowFocusReach(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	d.app.api.url = "https://gateway.example.com/" + strings.Repeat("very/long/path/", 30)
 	for _, cx := range []int32{1440, 1000, 800} {
@@ -104,6 +107,7 @@ func TestN10G238LongURLNarrowFocusReach(t *testing.T) {
 // TestN10G241SSHWalkthrough：主机→会话→终端→断开→重连 归属复走。
 func TestN10G241SSHWalkthrough(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -138,6 +142,7 @@ func TestN10G241SSHWalkthrough(t *testing.T) {
 // TestN10G242FingerprintStatesFinal：确认/变更/取消三态终验。
 func TestN10G242FingerprintStatesFinal(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -172,6 +177,7 @@ func TestN10G242FingerprintStatesFinal(t *testing.T) {
 // TestN10G243SFTPWalkthroughFinal：目录→文件→路径→取消 终验。
 func TestN10G243SFTPWalkthroughFinal(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -215,6 +221,7 @@ func TestN10G243SFTPWalkthroughFinal(t *testing.T) {
 // TestN10G244CompactFocusStability：紧凑窗终端/SFTP 焦点稳定终验。
 func TestN10G244CompactFocusStability(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	nightResetSSH(d)
@@ -242,6 +249,7 @@ func TestN10G244CompactFocusStability(t *testing.T) {
 // TestN10G249AssetPickWiringStatus：inv-kind-pick/inv-env-pick 接线现状终验。
 func TestN10G249AssetPickWiringStatus(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAssets
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -261,6 +269,7 @@ func TestN10G249AssetPickWiringStatus(t *testing.T) {
 // TestN10G250NoRedundantExplanations：五页无多余说明带/解释文案回潮。
 func TestN10G250NoRedundantExplanations(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	area := v5WorkArea(1000, 720)
 	for _, m := range []module{moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets} {
 		d.app.module = m

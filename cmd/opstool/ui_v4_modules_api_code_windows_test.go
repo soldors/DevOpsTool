@@ -12,6 +12,7 @@ func TestG86CodeLineHeightFrozen(t *testing.T) {
 
 func TestG86CodeBlockScrollBounds(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc := uintptr(0) // 头测：GDI 调用安全跳过
 	text := "line1\nline2\nline3\nline4\nline5"
 	r := box(0, 0, int32(d.px(400)), int32(d.px(60))) // 容 2 行（24px 行距）
@@ -25,6 +26,7 @@ func TestG86CodeBlockScrollBounds(t *testing.T) {
 
 func TestG86CodeBlockEmptyText(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	drawCodeBlock(d, 0, d.painter, d.painter.col(), box(0, 0, 200, 100), "")
 	drawCodeBlock(d, 0, d.painter, d.painter.col(), box(0, 0, 200, 100), "\n\n")
 }

@@ -10,6 +10,7 @@ import (
 
 func TestG90StatusCodeColorMatrix(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	c := d.painter.col()
 	cases := []struct {
 		code int
@@ -29,6 +30,7 @@ func TestG90StatusCodeColorMatrix(t *testing.T) {
 
 func TestG90PresetsProduceDistinctStates(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	cases := map[string]func(apiResponse) bool{
 		"ok":      func(r apiResponse) bool { return r.code == 200 && r.err == "" },
@@ -66,6 +68,7 @@ func TestG90PresetsProduceDistinctStates(t *testing.T) {
 
 func TestG90PendingAndUnsentStates(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	// 待发送（未发送）。
 	a.sent = false
@@ -90,6 +93,7 @@ func TestG90PendingAndUnsentStates(t *testing.T) {
 
 func TestG90TruncatedResponseFlag(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.presetAPIResponse("ok")
 	a := &d.app.api
 	a.response.truncate = true

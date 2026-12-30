@@ -43,7 +43,7 @@ func TestTableGroupFilterAppliesToVisibleExplorer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, s, catalog, wait := mssqlExplorerFixture(t)
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			d.hwnd = v22CreateParent(t)
 			d.instance = wapi.GetModuleHandleW("")
 			defer d.closeModal()

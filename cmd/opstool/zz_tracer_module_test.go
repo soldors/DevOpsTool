@@ -40,6 +40,7 @@ func (f *fakeTracerEngine) Poll(ctx context.Context) ([]tracer.TraceEvent, error
 func tracerTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleTrace
 	d.app.tracer = newTracerState()
 	d.app.tracer.enabled = true
@@ -364,6 +365,7 @@ func TestTracerGDINoLeak(t *testing.T) {
 // 这条断言对应此前真实缺陷：switchModule 漏接 enabled，导致点「追踪」仍显示旧视图。
 func TestTracerModuleEntryEnablesWorkbench(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets = []asset{
 		{id: "ms1", name: "orders-ms", driver: "SQL Server", host: "10.0.0.1", port: "1433", db: "Orders"},
 		{id: "or1", name: "hr-ora", driver: "Oracle", host: "10.0.0.2", port: "1521", db: "ORCL"},

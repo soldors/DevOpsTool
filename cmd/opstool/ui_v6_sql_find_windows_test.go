@@ -125,7 +125,7 @@ func TestV605FindBarRendersHits(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &d.windowHover
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	dc := testOffscreenSurface(t, 1440).dc
 	d.app.currentSession().text = "SELECT 1; SELECT 2;"
 	d.find = findState{open: true, query: "select"}

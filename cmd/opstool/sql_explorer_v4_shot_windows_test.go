@@ -45,9 +45,11 @@ func TestV4ExplorerShot(t *testing.T) {
 	}
 	for _, tc := range cases {
 		d, s := v4TestSession()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.dpi = tc.dpi
 		d.app.theme = newTheme(tc.dark)
 		d.painter = newNativePainter(tc.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		s.explorer.tab = tc.tab
 		s.explorer.selected = s.explorer.nodes[explorerRootID("pg1")].children[0]
 		for _, id := range []string{"pg1"} {

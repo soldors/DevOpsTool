@@ -14,7 +14,7 @@ import (
 func v12API(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	return d
@@ -161,6 +161,7 @@ func TestV1202G1473HeadersAndBodyBytes(t *testing.T) {
 // TestV1202G1474MultilineUnicodeDraft：多行及 Unicode 草稿在切请求后保持。
 func TestV1202G1474MultilineUnicodeDraft(t *testing.T) {
 	d := v9API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = v7TwoCollections()
 	a.activeColl, a.activeReq = 0, 0
@@ -176,6 +177,7 @@ func TestV1202G1474MultilineUnicodeDraft(t *testing.T) {
 // TestV1202G1475SameNameOwnership：两个同名请求的编辑草稿归属。
 func TestV1202G1475SameNameOwnership(t *testing.T) {
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "同名", method: "GET", url: "/a"},

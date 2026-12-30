@@ -11,7 +11,7 @@ func TestApplyThemeAtomicShortCircuitAndDirty(t *testing.T) {
 	d := &nativeWindow{app: newAppState()}
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	var trace []string
 	d.themeTrace = func(step string) { trace = append(trace, step) }
 	if d.ApplyThemeAtomic(ThemeLight) {
@@ -37,7 +37,7 @@ func TestApplyThemeAtomicFreezeAndRedrawOrder(t *testing.T) {
 	d := &nativeWindow{hwnd: parent, dpi: 96, app: newAppState()}
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	var trace []string
 	d.themeTrace = func(step string) { trace = append(trace, step) }
 	if !d.ApplyThemeAtomic(ThemeDark) {

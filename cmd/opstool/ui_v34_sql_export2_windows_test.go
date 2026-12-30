@@ -18,7 +18,7 @@ func v34exportWin(t *testing.T) (*nativeWindow, *session, string) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), mock: newMockService(), hwnd: 1}
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

@@ -6,6 +6,7 @@ import "testing"
 
 func TestV10NewQueryResolvesSelectedNodeDirectly(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	dbID := root.children[0]
 	dbLabel := s.explorer.nodes[dbID].label

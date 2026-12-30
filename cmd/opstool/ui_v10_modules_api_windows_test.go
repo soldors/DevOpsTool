@@ -18,6 +18,7 @@ func v10API() *nativeWindow {
 // TestV1002G961EntryMapping：新建/编辑/保存/发送/取消全动作映射终验。
 func TestV1002G961EntryMapping(t *testing.T) {
 	d := v10API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
@@ -68,6 +69,7 @@ func TestV1002G966G967CaretModel(t *testing.T) {
 // TestV1002G970SameNameIndependence：同名请求草稿和光标独立终验。
 func TestV1002G970SameNameIndependence(t *testing.T) {
 	d := v10API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "同名", method: "GET", url: "/a"},
@@ -109,6 +111,7 @@ func TestV1002G971G973ParamsHeaders(t *testing.T) {
 	}
 	// 头操作（通过真实窗口）。
 	d := v10API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.api.headers = []apiHeader{{key: "Accept", value: "json"}, {key: "X-Old", value: "old"}}
 	d.apiHeaderDeleteAt(1)
 	if len(d.app.api.headers) != 1 || d.app.api.headers[0].key != "Accept" {
@@ -118,6 +121,7 @@ func TestV1002G971G973ParamsHeaders(t *testing.T) {
 
 func TestV1002G975G979DemoSend(t *testing.T) {
 	d := v10API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.method = "POST"
 	a.url = "https://api.example.com/orders"

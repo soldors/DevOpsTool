@@ -21,7 +21,7 @@ func reviewWithWindow(t *testing.T, fn func(*nativeWindow, uintptr)) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme)}
 	d.paintHover = &d.windowHover
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	var buffer paintBuffer
 	if !buffer.prepare(screen, 1440, 900) {
 		t.Fatal("offscreen GDI buffer unavailable")

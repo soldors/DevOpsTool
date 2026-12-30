@@ -12,6 +12,7 @@ func v33catSession(t *testing.T) (*nativeWindow, *session) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), hwnd: 0}
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
 	s.assetID = "orders-prod"

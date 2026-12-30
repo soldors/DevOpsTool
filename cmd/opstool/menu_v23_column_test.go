@@ -9,6 +9,7 @@ import (
 func TestV23ColumnHeaderContextMenu(t *testing.T) {
 	d, s, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.theme = newTheme(false)
 	res := &resultSnapshot{status: statusDone, eivedRows: 3}

@@ -10,7 +10,7 @@ func TestWorkspaceTabAccent(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			func() {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.app.sessions = mockSessions()
 				d.app.api = newAPIState()
 				d.app.api.openTabs = []apiRequestTab{{reqID: "a"}, {reqID: "b"}}

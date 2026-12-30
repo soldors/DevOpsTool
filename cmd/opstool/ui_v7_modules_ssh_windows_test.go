@@ -31,6 +31,7 @@ func v704Sessions(d *nativeWindow, n int) []*sshSession {
 // TestV704G441Inventory：双会话 + 抽屉 + 门禁清点（基线记录）。
 func TestV704G441Inventory(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v704Sessions(d, 2)
 	area := v5WorkArea(1000, 720)
 	d.paintSSH(0, area)
@@ -50,6 +51,7 @@ func TestV704G441Inventory(t *testing.T) {
 // TestV704G446CloseActiveNeighborFocus：关闭当前会话 → 焦点按有效邻居回落，失效动作撤下。
 func TestV704G446CloseActiveNeighborFocus(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v704Sessions(d, 3)
 	d.app.ssh.active = 2 // 关闭最后一个
 	d.closeSSHSession(2)
@@ -72,6 +74,7 @@ func TestV704G446CloseActiveNeighborFocus(t *testing.T) {
 // TestV704G447CloseBackgroundKeepsActive：关闭后台会话不动活动页并取消其目录请求。
 func TestV704G447CloseBackgroundKeepsActive(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v704Sessions(d, 2)
 	d.app.ssh.active = 0
 	bg := d.app.ssh.sessions[1]
@@ -92,6 +95,7 @@ func TestV704G447CloseBackgroundKeepsActive(t *testing.T) {
 // TestV704G448IdempotentDisconnect：连点断开/关闭幂等，状态不翻转。
 func TestV704G448IdempotentDisconnect(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	d.dispatch(act("ssh-toggle", "", 0)) // 断开
 	first := sess.status
@@ -110,6 +114,7 @@ func TestV704G448IdempotentDisconnect(t *testing.T) {
 // TestV704G453StaleConfirmCannotStart：失效确认（会话关闭/代次过期）不得开始下载。
 func TestV704G453StaleConfirmCannotStart(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "a.log", pending: true, id: "t-old"}
@@ -131,6 +136,7 @@ func TestV704G453StaleConfirmCannotStart(t *testing.T) {
 // TestV704G457ProgressSemantics：0 字节与未知总长的进度语义。
 func TestV704G457ProgressSemantics(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpTrans = &sftpTransfer{name: "a", pending: true, id: "t1", progress: 0}
@@ -154,6 +160,7 @@ func TestV704G457ProgressSemantics(t *testing.T) {
 // TestV704G458DisconnectTerminalStates：断线后浏览与进度保留终态、新代可重试。
 func TestV704G458DisconnectTerminalStates(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.sftpOpen = true
 	sess.sftpEntries = []sftpEntry{{name: "logs", isDir: true}}
@@ -176,6 +183,7 @@ func TestV704G458DisconnectTerminalStates(t *testing.T) {
 // TestV604G459CNPaths：中文与含空白合法路径的导航（复跑）。
 func TestV604G459CNPaths(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.status = sshConnected
 	sess.sftpOpen = true
@@ -202,6 +210,7 @@ func TestV604G459CNPaths(t *testing.T) {
 // TestV704G460DoubleClickSingleTransfer：连续双击下载保持单传输归属。
 func TestV704G460DoubleClickSingleTransfer(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.status = sshConnected
 	sess.sftpOpen = true
@@ -217,6 +226,7 @@ func TestV704G460DoubleClickSingleTransfer(t *testing.T) {
 // TestV704G462DrawerWithTransfer：有下载时开合抽屉，隐藏后取消/重开控制可恢复。
 func TestV704G462DrawerWithTransfer(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.status = sshConnected
 	sess.sftpOpen = true
@@ -241,6 +251,7 @@ func TestV704G462DrawerWithTransfer(t *testing.T) {
 // TestV704G463NarrowMinimums：窄窗终端最小输入空间、主机列表与下载按钮。
 func TestV704G463NarrowMinimums(t *testing.T) {
 	d := v704SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	sess := v704Sessions(d, 1)[0]
 	sess.status = sshConnected
 	sess.sftpOpen = true

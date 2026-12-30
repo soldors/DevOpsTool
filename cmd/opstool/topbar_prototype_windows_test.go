@@ -22,7 +22,7 @@ func TestTopBarPrototypeGeometry(t *testing.T) {
 		t.Run(fmt.Sprintf("dpi%d", dpi), func(t *testing.T) {
 			d := &nativeWindow{dpi: dpi, app: newAppState()}
 			d.painter = newNativePainter(dpi, newTheme(false))
-			defer d.painter.release()
+			defer p17ReleaseWindowGDI(d, d.painter)
 			for _, w := range []int32{760, 1000, 1440} {
 				bar := d.computeLayout(box(0, 0, d.px(w), d.px(720))).topBar
 				if got := d.unpx(bar.Bottom - bar.Top); got != topBarHeight {
@@ -83,7 +83,7 @@ func TestTopBarCloseHoverInk(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(760)
 	surface, pixels, ok := newIconBitmap(0, edge)
 	if !ok {
@@ -112,7 +112,7 @@ func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
 			t.Run(fmt.Sprintf("%d%%-%d", dpi*100/96, width), func(t *testing.T) {
 				d := &nativeWindow{dpi: dpi, app: newAppState()}
 				d.painter = newNativePainter(dpi, d.app.theme)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.paintHover = &d.windowHover
 				edge := d.px(width)
 				surface, pixels, ok := newIconBitmap(0, edge)
@@ -168,6 +168,7 @@ func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
 // TestTopBarHitOwnership 命中归属：空白拖动、胶囊/图标/窗控可点。
 func TestTopBarHitOwnership(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rect := wapi.RECT{Right: d.px(1200), Bottom: d.px(800)}
 	l := d.computeLayout(rect)
 	theme, settings, captions := d.topBarControls(l.topBar)
@@ -194,6 +195,7 @@ func TestTopBarHitOwnership(t *testing.T) {
 // TestTopBarNarrowKeyboardModules 窄窗下七个模块仍可键盘到达。
 func TestTopBarNarrowKeyboardModules(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	edge := d.px(760)
 	surface, _, ok := newIconBitmap(0, edge)
@@ -225,6 +227,7 @@ func TestTopBarNarrowKeyboardModules(t *testing.T) {
 // TestTopBarModuleSwitchFocusRestore 模块切换后焦点回到当前模块页签。
 func TestTopBarModuleSwitchFocusRestore(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(1000)
 	surface, _, ok := newIconBitmap(0, edge)
 	if !ok {

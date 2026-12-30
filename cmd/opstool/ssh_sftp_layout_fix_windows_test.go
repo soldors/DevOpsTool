@@ -11,7 +11,7 @@ func TestSFTPWideRowMetaDoesNotOverlapFilename(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		for _, dark := range []bool{false, true} {
 			d := sftpDrawerWindow(dpi, dark)
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			d.layout.workArea = v5WorkArea(d.px(1440), d.px(900))
 			sess := d.app.ssh.activeSession()
 			sess.sftpPath = "/srv/app"
@@ -97,7 +97,7 @@ func TestSFTPWideRowMetaDoesNotOverlapFilename(t *testing.T) {
 
 func TestSFTPBottomReserveCollapsesWhenIdleAndTransferDismiss(t *testing.T) {
 	d := sftpDrawerWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.layout.workArea = v5WorkArea(d.px(1280), d.px(760))
 	d.app.ssh.sftpW = 300
 	sess := d.app.ssh.activeSession()

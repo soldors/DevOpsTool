@@ -15,7 +15,7 @@ import (
 
 func TestTracerInactiveTabNoHiddenCloseHit(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	s := &d.app.tracer
 	s.sessions = []*tracerSession{
@@ -83,7 +83,7 @@ func (r *p2CmdOracleRunner) Exec(context.Context, core.Target, core.Secrets, str
 
 func TestTracerSQLDetailManualFetchAndCJKWrap(t *testing.T) {
 	d := tracerTestWindow(t)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	surface := testOffscreenSurface(t, d.px(1000))
 	// CJK wrapping: every line must fit without dropping a single rune.
 	text := "SELECT 订单编号, 客户名称 FROM 订单表 WHERE 备注 LIKE '%中文注释 超长表名 错误消息%' AND 状态 = '待处理'"
@@ -144,7 +144,7 @@ func TestTracerNetSniffIPv4NoticeAndSwitchToProxy(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := tracerTestWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.dpi = 96

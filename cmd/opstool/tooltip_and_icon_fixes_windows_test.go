@@ -62,7 +62,7 @@ func TestTooltipDamagePropagatesOutsideIconRect(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := sftpDrawerWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.layout.workArea = v5WorkArea(d.px(1280), d.px(760))
 	d.app.ssh.sftpW = 320
 	d.paintHover = &d.windowHover
@@ -162,7 +162,7 @@ func TestTooltipDamagePropagatesOutsideIconRect(t *testing.T) {
 	u.hwnd = hwnd
 	u.paintHover = &u.windowHover
 	testTipPaintOwners.Store(hwnd, u)
-	defer u.painter.release()
+	defer p17ReleaseWindowGDI(u, u.painter)
 	uBuf := testOffscreenSurface(t, d.px(1400))
 	u.paintHover.active = false
 	u.paintFrame(uBuf.dc, client, false)
@@ -331,7 +331,7 @@ func TestSQLToolbarTooltipPopupLifecycleAndGDINoLeak(t *testing.T) {
 func TestAPIHeaderToggleShowsTooltipAndGlobalIconTooltips(t *testing.T) {
 	d, _ := v4TestSession()
 	d.hwnd = 0 // 离屏模式：提示框直接画在离屏 DC 上便于像素断言
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	client := box(0, 0, d.px(1280), d.px(800))
 	buf := testOffscreenSurface(t, d.px(1400))
@@ -369,7 +369,7 @@ func TestAPIHeaderToggleShowsTooltipAndGlobalIconTooltips(t *testing.T) {
 	// 2. 顶栏与五模块侧栏纯图标按钮悬停均渲染可见提示（且零双层叠画）。
 	// 使用 uiGateWindow（无打开会话），SQL 侧栏走 paintExplorerV4(d.emptyExplorer) 真源绘制。
 	u := uiGateWindow(96, false)
-	defer u.painter.release()
+	defer p17ReleaseWindowGDI(u, u.painter)
 	u.paintHover = &u.windowHover
 	cases := []struct {
 		kind string
@@ -520,7 +520,7 @@ func TestSSHClearIconDPIScalingAndAPITabRightScrollDisabled(t *testing.T) {
 
 	// 2. API 标签右滚按钮 >：滚至最末标签时禁用且不注册命中，连续点击不虚增 apiTabScroll。
 	d, _ := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleAPI
 	a := &d.app.api
 	a.openTabs = make([]apiRequestTab, 18)

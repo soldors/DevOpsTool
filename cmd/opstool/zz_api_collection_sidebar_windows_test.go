@@ -7,7 +7,7 @@ func TestAPICollectionSidebarStyle(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			func() {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.app.module = moduleAPI
 				a := &d.app.api
 				a.collections = []apiCollection{{id: "root", name: "订单", reqs: []apiRequestSpec{{id: "list", method: "GET", name: "列表"}}}, {id: "folder", parentID: "root", name: "目录"}}

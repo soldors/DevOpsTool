@@ -48,6 +48,7 @@ func TestD18FailLeavesUsableWorkspace(t *testing.T) {
 // 紧凑布局（低可用尺寸）下失败工作区几何仍有效（结果区/工具栏/状态栏非空），不因失败塌陷。
 func TestD18FailCompactLayoutValid(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1000, Bottom: 720})
 	if d.layout.toolbar.Bottom <= d.layout.toolbar.Top || d.layout.results.Bottom <= d.layout.results.Top || d.layout.statusBar.Bottom <= d.layout.statusBar.Top {

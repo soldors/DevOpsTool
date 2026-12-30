@@ -14,7 +14,7 @@ func TestTopBarMouseActionDoesNotReplayOnEnter(t *testing.T) {
 			defer runtime.UnlockOSThread()
 			t.Setenv("AppData", t.TempDir())
 			d := uiGateWindow(96, false)
-			defer func() { d.painter.release() }()
+			defer func() { p17ReleaseWindowGDI(d) }()
 			d.hwnd = v22CreateParent(t)
 			d.instance = wapi.GetModuleHandleW("")
 			wapi.MoveWindow(d.hwnd, 0, 0, 1100, 760, false)

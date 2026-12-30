@@ -9,6 +9,7 @@ import (
 func TestV25ExplorerRightClickEmptyState(t *testing.T) {
 	d, _, _ := completionTestWindow(t)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.theme = newTheme(false)
 	d.explorerV4 = true

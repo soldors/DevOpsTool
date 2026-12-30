@@ -21,6 +21,7 @@ func sshP2Hosts() []sshHost {
 func sshP2Window(t *testing.T, hosts []sshHost) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.stopSSHCursorBlink)
 	t.Cleanup(d.releaseSSHPreferenceFont)
 	d.app.module = moduleSSH
@@ -713,9 +714,11 @@ func TestSSHP2BroadcastProdConfirmCancelAndAccept(t *testing.T) {
 
 func TestSSHP2BroadcastProdConfirmModalDefaultsCancel(t *testing.T) {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.painter.release()
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = newFilterHostWindow(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.paintHover = &hoverState{}

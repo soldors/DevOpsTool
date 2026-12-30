@@ -304,6 +304,7 @@ func TestNV17G3DualTransferProgress(t *testing.T) {
 
 	// (b) UI 归属守卫：旧会话完成/取消事件不波及另一会话（headless 注入）。
 	d := v10SSH()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	ss := v10SSHSetup(d, 2)
 	s0, s1 := ss[0], ss[1]
 	s0.sftpOpen = true
@@ -427,6 +428,7 @@ func readAuditLines(t *testing.T, path string) []auditLine {
 func TestNV17G5AuditStorageFailure(t *testing.T) {
 	// (a) 文件冒充目录 → initLive 报错且不挂载，SSH 门禁态仍可绘制。
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	blocked := t.TempDir() + "\\occupied"
 	os.WriteFile(blocked, []byte("x"), 0644)
@@ -541,6 +543,7 @@ func TestNV17G6MethodSwitchBodyDraft(t *testing.T) {
 	// (a) 草稿边界：多行中文正文随请求 ID 隔离，切换不串稿。
 	body := "{\n  \"order\": \"中文值\",\n  \"qty\": 3\n}"
 	d := v11API()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
 		{id: "r1", name: "r1", method: "GET", url: "/a"},
@@ -723,6 +726,7 @@ func waitAuditSSH(t *testing.T, dir string, timeout time.Duration) {
 func TestNV17G8AssetFilterDetailFocus(t *testing.T) {
 	// (a) UI 级同名不同 ID（store 按 G515 拒绝重名，展示层去歧义语义在此验证）。
 	syn := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(syn, syn.painter)
 	syn.paintHover = &hoverState{}
 	syn.app.module = moduleAssets
 	syn.app.assets = []asset{
@@ -845,6 +849,7 @@ func TestNV17G9TraceThresholdDefaults(t *testing.T) {
 	}
 	hist.Close()
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	if err := d.initLive(dir); err != nil {
 		t.Fatal(err)
@@ -893,10 +898,12 @@ func TestNV17G9TraceThresholdDefaults(t *testing.T) {
 	d.paintTrace(0, area)
 	d.app.theme = newTheme(true)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.paintTrace(0, area)
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// 两种前台状态 2：详情开/关。
 	target := d.traceRows()[0]
 	d.traceRowOpen(target)

@@ -140,7 +140,7 @@ func TestTracerWorkbenchDefaultDetails(t *testing.T) {
 		d.app.module = moduleTrace
 		d.app.tracer.snapshotDir = t.TempDir()
 		d.enterTracer()
-		defer d.painter.release()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		s := &d.app.tracer
 		if !s.follow || s.active != -1 || len(s.templates) == 0 {
 			t.Fatal("workbench did not initialize tracer")

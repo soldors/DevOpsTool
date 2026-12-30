@@ -111,7 +111,7 @@ func TestD23SidebarAssetBadgesLeaveSpaceForText(t *testing.T) {
 
 func TestD23SidebarKeyboardActivatesPaintedRows(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &d.windowHover
 	frame := wapi.RECT{Right: 1280, Bottom: 800}
 	s := d.app.currentSession()

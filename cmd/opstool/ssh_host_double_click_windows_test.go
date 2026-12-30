@@ -8,7 +8,7 @@ import (
 
 func TestSSHHostRowDoubleClickOpensSession(t *testing.T) {
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.ready = true
 	previous := nativeUI
 	nativeUI = d

@@ -90,7 +90,7 @@ func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
 		t.Helper()
 		d := makeAnchorWindow()
 		d.hwnd = 1
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		d.paintHover = &hoverState{}
 		d.app.module = moduleSSH
 		if err := d.initLive(dir); err != nil {

@@ -33,6 +33,7 @@ func menuHasKind(items []explorerMenuEntry, kind string) bool {
 // TestV5MenuItemsPerNode 各节点类型命令集合与禁用/危险标记。
 func TestV5MenuItemsPerNode(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	conn := d.explorerMenuItems(s, root)
 	for _, kind := range []string{"new-query", "refresh", "collapse-all", "copy-address"} {
@@ -81,6 +82,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 // TestV5MenuPaintKeysAndFlip 菜单绘制、键盘导航、Esc 关闭与边缘翻转。
 func TestV5MenuPaintKeysAndFlip(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	table := &explorerNode{id: "t1", asset: "pg1", label: "t1",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "public", Name: "t1"}}
 	s.explorer.nodes["t1"] = table
@@ -132,6 +134,7 @@ func TestV5MenuPaintKeysAndFlip(t *testing.T) {
 // TestV5NoHoverStar 行内不再出现收藏星标命中。
 func TestV5NoHoverStar(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	edge := d.px(268)
 	height := int(d.px(760))
 	side := edge
@@ -156,7 +159,7 @@ func TestV5NoHoverStar(t *testing.T) {
 func TestV5ResizeSashAndClamp(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	surface, _, ok := newIconBitmap(0, d.px(800))
 	if !ok {
 		t.Skip("no memory DIB")
@@ -207,6 +210,7 @@ func TestV5ResizeSashAndClamp(t *testing.T) {
 // TestV5MenuScreenFlipAndExportHelpers 屏幕边缘翻转 + 导出辅助。
 func TestV5MenuScreenFlipAndExportHelpers(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.dpi = 96
 	work := d.menuScreenRect(100, 100, d.px(200), d.px(300))
 	if work.Left < 0 || work.Top < 0 || work.Right-work.Left != d.px(200) {

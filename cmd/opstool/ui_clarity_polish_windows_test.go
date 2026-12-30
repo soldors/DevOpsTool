@@ -47,6 +47,8 @@ func TestFontRenderingModesProduceDistinctLogFontQuality(t *testing.T) {
 	}
 	for _, tc := range cases {
 		p := newNativePainterWithQuality(96, newTheme(false), fontRenderingQuality(tc.mode))
+		defer p.release()
+		defer p.release()
 		q := fontRenderingQuality(tc.mode)
 		if q != tc.quality {
 			p.release()
@@ -72,6 +74,8 @@ func TestFontRenderingModesProduceDistinctLogFontQuality(t *testing.T) {
 	// Defaults must stay on the natural ClearType quality.
 	def := newNativePainter(96, newTheme(false))
 	defer def.release()
+	defer def.release()
+	defer def.release()
 	if def.fontQuality != 6 || fontQualityStandard != 6 {
 		t.Fatalf("default painter quality=%d, want 6", def.fontQuality)
 	}
@@ -84,7 +88,7 @@ func TestWMDPIChangedUsesMessageDPI(t *testing.T) {
 	d.app.settings.UIScale = 100
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	oldLF, ok := clarityLogFont(d.painter.body)
 	if !ok {
@@ -125,7 +129,7 @@ func TestHomeAreaPlotRendersGradientWithoutGDILeak(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
 			func() {
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.app.module = moduleHome
 				d.paintHover = &d.windowHover
 				now := time.Now()
@@ -192,7 +196,7 @@ func TestHomePlotRejectsNonPositiveBounds(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleHome
 	d.paintHover = &d.windowHover
 	now := time.Now()
@@ -244,7 +248,7 @@ func TestAuditAndAssetPillsAvoidTruncation(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			d := uiGateWindow(dpi, dark)
 			func() {
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				surface, _, ok := newIconBitmap(0, d.px(640))
 				if !ok {
 					t.Fatal("allocate pill test DIB")

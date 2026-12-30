@@ -13,7 +13,7 @@ func contextReviewWindow(t *testing.T) (*nativeWindow, *session) {
 	d.ready = true
 	d.dpi = 96
 	d.painter = newNativePainter(96, newTheme(false))
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.closeContextMenu)
 	previous := nativeUI
 	nativeUI = d

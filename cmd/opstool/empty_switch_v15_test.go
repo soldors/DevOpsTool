@@ -11,6 +11,7 @@ import (
 
 func v15TreeState() (*nativeWindow, *explorerSession) {
 	d, _ := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
 	d.app.theme = newTheme(false)
 	d.app.sessions = nil
@@ -32,6 +33,7 @@ func v15TreeState() (*nativeWindow, *explorerSession) {
 
 func TestV15CreateFirstTabKeepsTree(t *testing.T) {
 	d, before := v15TreeState()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rootID := explorerRootID("pg1")
 	d.newQueryTab()
 	s := d.app.currentSession()
@@ -60,6 +62,7 @@ func TestV15CreateFirstTabKeepsTree(t *testing.T) {
 
 func TestV15CloseFirstTabRestoresEmptyWithTree(t *testing.T) {
 	d, _ := v15TreeState()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	rootID := explorerRootID("pg1")
 	d.newQueryTab()
 	d.removeQuerySession(0)

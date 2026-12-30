@@ -9,7 +9,7 @@ import (
 
 func TestObjectSearchCaretFollowsTextAndFocus(t *testing.T) {
 	d, _ := v4TestSession()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hwnd = v22CreateParent(t)
 	t.Cleanup(d.destroyObjectSearchCaret)
 	wapi.SetFocus(d.hwnd)

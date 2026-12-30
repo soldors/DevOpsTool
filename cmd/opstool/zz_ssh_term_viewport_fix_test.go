@@ -16,7 +16,7 @@ import (
 func sshViewportTestWindow(t *testing.T) (*nativeWindow, *sshSession) {
 	t.Helper()
 	d := xshellWindow(t)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.releaseSSHPreferenceFont)
 	t.Cleanup(d.stopSSHCursorBlink)
 	d.newSSHSession("h1")
@@ -141,7 +141,7 @@ func TestSSHTermViewportFixPTYTracksViewport(t *testing.T) {
 	d.app.module = moduleSSH
 	nightResetSSH(d)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	t.Cleanup(d.releaseSSHPreferenceFont)
 	d.layout.workArea = v5WorkArea(1280, 800)
 	fxtest.ConfirmServer(t, live.trust, server)

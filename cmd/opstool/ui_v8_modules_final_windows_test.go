@@ -13,6 +13,7 @@ import (
 // TestV810G686DraftVsResponseIsolation：另一请求草稿不串用最近一次响应。
 func TestV810G686DraftVsResponseIsolation(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAPI
 	a := &d.app.api
@@ -43,6 +44,7 @@ func TestV810G686DraftVsResponseIsolation(t *testing.T) {
 // TestV810G688OneFailOtherContinues：两个 SFTP 下载之一失败另一会话继续可用。
 func TestV810G688OneFailOtherContinues(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	ss := v704Sessions(d, 2)
 	s0, s1 := ss[0], ss[1]
@@ -69,6 +71,7 @@ func TestV810G688OneFailOtherContinues(t *testing.T) {
 // TestV810G691LongListPagingFocus：长列表后台回调期间分页与回焦稳定。
 func TestV810G691LongListPagingFocus(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.paintTrace(0, area)
@@ -93,6 +96,7 @@ func TestV810G691LongListPagingFocus(t *testing.T) {
 // TestV810G692SameNameDetailToggle：同名历史的详情开关。
 func TestV810G692SameNameDetailToggle(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{
 		{time: "15:00:00", title: "同名.sql", target: "t", module: "SQL", status: statusDone, elapsed: 10 * time.Millisecond},
 		{time: "15:00:05", title: "同名.sql", target: "t", module: "SQL", status: statusDone, elapsed: 11 * time.Millisecond},

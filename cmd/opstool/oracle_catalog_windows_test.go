@@ -89,6 +89,7 @@ func TestOracleCatalogAndWhereFields(t *testing.T) {
 
 func TestOracleSchemaPopupAsync(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.assets[0].driver = "Oracle"
 	s.queryDatabase = "HISEMR"
 	e := s.explorerState()

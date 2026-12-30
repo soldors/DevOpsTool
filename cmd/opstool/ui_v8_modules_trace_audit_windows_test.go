@@ -29,6 +29,7 @@ func TestV806G631PreviewPath(t *testing.T) {
 // TestV806G632CopySummary：复制摘要（注入剪贴板，验证文本与反馈）。
 func TestV806G632CopySummary(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{{
@@ -64,6 +65,7 @@ func TestV806G632CopySummary(t *testing.T) {
 // TestV806G626KeyboardFilterPaging：筛选输入与翻页可键盘完成（焦点链）。
 func TestV806G626KeyboardFilterPaging(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -97,6 +99,7 @@ func TestV806G626KeyboardFilterPaging(t *testing.T) {
 // TestV806G627CNSearchClip：中文/长目标搜索时的截取与命中。
 func TestV806G627CNSearchClip(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	long := strings.Repeat("长目标内容", 40)
 	d.app.history = []historyEntry{
 		{title: "中文脚本.sql", target: long, module: "SQL", status: statusDone},
@@ -115,6 +118,7 @@ func TestV806G627CNSearchClip(t *testing.T) {
 // TestV806G628LastPageFilteredFocus：筛除最后一页后的焦点恢复（回搜索）。
 func TestV806G628LastPageFilteredFocus(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	area := v5WorkArea(1000, 720)
 	d.app.trace.search = "订单状态"

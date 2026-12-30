@@ -221,6 +221,7 @@ func TestNV31G1DownloadInjectedDialog(t *testing.T) {
 	sess.sftpEntries = []sftpEntry{{name: "day18-g1.log", size: int64(len(contentV2))}}
 	d.paintHover = &hoverState{}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.hits.reset()
 	d.app.module = moduleSSH
 	d.paintSSH(0, area)
@@ -726,6 +727,7 @@ func TestNV31G5AuditCopySummaryMasked(t *testing.T) {
 	// G100：先关闭旧写者再重开（单写者策略）。
 	d.closeLiveBoth()
 	d2 := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	d2.paintHover = &hoverState{}
 	if err := d2.initLive(d.liveDataDir); err != nil {
 		t.Fatal(err)
@@ -1154,6 +1156,7 @@ func TestNV31G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "ssh_hosts.json"), []byte(`[{"id":"h1","name":"worker","host":"127.0.0.1","port":"22","user":"ops","credRef":"cred://ssh/test","env":"test"}]`), 0600)
 	// 复用 day-v18 G4 的窗口构建：initLive 失败路径经 makeAnchorWindow。
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	err := d.initLive(dir)
 	if err == nil {
@@ -1180,6 +1183,7 @@ func TestNV31G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	// 重建有效信任存储 → 重开恢复。
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
 	d2win := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d2win, d2win.painter)
 	d2win.paintHover = &hoverState{}
 	d2win.hwnd = 1 // makeAnchorWindow hwnd=0 会丢弃 postToUI 回调（live 事件需入队）
 	if err := d2win.initLive(dir); err != nil {
@@ -1467,6 +1471,7 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{corrupted"), 0600)
 	os.WriteFile(filepath.Join(dir, "ssh_hosts.json"), []byte(`[{"id":"h1","name":"worker","host":"127.0.0.1","port":"22","user":"ops","credRef":"cred://ssh/test","env":"test"}]`), 0600)
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(dir); err != nil {
@@ -1505,6 +1510,7 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	d.closeLiveBoth()
 	d.live = nil
 	d2 := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	d2.paintHover = &hoverState{}
 	d2.hwnd = 1 // 无窗口句柄会丢弃 postToUI 回调，异步连接状态无法回投
 	if err := d2.initLive(dir); err != nil {
@@ -1666,6 +1672,7 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(dir); err != nil {
@@ -1705,6 +1712,7 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 	d.closeLiveBoth()
 	d.live = nil
 	d2 := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d2, d2.painter)
 	d2.paintHover = &hoverState{}
 	d2.hwnd = 1
 	if err := d2.initLive(dir); err != nil {
@@ -1819,6 +1827,7 @@ func TestNV31G8FailureRecoveryPrompts(t *testing.T) {
 	a := &d.app.api
 	area := v5WorkArea(1000, 720)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	// (a) 超时终态 → 页面可见错误。
 	a.url = slow.URL + "/g8-timeout"
@@ -1963,10 +1972,12 @@ func TestNV31G10CompactKeyboardWalkthrough(t *testing.T) {
 		dark bool
 	}{{"light", false}, {"dark", true}} {
 		d := makeAnchorWindow()
+		defer p17ReleaseWindowGDI(d, d.painter)
 		d.paintHover = &hoverState{}
 		d.dpi = 96
 		d.app.theme = newTheme(theme.dark)
 		d.painter = newNativePainter(d.dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d, d.painter)
 		area := v5WorkArea(760, 620)
 		// SSH 模块：焦点链含主机/连接/输入（day-v18 接线后 live 亦可走查——此处 Demo 态）。
 		d.app.module = moduleSSH
@@ -2327,6 +2338,7 @@ func TestNV31G4AuditSubprocessHalfLine(t *testing.T) {
 // TestNV31G7CompactKeyboardDispatch：紧凑窗 760px 焦点链 Enter 派发——sftp-download 修复复验 + ssh-toggle 缺口复现。
 func TestNV31G7CompactKeyboardDispatch(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	area := v5WorkArea(760, 620)
@@ -2576,6 +2588,7 @@ func TestNV31G10TerminalAuditAndGenerations(t *testing.T) {
 	}
 	// 会话代次守卫：旧代次迟到回投不覆盖新代次（onLiveTransferState 守卫）。
 	app := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(app, app.painter)
 	app.paintHover = &hoverState{}
 	app.hwnd = 1
 	app.app.ssh.sessions = []*sshSession{{id: 1, gen: 2, sftpTrans: &sftpTransfer{name: "new.log", pending: true, id: t3, progress: 0.5}}}
@@ -2822,6 +2835,7 @@ func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 		}
 	}
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(dir); err != nil {
@@ -2894,6 +2908,7 @@ func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 // TestNV31G6KeyboardChainRemaining：重连/刷新/取消经 Enter 派发（day-v25 基线白名单），焦点在无关控件时拒绝。
 func TestNV31G6KeyboardChainRemaining(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	area := v5WorkArea(760, 620)
 	// SSH：断开会话 → 重连按钮 Enter 派发（首连卡弹出语义）。
@@ -2983,6 +2998,7 @@ func TestNV31G7AuditFilterDetailCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(dir); err != nil {
@@ -3197,6 +3213,7 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(root); err != nil {

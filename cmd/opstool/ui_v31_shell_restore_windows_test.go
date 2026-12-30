@@ -15,7 +15,7 @@ import (
 func TestV31FindCaretAfterMinimizeRestore(t *testing.T) {
 	parent := v22CreateParent(t)
 	d := nightPaintWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	lib, err := editor.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestV31LongLabelsAcrossModuleSwitch(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := nightPaintWindow()
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	const maxTabWidth = 220
 	const surfaceEdge = 1000
 	surface, _, ok := newIconBitmap(0, surfaceEdge)
@@ -200,7 +200,7 @@ func TestV31TopBarIconPixelBounds(t *testing.T) {
 				d := &nativeWindow{dpi: dpi, app: newAppState(), maximized: dark}
 				d.app.theme = newTheme(dark)
 				d.painter = newNativePainter(dpi, d.app.theme)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				d.paintHover = &d.windowHover
 				edge := d.px(760)
 				surface, pixels, ok := newIconBitmap(0, edge)

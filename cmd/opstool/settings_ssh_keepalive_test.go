@@ -55,7 +55,7 @@ func TestSSHKeepaliveSettingsFileMigration(t *testing.T) {
 func TestSSHKeepaliveSettingsModalPaintAndSegment(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	_ = saveSettingsFile(settingsPath(), d.app.settings)
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 3, width: 900, height: 700}
@@ -92,7 +92,7 @@ func TestSSHKeepaliveSettingsModalPaintAndSegment(t *testing.T) {
 func TestSSHKeepaliveSettingsResetRollback(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 3}
 	d.settingsModalSegment(settingsHit{id: "seg:keepalive:120"})

@@ -42,7 +42,7 @@ func TestD8PrependKeepsDetail(t *testing.T) {
 // 用同名记录替换原记录：详情记录仍保持（结构值不变），回焦按结构相等仍可匹配或安全兜底。
 func TestD8ReplaceSameNameRecord(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.paintHover = &hoverState{}
 	d.app.history = d8win().app.history
 	d.app.currentSession().view.resultTab = resultTabHistory

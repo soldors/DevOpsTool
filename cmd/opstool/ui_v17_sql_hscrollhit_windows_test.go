@@ -37,6 +37,7 @@ func d4WideResult(cols, rows int) *resultSnapshot {
 
 func TestD4HScrollHeaderHit(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1000, Bottom: 720})

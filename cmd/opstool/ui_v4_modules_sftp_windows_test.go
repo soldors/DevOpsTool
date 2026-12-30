@@ -9,6 +9,7 @@ import (
 
 func TestG98SFTPDrawerAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	sess := sshTestSession(sshConnected, "会话")
 	sess.sftpOpen = true

@@ -16,6 +16,7 @@ func sshTestSession(status sshSessionStatus, title string) sshSession {
 // G92 · 主机列表：侧栏 268、面板标题"主机"、长文本截断由绘制矩形保证。
 func TestG92HostListAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	// 侧栏宽 268（paintSSH 内部）。
 	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 268 {
@@ -31,6 +32,7 @@ func TestG92HostListAnchors(t *testing.T) {
 // G93 · 会话标签：标签宽 ≥120、状态点与关闭区、状态标签可区分。
 func TestG93SessionTabAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	c := d.painter.col()
 	if sessionBarHeight != 40 {
 		t.Fatal("unexpected session bar height")
@@ -89,6 +91,7 @@ func TestG94TerminalAnchors(t *testing.T) {
 // G95 · 新建主机表单：卡片 480×340、字段行 28、五个字段。
 func TestG95HostFormAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	// paintSSHHostForm 内部：w=480 h=340，字段行 28，标签宽 90，输入宽 w-134。
 	w, h := 480, 340
 	fields := []string{"名称", "主机", "端口", "用户名", "凭据引用"}
@@ -109,6 +112,7 @@ func TestG95HostFormAnchors(t *testing.T) {
 // G96 · 指纹首次确认：卡 520×300、算法/完整指纹可读、接受/取消双按钮。
 func TestG96FingerprintPromptAnchors(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.module = moduleSSH
 	d.app.ssh.prompt = hostKeyPrompt{
 		open: true, host: "10.0.0.5", port: "22",
@@ -137,6 +141,7 @@ func TestG96FingerprintPromptAnchors(t *testing.T) {
 // G97 · 指纹变更阻断：标题 Danger、"不提供就地接受"、按钮只有"知道了"。
 func TestG97FingerprintChangeBlocked(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.ssh.prompt = hostKeyPrompt{
 		open: true, host: "10.0.0.5", port: "22",
 		algorithm:   "ssh-ed25519",

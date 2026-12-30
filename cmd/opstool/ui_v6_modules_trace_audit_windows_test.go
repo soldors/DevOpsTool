@@ -27,6 +27,7 @@ func v6TARows() []historyEntry {
 // TestV606G323TraceSelectionGap：trace-row 打开追踪详情（本线实现，替代通用 inspector 缺口）。
 func TestV606G323TraceSelectionGap(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	rows := d.traceRows()
 	d.traceRowOpen(rows[0])
@@ -51,6 +52,7 @@ func TestV606G323TraceSelectionGap(t *testing.T) {
 // TestV606G327TraceDetailDefaults：缺省字段（零耗时/零行/空目标）投影路径。
 func TestV606G327TraceDetailDefaults(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{{title: "缺省.sql", module: "SQL", status: statusRunning}}
 	d.traceRowOpen(d.app.history[0])
 	area := v5WorkArea(1000, 720)
@@ -67,6 +69,7 @@ func TestV606G327TraceDetailDefaults(t *testing.T) {
 // TestV606G329SameNameAndPrepend：同名记录与前插的归属保持。
 func TestV606G329SameNameAndPrepend(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{
 		{time: "15:00:00", title: "同名.sql", target: "t", module: "SQL", status: statusDone, elapsed: 10 * time.Millisecond},
 		{time: "15:00:05", title: "同名.sql", target: "t", module: "SQL", status: statusDone, elapsed: 11 * time.Millisecond},
@@ -83,6 +86,7 @@ func TestV606G329SameNameAndPrepend(t *testing.T) {
 // TestV606G330CloseAndFocusReturn：关闭回焦——原行（焦点链）→搜索→门槛。
 func TestV606G330CloseAndFocusReturn(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
@@ -139,6 +143,7 @@ func TestV606G330CloseAndFocusReturn(t *testing.T) {
 // TestV606G331FilterEmptyReset：筛选反馈、空态与重置路径。
 func TestV606G331FilterEmptyReset(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	area := v5WorkArea(1000, 720)
 	d.app.trace.search = "zzz"
@@ -158,6 +163,7 @@ func TestV606G331FilterEmptyReset(t *testing.T) {
 // TestV606G334IndexOffset：筛选后行索引与 paintedRows 帧快照一致（坐标/索引偏移）。
 func TestV606G334IndexOffset(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = v6TARows()
 	d.app.trace.threshold = 500 // 只剩 1900ms 一条
 	area := v5WorkArea(1000, 720)
@@ -180,6 +186,7 @@ func TestV606G334IndexOffset(t *testing.T) {
 // TestV606G336PagerReachability：首屏外记录通过翻页可达（可见入口）。
 func TestV606G336PagerReachability(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = nil
 	for i := 0; i < 40; i++ {
 		d.app.history = append(d.app.history, historyEntry{
@@ -219,6 +226,7 @@ func TestV606G336PagerReachability(t *testing.T) {
 // TestV606G338AppendPolicy：追加记录时页面位置、详情与焦点策略。
 func TestV606G338AppendPolicy(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = nil
 	for i := 0; i < 30; i++ {
 		d.app.history = append(d.app.history, historyEntry{time: "15:00", title: "t-" + string(rune('0'+i)), target: "t", module: "SQL", status: statusDone, elapsed: time.Duration(i) * time.Millisecond})
@@ -249,6 +257,7 @@ func TestV606G338AppendPolicy(t *testing.T) {
 // TestV606G339FilterPageClamp：筛选变化后当前页夹取与详情边界。
 func TestV606G339FilterPageClamp(t *testing.T) {
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = nil
 	for i := 0; i < 40; i++ {
 		d.app.history = append(d.app.history, historyEntry{time: "15:00", title: "s-" + string(rune('A'+i%26)), target: "t", module: "SQL", status: statusDone})
@@ -280,6 +289,7 @@ func TestV606G339FilterPageClamp(t *testing.T) {
 func TestV606G342NoCredentialsInDetail(t *testing.T) {
 	// 追踪详情投影 = 元数据（无语句正文/无头/无载荷）——结构级保证。
 	d := v6TAWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.history = []historyEntry{{title: "x.sql", target: "t", module: "SQL", status: statusDone, detail: "SELECT * FROM secrets"}}
 	d.traceRowOpen(d.app.history[0])
 	if d.app.trace.detail.detail != "SELECT * FROM secrets" {

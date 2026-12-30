@@ -29,7 +29,7 @@ func TestV32APIBodyEnterInsertsOneNewline(t *testing.T) {
 
 func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
 	d := makeAnchorWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	frame, _, ok := newIconBitmap(0, 48)
 	if !ok {
 		t.Fatal("could not allocate icon test surface")

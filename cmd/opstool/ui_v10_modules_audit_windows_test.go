@@ -10,6 +10,7 @@ import (
 // TestV1006G1061CopySummaryWired：audit-copy-summary 已接线（dispatch + handler）。
 func TestV1006G1061CopySummaryWired(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &hoverState{}
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{{time: "10:00", title: "查询", target: "t", module: "SQL", status: statusDone, elapsed: 5000000, detail: "SELECT 1"}}
@@ -44,6 +45,7 @@ func TestV1006G1065PreviewLimit(t *testing.T) {
 // TestV1006G1070FilterPageReset：筛选指纹变更→页码归零（终验）。
 func TestV1006G1070FilterPageReset(t *testing.T) {
 	d := v7TA()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	v7Seed500(d)
 	area := v5WorkArea(1000, 720)
 	d.paintTrace(0, area)

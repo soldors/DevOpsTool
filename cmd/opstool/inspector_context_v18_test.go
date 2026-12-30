@@ -10,7 +10,9 @@ import (
 
 func TestV18InspectorShowsBrowseContextWithoutTabs(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.app.sessions = nil
 	d.app.active = -1

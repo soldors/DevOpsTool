@@ -4,7 +4,7 @@ import "testing"
 
 func TestAPIKeyValueEmptyRows(t *testing.T) {
 	d := nightPaintWindow()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleAPI
 	a := &d.app.api
 	const base = "https://example.test/item#fragment"

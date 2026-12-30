@@ -12,7 +12,9 @@ import (
 func gridFixture(t *testing.T, rows, cols int) (*nativeWindow, *session) {
 	t.Helper()
 	d, s := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.theme = newTheme(false)
 	res := &resultSnapshot{status: statusDone, eivedRows: rows}
 	for c := 0; c < cols; c++ {

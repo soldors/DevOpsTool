@@ -16,6 +16,8 @@ func TestIconSmoothingBlendsEdgesAndReusesBitmap(t *testing.T) {
 	defer procReleaseDC.Call(0, screen)
 
 	p := newNativePainter(120, newTheme(false))
+	defer p.release()
+	defer p.release()
 	defer func() { p.release() }()
 	const edge = 24
 	var target paintBuffer
@@ -72,6 +74,8 @@ func TestP2IconModuleAndDrawerKeys(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	p := newNativePainter(96, newTheme(false))
+	defer p.release()
+	defer p.release()
 	defer p.release()
 	surface := testOffscreenSurface(t, 64)
 	r := box(0, 0, 24, 24)

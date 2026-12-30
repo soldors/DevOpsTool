@@ -11,7 +11,9 @@ import (
 
 func TestV14TreeClickDoesNotMutateActiveTab(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.explorerV4 = true
 	s.assetID, s.browse, s.queryDatabase = "pg1", "pg1", "IcsHis6"
@@ -29,7 +31,9 @@ func TestV14TreeClickDoesNotMutateActiveTab(t *testing.T) {
 
 func TestV14EmptyTreeClickKeepsEmptyState(t *testing.T) {
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.painter = newNativePainter(96, newTheme(false))
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.app.theme = newTheme(false)
 	d.explorerV4 = true
 	d.app.sessions = nil

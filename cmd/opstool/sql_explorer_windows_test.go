@@ -132,7 +132,7 @@ func TestSQLExplorerSidebarPagingSearchAndIsolation(t *testing.T) {
 	}
 
 	d.painter = newNativePainter(d.dpi, d.app.theme)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	dc := testOffscreenSurface(t, 720).dc
 	d.paintSidebar(dc, layout{sidebar: wapi.RECT{Left: 0, Top: 0, Right: 290, Bottom: 720}})

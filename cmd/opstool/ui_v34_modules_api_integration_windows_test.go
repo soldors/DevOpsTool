@@ -11,6 +11,7 @@ import (
 
 func TestV34APISearchAndDuplicateKeepDraftOwnership(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d, d.painter)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleAPI
 	d.app.api = *glmSampleState()

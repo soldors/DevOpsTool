@@ -14,7 +14,7 @@ import (
 // ① 表右键：同时具备「编辑数据」与「按条件批量更新…」，且编辑数据在前。
 func TestTableMenuHasEditDataWithoutBatchUpdate(t *testing.T) {
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	node := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "orders",
 			Schema: "public", Name: "biz_visit"}}

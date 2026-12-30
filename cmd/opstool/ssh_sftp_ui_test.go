@@ -355,7 +355,7 @@ func TestSFTPUploadUILiveEndToEnd(t *testing.T) {
 	d.hwnd = realHwnd
 	d.instance = wapi.GetModuleHandleW("")
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	sess.sftpTrans = nil
 	local2 := filepath.Join(t.TempDir(), "hello.txt")
 	if err := os.WriteFile(local2, []byte("new-body"), 0o600); err != nil {
@@ -905,7 +905,7 @@ func TestSFTPIconButtonsAndTooltips(t *testing.T) {
 		for _, dpi := range []int32{96, 144, 192} {
 			t.Run(fmt.Sprintf("%ddpi/dark=%v", dpi, dark), func(t *testing.T) {
 				dw := sftpDrawerWindow(dpi, dark)
-				defer dw.painter.release()
+				defer p17ReleaseWindowGDI(dw, dw.painter)
 				s := dw.app.ssh.activeSession()
 				s.sftpFollow = false // 新会话默认跟随开启；先验证关闭态再打开
 				for i := 0; i < 40; i++ {
@@ -1161,7 +1161,7 @@ func TestSFTPDrawerPaintStates(t *testing.T) {
 		for _, dpi := range []int32{96, 144, 192} {
 			t.Run(fmt.Sprintf("%ddpi/dark=%v", dpi, dark), func(t *testing.T) {
 				d := sftpDrawerWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d, d.painter)
 				s := d.app.ssh.activeSession()
 				d.app.ssh.sftpW = 240
 				d.layout.workArea = v5WorkArea(d.px(1280), d.px(640))

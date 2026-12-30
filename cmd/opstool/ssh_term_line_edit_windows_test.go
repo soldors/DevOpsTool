@@ -18,7 +18,7 @@ func TestSSHTermLiveLineEditReplaysInOrder(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, sess := gridWindow(t)
-			t.Cleanup(d.painter.release)
+			t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 			for _, chunk := range tc.chunks {
 				d.onLiveSSHOutput(sess.id, sess.gen, []byte(chunk))
 			}
@@ -34,7 +34,7 @@ func TestSSHTermCursorPaintsOnlyVerticalStroke(t *testing.T) {
 		d, sess := gridWindow(t)
 		d.dpi = dpi
 		d.app.settings.SSHCursorStyle = "bar"
-		t.Cleanup(d.painter.release)
+		t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 		if !d.sshTermFocusViewport(sess) {
 			t.Fatal("terminal never received focus")
 		}

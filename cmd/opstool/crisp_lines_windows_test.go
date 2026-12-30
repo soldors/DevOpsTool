@@ -5,6 +5,8 @@ import "testing"
 func TestCrispLinesStayOnePixel(t *testing.T) {
 	p := newNativePainter(96, newTheme(false))
 	defer p.release()
+	defer p.release()
+	defer p.release()
 	surface, pixels, ok := newIconBitmap(0, 64)
 	if !ok {
 		t.Skip("no DIB")
