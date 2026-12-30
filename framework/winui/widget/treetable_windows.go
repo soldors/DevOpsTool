@@ -73,6 +73,16 @@ func (t *TreeTable) rebuild() {
 			hiddenBelow = n.Depth
 		}
 	}
+	// Bound visible high-water retention: collapse to empty drops the slice,
+	// severe shrink copies into an exact-sized slice to release old buckets.
+	n := len(t.visible)
+	if n == 0 {
+		t.visible = nil
+	} else if n < cap(t.visible)/4 {
+		next := make([]int, n)
+		copy(next, t.visible)
+		t.visible = next
+	}
 }
 
 // Reset snapshots nodes and rebuilds the flattened visible index once.
@@ -95,6 +105,9 @@ func (t *TreeTable) Reset(nodes []TreeTableNode) error {
 	}
 	t.nodes = slices.Clone(nodes)
 	t.index = index
+	// Drop hit entries from a previous tree so stale IDs never resolve before Draw.
+	clear(t.nodeHits)
+	clear(t.Table.rows)
 	t.visible = t.visible[:0]
 	t.Table.Offset = 0
 	if _, ok := index[t.Table.Selected]; !ok {
@@ -226,7 +239,11 @@ func (t *TreeTable) Draw(f *host.Frame, id host.WidgetID, cmd, toggleCmd host.Co
 			break
 		}
 	}
-	t.nodeHits = make(map[host.WidgetID]uint64)
+	if t.nodeHits == nil {
+		t.nodeHits = make(map[host.WidgetID]uint64)
+	} else {
+		clear(t.nodeHits)
+	}
 	t.Table.PaintCell = func(f *host.Frame, cell TableCell) bool { return t.paintFirstCell(f, cell) }
 	t.Table.Draw(f, id, cmd, b, cols, len(t.visible), treeTableRows{t})
 }

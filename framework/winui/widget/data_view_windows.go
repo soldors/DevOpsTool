@@ -30,6 +30,16 @@ func (v *TableView) Reset(src TableRows, total int, keep func(index int) bool, c
 		if compare != nil {
 			slices.SortStableFunc(indices, compare)
 		}
+		// Bound capacity hysteresis: empty results drop the array, and results
+		// below one quarter of capacity get an exact-sized copy so the old
+		// backing array is actually released (not merely re-sliced).
+		if total == 0 {
+			indices = nil
+		} else if total < cap(indices)/4 {
+			next := make([]int, total)
+			copy(next, indices)
+			indices = next
+		}
 	} else {
 		indices = nil
 	}

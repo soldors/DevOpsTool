@@ -13,6 +13,60 @@ type RowSelection struct {
 	keys        map[uint64]int
 	anchor      uint64
 	anchorIndex int
+	peak        int // high-water entry count associated with the current map buckets
+}
+
+const rowSelSmallMap = 1024
+
+// replaceMap prepares an empty selection map for a target size of at least 1.
+// Small targets never reuse buckets from a large map; large comparable targets
+// reuse existing buckets to avoid reallocating on every Shift adjustment.
+func (s *RowSelection) replaceMap(target int) {
+	if target <= rowSelSmallMap {
+		if s.keys != nil && s.peak <= rowSelSmallMap {
+			clear(s.keys)
+			return
+		}
+		s.keys = make(map[uint64]int, target)
+		s.peak = 0
+		return
+	}
+	if s.keys != nil {
+		peak := max(s.peak, len(s.keys))
+		if target*2 >= peak && target <= peak*4 {
+			clear(s.keys)
+			s.peak = peak
+			return
+		}
+	}
+	s.keys = make(map[uint64]int, target)
+	s.peak = 0
+}
+
+func (s *RowSelection) noteSize() {
+	if n := len(s.keys); n > s.peak {
+		s.peak = n
+	}
+}
+
+// shrinkAfterDelete bounds bucket retention during gradual Ctrl removal. It
+// rebuilds at quarter-watermark crossings, which is amortized O(1) per delete.
+func (s *RowSelection) shrinkAfterDelete() {
+	n := len(s.keys)
+	if n == 0 {
+		s.keys = nil
+		s.peak = 0
+		return
+	}
+	peak := max(s.peak, n)
+	if peak > rowSelSmallMap && n*4 <= peak {
+		next := make(map[uint64]int, n)
+		for k, v := range s.keys {
+			next[k] = v
+		}
+		s.keys = next
+		s.peak = n
+	}
 }
 
 func (s *RowSelection) Clear()                   { *s = RowSelection{} }
@@ -58,33 +112,47 @@ func (t *Table) SelectRow(id host.WidgetID, src TableRows, total int, ctrl, shif
 		t.Selected = r.key
 		return true
 	}
-	if !ctrl {
-		// After a large range, a plain click must not keep a million
-		// buckets alive for every subsequent one-row replacement.
-		if len(s.keys) > 1024 && !shift {
-			s.keys = nil
-		} else {
-			clear(s.keys)
-		}
-	}
-	if s.keys == nil {
-		s.keys = make(map[uint64]int)
-	}
+	anchor := -1
 	if shift {
-		anchor := findKey(src, total, s.anchor, s.anchorIndex)
-		if anchor >= 0 {
+		anchor = findKey(src, total, s.anchor, s.anchorIndex)
+	}
+	if !ctrl {
+		target, lo, hi := 1, 0, 0
+		rangeOK := shift && anchor >= 0
+		if rangeOK {
+			lo, hi = min(anchor, index), max(anchor, index)
+			target = hi - lo + 1
+		}
+		s.replaceMap(target)
+		if rangeOK {
+			s.anchorIndex = anchor
+			for i := lo; i <= hi; i++ {
+				s.keys[src.RowKey(i)] = i
+			}
+			s.noteSize()
+			return true
+		}
+	} else {
+		if s.keys == nil {
+			s.keys = make(map[uint64]int)
+			s.peak = 0
+		}
+		if shift && anchor >= 0 {
 			s.anchorIndex = anchor
 			for i := min(anchor, index); i <= max(anchor, index); i++ {
 				s.keys[src.RowKey(i)] = i
 			}
+			s.noteSize()
 			return true
 		}
 	}
 	s.anchor, s.anchorIndex = r.key, index
 	if ctrl && !shift && s.Contains(r.key) {
 		delete(s.keys, r.key)
+		s.shrinkAfterDelete()
 	} else {
 		s.keys[r.key] = index
+		s.noteSize()
 	}
 	return true
 }

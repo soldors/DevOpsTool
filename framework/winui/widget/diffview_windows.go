@@ -153,6 +153,8 @@ func ComputeDiff(left, right string) []DiffLine {
 }
 
 type DiffView struct {
+	// Lines may be reassigned to another slice directly; callers editing Op in
+	// place on the same backing array must call Reset to refresh the hunk index.
 	Lines     []DiffLine
 	Mode      DiffMode
 	Offset    int
@@ -168,30 +170,96 @@ type DiffView struct {
 	selected  bool
 	hunk      int
 	hunkValid bool
+	hunks     []diffHunkRange
+	hunkData  *DiffLine
+	hunkLen   int
+	hunkCache bool
 }
 
-func diffHunkRanges(lines []DiffLine) [][2]int {
-	var out [][2]int
-	for i := 0; i < len(lines); {
+// diffHunkRange is one half-open [start, end) run of non-DiffEqual rows.
+// Fixed 32-bit bounds keep the cached index compact on both amd64 and 386.
+type diffHunkRange struct{ start, end int32 }
+
+func diffFirstLine(lines []DiffLine) *DiffLine {
+	if len(lines) == 0 {
+		return nil
+	}
+	return &lines[0]
+}
+
+func countDiffHunks(lines []DiffLine) int {
+	n, count := len(lines), 0
+	for i := 0; i < n; {
 		if lines[i].Op == DiffEqual {
 			i++
 			continue
 		}
-		j := i
-		for j < len(lines) && lines[j].Op != DiffEqual {
+		j := i + 1
+		for j < n && lines[j].Op != DiffEqual {
 			j++
 		}
-		out = append(out, [2]int{i, j})
+		count++
 		i = j
 	}
-	return out
+	return count
+}
+
+func fillDiffHunks(lines []DiffLine, dst []diffHunkRange) {
+	n, k := len(lines), 0
+	for i := 0; i < n; {
+		if lines[i].Op == DiffEqual {
+			i++
+			continue
+		}
+		j := i + 1
+		for j < n && lines[j].Op != DiffEqual {
+			j++
+		}
+		dst[k] = diffHunkRange{int32(i), int32(j)}
+		k++
+		i = j
+	}
+}
+
+// rebuildHunks builds the shared index once and records O(1) slice identity.
+// Exact-sized allocation is used for new indexes and severe shrinks so an old
+// large index backing array is released when data shrinks to very little.
+func (v *DiffView) rebuildHunks() {
+	lines := v.Lines
+	n := len(lines)
+	count := countDiffHunks(lines)
+	switch {
+	case count == 0:
+		v.hunks = nil
+	case v.hunks != nil && count <= cap(v.hunks) && count >= cap(v.hunks)/4:
+		v.hunks = v.hunks[:count]
+		fillDiffHunks(lines, v.hunks)
+	default:
+		next := make([]diffHunkRange, count)
+		fillDiffHunks(lines, next)
+		v.hunks = next
+	}
+	v.hunkLen = n
+	v.hunkData = diffFirstLine(lines)
+	v.hunkCache = true
+}
+
+// hunksIndex returns the cached index for current Lines in O(1) when unchanged.
+// Identity covers backing start pointer and length, so swapping in a different
+// equal-length slice or clearing Lines rebuilds lazily without per-frame scans.
+func (v *DiffView) hunksIndex() []diffHunkRange {
+	if v.hunkCache && v.hunkLen == len(v.Lines) && v.hunkData == diffFirstLine(v.Lines) {
+		return v.hunks
+	}
+	v.rebuildHunks()
+	return v.hunks
 }
 
 func (v *DiffView) HunkCount() int {
 	if v == nil {
 		return 0
 	}
-	return len(diffHunkRanges(v.Lines))
+	return len(v.hunksIndex())
 }
 
 func (v *DiffView) gotoHunk(start int) {
@@ -202,7 +270,7 @@ func (v *DiffView) NextHunk() bool {
 	if v == nil {
 		return false
 	}
-	ranges := diffHunkRanges(v.Lines)
+	ranges := v.hunksIndex()
 	if len(ranges) == 0 {
 		return false
 	}
@@ -212,7 +280,7 @@ func (v *DiffView) NextHunk() bool {
 		v.hunk = (v.hunk + 1) % len(ranges)
 	}
 	v.hunkValid = true
-	v.gotoHunk(ranges[v.hunk][0])
+	v.gotoHunk(int(ranges[v.hunk].start))
 	return true
 }
 
@@ -220,7 +288,7 @@ func (v *DiffView) PrevHunk() bool {
 	if v == nil {
 		return false
 	}
-	ranges := diffHunkRanges(v.Lines)
+	ranges := v.hunksIndex()
 	if len(ranges) == 0 {
 		return false
 	}
@@ -230,10 +298,12 @@ func (v *DiffView) PrevHunk() bool {
 		v.hunk = (v.hunk - 1 + len(ranges)) % len(ranges)
 	}
 	v.hunkValid = true
-	v.gotoHunk(ranges[v.hunk][0])
+	v.gotoHunk(int(ranges[v.hunk].start))
 	return true
 }
 
+// Reset replaces Lines and builds the shared hunk index once. It is also the
+// explicit invalidation path for in-place Op edits on the same backing array.
 func (v *DiffView) Reset(lines []DiffLine) {
 	if v == nil {
 		return
@@ -244,6 +314,7 @@ func (v *DiffView) Reset(lines []DiffLine) {
 	v.Offset, v.OffsetX = 0, 0
 	v.SetSelection(-1, -1)
 	v.hunk, v.hunkValid = 0, false
+	v.rebuildHunks()
 }
 
 // SetSelection sets a zero-based range, including (0,0) for the first row.
@@ -400,9 +471,8 @@ func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	v.Offset = first
 	hunk := [2]int{-1, -1}
 	if v.hunkValid {
-		rs := diffHunkRanges(v.Lines)
-		if v.hunk >= 0 && v.hunk < len(rs) {
-			hunk = rs[v.hunk]
+		if rs := v.hunksIndex(); v.hunk >= 0 && v.hunk < len(rs) {
+			hunk = [2]int{int(rs[v.hunk].start), int(rs[v.hunk].end)}
 		}
 	}
 	for i := first; i < end; i++ {
@@ -421,7 +491,7 @@ func (v *DiffView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 		} else if st.Hovered {
 			f.Fill(row, c.Hover)
 		}
-		if hunk[0] >= 0 && i >= hunk[0] && i < hunk[1] {
+		if hunk[0] >= 0 && line.Op != DiffEqual && i >= hunk[0] && i < hunk[1] {
 			f.Fill(rect(view.Left, y, view.Left+px(2), y+lineH), c.Accent)
 		}
 		if v.Mode == DiffUnified {
