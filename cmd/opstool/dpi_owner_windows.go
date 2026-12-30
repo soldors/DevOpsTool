@@ -66,10 +66,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 					d.layoutFlatSingleLineEdit(e, st.editShells[i], flatEditUI, 0)
 				}
 			}
-		case modalScopeFilter:
-			l := d.scopeFilterLayoutOf()
-			d.scopeFilterLayoutCalc(l)
-			d.layoutFlatSingleLineEdit(m.edit, l.search, flatEditUI, 0)
 		default:
 			resize := func(r wapi.RECT) wapi.RECT {
 				return wapi.RECT{Left: scale(r.Left), Top: scale(r.Top), Right: scale(r.Right), Bottom: scale(r.Bottom)}

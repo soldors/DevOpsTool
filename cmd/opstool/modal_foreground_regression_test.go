@@ -160,10 +160,13 @@ func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerDatabase, Name: "IcsHis6"}}
 	s.explorer.nodes[db.id] = db
 	d.openScopeFilter(s, db)
-	if d.modal.kind != modalScopeFilter {
-		t.Skip("scope modal unavailable")
+	if d.modal.kind != modalScopeFilter || !d.modal.open || d.modal.winuiWin == nil {
+		t.Fatalf("scope modal did not open as WinUI owned window: kind=%v open=%v", d.modal.kind, d.modal.open)
 	}
-	modalRootOwnerIsMainWindow(t, d)
+	h := snapshotOwnedModal(t, d)
+	if owner, _, _ := modalGetWindow.Call(h, 4 /*GW_OWNER*/); owner != d.hwnd {
+		t.Fatalf("scope modal owner=%#x want main %#x", owner, d.hwnd)
+	}
 	requireForegroundCapability(t, d.hwnd)
 	d.closeModal()
 

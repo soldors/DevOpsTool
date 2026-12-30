@@ -228,8 +228,6 @@ type modalDialog struct {
 
 	// modalScopeFilter：按库/Schema 作用域筛选对象弹窗。
 	scopeFilter *scopeFilterState
-	scopeLayout *scopeFilterLayout
-	scopeScroll SlimScrollBarCore
 
 	// modalAPIAuth：API 认证设置弹窗（原生 EDIT + 分段控制器）。
 	apiAuth *apiAuthModalState
@@ -335,8 +333,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.procModalClick(x, y)
 	case modalSafeUpdate:
 		return d.safeModalClick(x, y)
-	case modalScopeFilter:
-		return d.scopeModalClick(x, y)
 	case modalSSHSnippet:
 		return d.sshSnippetModalClick(x, y)
 	case modalAPIAuth:
@@ -645,10 +641,6 @@ func (d *nativeWindow) closeModal() {
 			d.modal.safeUpdate = nil
 			d.modal.safeLayout = nil
 		}
-		if d.modal.kind == modalScopeFilter {
-			d.modal.scopeFilter = nil
-			d.modal.scopeLayout = nil
-		}
 		if d.modal.kind == modalSSHHost {
 			d.sshHostDestroyEdits()
 			d.app.ssh.hostForm = sshHostForm{}
@@ -863,9 +855,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	case modalSafeUpdate:
 		d.paintSafeUpdate(dc, r)
 		return
-	case modalScopeFilter:
-		d.paintScopeFilter(dc, r)
-		return
 	case modalAPIAuth:
 		d.paintAPIAuthModal(dc, r)
 		return
@@ -1067,7 +1056,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 		return 3
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
-		m.kind == modalSafeUpdate || m.kind == modalScopeFilter || m.kind == modalSSHConfigImport ||
+		m.kind == modalSafeUpdate || m.kind == modalSSHConfigImport ||
 		m.kind == modalSSHSnippet || m.kind == modalAPIAuth || m.kind == modalAPINetwork ||
 		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		return -1
@@ -1263,7 +1252,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				procSetCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalScopeFilter {
+			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate {
 				d.modal.pressed = 4
 				procSetCapture.Call(hwnd)
 				return 0
@@ -1571,12 +1560,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				}
 				return 0
 			}
-			if d.modal.kind == modalScopeFilter {
-				if d.scopeModalKey(wParam) {
-					return 0
-				}
-				return 0
-			}
 			if d.modal.kind == modalSSHHost {
 				// 弹窗无 EDIT 焦点时：Esc 关闭、Enter 保存、Tab 循环字段。
 				switch wParam {
@@ -1653,19 +1636,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		if d != nil && d.modal.kind == modalProcDebug && lParam != 0 && uint32(wParam>>16) == 0x0300 {
 			d.procModalEditChanged(lParam)
-			return 0
-		}
-		if d != nil && d.modal.kind == modalScopeFilter {
-			if uint32(wParam>>16) == 0x0300 && uint32(wParam&0xFFFF) == scopeFilterEditID {
-				d.scopeFilterSyncFromEdit()
-			}
-			return 0
-		}
-	case 0x0300: // WM_CHAR
-		if d != nil && d.modal.kind == modalScopeFilter {
-			if d.scopeModalChar(wParam) {
-				return 0
-			}
 			return 0
 		}
 	case 0x0010: // WM_CLOSE

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/soldors/winui/gfx"
 	"testing"
 	"time"
 	"unsafe"
@@ -80,4 +81,40 @@ func p19ControlRect(hwnd, parent uintptr) (int32, int32, int32, int32) {
 	pt := wapi.POINT{X: r.Left, Y: r.Top}
 	user32.NewProc("ScreenToClient").Call(parent, uintptr(unsafe.Pointer(&pt)))
 	return pt.X, pt.Y, r.Right - r.Left, r.Bottom - r.Top
+}
+
+func p19ClickOwnedModalMods(t *testing.T, d *nativeWindow, r gfx.Rect, ctrl, shift bool) {
+	t.Helper()
+	h := snapshotOwnedModal(t, d)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		t.Fatalf("invalid click bounds: %+v", r)
+	}
+	point := uintptr((r.Left+r.Right)/2) | uintptr((r.Top+r.Bottom)/2)<<16
+	var mods uintptr
+	if ctrl {
+		mods |= 0x0008
+	}
+	if shift {
+		mods |= 0x0004
+	}
+	wapi.SendMessageW(h, 0x0201, 1|mods, point)
+	wapi.SendMessageW(h, 0x0202, mods, point)
+}
+
+func p19Wheel(h uintptr, delta int32) {
+	if h == 0 {
+		return
+	}
+	wapi.SendMessageW(h, 0x020A, uintptr(uint16(int16(delta)))<<16, 0)
+}
+
+// p19SetShiftState sets the calling thread's keyboard state without posting
+// global input, so host win32.Shift() sees the modifier deterministically.
+func p19SetShiftState(down bool) {
+	var state [256]byte
+	if down {
+		state[0x10] = 0x80 // VK_SHIFT
+		state[0xA0] = 0x80 // VK_LSHIFT
+	}
+	user32.NewProc("SetKeyboardState").Call(uintptr(unsafe.Pointer(&state[0])))
 }
