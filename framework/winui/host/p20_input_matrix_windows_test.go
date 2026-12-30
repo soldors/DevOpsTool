@@ -311,6 +311,12 @@ func TestP20TabShiftTabButtonAndOverlayRouting(t *testing.T) {
 
 		// Enter to native EDIT while overlay open must NOT submit or dismiss overlay.
 		hCur := w.children[p20EditID].hwnd
+		v.edit.Tab = cmdP20Submit
+		win32.Send(hCur, wmKeyDown, 9, 0)
+		if v.submitCalls != 0 || w.overlay.view == nil {
+			t.Fatal("Tab leaked to edit behind overlay")
+		}
+		v.edit.Tab = 0
 		p20EnterOn(hCur)
 		if v.submitCalls != 0 || v.ovCalls != 0 || w.overlay.view == nil {
 			t.Fatalf("overlay leaked edit submit or closed early: submit=%d ov=%d open=%v", v.submitCalls, v.ovCalls, w.overlay.view != nil)
@@ -525,9 +531,7 @@ func TestP20ScrollParkReturnAndWindowReopen(t *testing.T) {
 					return
 				}
 				// Commit via WM_IME_ENDCOMPOSITION before closing.
-				// (Closing *while* pre-edit is active overwrites model via childProc wmKillFocus
-				// in P18-owned child_windows.go: tracked as P18 boundary issue in docs/ACCESSIBILITY.md
-				// and $logDir/p20_repro_close_ime_test.go.txt; not modified or skipped silently here.)
+				// TestP20CloseDiscardsComposition separately covers close before END.
 				win32.Send(ha, 0x10e, 0, 0) // WM_IME_ENDCOMPOSITION
 				if va.edit.Value != "关闭前预编辑" {
 					stepErr = errors.New("END before close did not commit native result")

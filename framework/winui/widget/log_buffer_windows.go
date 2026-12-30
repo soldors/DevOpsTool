@@ -143,7 +143,11 @@ func (b *BoundedLogSource) AppendLine(line string) {
 	txt, extraDrop = capValidUTF8String(txt, b.maxLineBytes)
 	dropped += extraDrop
 	b.droppedBytes += dropped
-	b.insertLineLocked(txt, dropped > 0)
+	// Own the bytes even when line is a short substring of a large caller buffer.
+	b.insertLineLocked(strings.Clone(txt), dropped > 0)
+	for b.count > 0 && b.totalLineBytes+int64(len(b.pending)) > b.maxBytes {
+		b.evictOldestLocked()
+	}
 	b.revision++
 }
 
@@ -178,26 +182,29 @@ func (b *BoundedLogSource) appendPending(seg []byte) {
 	if len(seg) == 0 {
 		return
 	}
-	room := b.maxLineBytes - len(b.pending)
-	if room <= 0 {
-		d := uint64(len(seg))
-		b.droppedBytes += d
-		b.pendingTrunc = true
+	if b.pendingTrunc {
+		b.droppedBytes += uint64(len(seg))
 		return
 	}
-	if len(seg) <= room {
-		b.pending = append(b.pending, seg...)
-		return
-	}
-	// Cut incoming bytes at rune boundary within seg so dropped prefix stops cleanly.
-	take := room
-	for take > 0 && !utf8.RuneStart(seg[take]) {
-		take--
-	}
+	take := min(len(seg), b.maxLineBytes-len(b.pending))
 	b.pending = append(b.pending, seg[:take]...)
-	d := uint64(len(seg) - take)
-	b.droppedBytes += d
+	if take == len(seg) {
+		return
+	}
 	b.pendingTrunc = true
+	b.droppedBytes += uint64(len(seg) - take)
+	// Inspect the combined prefix, not just the last chunk. Once a
+	// truncated rune is removed no subsequent chunk may refill its slot.
+	if !utf8.RuneStart(seg[take]) && len(b.pending) > 0 {
+		pos := len(b.pending) - 1
+		for pos > 0 && !utf8.RuneStart(b.pending[pos]) {
+			pos--
+		}
+		if !utf8.FullRune(b.pending[pos:]) {
+			b.droppedBytes += uint64(len(b.pending) - pos)
+			b.pending = b.pending[:pos]
+		}
+	}
 }
 
 func (b *BoundedLogSource) evictOldestLocked() {
@@ -234,7 +241,8 @@ func (b *BoundedLogSource) insertLineLocked(txt string, trunc bool) {
 	lineBytes := int64(len(txt))
 	if lineBytes > b.maxBytes {
 		// Defensive: truncate again to guarantee total byte budget.
-		txt, extra := capValidUTF8String(txt, int(b.maxBytes))
+		var extra uint64
+		txt, extra = capValidUTF8String(txt, int(b.maxBytes))
 		lineBytes = int64(len(txt))
 		b.droppedBytes += extra
 		trunc = true

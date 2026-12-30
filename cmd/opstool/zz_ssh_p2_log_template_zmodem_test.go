@@ -99,6 +99,7 @@ func TestSSHP2LogSettingsDefaultsPersistAndReset(t *testing.T) {
 	// 设置弹窗：开关/格式段立即持久化。
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
+	defer p17ReleaseWindowGDI(d)
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalToggle("sshlogauto")

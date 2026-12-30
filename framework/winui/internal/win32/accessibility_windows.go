@@ -121,6 +121,9 @@ type SimpleProvider struct {
 
 var (
 	liveSimpleProviders atomic.Int32
+	// COM may outlive its HWND. A Pinner stored only on its target is
+	// unreachable once the window releases its Go reference.
+	simpleRoots sync.Map // *SimpleProvider -> struct{}, until final Release
 
 	simpleTableOnce sync.Once
 	simpleTable     [7]uintptr
@@ -170,6 +173,7 @@ func newSimpleProvider(hwnd uintptr, initial *UIARootInput) *SimpleProvider {
 	pin := new(runtime.Pinner)
 	pin.Pin(p)
 	p.pin = pin
+	simpleRoots.Store(p, struct{}{})
 	liveSimpleProviders.Add(1)
 	p.StoreRoot(hwnd, initial)
 	return p
@@ -232,6 +236,7 @@ func (p *SimpleProvider) release() uintptr {
 	if n == 0 {
 		p.unpinOnce.Do(func() {
 			p.pin.Unpin()
+			simpleRoots.Delete(p)
 			liveSimpleProviders.Add(-1)
 		})
 	}

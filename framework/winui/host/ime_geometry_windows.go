@@ -1,30 +1,37 @@
 package host
 
-// ime_geometry_windows.go — P20A pure candidate placement geometry.
-//
-// All inputs and outputs are physical pixels (int64) with NO DPI scaling inside.
-// P20B integration point (not wired in P20A):
-//   - Read the real caret inside the native EDIT's owning UI thread:
-//     * For a native child EDIT, get caret index via EM_GETSEL (0x00B0,
-//       wParam=&start, lParam=&end), then EM_POSFROMCHAR (0x00D1, wParam=start,
-//       lParam=0), or GetGUIThreadInfo/
-//       GetCaretPos on the UI thread (never create a caret), giving client
-//       physical px X/Y; build a caret rect of height = native line height at
-//       current DPI (Font.LineHeight scaled once via f.Px).
-//     * Clip is the native EDIT's visible client viewport in EDIT client
-//       coordinates (mounted child clip rect `cut - box` from child_windows.go).
-//     * ScreenOrigin is the EDIT HWND client origin on screen: MapWindowPoints /
-//       ClientToScreen(hwndEdit, (0,0)) converted to int64.
-//     * WorkArea comes from MonitorFromWindow(hwndEdit, MONITOR_DEFAULTTONEAREST)
-//       + GetMonitorInfoW rcWork in screen physical pixels.
-//     * CandidateWidth/Height come from the host-owned candidate window if P20B
-//       draws its own candidate UI; leave 0 for system-default fallback sizing.
-//   - Never call ImmSetCandidateWindow / ImmSetCompositionWindow here and never
-//     move a real IME window: P20A only computes and returns pure geometry.
-//   - When composition is owned by a third-party IME that renders its own
-//     candidate window and no host-drawn candidate surface exists, keep the
-//     system default IME candidate positioning (P20B decides whether to apply
-//     a computed rect to a host-owned candidate window only).
+import (
+	"github.com/soldors/winui/internal/win32"
+	"golang.org/x/sys/windows"
+)
+
+// IMECandidateBounds returns a screen-pixel anchor for a caller-owned candidate
+// surface. Query on the UI thread after layout. Native IMEs keep their own UI.
+func (w *Window) IMECandidateBounds(width, height int32) IMECandidatePlacement {
+	if w == nil || w.app == nil || w.app.thread != windows.GetCurrentThreadId() || w.hwnd == 0 ||
+		w.dialog != nil || w.choosingFile || w.overlay.view != nil || !win32.IsWindowVisible(w.hwnd) || win32.IsIconic(w.hwnd) {
+		return IMECandidatePlacement{}
+	}
+	s := w.childByHandle(win32.Focus())
+	if s == nil || s.edit == nil || s.edit.Password || !s.composing || !s.visible || s.parked || !s.mounted || s.writing {
+		return IMECandidatePlacement{}
+	}
+	caret, origin, ok := win32.EditCaret(s.hwnd)
+	if !ok {
+		return IMECandidatePlacement{}
+	}
+	_, work := win32.WorkArea(s.hwnd)
+	local := func(r win32.Rect) PhysicalRect {
+		return PhysicalRect{int64(r.Left) - int64(s.box.Left), int64(r.Top) - int64(s.box.Top), int64(r.Right) - int64(s.box.Left), int64(r.Bottom) - int64(s.box.Top)}
+	}
+	cr := PhysicalRect{int64(caret.Left), int64(caret.Top), int64(caret.Right), int64(caret.Bottom)}
+	if !physClipEmpty(local(s.hole)) && caretOverlapsRect(cr, local(s.hole)) {
+		return IMECandidatePlacement{}
+	}
+	return ComputeIMECandidatePlacement(IMECandidateGeometryInput{Caret: cr, Clip: local(s.cut),
+		WorkArea:     PhysicalRect{int64(work.Left), int64(work.Top), int64(work.Right), int64(work.Bottom)},
+		ScreenOrigin: PhysicalPoint{int64(origin.X), int64(origin.Y)}, CandidateWidth: int64(width), CandidateHeight: int64(height)})
+}
 
 const (
 	defaultCandidateWidthPx  int64 = 200
@@ -96,20 +103,6 @@ func caretOverlapsRect(caret, b PhysicalRect) bool {
 		horiz = caret.Left < b.Right && caret.Right > b.Left
 	}
 	return horiz && caret.Top < b.Bottom && caret.Bottom > b.Top
-}
-
-func clampInt64(v, lo, hi int64) int64 {
-	// When range is narrower than size (hi < lo), pin to lower work-area bound.
-	if hi < lo {
-		return lo
-	}
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }
 
 // ComputeIMECandidatePlacement computes pure candidate placement:

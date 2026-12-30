@@ -15,7 +15,8 @@ func polishModalWindow(t *testing.T) (*nativeWindow, uintptr) {
 	parent := v22CreateParent(t)
 	d := &nativeWindow{dpi: 96, app: newAppState(), hwnd: parent}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	// DPI changes replace the painter. Release the live one after child cleanup.
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.instance = wapi.GetModuleHandleW("")
 	return d, parent
 }

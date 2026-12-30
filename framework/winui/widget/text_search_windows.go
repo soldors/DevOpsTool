@@ -89,6 +89,17 @@ func alignRuneUp(s string, off int) int {
 	return off
 }
 
+// Retain only the last non-overlapping span while backfilling a bounded
+// match cache. Scanning forward preserves the same UTF-8 offsets as Next.
+const lastSpanOnly = -1
+
+func appendSearchSpan(out [][2]int, limit, start, end int) [][2]int {
+	if limit == lastSpanOnly {
+		out = out[:0]
+	}
+	return append(out, [2]int{start, end})
+}
+
 // lineSearchSpans finds non-overlapping literal matches in line starting at
 // byte offset fromByte. Returns up to maxCount spans (maxCount <= 0 means no
 // count limit within line), nextByte to resume from (end of last returned span),
@@ -110,7 +121,7 @@ func lineSearchSpans(line, query, foldedQuery string, matchCase bool, fromByte, 
 				return out, len(line), true
 			}
 			start := pos + i
-			out = append(out, [2]int{start, start + len(query)})
+			out = appendSearchSpan(out, maxCount, start, start+len(query))
 			pos = start + len(query) // non-overlapping
 			if maxCount > 0 && len(out) >= maxCount {
 				if pos <= len(line)-len(query) {
@@ -141,7 +152,7 @@ func lineSearchSpans(line, query, foldedQuery string, matchCase bool, fromByte, 
 					}
 				}
 				if ok {
-					out = append(out, [2]int{pos, pos + qLen})
+					out = appendSearchSpan(out, maxCount, pos, pos+qLen)
 					pos += qLen
 					if maxCount > 0 && len(out) >= maxCount {
 						if pos <= limit {
@@ -218,7 +229,8 @@ func lineSearchSpans(line, query, foldedQuery string, matchCase bool, fromByte, 
 			os := segStart + origOff[riA]
 			oe := segStart + origOff[riB]
 			if os >= fromByte && os >= segStart && (os < segEnd || segEnd == len(line)) {
-				out = append(out, [2]int{os, oe})
+				out = appendSearchSpan(out, maxCount, os, oe)
+				fromByte = oe
 				if maxCount > 0 && len(out) >= maxCount {
 					return out, oe, false
 				}
@@ -228,7 +240,7 @@ func lineSearchSpans(line, query, foldedQuery string, matchCase bool, fromByte, 
 		if segEnd == len(line) {
 			break
 		}
-		segStart = segEnd
+		segStart = max(segEnd, fromByte)
 	}
 	return out, len(line), true
 }

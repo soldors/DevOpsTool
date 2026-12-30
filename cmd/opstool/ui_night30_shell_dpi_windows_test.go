@@ -14,6 +14,7 @@ func TestN30DPISameFrame(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		d := &nativeWindow{dpi: dpi, app: newAppState()}
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d)
 		l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1400, Bottom: 900})
 		rs := map[string]wapi.RECT{"top": l.topBar, "editor": l.editor, "results": l.results, "split": l.splitter}
 		for name, r := range rs {
@@ -41,6 +42,7 @@ func TestN30DPINegativeInvariant(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := &nativeWindow{dpi: dpi, app: newAppState()}
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d)
 		w, h := int32(1520), int32(700)
 		l0 := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: h})
 		lN := d.computeLayout(wapi.RECT{Left: -1920, Top: -200, Right: -1920 + w, Bottom: -200 + h})
@@ -56,6 +58,7 @@ func TestN30DPIPxMonotonic(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		d := &nativeWindow{dpi: dpi, app: newAppState()}
 		d.painter = newNativePainter(dpi, d.app.theme)
+		defer p17ReleaseWindowGDI(d)
 		px := d.px(100)
 		if px < prev {
 			t.Fatalf("px not monotonic at %d: %d<%d", dpi, px, prev)

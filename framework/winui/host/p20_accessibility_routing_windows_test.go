@@ -539,6 +539,15 @@ func TestP20SemanticsFocusGeometryDedupAndNoSecretLeak(t *testing.T) {
 
 		clickClientAt(w1, (v.rB.Left+v.rB.Right)/2, (v.rB.Top+v.rB.Bottom)/2)
 		p20DrawNow(w1)
+		disabled, _ := w1.AccessibilitySnapshot()
+		if n, _ := findSemNode(disabled, p20NodeBID); n.Focused || n.Enabled {
+			t.Fatal("disabled semantic node reported focus")
+		}
+		v.customOverride = []AccessibilityNode{
+			{ID: p20NodeAID, Enabled: true, Rect: v.rA},
+			{ID: p20NodeBID, Enabled: true, Rect: v.rB},
+		}
+		p20DrawNow(w1)
 		s1B, _ := w1.AccessibilitySnapshot()
 		na2, _ := findSemNode(s1B, p20NodeAID)
 		nb2, _ := findSemNode(s1B, p20NodeBID)

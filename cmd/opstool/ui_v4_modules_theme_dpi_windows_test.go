@@ -58,6 +58,7 @@ func TestG107DPIScalingMatrix(t *testing.T) {
 // 长文本矩阵：各模块在 1000×720 下的关键区域无负宽（布局自洽）。
 func TestG107LongTextNoOverlap(t *testing.T) {
 	d := makeAnchorWindow()
+	defer p17ReleaseWindowGDI(d)
 	d.app.module = moduleAPI
 	for _, sz := range [][2]int{{1000, 720}, {1440, 900}} {
 		rect := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(sz[0]))), Bottom: int32(d.px(int32(sz[1])))}

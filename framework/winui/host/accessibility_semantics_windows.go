@@ -164,7 +164,7 @@ func buildAccessibilitySnapshot(in a11yBuildInput) *AccessibilitySnapshot {
 			Right:  int32(int64(vis.Right) + int64(in.OriginX)),
 			Bottom: int32(int64(vis.Bottom) + int64(in.OriginY)),
 		}
-		focused := enabled && in.FocusID != 0 && n.ID == in.FocusID
+		focused := enabled && n.Enabled && in.FocusID != 0 && n.ID == in.FocusID
 		out.Nodes = append(out.Nodes, AccessibilityNodeSnapshot{
 			ID: n.ID, Role: n.Role, Name: n.Name,
 			Enabled: enabled && n.Enabled, Focused: focused, ScreenRect: sr,

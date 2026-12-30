@@ -111,6 +111,9 @@ func writeCellRange(ctx context.Context, w io.Writer, src TableRows, start, end 
 	}
 	writeRow := func(index int) error {
 		for k, c := range cols {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if k > 0 {
 				if err := bw.WriteByte(delim); err != nil {
 					return err
@@ -158,11 +161,14 @@ func writeCellRange(ctx context.Context, w io.Writer, src TableRows, start, end 
 		processed++
 		report(processed, false)
 	}
+	if err := ctx.Err(); err != nil {
+		return processed, cw.n, err
+	}
 	if err := bw.Flush(); err != nil {
 		return processed, cw.n, err
 	}
 	report(processed, true)
-	return processed, cw.n, nil
+	return processed, cw.n, ctx.Err()
 }
 
 func (s *CellSelection) exportColumns(cols []Column, loC, hiC int) []Column {
@@ -241,10 +247,11 @@ func (s *CellSelection) Export(ctx context.Context, w io.Writer, src TableRows, 
 // and removes the temporary file and leaves any original target untouched.
 // Writer exports directly to the supplied io.Writer and cannot roll it back.
 type CellExport struct {
-	gen     uint64
-	cancel  context.CancelFunc
-	running bool
-	stopped bool
+	ownerDone <-chan struct{}
+	gen       uint64
+	cancel    context.CancelFunc
+	running   bool
+	stopped   bool
 }
 
 // CellExportOptions configures one background cell export. Exactly one of
@@ -272,7 +279,18 @@ type CellExportResult struct {
 }
 
 // Running reports whether the current generation is still active.
-func (e *CellExport) Running() bool { return e != nil && e.running && !e.stopped }
+func (e *CellExport) Running() bool {
+	if e == nil || !e.running || e.stopped {
+		return false
+	}
+	// On destruction queued callbacks expire, including finish().
+	select {
+	case <-e.ownerDone:
+		return false
+	default:
+		return true
+	}
+}
 
 // Cancel requests cancellation of the current generation. The worker cleans
 // up any temporary file and reports Canceled/context.Canceled through Done;
@@ -297,6 +315,15 @@ func (e *CellExport) Start(w *host.Window, sel *CellSelection, src TableRows, to
 	cols []Column, opts CellExportOptions) error {
 	if e == nil || w == nil {
 		return errors.New("winui: missing cell export owner")
+	}
+	closed := w.Done()
+	if closed == nil {
+		return ErrCellExportClosed
+	}
+	select {
+	case <-closed:
+		return ErrCellExportClosed
+	default:
 	}
 	if (opts.Path == "") == (opts.Writer == nil) {
 		return errors.New("winui: choose exactly one cell export destination")
@@ -329,7 +356,7 @@ func (e *CellExport) Start(w *host.Window, sel *CellSelection, src TableRows, to
 	e.running = true
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
-	closed := w.Done()
+	e.ownerDone = closed
 	go func() {
 		select {
 		case <-closed:
@@ -405,9 +432,6 @@ func (e *CellExport) run(ctx context.Context, gen uint64, cancel context.CancelF
 	if err != nil {
 		res.Err = err
 		res.Canceled = errors.Is(err, context.Canceled) || errors.Is(err, ErrCellExportClosed) || ctx.Err() != nil
-		if res.Err == ErrCellExportClosed {
-			res.Err = ErrCellExportClosed
-		}
 	}
 	e.finish(w, gen, opts.Done, res)
 }

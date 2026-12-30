@@ -150,7 +150,7 @@ func (t *Table) validateCellEdit(src TableRows, total int, cols []Column) {
 		return
 	}
 	if src == nil || total <= 0 || e.rowIndex < 0 || e.rowIndex >= total ||
-		src.RowKey(e.rowIndex) != e.target.Row {
+		src.RowKey(e.rowIndex) != e.target.Row || !t.canEditCell(e.target.Row, e.target.Column) {
 		t.invalidateCellEdit()
 		return
 	}
@@ -164,7 +164,7 @@ func (t *Table) revalidateCellEdit(src TableRows, total int, cols []Column) bool
 	if e == nil || !e.editing {
 		return true
 	}
-	if src == nil || total <= 0 {
+	if src == nil || total <= 0 || !t.canEditCell(e.target.Row, e.target.Column) {
 		t.invalidateCellEdit()
 		return false
 	}

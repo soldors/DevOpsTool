@@ -1,15 +1,7 @@
-# P20A 中文输入矩阵、IME 候选纯几何与只读无障碍
+# 中文输入、候选区域与只读无障碍
 
-本文对应 **P20A**（仅 P20A）交付：
-
-1. 中文输入与键盘路由隔离测试矩阵（锁定既有行为，P18 所属的 `input_windows.go` / `child_windows.go` / `frame_windows.go` 及其既有测试零改动）。
-2. 纯 `int64` 物理像素候选区域几何计算 `host.ComputeIMECandidatePlacement`。
-3. 显式启用的只读语义快照 `Window.AccessibilitySnapshot` 与最小只读 UIA 根提供程序 `IRawElementProviderSimple`。
-4. 自绘控件独立示例 `examples/accessibility/` 及系统 UIA 客户端集成检查。
-
-**边界声明**：本轮**不是** P20 整体完成，也**没有**完成屏幕阅读器端到端支持。自绘子节点的 UIA 树遍历、可执行 Pattern、无障碍事件通知、真实第三方输入法候选窗移动均不在本轮范围。
-
----
+宿主提供进程内只读语义快照、可选的 UI Automation 窗口根提供程序和输入法候选区域查询。
+自绘子节点的 UIA 树遍历、操作模式和事件通知尚未实现。读屏器端到端验证见文末清单。
 
 ## 1. 接入示例与快速验证
 
@@ -102,7 +94,7 @@ if snap, ok := w.AccessibilitySnapshot(); ok {
 
 - **ABI 与布局**：7 槽 vtable（`QueryInterface`/`AddRef`/`Release`/`get_ProviderOptions`/`GetPatternProvider`/`GetPropertyValue`/`get_HostRawElementProvider`），IID `D6DD68D1-86FD-4332-8666-9ABEDEA2D24C`。`UIAVariant` 采用 `VT uint16 + Reserved [3]uint16 + Val [2]uintptr`，在 amd64 为 24 字节、386 为 16 字节，与 Windows `VARIANT` 布局一致。HRESULT 全部写十进制有符号 `int32` 常量（源码门禁要求），通过变量转 `uint32`/`uintptr` 返回。
 - **无锁读快照**：`SimpleProvider` 用 `atomic.Pointer[providerState]` 指向不可变 `providerState`（只含 `hwnd/name/enabled/focused/focusable` 值拷贝）。COM 回调在任意线程直接 `Load()` 读取，**不加锁、不访问 `Window`/UI 对象、不同步 `SendMessage`/`Post` 等待 UI 线程**。
-- **内存钉住**：`runtime.Pinner` 钉住 `SimpleProvider`（含内嵌 COM 对象头），最后一次 `Release` 归零时通过 `sync.Once` 执行 `Unpin()`。外部线程在窗口销毁后只要仍持有有效引用，调用不会访问已释放内存。
+- **内存钉住**：`runtime.Pinner` 钉住 `SimpleProvider`（含内嵌 COM 对象头），并在持有 COM 引用期间保留 Go 强引用，最后一次 `Release` 归零时解除钉住并移除强引用。外部线程在窗口销毁后只要仍持有有效引用，调用不会访问已释放内存。
 - **失效语义**：`Invalidate()` 是原子写，无系统调用、无锁；此后 `GetPropertyValue`、`GetPatternProvider`、`get_HostRawElementProvider` 均返回 `UIA_E_ELEMENTNOTAVAILABLE (-2147220991, 0x80040201)` 并输出 `VT_EMPTY`/NULL。窗口关闭后残留外部引用查询安全返回元素失效，最后由外部调用方 `Release()` 释放至引用计数 0 并解除钉住。
 - **`WM_GETOBJECT` 路由与 Win7 能力探测**：
   - 仅当 `int32(lParam) == -25`（`UiaRootObjectId`；兼容符号扩展 `-25` 与零扩展 `0xFFFFFFE7`）且窗口显式实现 `AccessibilityView`、窗口可见、系统导出函数存在时处理。
@@ -125,16 +117,16 @@ if snap, ok := w.AccessibilitySnapshot(); ok {
 | `get_ProviderOptions` / `get_HostRawElementProvider` | ✅ 已交付 | `ProviderOptions_ServerSideProvider (2)`；宿主 HWND 系统提供程序（`UiaHostProviderFromHwnd`） |
 | 无相应系统函数 / 非法请求 / 未启用 HWND 回退 | ✅ 已交付并测试 | `Find()` 守卫 + 模拟缺失导出测试；回退 `win32.Default` |
 | 外部 COM 引用在窗口销毁后的安全行为 | ✅ 已交付并测试 | 失效后返回 `UIA_E_ELEMENTNOTAVAILABLE`；跨线程并发读与关窗无崩溃/无脏数据；最终 `Release` 回基线 |
-| 子节点 UIA Fragment 树遍历（`IRawElementProviderFragment(Root)`、父子/兄弟导航、子元素 BoundingRectangle） | ❌ 未交付（P20B 或后续扩展） | 进程内 `AccessibilitySnapshot` 已有节点几何，但尚未向系统暴露 Fragment 树 |
+| 子节点 UIA Fragment 树遍历（`IRawElementProviderFragment(Root)`、父子/兄弟导航、子元素 BoundingRectangle） | ❌ 未交付 | 进程内 `AccessibilitySnapshot` 已有节点几何，但尚未向系统暴露 Fragment 树 |
 | 可执行 Pattern（`Invoke`、`Value`、`Toggle`、`SelectionItem` 等）与 `SetFocus` | ❌ 不交付（设计排除） | `GetPatternProvider` 恒 `S_OK + NULL`；只读根，不对外提供写/执行接口 |
 | UIA 属性变更/焦点/结构事件、自动化通知 | ❌ 未交付（后续扩展） | 快照更新不广播 UIA event |
 | 屏幕阅读器（NVDA、讲述人等）端到端可用性 | ❌ **未声明支持** | 需 Fragment 树、Pattern 与事件后才可评估；本轮只验证系统 UIA 客户端 API 读取根属性 |
 
 ---
 
-## 4. IME 候选位置纯几何与 P20B 真实读取点
+## 4. IME 候选位置计算与查询
 
-### 4.1 本轮交付：`ComputeIMECandidatePlacement`
+### 4.1 `ComputeIMECandidatePlacement`
 
 纯函数、无 Win32/IMM 调用、无 DPI 缩放、不移动真实输入法窗口、不向其他进程模拟按键。
 
@@ -151,28 +143,17 @@ if snap, ok := w.AccessibilitySnapshot(); ok {
 3. 优先放插入符下方（`Y = sCaret.Bottom`，`Kind = IMECandidateBelow`）；下方剩余空间 `< CandidateHeight` 时换到上方（`Y = sCaret.Top - CandidateHeight`，`Kind = IMECandidateAbove`）；随后将 X/Y 钳位进 `[WorkArea.Left, WorkArea.Right - W]` 与 `[WorkArea.Top, WorkArea.Bottom - H]`（工作区比候选窗还窄时贴工作区左上边界）。
 4. 所有计算在 `int64` 域进行，覆盖负坐标多显示器、超 `int32` 坐标精度边界、横向滚动位移（随插入符客户区 X 平移线性移动）、DPI 变化（调用方给新物理像素，函数内不二次缩放）、部分遮挡与滚动离屏。
 
-### 4.2 P20B 从何处读取真实插入符与转换坐标
+### 4.2 查询正在组合的输入框
 
-P20A **未接线**任何 IME 消息；P20B 如需把计算结果用于自绘候选层或同步宿主候选位置，应在 **UI 线程**（或读取后 `Post` 回 UI 线程）按以下方式取值：
+在窗口所属 UI 线程调用 `w.IMECandidateBounds(width, height)`。输入尺寸和返回的屏幕坐标均为物理像素。查询使用 `GetGUIThreadInfo` 核对插入符所属窗口，使用 `ClientToScreen` 转换原点，再按输入框裁剪范围和显示器工作区计算可用位置。调用方不得再次缩放。
 
-1. **插入符客户区位置与尺寸（在目标原生 EDIT 所属窗口的 UI 线程）**：
-   - 原生 EDIT 路径：先 `EM_GETSEL (0x00B0)`（`wParam=&start, lParam=&end`）取当前插入点字符索引 `start`，再用 `EM_POSFROMCHAR (0x00D1)`（**`wParam = start` 字符索引、`lParam = 0`**）取该字符左上角客户区坐标（`LOWORD/HIWORD` 按有符号 `int16` 解码）；若返回 `-1`（`0xFFFFFFFF`）或字符在可视区外，用 `GetGUIThreadInfo` 的 `rcCaret` 或 `GetCaretPos`（针对拥有 caret 的焦点线程）复核。**严禁 `CreateCaret`/`DestroyCaret`**（源码与规范一票否决）。候选高度用该 EDIT 当前字体行高（经 `f.Px` **只缩放一次**），插入符宽度用 0 或 1 物理像素。
-   - 自绘 `Frame` 内插入符：直接从当帧文本排版缓存取插入符物理像素矩形（不要拿 DIP 值再乘第二次 DPI）。
-2. **有效裁剪区 `Clip`**：原生子 EDIT 可见客户区矩形（与 `child_windows.go` 当前 `cut - box` / `s.hole` 裁剪结果一致的可见区域，剔除 overlay 挖洞 `hole` 部分，或取未被挖洞覆盖的矩形交集），完全滚出视口时直接判 `Available=false`。
-3. **屏幕原点 `ScreenOrigin`**：对**原生 EDIT 的 HWND**（不是主窗口 HWND）调用 `ClientToScreen(hwndEdit, (0,0))`（或 `MapWindowPoints(hwndEdit, 0, ...)`）得到屏幕物理像素，转 `int64`。注意 `EM_POSFROMCHAR` 是 EDIT 客户区坐标，而 `WM_IME_COMPOSITION` 某些宿主场景返回的是主窗口相对坐标，务必确认坐标系一致。
-4. **显示器工作区 `WorkArea`**：`MonitorFromWindow(hwndEdit, MONITOR_DEFAULTTONEAREST)` + `GetMonitorInfoW` 的 `rcWork`（`MONITORINFO` 结构，不调用会混 DPI 虚拟化的旧 API；全部使用物理像素）。
-5. **DPI 与滚动刷新**：`WM_DPICHANGED`、横向/纵向滚动、文本框尺寸变化、overlay 打开/关闭后重算；几何函数本身不做 DPI 换算。
+```go
+if p := w.IMECandidateBounds(260, 96); p.Available {
+    // 将 p.X、p.Y 传给应用自己的辅助提示层。
+}
+```
 
-### 4.3 何时沿用系统默认定位
-
-以下情况**不要**强行设置候选位置，继续沿用系统默认 IME 候选窗定位：
-- 第三方输入法（微软拼音、搜狗等）自行拥有并渲染系统候选窗，而宿主当前没有自绘候选窗表面时；
-- `ImmGetContext` 无组合上下文、`ComputeIMECandidatePlacement` 返回 `Available=false`、或插入符/裁剪矩形读取失败时；
-- 非激活组合期或非文本焦点期（普通按钮/表格非编辑态）。
-
-纯几何层**永远不调用** `ImmSetCandidateWindow` / `ImmSetCompositionWindow`，也**永远不移动真实 IME 窗口**（如微软拼音/Sogou 顶层候选窗）。是否需要 `ImmSetCandidateWindow`（仅针对 P20B 决定接管的特定宿主候选窗口样式 `CFS_CANDIDATEPOS`）由集成人在 P18/P19 合并后按实机表现裁决。
-
----
+只有当前窗口内处于组合态且获得焦点的可见 `host.Edit` 提供位置。密码框、停放的输入框、裁剪区外或被提示遮挡的插入符、模态阻挡、跨线程、关窗和系统查询失败时均返回不可用。原生输入法仍管理自己的候选窗，宿主不调用 `ImmSetCandidateWindow` 或 `ImmSetCompositionWindow`，也不补发字符。
 
 ## 5. 输入矩阵：新增用例相对 P11 / P16 的增量边界
 
@@ -184,9 +165,7 @@ P20A **未接线**任何 IME 消息；P20B 如需把计算结果用于自绘候�
 | `TestP20TabShiftTabButtonAndOverlayRouting` | P11 `TestEditTabOrderHiddenRemoved` 与 `TestOverlayBlocksUnderlyingAndRestoresFocus` 未组合 `Edit.Submit/Cancel` 同时存在时的浮层命令拦截；本用例验证非组合 Tab/Shift+Tab（含 Shift+Tab 回绕与 96/192 DPI 顺序一致性）在 EDIT→自绘按钮→EDIT 间顺序切换；自绘按钮聚焦时 Enter 只触发按钮命令不触发 EDIT Submit；`Window.OpenOverlay` 打开后底层 EDIT 的 Enter 不提交、不误关浮层，浮层项 Enter/Esc 分别正确触发一次/零次命令并还原锚点聚焦；禁用按钮从命中与 Tab 序列移除且 Enter 无效；**组合中卸载 EDIT** 不泄露预编辑到模型也不触发残留命令。 |
 | `TestP20ScrollParkReturnAndWindowReopen` | P16 `TestP16ParkedFocusedEdit` 只测单个聚焦 EDIT 驻留，未组合第二输入框 Tab 顺序与组合态开关窗；本用例验证：非聚焦滚出视口的兄弟 EDIT B 在 Tab 中被跳过，B 回到视口后重新进入 Tab 顺序；聚焦 EDIT A 在组合中滚出视口驻留（park）时保持聚焦与模型值、驻留期 Enter 不提交、返回视口后 `WM_IME_ENDCOMPOSITION` 正常提交一次；同一 `App` 消息泵内关闭 A 并在 `Done()` 后新开第三窗口 C，验证新窗输入/Enter 只命中 C 模型与 C 的 Submit 计数，不串到已关闭窗口或并存窗口。 |
 
-关于关窗时组合未结束（预编辑仍在原生 EDIT 中）的边界：见第 7 节 P18 越界缺陷记录。`TestP20ScrollParkReturnAndWindowReopen` 的关窗段先以 `WM_IME_ENDCOMPOSITION` 显式提交再关窗验证已提交状态保留，而未提交的关窗丢失/覆盖问题用独立最小复现交集成人裁决，未在本矩阵中静默跳过或改热路径。
-
----
+关闭窗口前，宿主先禁止正在组合的编辑器发布预编辑文本，再销毁原生子窗。单元格编辑的提交与取消仍由调用方处理。相关回归覆盖组合中关窗、浮层下的 Tab、不同 DPI 双窗的焦点切换、隐藏和销毁。
 
 ## 6. 隔离与压测证据
 
@@ -203,59 +182,7 @@ P20A **未接线**任何 IME 消息；P20B 如需把计算结果用于自绘候�
 
 ---
 
-## 7. 越界问题记录（交集成人裁决，本轮未改 P18 文件）
-
-### 7.1 问题：组合预编辑未提交时直接关闭顶层窗口，预编辑文本覆盖已提交模型值
-
-- **涉及文件（P18 所有，本轮零改动）**：`framework/winui/host/child_windows.go`
-  - `dispatchChild` 第 **446–449 行**：
-    ```go
-    case 0x10e, wmKillFocus: // WM_IME_ENDCOMPOSITION, or native focus transfer
-        s.composing = false
-        s.publish(w)
-        win32.Refresh(h)
-    ```
-    此处与 `WM_IME_ENDCOMPOSITION` 共用分支，未像 Esc 取消分支（402–408 行）那样检查/设置 `s.writing` 保护，直接把原生控件文本发布到模型。
-  - 对比 `finishChildren` 第 **276–281 行**：模型驱动的卸载（`!s.mounted`）会先设 `s.writing = true` 再 `win32.Destroy(s.hwnd)` 防同步焦点/IME 通知误发布；但顶层窗口 `Window.Close()` / `DestroyWindow` 触发的焦点丢失与子 HWND 销毁**不走 `!s.mounted` 分支**，`s.writing` 仍为 `false`。
-- **最小消息序列**：
-  1. 单行 EDIT 初始已提交模型 `Edit.Value = "committed"`，原生文本同步为 `"committed"`；
-  2. 向该子 HWND 发 `WM_IME_STARTCOMPOSITION (0x010D)`（`composing = true`）；
-  3. 发 `WM_IME_COMPOSITION (0x010F, lp = GCS_COMPSTR 0x0008)` 并 `SetWindowTextW` 原生文本为 `"preedit"`（此时模型仍为 `"committed"`，原生文本 `"preedit"`，`composing = true`）；
-  4. 直接 `w1.Close()`（销毁顶层窗口），不做 `WM_IME_ENDCOMPOSITION` 也不按 Esc；
-  5. Windows 销毁/焦点切换过程中向子 HWND 同步派发 `WM_KILLFOCUS`（并伴随 `0x010E`），进入 `child_windows.go:446`。
-- **期望 vs 实测**：
-  - 期望：取消未提交组合，模型保持上次已提交值 `"committed"`，不触发额外 `Submit`/`Cancel`；
-  - 实测：模型 `Edit.Value` 被覆盖为 `"preedit"`（基线 `339c204b1e9c31c8368a83d3e46f3aac5f2f21c7` 可重复）。
-- **根因线索（供 P18/集成人参考，非本轮修改建议结论）**：窗口销毁路径的子控件 `WM_KILLFOCUS`/`WM_IME_ENDCOMPOSITION` 需区分「正常结束组合/正常焦点转移提交」与「窗口关闭或卸载中的焦点强制释放」，在 `w` 正在关闭/销毁（或 `s` 即将销毁）期间避免把未提交 `ControlText` 发布到模型；同时注意 `dispatchChild` 前半段 `case wmKillFocus:`（363–368 行）已执行 `w.input.focus` 清理与 `win32.ChildDefault`。具体修法由 P18/集成人裁决（可能影响 P18 正在进行的表格键盘与 EDIT 路由）。
-- **证据日志（`D:\Builds\WinUI\P20-P22-339c204b\logs\P20\`）**：
-  - `round1-input-matrix-failure.log`：首轮 `TestP20ScrollParkReturnAndWindowReopen` 真实退出码 `1`（`closing during composition overwrote committed model value`）。
-  - `p18-issue-minrepro-fail.log`：独立最小复现测试失败，真实退出码 `1`（`got "preedit" want "committed"`）。
-  - `p18-boundary-close-composition-repro.log`：逐步打印 STEP0–STEP4 的边界诊断日志（证明 STEP3 后模型仍为 `"committed"`，STEP4 关窗后变为 `"preedit"`）。
-  - `p20_repro_close_ime_test.go.txt`：自包含可编译的最小复现源码（函数名 `TestP20MinReproCloseIME`，复制到 `framework/winui/host/p20_repro_close_windows_test.go` 后执行 `go test -count=1 -v -run '^TestP20MinReproCloseIME$' ./host` 即可复现，期望断言失败即问题存在）。P20A 正式提交的测试文件**不包含**这个必失败断言，避免主分支门禁红掉，同时绝不把该场景标为通过或改成 `Skip`。
-
----
-
-## 8. P20B 最小接线清单（交集成人在 P18、P19 集成后执行）
-
-1. **前置集成核对（先测后接）**：
-   - P18 表格单元格键盘编辑（进入/退出编辑态、方向键/Tab/Enter 在单元格间移动）与 P20 输入矩阵共同回归；确认第 7 节关窗组合预编辑缺陷修复方案不破坏 P18 的提交/取消语义。
-   - P19 业务弹窗/模态（业务对话框打开时底层窗口 `Enabled`、表格内嵌 EDIT 卸载/重挂、弹窗内原生 EDIT 的 IME 焦点归属）检验通过后再接候选窗几何。
-2. **候选几何接线点（仅纯函数已就绪）**：
-   - 接入点建议放在原生 EDIT 收到 `WM_IME_COMPOSITION`（预编辑变化）与光标位置改变通知处（UI 线程节流后异步重算，避免在每个键消息里同步调 IMM 造成远控/第三方 IME 卡顿）。
-   - 按第 4.2 节读取真实插入符、EDIT 可见裁剪区、`ClientToScreen` 原点与 `MonitorFromWindow` + `rcWork`，调 `host.ComputeIMECandidatePlacement`。
-3. **由集成人裁决是否引入的必要输入法调用**（P20A 一律未调用）：
-   - `ImmGetContext` / `ImmReleaseContext`（只读探测组合状态，成对释放）；
-   - `ImmGetCompositionStringW(GCS_COMPSTR)` 长度探测（注意只用于判断组合存在性，不把预编辑正文写入语义名称或日志）；
-   - `ImmSetCandidateWindow`（**仅**当宿主存在自绘/托管候选窗口且需要应用计算出的 `CANDIDATEFORM` 时；第三方输入法自绘系统候选窗默认不碰）；
-   - `ImmSetCompositionWindow`（若需让输入法组合串跟随 caret，同理仅在自绘组合显示场景启用）。
-4. **自绘语义接 P18/P19 新组件时**：
-   - 原生表格内嵌 EDIT、对话框内原生输入框继续使用系统可访问性，不自绘重复节点；
-   - 业务弹窗打开期间主窗口 `w.dialog != nil` 已由宿主自动将根与节点 `Enabled` 置 false；业务弹窗自身若要暴露 UIA 根，需其 `View` 单独实现 `AccessibilityView`（弹窗 HWND 会走各自的 `Window` 私有 `a11y` 状态，无跨窗全局状态）。
-   - 若 P20B 要实现自绘节点 UIA Fragment 树遍历，可在现有 `AccessibilitySnapshot` 不可变快照基础上扩展 Fragment provider（引用同一 `WidgetID` 与 `ScreenRect`），不要回退到从控件值自动提取 Name。
-
----
-
-## 9. 尚需实机覆盖的场景（隔离桌面无法验证）
+## 7. 尚需实机覆盖的场景（隔离桌面无法验证）
 
 当前测试全部在隔离桌面运行，隔离环境禁用真实前台输入法交互，因此以下项目**尚未实机验证**：
 
@@ -264,60 +191,3 @@ P20A **未接线**任何 IME 消息；P20B 如需把计算结果用于自绘候�
 3. **远程桌面（RDP / `mstsc` 会话）**：RDP 本地/远程输入法模式切换（`tsclient` 重定向 IME）、DPI 缩放映射变化、网络延迟下 `WM_IME_*` 消息合并/重排、跨会话权限对 UIA 客户端查询的影响。
 4. **读屏器与系统无障碍工具**：NVDA、JAWS、Windows 讲述人（Narrator）、Accessibility Insights for Windows 对根节点的名称朗读、`IsEnabled`/焦点状态呈现，以及原生 EDIT 在自绘节点共存时是否朗读正常、不重复。当前**不声称**屏幕阅读器端到端可用。
 5. **Win7 SP1 实机/虚机**：已按规范使用 `NewLazySystemDLL` + `Find()` 降级并保证 `GOARCH=386/amd64` 编译测试通过；未在真实 Win7 SP1 系统上运行（Win7 构建需 XTLS/go-win7 工具链）。
-
----
-
-## 10. 待合入 CHANGELOG 摘要（交集成人合入共享 `CHANGELOG.md`）
-
-> 本轮未修改共享 `CHANGELOG.md` 与 `docs/API.md`，以下条目供集成人合并后写入：
-
-- 新增可选接口 `host.AccessibilityView`（`AccessibilityContent() AccessibilityContent`）与 `Window.AccessibilitySnapshot() (AccessibilitySnapshot, bool)`：自绘视图显式开启只读语义值快照（显式窗口名/节点名、稳定 WidgetID、粗粒度 Role、Enabled/Focused、裁剪后屏幕物理像素矩形），原生 EDIT 不重复发布，默认未实现视图零每帧语义分配。
-- 新增最小只读 UIA 根提供程序：显式启用窗口响应 `WM_GETOBJECT`（`UiaRootObjectId`）返回 `IRawElementProviderSimple`（Window 控件类型，Name/ControlType/IsEnabled/HasKeyboardFocus/IsKeyboardFocusable 及系统宿主提供程序），支持 Win7 导出函数缺失降级、跨线程无锁并发读取与销毁失效后 `E_ELEMENTNOTAVAILABLE` 安全释放。
-- 新增纯 `int64` 物理像素 IME 候选区域几何函数 `host.ComputeIMECandidatePlacement`（下方优先、不足换上方再工作区钳位、裁剪为空或插入符离屏不可用；纯计算不调用 IMM、不移动输入法窗口，供 P20B 接线）。
-- 新增独立示例 `examples/accessibility/`（含隔离桌面测试与真实系统 UIA 客户端跨线程读根名集成测试）及文档 `docs/ACCESSIBILITY.md`。
-
----
-
-## 11. 新增 `TestP20*` 精确函数名（供集成人登记）
-
-### `framework/winui/host`（11 个）
-
-- `TestP20AccessibilityDefaultOffAndZeroFrameAlloc`（`p20_accessibility_routing_windows_test.go`）
-- `TestP20WMGetObjectRoutingCapabilityAndIllegalRequests`（同上，含真实系统 UIA 客户端跨线程验证）
-- `TestP20SemanticsFocusGeometryDedupAndNoSecretLeak`（同上）
-- `TestP20SemanticsGeometryDPIMoveOverlayModalAndHide`（`p20_accessibility_lifecycle_windows_test.go`）
-- `TestP20ProviderCrossThreadCloseRaceAndReentry`（同上）
-- `TestP20ThirtyOpenCloseFocusCyclesGDIUSERAndProviderBaselines`（同上）
-- `TestP20IMECandidatePureGeometryBoundary`（`p20_ime_geometry_windows_test.go`）
-- `TestP20IMECandidateDPIAndScrollDelta`（同上）
-- `TestP20DualWindowIMEAndCrossRouting`（`p20_input_matrix_windows_test.go`）
-- `TestP20TabShiftTabButtonAndOverlayRouting`（同上）
-- `TestP20ScrollParkReturnAndWindowReopen`（同上）
-
-### `framework/winui/internal/win32`（4 个）
-
-- `TestP20Win32SimpleProviderABI`
-- `TestP20Win32SimpleProviderExternalRefAfterWindowGone`
-- `TestP20Win32SimpleProviderConcurrentReadersAndMissingSystemAPI`
-- `TestP20Win32UiaReturnProviderFailurePreservesRefs`
-
-（以上 4 个函数位于 `internal/win32/p20_accessibility_windows_test.go`；包内既有 `isolation_windows_test.go` 的 `TestMain` 已用 `host.RunChecks(0, m.Run)` 隔离。）
-
-### `framework/winui/examples/accessibility`（2 个）
-
-- `TestP20ExampleFocusSwitchAndClose`
-- `TestP20ExampleSystemUIAClientReadsRootName`
-
-合计 **17 个**顶层 `TestP20*` 函数。
-
-### 正式验收实测记录（`$logDir = D:\Builds\WinUI\P20-P22-339c204b\logs\P20`）
-
-| 命令 | 真实退出码 | 日志 |
-| --- | --- | --- |
-| `go test -count=1 -run '^TestPublicReference$' ./uitest -args -write-public-reference` | `0` | `accept-01-public-reference.log`（`docs/REFERENCE.md` 仅 +93 行本分支声明，diff 见 `accept-01-reference-diff.log`） |
-| 双架构定向 `go test -count=1 -v -run '^(TestP20\|TestEdit\|TestChild\|TestOverlay\|TestFocusedEdit\|TestDualWindow\|TestP16Parked\|TestWindowDualDPI\|TestPublicReference\|TestWinUISourceGate)' ./host ./internal/win32 ./examples/accessibility ./uitest` | amd64 `0`、386 `0` | `accept-02-targeted-amd64.log`、`accept-02-targeted-386.log`（两架构均 `TestP20` 实跑 17 / 通过 17，总 PASS 35 / FAIL 0） |
-| `.\scripts\test-winui.ps1`（第 1 轮） | `1`（失败保留） | `round1-test-winui-386-kv-failure.log`：`widget` 包 386 `TestKeyValueEditorStableRowIDs` 报 `kv handles grew GDI 42->48 USER 44->46`（`widget`/`gfx` 零改动，同轮 `host` 在 amd64/386 全量均 PASS）；单独 `-count=5` 复跑该用例在 386 与 amd64 均 5/5 PASS、exit `0`（`kv-isolated-386.log`、`kv-isolated-amd64.log`），判定为跨包并行句柄测量抖动 |
-| `.\scripts\test-winui.ps1`（第 2 轮复验） | `0` | `round2-test-winui.log`（`round2-test-winui-exitcode.txt`；amd64 与 386 全量测试通过，`TestP20` 两架构合计 34 次运行 / 34 次通过） |
-| 根目录 `go vet ./...` | `0` | `accept-04-root-go-vet.log` |
-| `.\scripts\run-test-hidden.ps1 -run '^(TestUIIsolation\|TestUISpecGate\|TestWinUIModal\|TestAPIEnvBulk\|TestRowDetailModal\|TestDynamicDPI)'` | `0` | `accept-05-run-test-hidden.log`（全部匹配测试 PASS，`ok opstool/cmd/opstool`） |
-| `git diff --check` | `0` | `accept-06-git-diff-check.log` |

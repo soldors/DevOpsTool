@@ -3,6 +3,7 @@ package widget
 import (
 	"context"
 	"sync/atomic"
+	"time"
 
 	"github.com/soldors/winui/host"
 )
@@ -27,7 +28,7 @@ type lineIDIndexer interface {
 }
 
 func sourceLineID(src LogSource, row int) uint64 {
-	if src == nil || row < 0 {
+	if src == nil || row < 0 || row >= src.Len() {
 		return 0
 	}
 	if lids, ok := src.(interface{ LineID(int) uint64 }); ok {
@@ -81,6 +82,7 @@ type textSearchController struct {
 
 	batchQueued bool
 	batchGen    uint64
+	retryCancel context.CancelFunc
 
 	cancel        context.CancelFunc
 	activeWorkers atomic.Int32
@@ -102,6 +104,10 @@ func (t *textSearchController) ensureDefaults() {
 
 // stopTasks cancels background worker (if any) and stops UI search flags. Must be UI thread.
 func (t *textSearchController) stopTasks() {
+	if t.retryCancel != nil {
+		t.retryCancel()
+		t.retryCancel = nil
+	}
 	if t.cancel != nil {
 		t.cancel()
 		t.cancel = nil
@@ -113,6 +119,7 @@ func (t *textSearchController) stopTasks() {
 // cancelGeneration invalidates all outstanding w.Post closures and worker results.
 func (t *textSearchController) cancelGeneration() {
 	t.gen++
+	t.batchQueued = false
 	t.stopTasks()
 }
 
@@ -217,13 +224,18 @@ func (t *textSearchController) scheduleUIBatch(w *host.Window) {
 	t.batchQueued = true
 	g := t.gen
 	t.batchGen = g
-	ok := w.Post(func() { t.runPostedBatch(w, g) })
-	if !ok {
-		if t.batchGen == g && t.gen == g {
+	run := func() { t.runPostedBatch(w, g) }
+	if !w.Post(run) {
+		if w.Done() == nil {
 			t.batchQueued = false
-			t.searching = false
-			t.incrActive = false
+			t.stopTasks()
+			return
 		}
+		// Only retry queue insertion in the background. External sources
+		// and the controller remain exclusively on the UI thread.
+		ctx, cancel := context.WithCancel(context.Background())
+		t.retryCancel = cancel
+		go func() { defer cancel(); postSearchResult(ctx, w, run) }()
 	}
 }
 
@@ -285,7 +297,7 @@ func (t *textSearchController) resolveInitialStart(src LogSource) (int, int) {
 
 // stepInitialBatch runs one bounded batch of initial scan on UI thread.
 func (t *textSearchController) stepInitialBatch(src LogSource) bool {
-	if src == nil || src != t.src || t.query == "" {
+	if src == nil || !sameLogSource(src, t.src) || t.query == "" {
 		t.searching = false
 		return false
 	}
@@ -381,11 +393,12 @@ func (t *textSearchController) rebaseMatchesOnly(src LogSource) {
 // generation reset, incremental appends and changed tail lines. Called on UI thread.
 func (t *textSearchController) syncForSource(w *host.Window, src LogSource, epoch uint64) {
 	t.ensureDefaults()
-	if t.src != src {
+	if !sameLogSource(t.src, src) {
 		if t.query != "" {
 			t.setQuery(w, src, t.query, t.matchCase, t.opts, epoch)
 		} else {
 			t.src = src
+			t.srcGen = sourceGenerationOf(src)
 			t.epoch = epoch
 			t.matches = t.matches[:0]
 			t.cursor = -1
@@ -396,7 +409,7 @@ func (t *textSearchController) syncForSource(w *host.Window, src LogSource, epoc
 		return
 	}
 	// Source generation changed (Reset/clear) -> stale line IDs & results invalid.
-	if sg := sourceGenerationOf(src); sg != 0 && sg != t.srcGen {
+	if sg := sourceGenerationOf(src); sg != t.srcGen {
 		if t.query != "" {
 			t.setQuery(w, src, t.query, t.matchCase, t.opts, epoch+1)
 		} else {
@@ -427,7 +440,7 @@ func (t *textSearchController) syncForSource(w *host.Window, src LogSource, epoc
 		t.updateKnownTail(src, n)
 		return
 	}
-	if t.searching || t.incrActive || t.batchQueued {
+	if t.searching || t.incrActive || t.batchQueued || (t.partial && len(t.matches) >= t.opts.MaxMatches) {
 		// Initial scan reads forward and naturally sees appended rows on subsequent batches.
 		return
 	}
@@ -503,52 +516,21 @@ func (t *textSearchController) removeMatchesInRow(row int) {
 
 // stepIncrBatch scans bounded rows of the incremental range (only new/changed rows).
 func (t *textSearchController) stepIncrBatch(src LogSource) bool {
-	if src == nil || src != t.src || !t.incrActive || t.query == "" {
+	if src == nil || !sameLogSource(src, t.src) || !t.incrActive || t.query == "" {
 		t.incrActive = false
 		return false
 	}
-	n := min(t.incrTo, src.Len())
-	if t.incrFrom >= n {
-		t.incrActive = false
-		t.updateKnownTail(src, src.Len())
-		return false
+	// Reuse the initial scan cursor so a dense row can span several
+	// batches, including when the retained match budget runs out mid-row.
+	if t.incrFrom >= 0 {
+		t.scanPos, t.scanByte = t.incrFrom, 0
+		t.scanLineID = sourceLineID(src, t.scanPos)
+		t.incrFrom = -1
 	}
-	count := min(t.opts.BatchLines, n-t.incrFrom)
-	lastLen := 0
-	lastID := uint64(0)
-	room := t.opts.MaxMatches - len(t.matches)
-	maxNew := room
-	if maxNew <= 0 {
-		maxNew = 1 // still scan to count lines & update progress, but discard beyond cap below
-	}
-	out := runSearchBatch(nil, func(r int) (string, uint64) {
-		txt := src.At(r).Text
-		lastLen = len(txt)
-		lastID = sourceLineID(src, r)
-		return txt, lastID
-	}, t.incrFrom, 0, count, t.query, t.folded, t.matchCase, maxNew, nil)
-
-	if room > 0 {
-		t.mergeMatches(out.matches, false)
-	}
-	t.scannedLinesTotal += int64(out.linesRead)
-	if lastID != 0 && lastID > t.maxScannedID {
-		t.maxScannedID = lastID
-	}
-	t.incrFrom += out.linesRead
-	if t.incrFrom >= n || out.linesRead == 0 {
-		t.incrActive = false
-		t.updateKnownTail(src, src.Len())
-		if lastLen > 0 || src.Len() == 0 {
-			t.tailLen = lastLen
-		} else {
-			t.tailLen = tailTextLen(src, src.Len())
-		}
-		return false
-	}
-	// Continue only from exact next row if batch hit per-batch cap; for incremental we simply continue next row
-	// (per-batch matches budget is room which is large enough for batchLines*small lines).
-	return t.incrFrom < n
+	t.searching = true
+	more := t.stepInitialBatch(src)
+	t.incrActive = more
+	return more
 }
 
 type workerBatchMsg struct {
@@ -564,6 +546,23 @@ type workerBatchMsg struct {
 	done       bool   // reached current end of source (whole rows only)
 	resumeID   uint64 // line ID of row to resume from when resuming mid-row
 	resumeByte int    // byte offset inside resumeID row (0 = fresh row)
+}
+
+// A temporary full UI queue must not strand a query in Searching.
+func postSearchResult(ctx context.Context, w *host.Window, fn func()) bool {
+	for ctx.Err() == nil {
+		if w.Post(fn) {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-w.Done():
+			return false
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	return false
 }
 
 // startWorker spawns one background goroutine processing ONLY owned immutable
@@ -606,7 +605,7 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 			if len(texts) == 0 {
 				// Reached current end with zero remaining rows -> notify UI to mark initial complete.
 				ack := make(chan bool, 1)
-				posted := w.Post(func() {
+				posted := postSearchResult(ctx, w, func() {
 					keep := false
 					if t.gen == g && t.epoch == epoch && t.src == bsrc && t.query == query && mSourceGenOK(t.src, srcGen) {
 						select {
@@ -681,7 +680,7 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 			}
 
 			ack := make(chan bool, 1)
-			posted := w.Post(func() {
+			posted := postSearchResult(ctx, w, func() {
 				keep := t.applyWorkerBatch(w, msg)
 				ack <- keep // buffered channel: never blocks even if worker already exited
 			})
@@ -734,6 +733,17 @@ func (t *textSearchController) applyWorkerBatch(w *host.Window, m workerBatchMsg
 		}
 		valid = append(valid, mm)
 	}
+	// A worker batch may be larger than the remaining cache space.
+	// Never advance past matches we could not retain.
+	if room := max(0, t.opts.MaxMatches-len(t.matches)); len(valid) > room {
+		next := valid[room]
+		t.mergeMatches(valid[:room], false)
+		t.scanPos, t.scanByte, t.scanLineID = next.Index, next.StartByte, next.LineID
+		t.scannedLinesTotal += int64(m.linesRead)
+		t.searching, t.partial = false, true
+		w.Invalidate()
+		return false
+	}
 	t.mergeMatches(valid, false)
 	t.scannedLinesTotal += int64(m.linesRead)
 	if m.lastReadID > t.maxScannedID {
@@ -760,6 +770,10 @@ func (t *textSearchController) applyWorkerBatch(w *host.Window, m workerBatchMsg
 		t.scanLineID = sourceLineID(t.src, t.scanPos)
 	}
 
+	if m.done && m.lastReadID < sourceLineID(m.src, m.src.Len()-1) {
+		w.Invalidate()
+		return true
+	}
 	if m.done {
 		t.searching = false
 		t.partial = false
@@ -799,7 +813,7 @@ func (t *textSearchController) mergeMatches(newOnes []LineMatch, evictFront bool
 	t.ensureDefaults()
 	// Hybrid dedup: linear scan for small cross product (zero map allocation on
 	// hot single-match navigation); hash map for large batches.
-	useMap := len(newOnes)*len(t.matches) > 2048
+	useMap := int64(len(newOnes))*int64(len(t.matches)) > 2048
 	var seen map[matchKey]struct{}
 	if useMap {
 		seen = make(map[matchKey]struct{}, len(t.matches))
@@ -856,8 +870,7 @@ func (t *textSearchController) scanMoreForNav(src LogSource, maxRows, maxMatches
 		return 0
 	}
 	n := src.Len()
-	startRow := min(max(0, t.scanPos), n)
-	startByte := t.scanByte
+	startRow, startByte := t.resolveInitialStart(src)
 	if startRow >= n {
 		return 0
 	}
@@ -911,7 +924,7 @@ func (t *textSearchController) navNext(w *host.Window, src LogSource) bool {
 	}
 	t.syncForSource(w, src, t.epoch)
 	t.rebaseMatchesOnly(src)
-	if t.cursor >= 0 && t.cursor+1 < len(t.matches) {
+	if t.cursor+1 < len(t.matches) {
 		t.cursor++
 		return true
 	}
@@ -969,52 +982,38 @@ func (t *textSearchController) navPrev(w *host.Window, src LogSource) bool {
 		t.cursor--
 		return true
 	}
-	// At first cached match: scan bounded rows preceding first match row for an earlier match:
-	firstRow := 0
-	if len(t.matches) > 0 {
-		firstRow = t.matches[0].Index
-	}
-	if firstRow > 0 {
-		winRows := max(t.opts.BatchLines*4, 256)
-		winStart := max(0, firstRow-winRows)
-		winCount := firstRow - winStart
-		if winCount > 0 {
-			// Search only within [winStart, firstRow) row window, keeping only last match (bounded O(1) memory):
-			var lastM LineMatch
-			foundLast := false
-			for r := winStart; r < winStart+winCount; r++ {
-				txt := src.At(r).Text
-				sp := findLineAllCapped(txt, t.query, t.folded, t.matchCase, 64)
-				lid := sourceLineID(src, r)
-				for _, s := range sp {
-					lastM = LineMatch{Index: r, LineID: lid, StartByte: s[0], EndByte: s[1]}
-					foundLast = true
-				}
-				t.scannedLinesTotal++
-			}
-			if foundLast {
-				// Prepend into cache (bounded) so cursor=0 refers to it:
-				t.matches = append([]LineMatch{lastM}, t.matches...)
-				if len(t.matches) > t.opts.MaxMatches {
-					t.matches = t.matches[:t.opts.MaxMatches]
-				}
-				t.cursor = 0
-				return true
-			}
+	// Include the prefix of the first cached line. A dense line can have
+	// many more matches than the entire cache.
+	first := t.matches[0]
+	winStart := max(0, first.Index-max(t.opts.BatchLines*4, 256))
+	for r := first.Index; r >= winStart; r-- {
+		text := src.At(r).Text
+		t.scannedLinesTotal++
+		if r == first.Index {
+			text = text[:min(len(text), first.StartByte)]
 		}
+		var buf [1][2]int
+		sp, _, _ := lineSearchSpans(text, t.query, t.folded, t.matchCase, 0, lastSpanOnly, buf[:0])
+		if len(sp) == 0 {
+			continue
+		}
+		if len(t.matches) >= t.opts.MaxMatches {
+			// Resume next scan exactly at the displaced match, including
+			// the one-entry cache case where the old cursor disappeared.
+			evicted := t.matches[len(t.matches)-1]
+			t.scanPos, t.scanByte, t.scanLineID = evicted.Index, evicted.StartByte, evicted.LineID
+			t.partial = true
+		} else {
+			t.matches = append(t.matches, LineMatch{})
+		}
+		copy(t.matches[1:], t.matches)
+		t.matches[0] = LineMatch{Index: r, LineID: sourceLineID(src, r), StartByte: sp[0][0], EndByte: sp[0][1]}
+		t.cursor = 0
+		return true
 	}
 	// Wrap to last retained match:
 	t.cursor = len(t.matches) - 1
 	return true
-}
-
-func findLineAllCapped(text, query, folded string, matchCase bool, capN int) [][2]int {
-	if capN <= 0 {
-		capN = 64
-	}
-	out := make([][2]int, 0, min(capN, 16))
-	out, _, _ = lineSearchSpans(text, query, folded, matchCase, 0, capN, out)
-	return out
 }
 
 // currentMatch returns the currently selected match value if any.

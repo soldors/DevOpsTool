@@ -29,6 +29,7 @@ type a11yWindowState struct {
 	snapshot         atomic.Pointer[AccessibilitySnapshot]
 	provider         *win32.SimpleProvider
 	countedPublished bool
+	building         bool
 }
 
 func rootInputForSnapshot(s *AccessibilitySnapshot) *win32.UIARootInput {
@@ -60,8 +61,20 @@ func (w *Window) finishAccessibilityFrame(hwnd uintptr) {
 		return
 	}
 
+	// Calling application code can synchronously reenter WM_GETOBJECT.
+	// A nested read may use the last completed snapshot only.
+	st := w.ensureAccessibilityState()
+	if st.building {
+		return
+	}
+	st.building = true
+	defer func() { st.building = false }()
 	// Extract current frame values on UI thread; never retain Frame or content slice.
 	content := av.AccessibilityContent()
+	if w.hwnd != hwnd || !win32.IsWindowVisible(hwnd) || win32.IsIconic(hwnd) {
+		w.invalidateAccessibility()
+		return
+	}
 	name := content.WindowName
 	if name == "" {
 		// Fallback is explicit window title only; never control/value/password/pre-edit text.
@@ -70,7 +83,7 @@ func (w *Window) finishAccessibilityFrame(hwnd uintptr) {
 	enabled := content.Enabled && win32.Enabled(hwnd) && w.dialog == nil
 
 	focusCustomID := w.input.focus.id
-	if w.overlay.view != nil || w.dialog != nil || !enabled {
+	if w.overlay.view != nil || w.dialog != nil || !enabled || win32.Focus() != hwnd {
 		focusCustomID = 0
 	}
 	foc := win32.Focus()
@@ -86,6 +99,7 @@ func (w *Window) finishAccessibilityFrame(hwnd uintptr) {
 	}
 	r, _, _ := procClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
 	if r == 0 {
+		w.invalidateAccessibility()
 		return
 	}
 
@@ -99,7 +113,6 @@ func (w *Window) finishAccessibilityFrame(hwnd uintptr) {
 	ovBounds := w.overlay.bounds
 	hasOv := w.overlay.view != nil && !a11yRectEmpty(ovBounds)
 
-	st := w.ensureAccessibilityState()
 	snap := buildAccessibilitySnapshot(a11yBuildInput{
 		WindowName:     name,
 		Enabled:        enabled,
@@ -188,7 +201,7 @@ func (w *Window) handleA11yGetObject(hwnd, wParam, lParam uintptr) (ret uintptr,
 	if !uiaHostProviderCapable() {
 		return 0, false
 	}
-	if !win32.IsWindowVisible(hwnd) {
+	if !win32.IsWindowVisible(hwnd) || win32.IsIconic(hwnd) {
 		return 0, false
 	}
 

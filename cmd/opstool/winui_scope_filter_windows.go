@@ -333,7 +333,7 @@ func (st *scopeFilterState) Key(w *host.Window, ev host.KeyEvent) bool {
 		st.revealIndex(st.sel)
 		return true
 	case vkReturn:
-		if it, ok := st.currentItem(); ok && st.d != nil {
+		if it, ok := st.currentItem(); ok && st.d != nil && st.d.modal.scopeFilter == st {
 			st.d.closeAndLocateScopeItem(it)
 		}
 		return true
@@ -616,6 +616,9 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	}
 	scopeFilterModalSeq++
 	st.modalSeq = scopeFilterModalSeq
+	if st.ownerSession == nil {
+		st.ownerSession = d.app.currentSession()
+	}
 	st.loadingCatalog = false
 	if st.d == nil {
 		st.d = d

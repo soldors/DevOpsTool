@@ -2,6 +2,12 @@
 
 从 [README 的可运行窗口](../README.md#接入其他项目) 开始。发布前按本地路径 replace 引用整个模块。消费项目只导入 `github.com/soldors/winui/gfx`、`host` 和 `widget`。完整类型和函数签名见 [公开声明](REFERENCE.md)。可在模块根目录用 `go doc -all ./host` 查看原始注释。
 
+## 专题指南
+
+- [中文输入与只读无障碍](ACCESSIBILITY.md) 介绍 `Window.IMECandidateBounds` 的物理坐标、输入焦点和 UIA 根节点的能力范围。
+- [有界日志与大文本](LARGE_TEXT.md) 介绍 `TextView`、`BoundedLogSource`、分批搜索和选区导出。
+- [多窗口布局](WINDOW_STATE.md) 介绍按窗口键保存与恢复布局，以及显示器和工作区变化时的位置重检。
+
 ## 一次窗口的生命周期
 
 1. 在主 goroutine 调用 `host.Run`。启动回调在固定线程执行，通过 `App.Open` 创建一个或多个窗口。Options 的宽高和最小尺寸使用 96 DPI 逻辑像素。最后一个窗口销毁后退出消息循环。启动回调返回错误会清理已打开的窗口。

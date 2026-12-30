@@ -560,6 +560,8 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State
 ### [ime_geometry_windows.go](../host/ime_geometry_windows.go)
 
 ~~~go
+func (w *Window) IMECandidateBounds(width, height int32) IMECandidatePlacement
+
 type PhysicalPoint struct {
 	X, Y int64
 }

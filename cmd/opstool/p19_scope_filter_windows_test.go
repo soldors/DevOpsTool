@@ -701,3 +701,36 @@ func TestP19ScopeFilterThemesDPIAndHandles(t *testing.T) {
 		t.Fatalf("P19 scope filter handle growth: GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
 	}
 }
+
+func TestP19ScopeFilterStaleSessionAndReusedNode(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, s := p19ScopeWindow(t)
+	defer d.closeModal()
+	st := p19ScopeState(0)
+	d.openScopeFilterModal(st)
+	st.sel = 0
+	item, ok := d.scopeFilterCurrent()
+	if !ok || item.nodeID == "" {
+		t.Fatal("missing initial selection")
+	}
+	idx := d.app.active
+	d.app.sessions[idx] = &session{assetID: s.assetID}
+	defer func() { d.app.sessions[idx] = s }()
+	if _, ok = d.scopeFilterCurrent(); ok {
+		t.Fatal("selection escaped to another session")
+	}
+	d.closeAndLocateScopeItem(item)
+	if !d.modal.open {
+		t.Fatal("stale Enter closed the modal")
+	}
+	d.app.sessions[idx] = s
+	s.explorer.nodes[item.nodeID] = &explorerNode{asset: "ms1", id: item.nodeID}
+	if _, ok = d.scopeFilterCurrent(); ok {
+		t.Fatal("resolved a node on another connection")
+	}
+	d.closeAndLocateScopeItem(item)
+	if !d.modal.open || d.focusAfterPaint.kind == "explorer-select" {
+		t.Fatal("located a node on a different connection")
+	}
+}

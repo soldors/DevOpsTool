@@ -279,6 +279,7 @@ func sessionTextForSchemaCompareTest(s *session) string {
 
 func TestSchemaCompareSameServerCrossDatabaseAllowed(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d)
 	d.app.assets = []asset{
 		{id: "ics", name: "IcsHis6", driver: "mssql", db: "IcsHis6_2025", kind: moduleSQL},
 		{id: "pg", name: "PG", driver: "postgres", db: "postgres", kind: moduleSQL},

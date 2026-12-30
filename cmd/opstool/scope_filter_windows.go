@@ -37,11 +37,12 @@ var scopeFilterKindLabels = []string{"全部", "表", "视图", "存储过程", 
 
 // scopeFilterState 保存一次作用域筛选的全部状态。
 type scopeFilterState struct {
-	d        *nativeWindow
-	connID   string
-	connName string
-	database string
-	schema   string
+	ownerSession *session
+	d            *nativeWindow
+	connID       string
+	connName     string
+	database     string
+	schema       string
 
 	all     []scopeFilterItem
 	matched []int
@@ -184,7 +185,7 @@ func (d *nativeWindow) openScopeFilter(s *session, n *explorerNode) {
 		connName = n.asset
 	}
 	st := &scopeFilterState{
-		connID: n.asset, connName: connName, database: db, schema: schema,
+		ownerSession: s, connID: n.asset, connName: connName, database: db, schema: schema,
 		all: d.collectScopeFilterItems(s, n, db, schema),
 		sel: -1,
 	}
@@ -270,6 +271,10 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 				return
 			}
 			st.loadingCatalog = false
+			if st.ownerSession != nil && d.app.currentSession() != st.ownerSession {
+				d.invalidateScopeFilter(st)
+				return
+			}
 			if len(items) > 0 {
 				// 目录结果优先（比"仅已展开节点"完整）；nodeID 从树节点回填保留。
 				st.all = mergeScopeFilterItems(st.all, items)
@@ -346,7 +351,19 @@ func (d *nativeWindow) scopeFilterCurrent() (scopeFilterItem, bool) {
 	if d == nil || d.modal.scopeFilter == nil {
 		return scopeFilterItem{}, false
 	}
-	return d.modal.scopeFilter.currentItem()
+	it, ok := d.modal.scopeFilter.currentItem()
+	return it, ok && d.scopeFilterTargetValid(it)
+}
+
+// A different SQL tab can have the same node IDs. Only resolve a selection
+// in its original session and connection, including keyboard activation.
+func (d *nativeWindow) scopeFilterTargetValid(it scopeFilterItem) bool {
+	st, s := d.modal.scopeFilter, d.app.currentSession()
+	if st == nil || s == nil || (st.ownerSession != nil && st.ownerSession != s) {
+		return false
+	}
+	n := s.explorer.nodes[it.nodeID]
+	return it.nodeID == "" || n == nil || st.connID == "" || n.asset == st.connID
 }
 
 // scopeFilterMatchLabel 生成「匹配 24 / 960」。
@@ -359,11 +376,10 @@ func scopeFilterMatchLabel(st *scopeFilterState) string {
 
 // closeAndLocateScopeItem 关闭弹窗后在对象浏览器定位该节点。
 func (d *nativeWindow) closeAndLocateScopeItem(item scopeFilterItem) {
-	s := d.app.currentSession()
-	if s == nil {
-		d.closeModal()
+	if !d.scopeFilterTargetValid(item) {
 		return
 	}
+	s := d.app.currentSession()
 	// 先按正确顺序关闭弹窗（enable/raise/activate 主窗后再销毁子窗）。
 	d.closeModal()
 	node := s.explorer.nodes[item.nodeID]

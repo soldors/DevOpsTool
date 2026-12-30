@@ -294,6 +294,7 @@ func TestP18CellExportCancelPreservesTarget(t *testing.T) {
 
 func TestP18CellExportWindowCloseCleansTempWithoutSuccess(t *testing.T) {
 	dir := t.TempDir()
+	var owner *host.Window
 	target := filepath.Join(dir, "closed.tsv")
 	if err := os.WriteFile(target, []byte("keep-close"), 0644); err != nil {
 		t.Fatal(err)
@@ -310,6 +311,7 @@ func TestP18CellExportWindowCloseCleansTempWithoutSuccess(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		owner = w
 		if err := e.Start(w, &sel, src, 100, cols, CellExportOptions{
 			Format: ExportTSV, Header: true, Path: target,
 			Done: func(r CellExportResult) {
@@ -331,6 +333,12 @@ func TestP18CellExportWindowCloseCleansTempWithoutSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	p18WaitTempGone(t, dir)
+	if e.Running() {
+		t.Error("closed owner left export running")
+	}
+	if err := e.Start(owner, &sel, src, 100, cols, CellExportOptions{Path: target}); !errors.Is(err, ErrCellExportClosed) {
+		t.Errorf("accepted export for a closed owner: %v", err)
+	}
 	if success != 0 {
 		t.Fatalf("window close reported export success: done=%d success=%d", done, success)
 	}

@@ -291,3 +291,24 @@ func TestP18CellEditDoubleClickF2EnterEscTabAndValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestP18CellEditRechecksPermission(t *testing.T) {
+	for _, op := range []string{"enter", "tab", "revalidate"} {
+		p := newP18EditPage()
+		if !p.t.BeginEdit(p.src, p.total, p.cols, p.src.RowKey(0), 2) {
+			t.Fatal("open")
+		}
+		p.editor.Editable = func(uint64, uint64) bool { return false }
+		switch op {
+		case "enter":
+			p.t.SubmitEdit(p.src, p.total, p.cols)
+		case "tab":
+			p.t.TabEdit(nil, p.src, p.total, p.cols, false)
+		case "revalidate":
+			p.t.revalidateCellEdit(p.src, p.total, p.cols)
+		}
+		if p.applies != 0 || p.editor.editing {
+			t.Fatalf("%s kept or applied a read-only draft", op)
+		}
+	}
+}

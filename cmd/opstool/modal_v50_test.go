@@ -171,6 +171,7 @@ func TestModalFrameRealWindow(t *testing.T) {
 
 func TestBeginObjectFilterSetsObjectTabAndScope(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d)
 	n := &explorerNode{id: "schema", asset: "pg1", label: "dbo", loaded: true,
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerSchema, Database: "IcsHis6", Schema: "dbo"}}
 	s.explorer.nodes = map[string]*explorerNode{"schema": n}
@@ -189,6 +190,7 @@ func TestBeginObjectFilterSetsObjectTabAndScope(t *testing.T) {
 
 func TestTableSortMenuCheckedFollowsState(t *testing.T) {
 	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d)
 	n := &explorerNode{id: "tables", asset: "pg1", label: "表", entry: browse.ExplorerEntry{Database: "demo", Schema: "dbo"}}
 	check := func() (bool, bool) {
 		items := d.explorerMenuItems(s, n)

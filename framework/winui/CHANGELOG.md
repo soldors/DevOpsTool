@@ -2,6 +2,11 @@
 
 ## 未发布
 
+- 新增 `scripts/stress-resources.ps1` 双架构资源长跑，覆盖不同 DPI、主题、模态窗口和隐藏回收。
+- 新增可选的只读 UIA 根提供程序、语义快照和 `Window.IMECandidateBounds`。修复组合输入时关窗误写预编辑文本、浮层下 Tab 误提交以及失效节点保留焦点的问题。
+- 新增 `TextView` 和 `BoundedLogSource`，支持有界追加、UTF-8 分片、增量搜索、跨缓存导航和流式选区输出。
+- 新增多窗口布局保存与跨屏恢复接口。显示器或工作区变更后异步重检可见窗口，避免关窗按钮落到已断开的屏幕。
+
 - 虚拟表格新增单元格双击/F2 编辑与会话：`CellEditor` 单原生 `host.Edit` 按稳定行列键与草稿 token 挂载，支持 Enter 校验提交、Esc 取消、Tab/Shift+Tab 到上下可编辑格（不越界、跳过不可编辑/隐藏列）、IME 与原生编辑快捷键优先，校验失败/失焦不写错行；`host.DragPressView` + `Window.PressInfo`/`DragOwner` 让系统双击在可编辑正文上不认领拖动并由同目标抬起激活一次，旧 `DragView` 保持。`host.Edit.Tab` 新增显式 Tab 命令路由，零值保留原顺序。
 - 单元格模式新增键盘导航与百万行保护：`Table.Key`、`SelectAllCells`、`RevalidateCells` 支持方向键、Shift 延伸、Home/End 可见列边界、Ctrl+Home/End 全表首尾、PageUp/PageDown、Ctrl+A（仅读首尾行键、不调用 `CellText`、不建行键 map）、隐藏列/重排/冻结列/横向滚动与增量定位。拖选越出正文四边后通过 `Frame.WakeAt` 在 UI 线程按时间继续纵横滚动与端点推进；回视口、抬键、捕获丢失、失焦、外部换页、浮层/模态或关窗即停止，不扫描百万行。
 - 大选区导出新增 `CellSelection.Export`（可取消、限频进度，旧 `Write` 复用同一实现）与后台 `CellExport`：不可变选区/列快照 + 调用方并发安全 `TableRows`，进度/Done 经 `Window.Post` 回 UI 线程，取消/关窗/过时代次不误报成功；文件导出通过同目录临时文件与原子重命名，失败/取消不留下半个目标文件。`examples/controls` 保留 4096 格并新增 4 MiB UTF-8 复制限额（写入中判定、386 乘法保护，超限提示走流式导出），示例新增稀疏单元格修改记录并保留行模式备注。

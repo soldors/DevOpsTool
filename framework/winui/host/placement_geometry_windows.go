@@ -366,7 +366,13 @@ func RecheckWindowPlacement(current Placement, monitors []MonitorArea, minWidthP
 	reasonable := rectContainsPointHalfOpen(topCX, ct, wn) &&
 		cw <= wW && ch <= wH && cb <= int64(wn.Bottom)
 	if reasonable {
-		return current, false
+		// A second live display can still contain the close button of a
+		// straddling window. A disconnected display cannot.
+		for _, m := range valid {
+			if rectContainsPointHalfOpen(cr-1, ct, m.WorkArea) {
+				return current, false
+			}
+		}
 	}
 
 	minW := maxInt64(int64(minWidthPx), 1)

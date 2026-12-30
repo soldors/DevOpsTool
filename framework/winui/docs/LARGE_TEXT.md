@@ -1,15 +1,8 @@
 # P21 大文本与增量日志（LARGE_TEXT）
 
-本文对应 **P21（大文本与增量日志，Agent 2）** 交付：
+使用 `widget.TextView` 显示只读等宽文本，配合 `widget.BoundedLogSource` 限制日志行数和字节预算。详见 `examples/textviewer`。
 
-- 可复现基线与兼容保证：`LogSource`（`Len`/`At`）、`LogView` 零值行为、`Follow`、`OffsetX`、行选择、`SelectedText` 复制与高亮语义、`DiffView` 及 `SelectedText` **完全未改**（本分支对 `widget/logview_windows.go` 及其既有测试 **零改动**），原有 `LogView`/`DiffView`/`P15DiffView`/`Scroll` 测试全部原样通过。
-- 新增只读等宽无自动折行的 `widget.TextView`（行号、水平/竖向滚动及滚动条拖动、搜索命中高亮、上一处/下一处导航、行选区读取）和可选有界日志源 `widget.BoundedLogSource`。
-- 增量字面量搜索（大小写选项、原始 UTF-8 字节命中坐标、增量新行/尾行更新、分批/可取消/有界命中缓存、跨缓存导航、代次与源代数守卫）。
-- 独立示例 `examples/textviewer/`（本地生成数据、连续批量追加、暂停/继续、跟底、搜索导航、淘汰计数、选择读取、内存分块写出与模拟短写/写失败；不读真实日志或文件、不碰系统剪贴板）。
-
-范围边界：**不引入**完整代码编辑器、语法解析、文件监控服务，**不支持**自动折行或光标编辑；不改动表格、P18 选区/导出 API、host、gfx、internal、其他控件或 OpsTool。
-
----
+换源时调用 `SetSource`，即使行号或行键相同也会重置旧选择、命中及搜索代次。仅新增内容时使用 `NotifySourceUpdated`。外部源若原地替换旧行而非追加，应显式换源或更新代次。反向选择保留锚点方向，导出按文档顺序。
 
 ## 1. 公开入口与最小接入示例
 
@@ -152,7 +145,7 @@ tv.SetSearch(w, bsrc, "ERROR", false, widget.SearchOptions{MaxMatches: 4096, Bat
 2. **有界 `BoundedLogSource` 初始后台搜索**（传入 `w != nil` 时）：
    - 启动 **1 个**后台 worker goroutine（`ActiveWorkers` 原子计数暴露当前在途 worker 数）；
    - worker 每轮只通过 `BoundedLogSource` 自身的 RWMutex 快照方法 `snapshotFromLineID` 复制 `<= BatchLines` 个字符串头与行 ID 到**自有 `texts`/`ids` 切片**中，随后匹配阶段只读取这些**不可变、自有所有权的切片**，绝不读取可变 `TextView`/`Frame`/HWND 或外部可变 `LogSource`；
-   - 结果通过 `w.Post` 回传 UI 线程执行 `applyWorkerBatch`，并通过容量 1 的缓冲 channel `ack` 通知 worker `keepGoing`：worker 等待 ack 时同时 `select { case <-ctx.Done(): case <-w.Done(): }`，且只发一次 `Post` 再等 ack（队列里最多 1 个搜索任务，不触发 64 上限）。
+   - 结果通过 `w.Post` 回传 UI 线程执行 `applyWorkerBatch`，并通过容量 1 的缓冲 channel `ack` 通知 worker `keepGoing`：worker 等待 ack 时同时 `select { case <-ctx.Done(): case <-w.Done(): }`，且只发一次 `Post` 再等 ack。若窗口队列暂满，后台只重试投递，取消或关窗即可终止等待。外部日志源始终在 UI 线程读取。
 3. **守卫与淘汰/旧结果丢弃**：UI 合并前依次检查：
    - `t.gen == msg.gen`（搜索代次：`SetSearch`/`CancelSearch`/`ClearSearch`/源重置重启都会 `gen++`，旧 `w.Post` 闭包发现 `t.batchGen == g` 不等或 `t.gen != g` 立即空操作返回，不改动新搜索的 `batchQueued` 标记）；
    - `t.epoch == msg.epoch`（视图源 epoch：换源 `SetSource`、源切换递增）；
@@ -279,48 +272,3 @@ tv.SetSearch(w, bsrc, "ERROR", false, widget.SearchOptions{MaxMatches: 4096, Bat
 | 自动文件监控 / tail -f 真实日志文件读取、自动后台接管外部 `LogSource` 轮询 | ❌ 不在范围 | 工单明确勿引入文件监控服务；外部 `LogSource` 变更时机由调用方决定（追加后调用 `NotifySourceUpdated` 或显式 `SetSearch`） |
 | 多行正则表达式、正则语法、语法高亮解析、跨行整段匹配 | ❌ 不在范围 | 仅行内字面量搜索与简单大小写折叠；命中高亮显示当前保留窗口内可见行命中 |
 | Win7 SP1 实机、真实百万行外部文件磁盘 I/O 吞吐、真实第三方屏幕阅读器 | ❌ 未实机覆盖 | 纯 Go 实现零新 API/零 Win32 扩展依赖（仅使用标准 `gfx`/`host` 已有绘制），跨 `amd64`/`386` 编译与测试通过；Win7 实机需 XTLS/go-win7 工具链回归 |
-
----
-
-## 9. 待合入 CHANGELOG 摘要（不修改共享 `CHANGELOG.md` / `docs/API.md`）
-
-> 供集成人合并后写入共享 `CHANGELOG.md`：
-
-- 新增可选有界日志源 `widget.BoundedLogSource`（实现既有 `LogSource`）：行数与 UTF-8 字节双上限（字节预算含未完成尾行）、行追加 `AppendLine`、分块输入 `AppendChunk` 与尾行刷新 `Flush`；明确 CRLF 跨块/孤立 CR/空行/残缺与非法 UTF-8/无换行尾规则；连续无换行输入有界截断停在 UTF-8 边界并报告 `DroppedBytes` 与 `LineTruncated`；单调不复用行 ID、`Reset` 递增 `Generation`、O(1) `IndexOfLineID` 与环形无搬迁追加淘汰。
-- 新增只读等宽无折行 `widget.TextView`：行号、水平/竖向滚动与滚动条拖动、搜索命中高亮、F3/Shift+F3 与 `NextMatch`/`PrevMatch`（支持跨有界命中缓存继续查询）、行选区；按稳定行 ID 锚定 Follow/阅读偏移并在头部淘汰时保持阅读位置，选区按 ID 区间交集收缩或安全清空；长行只做有界横向窗口测量与绘制。
-- 新增行内字面量搜索（大小写选项、Unicode 折叠精确映射回原始 UTF-8 字节坐标、分段有界内存扫描超长行）：外部 `LogSource` 仅由 UI 线程单飞行 `Window.Post` 分批读取，后台 worker 只处理自有不可变有界快照并经 `Window.Post` 回传，配合代次/源代数/查询/窗口存活守卫保证换源、清空、改词、Reset 与关窗后旧结果不回写且任务全部退出。
-- 新增有界短复制 `TextView.SelectedTextBounded` 与流式 `WriteSelectionTo` / `WriteSelectedTo`（支持 `io.Writer` 分块、短写重试、错误即停与 `ctx` 取消；不改变旧 `SelectedText` 合约），以及独立示例 `examples/textviewer`（含隔离测试与基准 `BenchmarkP21*`）和文档 `docs/LARGE_TEXT.md`。
-
----
-
-## 10. 新增必跑测试与基准精确函数名（供集成人登记）
-
-### `TestP21*` 顶层测试函数（共 15 个；`widget` 包 13 个，`examples/textviewer` 包 2 个）
-
-**`framework/winui/widget`（13 个，均在 `widget/p21_*_windows_test.go` 文件内）：**
-- `TestP21BoundedSourceCRLFChunkSplitsAndUTF8`（`p21_buffer_windows_test.go`）
-- `TestP21BoundedSourceDualCapsTruncationAndMonotonicIDs`（同上）
-- `TestP21LiteralSearchCaseFoldOriginalByteOffsets`（`p21_search_windows_test.go`）
-- `TestP21SelectionWriteShortWritesErrorsAndCancel`（同上）
-- `TestP21TextViewEvictionFollowSelectionAndLongLineWindow`（`p21_view_windows_test.go`）
-- `TestP21SourceAtCallsProportionalToVisibleNotTotal`（同上）
-- `TestP21ExternalSourceUIBatchesAndExactMatches`（`p21_async_windows_test.go`）
-- `TestP21BoundedWorkerIncrementalAndEvictionRebase`（同上）
-- `TestP21SearchStaleResultGuardsCancelResetAndWindowClose`（同上）
-- `TestP21NextPrevBeyondRetainedCacheAndCaseOption`（同上）
-- `TestP21ExternalTailEditIncrementalAndSelectionIO`（`p21_input_windows_test.go`）
-- `TestP21RealWindowKeyboardScrollbarsSelectionAndDPIThemes`（同上）
-- `TestP21ThirtyRoundsSwitchSearchCancelGDIUSERAndTasksExit`（同上）
-
-**`framework/winui/examples/textviewer`（2 个，位于 `main_windows_test.go`）：**
-- `TestP21ExampleContinuousAppendPauseFollowAndEviction`
-- `TestP21ExampleSearchNavEvictionAndSelectionIO`
-
-### `BenchmarkP21*` 基准函数（5 个顶层，均在 `widget/p21_bench_windows_test.go`）
-- `BenchmarkP21SteadyDraw`（子基准 `rows1000`、`rows1000000`）
-- `BenchmarkP21LongLineScroll`
-- `BenchmarkP21BoundedAppend`（子基准 `cap1k_lines_bytes2MiB`、`cap20k_lines_bytes16MiB`）
-- `BenchmarkP21ColdSearch`（子基准 `lines10000`、`lines200000`）
-- `BenchmarkP21HotNavigation`（子基准 `cached100`、`cached500`）
-
-实跑核对：双架构定向正则下 `TestP21` 在 `amd64` 与 `386` 各 **15 次运行 / 15 次通过**；验收基准正则 `^BenchmarkP21` 在 `amd64` 与 `386` 均覆盖全部 5 个顶层基准（含子基准共 9 个叶子项）且退出码 `0`。

@@ -1,14 +1,12 @@
 # P22 多窗口布局保存与跨屏恢复（WINDOW_STATE）
 
-本文对应 **P22（多窗口布局保存与跨屏恢复）** 分支交付：
+应用可以按稳定窗口键保存布局，显示器变化时由宿主重新检查位置。
 
 - 修复既有放置函数的 `int32` 溢出与 `GetWindowPlacement` 坐标/状态误读；
 - 提供显式、可选、按稳定逻辑键区分的 `WindowState` 记录与「采集 / 为 `Options.Placement` 还原 / 已打开普通窗口手动重检」公开入口；
 - 显示器采集与纯几何计算分离，全部几何在 `int64` 域计算；
 - 新增独立示例 `examples/workspace/`（双普通窗口 + 版本化 JSON + 活动页状态 + 原子安全替换）；
-- **不改** `Placement`/`Options` 公开布局，**不改** `host/app_windows.go`（与 P20 宿主改动零冲突），框架**不写**用户目录或注册表，**不改变**真实显示器设置或进程全局 DPI，**不自动**挂接 `WM_DISPLAYCHANGE`/`WM_SETTINGCHANGE`（只给集成人最小接线差异）。
-
----
+- 布局持久化由应用负责，框架不写入用户目录或注册表。
 
 ## 1. 公开 API 一览与既有行为兼容
 
@@ -166,7 +164,9 @@ _ = applied
 - 窗口顶边中点 `(Left + Width/2, Top)` 落在 `W`（半开区间）内（标题栏可抓取、不在任务栏上方遮挡区或屏幕外）；
 - 且 `Width <= W_w`、`Height <= W_h`（尺寸不超单个可用工作区）；
 - 且 `Bottom <= W.Bottom`（底边未悬出工作区下缘）。
-满足上述条件时**不移动、不缩放**（包括横向跨两台显示器的骑墙窗口只要中心在工作区内也不会被拉回），返回 `(current, false)`。否则在选定目标工作区上仅用当前物理尺寸做 `min`/`max` 钳位与边界收拢（**绝不把当前尺寸乘 DPI 缩放**），若算出的目标与当前完全相等也返回 `false`。
+- 右上角位于任意一个现存工作区内，保证关闭键可达。
+
+满足上述条件时**不移动、不缩放**（包括横向跨两台显示器的骑墙窗口也可保持原位），返回 `(current, false)`。否则在选定目标工作区上仅用当前物理尺寸做 `min`/`max` 钳位与边界收拢（**绝不把当前尺寸乘 DPI 缩放**），若算出的目标与当前完全相等也返回 `false`。
 
 窗口方法 `(*Window).RecheckPlacement` 的额外安全守卫：
 - 必须在 `Window` 所属 UI 线程调用；关闭、跨线程调用直接返回 `false`。
@@ -186,43 +186,16 @@ _ = applied
 | `Options.Placement` 还原入口（纯几何 + 实时采集包装） | ✅ 已交付 | 原显示器→最大可见交集→最近工作区→无可靠工作区返回 `false` 走默认定位 |
 | 已打开普通窗口显式重检 `RecheckPlacement` | ✅ 已交付 | 合理位置不动；不抢焦点/激活/改 Z 序/改最大化状态；不碰隐藏/模态/P14；不重复 DPI 缩放 |
 | 版本化 JSON 示例（`examples/workspace`）与安全替换/损坏回退 | ✅ 已交付 | 64 KiB 上限、同目录临时文件原子替换、失败保留旧文件并清理临时文件、`t.TempDir` 测试 |
-| 自动响应 `WM_DISPLAYCHANGE` / `WM_SETTINGCHANGE` | ❌ 本工单刻意未接入 | 按规范留给集成人接线；最小差异见第 6 节 |
+| 自动响应 `WM_DISPLAYCHANGE` / `WM_SETTINGCHANGE` | 已支持 | 只处理显示器与工作区变更，见第 6 节 |
 | 跨显示器移动后的 DPI 自动重算、真实热插拔/RDP 连接断开与重连后的系统记忆 | ❌ 未声称支持 | 见第 7 节未实测场景 |
 | 虚拟桌面（Virtual Desktop）归属恢复、显示器 `HMONITOR` 持久身份保证 | ❌ 不在范围 | `MonitorID` 使用可选设备字符串标识辅助匹配；不保证跨显卡驱动拓扑变化时 `\\.\DISPLAYn` 编号永不复用 |
 | 修改真实任务栏位置/显示器分辨率/主副屏设置、写注册表/用户配置目录 | ❌ 严禁且未做 | 全部测试在隔离桌面，`t.TempDir()` 或内存 |
 
 ---
 
-## 6. 供集成人接入系统消息的最小差异（本分支未改 `app_windows.go`）
+## 6. 系统通知与手动重检
 
-微软 `Win32Concepts.md` 指出：`WM_DISPLAYCHANGE` 与 `WM_SETTINGCHANGE` 经常成串到达（例如连续拔插两台显示器时），在消息到达瞬间立即由应用自己搬窗，可能与系统自身的迁移搬窗互相干扰并导致窗口落到非预期显示器。因此建议由集成人在 P20 等宿主改动合并之后，统一在 `host/app_windows.go` 的 `dispatch` 中增加**去抖后异步调用 `RecheckPlacement`** 的分支（不要同步立即 `SetWindowPos`）：
-
-调用点位置：`framework/winui/host/app_windows.go` 的 `func dispatch(...)` 中 `switch msg { ... case wmShowWindow: ... }` 同级新增两个分支（常量可写十进制或局部常量，`0x7e` 与 `0x001c` 长度均不触发源码门禁）：
-
-```diff
-+ const (
-+     wmDisplayChange = 0x7e   // WM_DISPLAYCHANGE
-+     wmSettingChange = 0x001c // WM_SETTINGCHANGE
-+ )
-+
-  switch msg {
-+ case wmDisplayChange, wmSettingChange:
-+     // Let Windows finish its own monitor migration first; debounce bursts on UI thread.
-+     // WM_SETTINGCHANGE 的 wp 为 SPI_SETWORKAREA (0x2f) 或相关桌面指标时尤其相关。
-+     _ = w.Post(func() {
-+         // 可选：应用层如有自定义策略可在此包一层 200~300ms 去抖定时器。
-+         w.RecheckPlacement(0, 0)
-+     })
-+     return win32.Default(hwnd, msg, wp, lp)
-```
-
-说明与约束：
-- 上面示例用 `w.Post` 把执行推迟到当前系统消息处理之后。若希望在 `WM_DISPLAYCHANGE` 连续到来期间合并多次重检，可在 `Window` 新增私有去抖字段（例如 `recheckGen uint64` / `time.AfterFunc` 触发 `w.Post`）并仅对当前窗口生效，不引入跨窗全局状态。
-- `RecheckPlacement` 内部已自行跳过最大化、最小化、隐藏、模态窗口/模态属主，并且不激活、不改 Z 序、不改最大化状态、不重复触发 `changeDPI`，所以窗口正常居中模态和 P14 隐藏/最小化回收不会被打扰。
-- 对最小尺寸有要求的应用，把物理像素最小宽高传入 `RecheckPlacement(minWpx, minHpx)`（例如 `w` 的 `MinWidth` 按目标显示器 DPI 换算一次后传入），或在纯函数层用 `RecheckWindowPlacement` 预演。
-- 最小化窗口上的还原矩形会在其恢复后再由下一次显式重检或下次启动 `Options.Placement` 修正；需要同时刷新最大化窗口的还原矩形时，应由集成人单独评估（本方法刻意不改最大化状态）。
-
----
+`WM_DISPLAYCHANGE` 和 `WM_SETTINGCHANGE(SPI_SETWORKAREA)` 触发按窗口合并的异步检查。宿主经 `Window.Post` 延后读取实际位置，在执行时再次判断可见性、模态状态和最大化状态。隐藏期间不会主动唤醒窗口。队列已满时可在下一次显示后主动调用 `w.RecheckPlacement(0, 0)`。应用有最小尺寸约束时可以显式传入物理像素下限。
 
 ## 7. 测试验证与场景分类
 
@@ -271,44 +244,3 @@ _ = applied
 - **真实任务栏在左侧或顶部 / 第三方 dock 工具栏遮挡**：未改动真实 Shell 任务栏位置；非零 `workArea - monitorRect` 偏移由纯函数矩阵与微软 `PlacementEx` 换算公式验证。
 - **Win7 SP1 实机/虚机**：所有新增 API 均已 `Find()` 守卫降级（Win7 SP1 无 `GetDpiForWindow`/`GetDpiForMonitor` 时回退 `GetDeviceCaps`/96），代码保持纯 Go 与双架构兼容；未在真实 Win7 SP1 系统上运行（需 XTLS/go-win7 工具链实机回归）。另注意 MSDN 历史文档称旧版 Windows `GetWindowPlacement` 返回 `flags` 可能恒为 0（本机 Win11 实测最小化恢复最大化返回 `flags=2`）：若旧系统在最小化后确实返回 `flags=0`，该窗口在最小化状态下采集到的 `Maximized` 只能反映当前非最大化态，恢复后普通还原矩形仍正确；在 Win7 实机验收时应核对这一项。
 - **跨 DPI 混合多显示器下 `Options.Placement` 打开**：解析结果已是物理像素矩形；`app.open` 在 `win32.DPI(h)` 与初始 `w.dpi` 不同时会调用一次 `w.changeDPI` 并按同一 `initialBounds()` 重放一次物理矩形，本分支未改动该既有宿主流程。未在真实双高 DPI 混合显示器上实测窗口边框视觉尺寸，只验证了纯几何与隔离桌面行为。
-
----
-
-## 8. 待合入 CHANGELOG 摘要（不修改共享 `CHANGELOG.md`）
-
-> 以下条目供集成人合并代码时写入共享 `CHANGELOG.md`（本分支按要求未改 `CHANGELOG.md`、`docs/API.md`）：
-
-- 修复窗口放置细节：`clampPlacement` 改用 `int64` 饱和构造非倒置候选探测矩形，避免 `Left+Width`/`Top+Height` 在 `int32` 极值回绕；`Window.Placement()` 按窗口类型（普通顶层 vs `WS_EX_TOOLWINDOW` 工具窗）正确区分工作区/屏幕坐标（普通态取 `GetWindowRect`，最大/最小化态对非工具窗加一次 `workArea-monitorRect` 偏移），保证返回物理屏幕还原矩形而非最小化占位或最大化铺满矩形，并识别 `WPF_RESTORETOMAXIMIZED` 保留「最小化后恢复最大化」意图。
-- 新增可选窗口布局状态记录 `host.WindowState`（版本 1，调用方稳定逻辑键、普通还原矩形、参考工作区、保存时 DPI、最大化标记、可选显示器标识，`Validate()` 校验）与 `Window.CaptureWindowState`、`WindowState.RestorePlacement`、纯函数 `host.ResolveWindowStatePlacement` 和 `host.MonitorArea`；支持原显示器优先、最大可见交集、最近工作区回退与无可靠工作区回退 `Options.Placement` 默认定位，全部 `int64` 计算且不改进程全局 DPI。
-- 新增已打开普通窗口显式重检 `Window.RecheckPlacement`（纯函数 `host.RecheckWindowPlacement`）：合理位置与横向跨屏窗不动，不抢焦点、不改 Z 序或最大化状态、不碰隐藏/最小化/模态/P14 回收窗口，不重复触发 DPI 缩放；`WM_DISPLAYCHANGE`/`WM_SETTINGCHANGE` 自动接线留给集成人。
-- 新增 `examples/workspace` 示例（双独立普通窗口保存/退出/恢复/手动重检、逻辑键索引的版本化 JSON、活动页状态、64 KiB 上限、同目录临时文件原子替换失败保留旧文件与损坏安全回退）与文档 `docs/WINDOW_STATE.md`。
-
----
-
-## 9. 新增 `TestP22*` 精确函数名（供集成人登记）
-
-共 **15 个**顶层 `TestP22*` 函数：
-
-### `framework/winui/host`（11 个）
-
-- `TestP22PureWorkspaceAndScreenRectConversion`
-- `TestP22PurePlacementProbeRectOverflow`
-- `TestP22PureResolveWindowStatePlacementMatrix`
-- `TestP22PureDPICrossMatrixAnd100RepeatNoDrift`
-- `TestP22PureInt32ExtremesAndOverflowSafety`
-- `TestP22PureRecheckWindowPlacementMatrix`
-- `TestP22RealTwoWindowLayoutRoundtripAndStateStates`
-- `TestP22RealRecheckPlacementGuardsFocusZOrderAndStates`
-- `TestP22RealThirtyRoundLightDarkAndSyntheticDPI`
-- `TestP22ReproClampInt32Overflow`
-- `TestP22ReproWindowPlacementRestoreState`
-
-### `framework/winui/internal/win32`（1 个）
-
-- `TestP22Win32MonitorCollectionAndPlacementPrimitives`
-
-### `framework/winui/examples/workspace`（3 个）
-
-- `TestP22WorkspaceJSONPersistenceFallbackAndRoundtrip`
-- `TestP22WorkspaceWriteFailurePreservesOldAndCleansTemp`
-- `TestP22WorkspaceExampleTwoWindowSaveExitRestoreRecheck`

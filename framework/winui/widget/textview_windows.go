@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"reflect"
 	"unicode/utf8"
 
 	"github.com/soldors/winui/gfx"
@@ -85,7 +86,7 @@ func WriteSelectionTo(ctx context.Context, dst io.Writer, src LogSource, startRo
 		}
 		line := src.At(r).Text
 		for off := 0; off < len(line); {
-			end := min(len(line), off+chunk)
+			end := off + min(len(line)-off, chunk)
 			copy(buf, line[off:end])
 			if err := writeAll(buf[:end-off]); err != nil {
 				return written, err
@@ -111,7 +112,10 @@ func selectedTextBounded(src LogSource, startRow, endRow int, maxBytes int64) (s
 	capHint := int(min(maxBytes, 64*1024))
 	buf := make([]byte, 0, capHint)
 	appendStr := func(s string) bool {
-		room := int(maxBytes) - len(buf)
+		if len(s) == 0 {
+			return true
+		}
+		room := int(min(maxBytes-int64(len(buf)), int64(math.MaxInt)))
 		if room <= 0 {
 			return false
 		}
@@ -183,19 +187,19 @@ func findLineWindow(line string, offsetX, viewW int32, cellW, cjkW int32, hintBy
 			sz = 1
 		}
 		nw := runeW(r)
-		if px+nw > offsetX { // rune overlaps left viewport edge -> keep whole rune
+		if nw > offsetX-px { // rune overlaps left viewport edge -> keep whole rune
 			break
 		}
 		px += nw
 		pos += sz
 	}
 	startByte, startPx = pos, px
-	for pos < len(line) && px < offsetX+viewW {
+	for pos < len(line) && int64(px) < int64(offsetX)+int64(viewW) {
 		r, sz := utf8.DecodeRuneInString(line[pos:])
 		if sz <= 0 {
 			sz = 1
 		}
-		px += runeW(r)
+		px = int32(min(int64(math.MaxInt32), int64(px)+int64(runeW(r))))
 		pos += sz
 	}
 	return startByte, pos, startPx
@@ -234,7 +238,7 @@ type TextView struct {
 	visible  int
 	count    int
 	wheel    int
-	hits     map[host.WidgetID]int
+	hits     map[host.WidgetID]textHit
 	selected bool
 
 	selByID  bool
@@ -275,7 +279,7 @@ func (v *TextView) VisibleRows() int {
 
 func (v *TextView) ensureInternal() {
 	if v.hits == nil {
-		v.hits = make(map[host.WidgetID]int, 64)
+		v.hits = make(map[host.WidgetID]textHit, 64)
 	}
 	if v.visMatches == nil {
 		v.visMatches = make(map[int][]LineMatch, 64)
@@ -317,7 +321,7 @@ func (v *TextView) ScrollHorizontal(delta int32) bool {
 	if v == nil || delta == 0 {
 		return false
 	}
-	nx := max(int32(0), v.OffsetX+delta)
+	nx := int32(max(int64(0), min(int64(math.MaxInt32), int64(v.OffsetX)+int64(delta))))
 	if nx == v.OffsetX {
 		return false
 	}
@@ -339,12 +343,33 @@ func (v *TextView) SetSelection(anchor, active int) {
 	v.bindSelectionIDs(v.lastSrc)
 }
 
+// Named slices and maps can implement LogSource. Comparing those
+// interfaces with == panics. For opaque value sources callers signal
+// replacement explicitly with SetSource or provide a Generation.
+func sameLogSource(a, b LogSource) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	if va.Type() != vb.Type() {
+		return false
+	}
+	if va.Comparable() && vb.Comparable() {
+		return a == b
+	}
+	switch va.Kind() {
+	case reflect.Slice, reflect.Map:
+		return va.Pointer() == vb.Pointer()
+	}
+	return true
+}
+
 func (v *TextView) bindSelectionIDs(src LogSource) {
 	if src == nil {
 		v.selByID = false
 		return
 	}
-	if src != v.lastSrc {
+	if !sameLogSource(src, v.lastSrc) {
 		v.lastSrc = src
 		v.lastGen = sourceGenerationOf(src)
 		v.lastBaseID = baseLineIDOf(src)
@@ -371,14 +396,31 @@ func (v *TextView) hasSelection() bool {
 	return v != nil && v.selected && v.Anchor >= 0 && v.Active >= 0
 }
 
+type textHit struct {
+	row    int
+	lineID uint64
+}
+
 // Click selects the hit row from the last frame; shift extends from Anchor.
 func (v *TextView) Click(id host.WidgetID, shift bool) bool {
 	if v == nil || v.hits == nil {
 		return false
 	}
-	i, ok := v.hits[id]
+	hit, ok := v.hits[id]
+	i := hit.row
 	if !ok {
 		return false
+	}
+	if keyed, ok := v.lastSrc.(lineIDIndexer); ok {
+		if v.lastGen != sourceGenerationOf(v.lastSrc) {
+			return false
+		}
+		current, ok := keyed.IndexOfLineID(hit.lineID)
+		if !ok {
+			return false
+		}
+		v.syncSourceState(v.lastSrc)
+		i = current
 	}
 	if shift && v.hasSelection() {
 		v.SetSelection(v.Anchor, i)
@@ -395,7 +437,7 @@ func (v *TextView) syncSourceState(src LogSource) {
 		return
 	}
 	n := src.Len()
-	if v.lastSrc != src {
+	if !sameLogSource(v.lastSrc, src) {
 		v.SetSelection(-1, -1)
 		if !v.Follow {
 			v.Offset = 0
@@ -404,6 +446,8 @@ func (v *TextView) syncSourceState(src LogSource) {
 		v.lastGen = sourceGenerationOf(src)
 		v.lastBaseID = baseLineIDOf(src)
 		v.srcEpoch++
+		v.OffsetX = 0
+		clear(v.hits)
 		v.hMaxRowW = 0
 		v.hintByte = nil
 		v.hintPx = nil
@@ -418,6 +462,8 @@ func (v *TextView) syncSourceState(src LogSource) {
 		v.lastGen = gen
 		v.lastBaseID = baseLineIDOf(src)
 		v.srcEpoch++
+		v.OffsetX = 0
+		clear(v.hits)
 		v.hMaxRowW = 0
 		v.hintByte = nil
 		v.hintPx = nil
@@ -428,6 +474,7 @@ func (v *TextView) syncSourceState(src LogSource) {
 			if v.lastBaseID != 0 && curBase > v.lastBaseID {
 				evicted := int64(curBase) - int64(v.lastBaseID)
 				v.Offset = int(max(int64(0), int64(v.Offset)-evicted))
+				v.hintOffset = -1
 			}
 			v.lastBaseID = curBase
 		}
@@ -447,7 +494,11 @@ func (v *TextView) syncSourceState(src LogSource) {
 					v.SetSelection(-1, -1)
 				} else if loR, okLo := idxSrc.IndexOfLineID(loID); okLo {
 					if hiR, okHi := idxSrc.IndexOfLineID(hiID); okHi {
-						v.Anchor, v.Active = loR, hiR
+						if v.Anchor > v.Active {
+							v.Anchor, v.Active = hiR, loR
+						} else {
+							v.Anchor, v.Active = loR, hiR
+						}
 					}
 				} else {
 					v.SetSelection(-1, -1)
@@ -473,13 +524,20 @@ func (v *TextView) SetSource(w *host.Window, src LogSource) {
 	if v == nil {
 		return
 	}
-	if src != v.lastSrc {
-		v.srcEpoch++
-	}
+	// Explicit replacement also handles two opaque sources of the same type.
+	v.SetSelection(-1, -1)
+	v.Offset, v.OffsetX, v.hMaxRowW = 0, 0, 0
+	v.hintOffset = -1
+	clear(v.hits)
+	v.srcEpoch++
 	v.lastSrc = src
 	v.lastGen = sourceGenerationOf(src)
 	v.lastBaseID = baseLineIDOf(src)
-	v.search.syncForSource(w, src, v.srcEpoch)
+	v.count = 0
+	if src != nil {
+		v.count = src.Len()
+	}
+	v.search.setQuery(w, src, v.search.query, v.search.matchCase, v.search.opts, v.srcEpoch)
 }
 
 // NotifySourceUpdated triggers incremental search & view rebase after appending
@@ -569,7 +627,7 @@ func (v *TextView) StepSearchBatch(src LogSource) bool {
 	if v == nil || src == nil || v.search.query == "" {
 		return false
 	}
-	if v.search.src != src {
+	if !sameLogSource(v.search.src, src) || sourceGenerationOf(src) != v.search.srcGen {
 		v.SetSearch(nil, src, v.search.query, v.search.matchCase, v.search.opts)
 	}
 	if v.search.incrActive {
@@ -814,9 +872,12 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	}
 	c, px := f.Theme, f.Px
 	v.syncSourceState(src)
-	v.search.src = src
+	if !sameLogSource(v.search.src, src) || v.search.srcGen != v.lastGen {
+		v.search.setQuery(nil, src, v.search.query, v.search.matchCase, v.search.opts, v.srcEpoch)
+	}
 	v.search.rebaseMatchesOnly(src)
 
+	oldCW, oldCJK := v.charW, v.cjkW
 	font := f.Fonts.Font(gfx.FontMono)
 	cw, _ := font.MeasureText(f.DC, "0")
 	if cw > 0 {
@@ -825,6 +886,10 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	cjkW, _ := font.MeasureText(f.DC, "中")
 	if cjkW > 0 {
 		v.cjkW = cjkW
+	}
+	if oldCW != v.charW || oldCJK != v.cjkW {
+		v.hintOffset = -1
+		v.hMaxRowW = 0
 	}
 	v.search.charW = v.charW
 
@@ -902,7 +967,7 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	v.Offset = first
 	for _, m := range v.search.matches {
 		if m.Index >= first && m.Index < end {
-			v.visMatches[m.Index] = append(v.visMatches[m.Index], m)
+			v.visMatches[m.Index-first] = append(v.visMatches[m.Index-first], m)
 		}
 	}
 
@@ -928,10 +993,14 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 		rowRect := rect(view.Left, y, view.Right, y+lineH)
 		selected := v.hasSelection() && i >= min(v.Anchor, v.Active) && i <= max(v.Anchor, v.Active)
 		var st host.State
-		rid := host.HashID(host.HashID(id, 1), uint64(i+1))
+		key := sourceLineID(src, i)
+		if key == 0 {
+			key = uint64(i + 1)
+		}
+		rid := host.HashID(host.HashID(id, 1), key)
 		if cmd != 0 {
 			st = f.Hit(rid, cmd, rowRect)
-			v.hits[rid] = i
+			v.hits[rid] = textHit{i, key}
 		}
 		fill := c.CardSurface
 		if i%2 != 0 {
@@ -964,7 +1033,7 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 		xStart := textLeft + startPx - v.OffsetX
 		if textRect.Right > textRect.Left && vis != "" {
 			f.WithClip(textRect, func() {
-				for _, m := range v.visMatches[i] {
+				for _, m := range v.visMatches[slot] {
 					s0 := max(m.StartByte, startB)
 					s1 := min(m.EndByte, endB)
 					if s1 <= s0 {

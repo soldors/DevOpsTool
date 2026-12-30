@@ -125,9 +125,10 @@ type Window struct {
 	onClose                  func()
 	a11y                     *a11yWindowState
 
-	mu    sync.Mutex
-	queue []func()
-	done  chan struct{}
+	mu              sync.Mutex
+	queue           []func()
+	placementQueued bool
+	done            chan struct{}
 }
 
 // Run pins the current goroutine and pumps until the last window closes.
@@ -141,6 +142,9 @@ func Run(start func(*App) error) error {
 	a := &App{thread: windows.GetCurrentThreadId(), windows: make(map[*Window]struct{})}
 	defer func() {
 		a.exiting = true
+		for w := range a.windows {
+			w.prepareDestroy()
+		}
 		for w := range a.windows {
 			win32.Destroy(w.hwnd)
 		}
@@ -672,6 +676,19 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		return 0
 	}
 	switch msg {
+	case 0x7e, 0x1a: // WM_DISPLAYCHANGE, WM_SETTINGCHANGE (SPI_SETWORKAREA).
+		// Let Windows migrate windows first. Coalesce the burst per HWND,
+		// then recheck live bounds and visibility without activating it.
+		if (msg == 0x7e || wp == 0x2f) && !w.placementQueued && !w.modal() && win32.IsWindowVisible(hwnd) {
+			w.placementQueued = w.Post(func() {
+				w.placementQueued = false
+				w.RecheckPlacement(0, 0)
+			})
+		}
+	case 3, 10: // WM_MOVE, WM_ENABLE: screen geometry and modal state can change without a paint.
+		if w.a11y != nil {
+			w.Invalidate()
+		}
 	case wmGetObject:
 		if ret, handled := w.handleA11yGetObject(hwnd, wp, lp); handled {
 			return ret
@@ -728,6 +745,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 				w.closeAfterFile = true
 				return 0
 			}
+			w.prepareDestroy()
 			if dialog := w.dialog; dialog != nil {
 				// Owner shutdown must not reactivate the window being closed.
 				dialog.owner = nil
@@ -784,6 +802,7 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmSize:
 		w.resetLayout()
 		if wp == 1 { // SIZE_MINIMIZED has no visible frame.
+			w.invalidateAccessibility()
 			w.armIdleReclaim()
 			return 0
 		}

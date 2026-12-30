@@ -64,6 +64,7 @@ func ownedModalEdit(t *testing.T, d *nativeWindow) uintptr {
 // 回归：6 个有左栏的模块统一受 d.explorerCollapsed 控制，首页禁用。
 func TestGlobalLeftSidebarToggleWorksAcrossAllSixModules(t *testing.T) {
 	d, _ := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
 	defer d.painter.release()
 	area := wapi.RECT{Right: d.px(1280), Bottom: d.px(800)}
@@ -541,6 +542,7 @@ func TestHistoryDetailModalOpensCopiesAndOpensInNewTab(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
+	d.painter.release()
 	d.painter = newNativePainter(96, newTheme(false))
 	parent := v22CreateParent(t)
 	d.hwnd = parent

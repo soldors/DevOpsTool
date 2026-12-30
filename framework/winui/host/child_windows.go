@@ -268,6 +268,19 @@ func (s *childSlot) hide(w *Window) {
 	w.Invalidate()
 }
 
+// DestroyWindow transfers focus synchronously, including to owned windows.
+// Freeze pending pre-edit before any of those notifications can publish it.
+func (w *Window) prepareDestroy() {
+	for _, s := range w.children {
+		if s.composing {
+			s.writing = true
+		}
+	}
+	if w.dialog != nil {
+		w.dialog.prepareDestroy()
+	}
+}
+
 func (w *Window) finishChildren() {
 	cover := w.overlay.bounds
 	if w.overlay.view == nil {
@@ -390,6 +403,9 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 		case 9:
 			if s.composing {
 				return win32.ChildDefault(h, msg, wp, lp)
+			}
+			if w.dialog != nil || w.choosingFile || w.overlay.view != nil || s.parked || !s.visible {
+				return 0
 			}
 			if cmd := s.edit.Tab; cmd != 0 {
 				s.publish(w)

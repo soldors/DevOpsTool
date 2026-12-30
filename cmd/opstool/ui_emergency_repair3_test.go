@@ -360,7 +360,8 @@ func TestMenuEntryWidthCoversLongItems(t *testing.T) {
 // ---------- 第 10 项：详情抽屉统计 ----------
 
 func TestInspectorLoadedFieldCountMatchesColumns(t *testing.T) {
-	_, s := v4TestSession()
+	d, s := v4TestSession()
+	defer p17ReleaseWindowGDI(d)
 	s.catalog.columns = nil
 	for i := 0; i < 14; i++ {
 		s.catalog.columns = append(s.catalog.columns, core.ColumnInfo{Name: "c" + itoaSafeRepair(i), Position: i + 1})
