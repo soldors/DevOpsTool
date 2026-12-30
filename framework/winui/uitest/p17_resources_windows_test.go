@@ -361,13 +361,21 @@ func (s *p17StressState) step(round int) {
 	if th == 0 || th == s.hwndA || th == s.hwndB {
 		s.fail("temp-open", "active HWND is not the temp window: active=%#x A=%#x B=%#x", th, s.hwndA, s.hwndB)
 	}
+	// Exercise real multi-window DPI variation: the persistent base windows
+	// keep the baseline configuration while each temporary window is moved to
+	// the round's DPI before its draw/focus/snapshot lifecycle.
+	beforeFrames := tv.frames
+	win32.Send(th, 0x2e0, uintptr(dpi)|uintptr(dpi)<<16, 0)
+	if got := tmp.DPI(); got != dpi {
+		s.fail("temp-dpi", "temporary window DPI=%d want %d", got, dpi)
+	}
 	tv.edit.RequestFocus()
 	tmp.Invalidate()
 	if th != 0 {
 		win32.Update(th)
 	}
-	if tv.frames == 0 {
-		s.fail("temp-draw", "temp window frame was not drawn")
+	if tv.frames <= beforeFrames {
+		s.fail("temp-draw", "temp window frame was not drawn after DPI/focus update")
 	}
 	if p17SnapshotDIB(s.t, tmp, "temp") == 0 {
 		s.fail("temp-draw", "temp snapshot missing")
