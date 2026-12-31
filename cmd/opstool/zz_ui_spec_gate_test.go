@@ -14,6 +14,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/soldors/winui/uitest"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -387,8 +388,10 @@ func testUIGateLayout(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		for _, dark := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%ddpi/dark=%t", dpi, dark), func(t *testing.T) {
+				runtime.LockOSThread()
+				t.Cleanup(runtime.UnlockOSThread)
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 				buf := testOffscreenSurface(t, d.px(1280))
 				for _, width := range []int32{980, 1280} {
 					client := box(0, 0, d.px(width), d.px(800))
@@ -481,11 +484,12 @@ func testUIGateSDF(t *testing.T) {
 }
 
 func testUIGateHandles(t *testing.T) {
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
-	defer d.releaseEditBrush()
 	defer d.closeMenuPopup()
 	defer d.closeModal()
 	client := box(0, 0, 1280, 800)
@@ -531,16 +535,30 @@ func testUIGateHandles(t *testing.T) {
 		}
 		flushIconGDI.Call()
 	}
+	// Compare the same quiescent state on both sides of the ten cycles.
+	// Closing native menus posts WM_CLOSE. Drain these messages on the
+	// window thread and require stable counts, never a minimum reading.
+	settled := func() int {
+		g, _, err := uitest.StableHandleBaseline(func() (int, int) {
+			pumpMessages()
+			flushIconGDI.Call()
+			return gdiHandleCount(), userHandleCount()
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
 	cycle()
 	runtime.GC()
-	before := gdiHandleCount()
+	before := settled()
 	if before == 0 {
 		t.Fatal("GetGuiResources could not read GDI objects")
 	}
 	for range 10 {
 		cycle()
 	}
-	after := gdiHandleCount()
+	after := settled()
 	t.Logf("GR_GDIOBJECTS before=%d after=%d delta=%d", before, after, after-before)
 	if after == 0 || after > before {
 		t.Fatalf("GDI objects grew or could not be read: %d -> %d", before, after)

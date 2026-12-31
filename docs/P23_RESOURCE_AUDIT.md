@@ -30,7 +30,7 @@ Import-Csv "$out\deltas.csv" | Format-Table test,gdi,user,private_delta,heap_del
 | TestSSHP2GroupEnvSemanticMappingAndTabStatus | 2 | 0 | 回收窗口持有的 SSH 字体 |
 | TestModalFramesGDIStressAllKinds | 2 | 0 | 统一清理画刷和字体 |
 
-独立绘制和弹窗夹具还需恢复 DC 原选中对象后再删除自有位图。离屏设置、SQL 预览没有正常关闭消息，由 p17ReleaseWindowGDI 在没有原生窗口时回收。保留生产代码正常的缓存和回收节奏。共享 TestUISpecGate 夹具在单独重复时还测得布局子组 +12、句柄子组 +2，交由集成阶段复验。单个测试的 USER 偶发 +1 在下一轮未复现，保留观测。
+独立绘制和弹窗夹具还需恢复 DC 原选中对象后再删除自有位图。离屏设置、SQL 预览没有正常关闭消息，由 p17ReleaseWindowGDI 在没有原生窗口时回收。保留生产代码正常的缓存和回收节奏。共享 TestUISpecGate 夹具在单独重复时测得布局子组 +12、句柄子组 +2。集成时在创建窗口的线程清理完整夹具，比较十轮开关前后的稳定读数。双架构各重复三次，门禁内部 GDI 每次均为 92→92，整个顶层测试的进入和离开增量均为 +4、0、0，USER 均为零增长。单个测试的 USER 偶发 +1 在下一轮未复现，保留观测。
 
 ## 读数
 

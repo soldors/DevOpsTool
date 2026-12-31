@@ -116,6 +116,8 @@ try {
         $required += @('TestP22ReproWindowPlacementRestoreState','TestP22Win32MonitorCollectionAndPlacementPrimitives','TestP22WorkspaceExampleTwoWindowSaveExitRestoreRecheck')
         $required += @('TestP22WorkspaceJSONPersistenceFallbackAndRoundtrip','TestP22WorkspaceWriteFailurePreservesOldAndCleansTemp')
         $required += 'TestP20ReentrantRootQuery'
+        $required += @('TestExternalAccessibility','TestExternalTextViewer','TestExternalWorkspace')
+        $required += @('TestP24CompareAPI','TestP24DeclarationChanges','TestP24NewProject')
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {
