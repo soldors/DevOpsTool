@@ -1397,8 +1397,14 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 	page := min(max(0, s.result.errorPage), pages-1)
 	x := r.Left + px(12)
 	titleW := w
+	var viewer wapi.RECT
+	if messages && header > 0 {
+		bw := min(px(82), w/2)
+		titleW -= bw
+		viewer = box(x+titleW, r.Top, bw, header)
+	}
 	if pages > 1 {
-		buttonW := min(px(144), w)
+		buttonW := min(px(144), titleW)
 		titleW -= buttonW
 		b := box(x+titleW, r.Top, buttonW, header)
 		label := fmt.Sprintf("%d/%d · 下一页", page+1, pages)
@@ -1407,6 +1413,10 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 		}
 		p.textCenter(dc, b, p.table, c.Accent, label)
 		d.hits.add(b, act("sql-error-page", s.result.runID, (page+1)%pages), label)
+	}
+	// Keep paging first in the existing keyboard and hit order.
+	if viewer.Right > viewer.Left {
+		d.messageViewerButton(dc, s, viewer)
 	}
 	if diag := s.diagnostic; diag != nil && diag.ErrorKind != "" {
 		title += " · " + string(diag.ErrorKind)
@@ -1422,7 +1432,7 @@ func (d *nativeWindow) paintLongSQLError(dc uintptr, r wapi.RECT, s *session, ti
 
 func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	p, c := d.painter, d.painter.col()
-	if s == nil || s.result == nil && s.status == statusIdle {
+	if s == nil || s.result == nil && s.status == statusIdle && len(s.batchLog) == 0 {
 		drawEmptyState(dc, p, c, r, "暂无执行消息", "运行查询后显示本次执行的反馈。")
 		return
 	}
@@ -1438,6 +1448,7 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	pad := d.px(12)
 	y := r.Top + pad
 	pal := d.ws()
+	firstMessage := true
 	line := func(text string, font uintptr, color uint32) {
 		cardH := d.px(38)
 		card := box(r.Left+pad, y, r.Right-r.Left-pad*2, cardH)
@@ -1446,7 +1457,14 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 		stamp := time.Now().Format("15:04:05")
 		p.textLeft(dc, box(card.Left+d.px(10), card.Top, d.px(62), cardH), p.tableMono, pal.Text3, stamp)
 		aaCircleFill(dc, card.Left+d.px(88), card.Top+cardH/2, d.px(7), color)
-		p.textLeft(dc, box(card.Left+d.px(102), card.Top, card.Right-card.Left-d.px(112), cardH), font, color, text)
+		end := card.Right
+		if firstMessage {
+			firstMessage = false
+			bw := min(d.px(82), max(0, card.Right-card.Left-d.px(100)))
+			end -= bw
+			d.messageViewerButton(dc, s, box(end, card.Top, bw, cardH))
+		}
+		p.textLeft(dc, box(card.Left+d.px(102), card.Top, max(0, end-card.Left-d.px(112)), cardH), font, color, text)
 		y += cardH + d.px(8)
 	}
 	st := s.status
