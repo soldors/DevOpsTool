@@ -28,9 +28,13 @@ func TestWinUIExternalConsumer(t *testing.T) {
 	checkChart(t, dir)
 }
 
-func TestExternalMonitor(t *testing.T)  { runExternalView(t, "monitor") }
-func TestExternalControls(t *testing.T) { runExternalView(t, "controls") }
-func TestExternalGallery(t *testing.T)  { runExternalView(t, "gallery") }
+func TestExternalMonitor(t *testing.T)       { runExternalView(t, "monitor") }
+func TestExternalControls(t *testing.T)      { runExternalView(t, "controls") }
+func TestExternalGallery(t *testing.T)       { runExternalView(t, "gallery") }
+func TestExternalAccessibility(t *testing.T) { runExternalView(t, "accessibility") }
+func TestExternalTextViewer(t *testing.T)    { runExternalView(t, "textviewer") }
+func TestExternalWorkspace(t *testing.T)     { runExternalView(t, "workspace") }
+
 func runExternalView(t *testing.T, example string) {
 	t.Helper()
 	dir, root := externalModule(t)

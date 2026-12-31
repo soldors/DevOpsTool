@@ -98,6 +98,8 @@ func TestMain(m *testing.M) { os.Exit(host.RunChecks(0, m.Run)) }
 
 ## 接入其他项目
 
+新项目可按[离线快速接入](docs/QUICKSTART.md)用模板生成。已有项目可沿用下面的手工接入方式。
+
 在已有 Go 项目的根目录执行以下命令，把路径替换为本目录的实际位置。
 
 ```powershell
