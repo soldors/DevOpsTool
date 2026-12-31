@@ -1259,7 +1259,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					return true
 				}
 			case "restab", "result-pane-toggle", "page", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
-				"result-trunc-hint",
+				"result-trunc-hint", "sql-view-messages",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
 				"inv-search", "inv-search-clear", "inv-status-pick", "asset-filter-reset", "asset-copy", "asset-more", "asset-test", "inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new", "sql-new-connection":
 				d.dispatch(r.action)
@@ -1760,6 +1760,12 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 func (d *nativeWindow) dispatch(a action) {
 	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
 	switch a.kind {
+	case "sql-view-messages":
+		d.viewSQLMessages(a)
+		return
+	case "api-view-response":
+		d.viewAPIResponse()
+		return
 	case "sql-error-page":
 		if s := d.app.currentSession(); s != nil && s.result != nil && s.result.runID == a.a {
 			s.result.errorPage = a.n

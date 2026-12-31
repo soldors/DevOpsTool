@@ -143,6 +143,9 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		return
 	}
 	snapshot := s.result.active()
+	if snapshot == nil {
+		return
+	}
 	resultTab := s.view.resultTab
 	if !preserveSelection {
 		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
@@ -165,6 +168,12 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 	if multi {
 		cellLabel = fmt.Sprintf("复制选中区域 (%d×%d)", r1-r0+1, c1-c0+1)
 	}
+	targetHit, _ := d.hits.at(x, y)
+	var targetAction action
+	if !preserveSelection {
+		targetAction = targetHit.action
+	}
+	target, canView := d.viewerCellAt(s, targetAction)
 	items := []explorerMenuEntry{
 		{label: cellLabel, kind: "rs-cell", icon: menuIconCopy, shortcut: "Ctrl+C"},
 		{label: "复制当前整行", kind: "rs-row", icon: menuIconCopy, shortcut: "TSV"},
@@ -172,6 +181,7 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		{label: "复制选中列为 SQL IN (...)", kind: "rs-sql-in", icon: menuIconCode},
 		{sep: true},
 		{label: "查看单元格完整内容", kind: "rs-view", icon: menuIconPreview, shortcut: "双击"},
+		{label: "在文本查看器中打开", kind: "rs-text", icon: menuIconPreview, disabled: !canView},
 		{label: "查看本行详情", kind: "rs-row-detail", icon: menuIconPreview},
 		{label: "导出当前结果为 CSV…", kind: "rs-export", icon: menuIconExport},
 		{label: "导出当前结果为 Excel (.xlsx)…", kind: "rs-export-xlsx", icon: menuIconExport},
@@ -185,7 +195,7 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
-		if d.app.currentSession() != s || s.result != snapshot || s.view.resultTab != resultTab {
+		if d.app.currentSession() != s || s.result.active() != snapshot || s.view.resultTab != resultTab {
 			return
 		}
 		switch kind {
@@ -207,6 +217,10 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 			d.copyRowWithHeader(s)
 		case "rs-sql-in":
 			d.copyAsSQLIn(s)
+		case "rs-text":
+			if canView {
+				d.viewResultCell(s, target)
+			}
 		case "rs-view":
 			d.openCellValue(d.selectedCellText())
 		case "rs-row-detail":

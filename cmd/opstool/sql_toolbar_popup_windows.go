@@ -71,6 +71,7 @@ func (d *nativeWindow) toolMenuSizeFor(kind string, items []toolPopupItem, minWi
 }
 
 type toolPopup struct {
+	response  *apiResponse
 	shadow    uintptr
 	hwnd      uintptr
 	open      bool
@@ -194,6 +195,7 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return []toolPopupItem{{title: "原文", value: "api-resp-original", checked: a.respMode == ""}, {title: "格式化", value: "api-resp-format", checked: a.respMode == "格式化"}, {title: "压缩", value: "api-resp-minify", checked: a.respMode == "压缩"}, {title: "树形", value: "api-resp-tree", checked: a.respMode == "树形"}}
 	case "api-resp-overflow":
 		items = append(items, d.app.api.respHidden...)
+		items = append(items, toolPopupItem{title: "查看响应文本…", value: "api-view-response", disabled: !canViewResponse(&d.app.api)})
 		items = append(items, toolPopupItem{title: "发送并下载完整响应…", value: "api-download", disabled: d.app.api.pending})
 		items = append(items, toolPopupItem{title: "正文对比", value: "api-resp-diff", disabled: !apiCanShowResponseDiff(&d.app.api), sub: "上一份与当前未截断文本响应"})
 		return append(items, toolPopupItem{title: "清空响应", value: "api-response-clear", disabled: d.app.api.response == nil || d.app.api.pending})
@@ -383,6 +385,9 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	}
 	d.closeToolPopup()
 	d.toolPopup = toolPopup{open: true, kind: kind, items: items, hover: -1, focus: -1}
+	if kind == "api-resp-overflow" {
+		d.toolPopup.response = d.app.api.response
+	}
 	width, height := d.toolMenuSizeFor(kind, items, trigger.Right-trigger.Left)
 	if kind == "db" {
 		height = d.databaseMenuHeight(height)
@@ -661,6 +666,9 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		default:
 			d.apiFlowAction(item.value)
 		}
+		return
+	}
+	if kind == "api-resp-overflow" && item.value == "api-view-response" && tp.response != d.app.api.response {
 		return
 	}
 	if kind == "api-resp-overflow" && item.value == "api-download" {

@@ -48,6 +48,7 @@ const (
 	modalSchemaCompare
 	modalAPIDiff
 	modalAPIEnvBulk
+	modalLargeText
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -241,6 +242,7 @@ type modalDialog struct {
 	// 三个统一详情弹窗。
 	depsModal       *depsModalState
 	rowDetail       *rowDetailModalState
+	largeText       *largeTextView
 	historyDetail   *historyDetailModalState
 	workspaceImport *workspaceImportModalState
 	schemaCompare   *schemaCompareModalState
