@@ -68,7 +68,7 @@ func connGeoTarget(t *testing.T, dpi int32) (*nativeWindow, *connDialogState) {
 	t.Helper()
 	d := &nativeWindow{dpi: dpi, app: newAppState()}
 	d.painter = newNativePainter(dpi, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL
@@ -379,7 +379,7 @@ func TestProcAndSafeModalEditsStayInViewport(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.painter = newNativePainter(96, d.app.theme)
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

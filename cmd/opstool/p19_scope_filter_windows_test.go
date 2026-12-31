@@ -22,7 +22,7 @@ import (
 func p19ScopeWindow(t *testing.T) (*nativeWindow, *session) {
 	t.Helper()
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

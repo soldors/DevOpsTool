@@ -26,7 +26,7 @@ func TestModalWindowStyleIsOwnedAndFlatEdit(t *testing.T) {
 
 func TestModalPaintInputHasCloseAndMultilinePreview(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.app.theme = newTheme(false)
 	d.modal = modalDialog{open: true, kind: modalInput, title: "新建表", subtitle: "1 · IcsHis6 / dbo · SQL Server",

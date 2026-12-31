@@ -25,6 +25,7 @@ func TestResultGridScrollbarConsumesMouseWithoutSelection(t *testing.T) {
 	if bmp == 0 {
 		t.Skip("no compatible bitmap")
 	}
+	defer procDeleteObject.Call(bmp) // runs after restoring the previous selection
 	prev, _, _ := procSelectObject.Call(dc, bmp)
 	if prev != 0 && prev != ^uintptr(0) {
 		defer procSelectObject.Call(dc, prev)
@@ -75,6 +76,7 @@ func TestResultGridSlimScrollbarMetrics(t *testing.T) {
 	if bmp == 0 {
 		t.Skip("no compatible bitmap")
 	}
+	defer procDeleteObject.Call(bmp) // runs after restoring the previous selection
 	prev, _, _ := procSelectObject.Call(dc, bmp)
 	if prev != 0 && prev != ^uintptr(0) {
 		defer procSelectObject.Call(dc, prev)

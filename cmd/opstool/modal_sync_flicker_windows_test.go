@@ -28,7 +28,7 @@ type backdropCapture struct {
 func newModalSyncWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")

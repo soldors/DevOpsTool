@@ -217,11 +217,6 @@ func TestSettingsSSHPageRegistersReconnectAndPathButtons(t *testing.T) {
 func TestSettingsEditorPreviewFontInvalidatesCache(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
-	t.Cleanup(func() {
-		if d.settingsDlg.previewFont != 0 {
-			procDeleteObject.Call(d.settingsDlg.previewFont)
-		}
-	})
 	d.app.settings = defaultSettings()
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsPreviewCodeFont()

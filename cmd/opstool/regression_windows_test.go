@@ -172,9 +172,13 @@ func TestD24FontFallbackNonZero(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		if f := makeSpecFont(fontBody, dpi); f == 0 {
 			t.Fatalf("UI font at %d dpi is zero", dpi)
+		} else {
+			procDeleteObject.Call(f)
 		}
 		if f := makeMonoFont(fontCode, dpi); f == 0 {
 			t.Fatalf("mono font at %d dpi is zero", dpi)
+		} else {
+			procDeleteObject.Call(f)
 		}
 	}
 }

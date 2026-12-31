@@ -11,7 +11,7 @@ import (
 func TestSettingsAppearanceClickPersistsAcrossCloseAndReload(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.settings = defaultSettings()
 	d.painter.theme = d.app.theme
 	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
@@ -436,7 +436,7 @@ func TestSettingsPageSpacingAndScroll(t *testing.T) {
 					t.Fatalf("page %d: inaccessible %s", page, prev.id)
 				}
 			}
-			d.painter.release()
+			p17ReleaseWindowGDI(d)
 		}
 	}
 }

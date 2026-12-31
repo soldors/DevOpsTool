@@ -14,6 +14,7 @@ import (
 
 func TestLocalOracleRunLifecycle(t *testing.T) {
 	d := uiGateWindow(96, false)
+	defer p17ReleaseWindowGDI(d)
 	d.app.module = moduleTrace
 	d.app.tracer = newTracerState()
 	d.openLocalOracle()

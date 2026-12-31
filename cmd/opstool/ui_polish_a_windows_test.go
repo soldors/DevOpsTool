@@ -129,11 +129,6 @@ func TestUIPolishASettingsAccentPickerThreeWayHit(t *testing.T) {
 		t.Skip("no memory DIB")
 	}
 	defer releasePopupBuffer(0)
-	defer func() {
-		if d.settingsDlg.previewFont != 0 {
-			procDeleteObject.Call(d.settingsDlg.previewFont)
-		}
-	}()
 	d.settingsModalPaint(buf.mem, 900, 700)
 	var hits []settingsHit
 	for _, h := range d.settingsDlg.hits {

@@ -1098,7 +1098,7 @@ func TestSFTPRowColumnsNeverOverlap(t *testing.T) {
 					t.Fatalf("%ddpi/%d 目录行不应有大小/下载列: %+v", dpi, width, cols)
 				}
 			}
-			d.painter.release()
+			p17ReleaseWindowGDI(d)
 		}
 	}
 }

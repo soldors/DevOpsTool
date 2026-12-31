@@ -61,7 +61,7 @@ func TestModalCloseKeepsMainForeground(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -87,6 +87,7 @@ func TestModalCloseKeepsMainForeground(t *testing.T) {
 	}
 	// 打开后：owner 必须是根主窗；主窗被 disable（模态语义）。
 	modalRootOwnerIsMainWindow(t, d)
+	defer d.closeModal() // the foreground capability probe may skip
 	requireForegroundCapability(t, d.hwnd)
 
 	d.closeModal()
@@ -108,7 +109,7 @@ func TestConnModalCloseKeepsMainForeground(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -127,6 +128,7 @@ func TestConnModalCloseKeepsMainForeground(t *testing.T) {
 		t.Skip("conn modal unavailable")
 	}
 	modalRootOwnerIsMainWindow(t, d)
+	defer d.closeModal() // the foreground capability probe may skip
 	requireForegroundCapability(t, d.hwnd)
 	d.closeModal()
 
@@ -144,7 +146,7 @@ func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.dpi = 96
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
@@ -167,6 +169,7 @@ func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
 	if owner, _, _ := modalGetWindow.Call(h, 4 /*GW_OWNER*/); owner != d.hwnd {
 		t.Fatalf("scope modal owner=%#x want main %#x", owner, d.hwnd)
 	}
+	defer d.closeModal() // the foreground capability probe may skip
 	requireForegroundCapability(t, d.hwnd)
 	d.closeModal()
 
@@ -305,7 +308,7 @@ func TestInspectorKeepsObjectAfterOpeningDDL(t *testing.T) {
 
 func TestModalFirstFramePrerendered(t *testing.T) {
 	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.hwnd = v22CreateParent(t)
 	d.instance = wapi.GetModuleHandleW("")
 	d.app.module = moduleSQL

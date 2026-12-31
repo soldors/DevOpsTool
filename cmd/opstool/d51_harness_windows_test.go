@@ -67,9 +67,13 @@ func TestD51FontAndIconAnchors(t *testing.T) {
 	for _, dpi := range []int32{96, 120, 144} {
 		if f := makeSpecFont(fontBody, dpi); f == 0 {
 			t.Fatalf("UI font @%d dpi zero", dpi)
+		} else {
+			procDeleteObject.Call(f)
 		}
 		if f := makeMonoFont(fontCode, dpi); f == 0 {
 			t.Fatalf("mono font @%d dpi zero", dpi)
+		} else {
+			procDeleteObject.Call(f)
 		}
 		old := gDPI
 		gDPI = dpi

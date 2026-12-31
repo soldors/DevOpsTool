@@ -62,7 +62,7 @@ func TestTooltipDamagePropagatesOutsideIconRect(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	d := sftpDrawerWindow(96, false)
-	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d)
 	d.layout.workArea = v5WorkArea(d.px(1280), d.px(760))
 	d.app.ssh.sftpW = 320
 	d.paintHover = &d.windowHover
@@ -162,7 +162,8 @@ func TestTooltipDamagePropagatesOutsideIconRect(t *testing.T) {
 	u.hwnd = hwnd
 	u.paintHover = &u.windowHover
 	testTipPaintOwners.Store(hwnd, u)
-	defer p17ReleaseWindowGDI(u, u.painter)
+	defer p17ReleaseWindowGDI(u)
+	defer u.windowBuffer.release()
 	uBuf := testOffscreenSurface(t, d.px(1400))
 	u.paintHover.active = false
 	u.paintFrame(uBuf.dc, client, false)

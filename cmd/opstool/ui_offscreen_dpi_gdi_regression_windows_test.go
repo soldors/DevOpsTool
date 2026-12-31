@@ -317,19 +317,21 @@ func testUIGateOffscreenDPI(t *testing.T) {
 		t.Run(offscreenDPIError(tc.dpi, tc.dark), func(t *testing.T) {
 			// SQL 工具栏 + 查找条
 			d := uiGateWindow(tc.dpi, tc.dark)
+			defer p17ReleaseWindowGDI(d)
 			offscreenCheckFonts(t, tc.dpi, tc.dark, d.painter)
 			offscreenPaintSQL(t, d)
-			d.painter.release()
 
 			// SFTP 抽屉
 			sd := sftpDrawerWindow(tc.dpi, tc.dark)
+			defer p17ReleaseWindowGDI(sd)
 			offscreenCheckFonts(t, tc.dpi, tc.dark, sd.painter)
 			offscreenPaintSFTP(t, sd)
-			sd.painter.release()
 
 			// API 网络设置弹窗
 			md := uiGateWindow(tc.dpi, tc.dark)
 			md.hwnd = v22CreateParent(t)
+			defer p17ReleaseWindowGDI(md)
+			defer md.closeModal()
 			md.instance = wapi.GetModuleHandleW("")
 			wapi.SetWindowPos(md.hwnd, 0, 0, 0, md.px(1200), md.px(800), 0x0002|0x0004)
 			offscreenOpenNetworkModal(t, md)
@@ -345,7 +347,6 @@ func testUIGateOffscreenDPI(t *testing.T) {
 			// open already; this path reuses modal state; paint must not panic.
 			offscreenPaintAPIEnvBulkModalFromOpen(t, md)
 			md.closeModal()
-			md.painter.release()
 
 			// 追踪表格 + 详情（四页签）
 			td := offscreenTracerWindow(t, tc.dpi, tc.dark)
@@ -398,7 +399,7 @@ func testUIGateOffscreenHandleConvergence(t *testing.T) {
 	// into per-edit window-region churn (the 600x400 test parent is too small
 	// at 144/192 DPI to represent a real desktop).
 	wapi.SetWindowPos(parent, 0, 0, 0, 2400, 1600, 0x0002|0x0004)
-	defer func() { d.painter.release() }()
+	defer p17ReleaseWindowGDI(d)
 
 	cycle := func() {
 		for _, tc := range offscreenDPICases {

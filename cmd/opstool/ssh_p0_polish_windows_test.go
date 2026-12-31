@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"testing"
 )
 
 func TestSSHTerminalCJKFontRegistrationAndZeroGDILeak(t *testing.T) {
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, dpi == 192)
 		defer p17ReleaseWindowGDI(d, d.painter)

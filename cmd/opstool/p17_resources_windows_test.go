@@ -118,6 +118,17 @@ func p17ReleaseWindowGDI(d *nativeWindow, painters ...nativePainter) {
 	if d == nil {
 		return
 	}
+	// Offline previews never receive the normal window close messages.
+	if d.modal.hwnd == 0 && d.modal.previewFont != 0 {
+		procDeleteObject.Call(d.modal.previewFont)
+		d.modal.previewFont = 0
+		d.modal.previewFontKey = ""
+	}
+	if d.settingsDlg.hwnd == 0 && d.settingsDlg.previewFont != 0 {
+		procDeleteObject.Call(d.settingsDlg.previewFont)
+		d.settingsDlg.previewFont = 0
+		d.settingsDlg.previewFontKey = ""
+	}
 	d.releaseSSHPreferenceFont()
 	d.releaseEditBrush()
 	d.releaseFieldBrush()

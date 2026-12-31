@@ -170,7 +170,7 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 	d.app.module = moduleAPI
 	d.authProv = newMockAuthProvider()
 	_ = d.authProv.Put("cred://api/existing", "apiKey", map[string]string{"apiKey": "stored"})
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d)
 	defer d.closeModal()
 
 	allEdits := map[uintptr]bool{}
@@ -274,7 +274,7 @@ func TestAPIAuthModalSyncsBeforeEnterAndSaveClick(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	parent := v22CreateParent(t)
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d)
 	defer d.closeModal()
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")

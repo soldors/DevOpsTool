@@ -21,7 +21,7 @@ import (
 func sshHostModalTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
-	t.Cleanup(func() { d.painter.release() })
+	t.Cleanup(func() { p17ReleaseWindowGDI(d) })
 	d.app.module = moduleSSH
 	d.app.ssh = sshState{}
 	return d

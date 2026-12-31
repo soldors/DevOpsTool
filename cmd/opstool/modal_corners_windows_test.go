@@ -11,7 +11,7 @@ func TestFormModalCorners(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			t.Run(itoa(int(dpi))+map[bool]string{true: "dark", false: "light"}[dark], func(t *testing.T) {
 				d := uiGateWindow(dpi, dark)
-				defer d.painter.release()
+				defer p17ReleaseWindowGDI(d)
 				d.hwnd = v22CreateParent(t)
 				rgn, _, _ := createRectRgn.Call(0, 0, 0, 0)
 				if rgn == 0 {

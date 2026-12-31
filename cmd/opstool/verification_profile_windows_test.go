@@ -104,7 +104,9 @@ func runDesktopTests(m *testing.M) int {
 		_ = os.WriteFile(gdiLog, []byte(fmt.Sprintf("before=%d\n", before)), 0o644)
 	}
 	diag.record("run-start", 0)
+	p23Boundaries = diag
 	code := m.Run()
+	p23Boundaries = nil
 	stop()
 	diag.record("run-end", 0)
 	// 测试结束后连续 GC 数次，确保测试窗口 finalizer 全部回收后再读数。

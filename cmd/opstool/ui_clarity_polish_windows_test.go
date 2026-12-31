@@ -88,7 +88,7 @@ func TestWMDPIChangedUsesMessageDPI(t *testing.T) {
 	d.app.settings.UIScale = 100
 	d.app.theme = newTheme(false)
 	d.painter = newNativePainter(96, d.app.theme)
-	defer p17ReleaseWindowGDI(d, d.painter)
+	defer p17ReleaseWindowGDI(d)
 	d.paintHover = &d.windowHover
 	oldLF, ok := clarityLogFont(d.painter.body)
 	if !ok {

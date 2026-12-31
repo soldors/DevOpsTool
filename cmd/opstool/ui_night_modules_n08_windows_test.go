@@ -701,5 +701,6 @@ func TestN08G227WaitFailCancelDistinction(t *testing.T) {
 
 func dPaintCol() colorToken {
 	d := nightPaintWindow()
+	defer p17ReleaseWindowGDI(d)
 	return d.painter.col()
 }
