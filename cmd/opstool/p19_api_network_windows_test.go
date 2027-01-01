@@ -412,7 +412,14 @@ func TestP19APINetworkShortWindowScrollBrowseCancelFocus(t *testing.T) {
 			t.Fatalf("pass edit visible at scroll 0: %d,%d %dx%d shell=%+v", x, y, w, hh, st.passShell)
 		}
 	}
+	// With the warning collapsed, the hidden certificate browse button
+	// partly overlaps Apply. Probe only the non-interactive footer strip.
 	outsideBrowse := st.certBrowse
+	outsideBrowse.Top = max(outsideBrowse.Top, st.footerTop)
+	outsideBrowse.Bottom = min(outsideBrowse.Bottom, st.saveRect.Top)
+	if outsideBrowse.Bottom <= outsideBrowse.Top {
+		t.Fatalf("missing clipped browse area: browse=%+v save=%+v", st.certBrowse, st.saveRect)
+	}
 	clickOwnedModal(t, d, st.clearCertRect)
 	clickOwnedModal(t, d, outsideBrowse)
 	if !d.modal.open || st.draft.clientCertPath != `C:\init.crt` || picks != 0 {

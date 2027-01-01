@@ -630,13 +630,15 @@ func (v *TextView) StepSearchBatch(src LogSource) bool {
 	if !sameLogSource(v.search.src, src) || sourceGenerationOf(src) != v.search.srcGen {
 		v.SetSearch(nil, src, v.search.query, v.search.matchCase, v.search.opts)
 	}
-	if v.search.incrActive {
-		v.search.stepIncrBatch(src)
-		return v.search.incrActive
-	}
-	if v.search.searching {
-		more := v.search.stepInitialBatch(src)
-		return more || v.search.searching
+	if v.search.incrActive || v.search.searching || v.search.nav != nil {
+		canScan := !v.search.incrActive && !v.search.searching
+		if v.search.incrActive {
+			v.search.stepIncrBatch(src)
+		} else if v.search.searching {
+			v.search.stepInitialBatch(src)
+		}
+		v.search.stepNavigation(canScan)
+		return v.search.incrActive || v.search.searching || v.search.nav != nil
 	}
 	// Start an initial step if never stepped:
 	if v.search.scanPos == 0 && v.search.scanByte == 0 && len(v.search.matches) == 0 && !v.search.partial {
@@ -676,30 +678,16 @@ func (v *TextView) scrollToCurrentMatch() {
 	v.OffsetX = int32(max(int64(0), min(approxX-viewPx/2, maxOffX)))
 }
 
-// NextMatch jumps to next match; can continue scanning beyond cached matches.
+// NextMatch accepts a navigation request. Cached hits move immediately.
+// For distant hits, wait for SearchStats().Searching to clear, driving
+// StepSearchBatch when w is nil.
 func (v *TextView) NextMatch(w *host.Window, src LogSource) bool {
-	if v == nil || src == nil {
-		return false
-	}
-	v.syncSourceState(src)
-	ok := v.search.navNext(w, src)
-	if ok {
-		v.scrollToCurrentMatch()
-	}
-	return ok
+	return v.navigate(w, src, false)
 }
 
-// PrevMatch jumps to previous match (supports backfill and wrap-around).
+// PrevMatch navigates backwards with the same batching rules as NextMatch.
 func (v *TextView) PrevMatch(w *host.Window, src LogSource) bool {
-	if v == nil || src == nil {
-		return false
-	}
-	v.syncSourceState(src)
-	ok := v.search.navPrev(w, src)
-	if ok {
-		v.scrollToCurrentMatch()
-	}
-	return ok
+	return v.navigate(w, src, true)
 }
 
 // SearchStats returns value snapshot of search progress, cache and worker count.

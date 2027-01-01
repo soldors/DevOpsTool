@@ -49,7 +49,6 @@ type scopeFilterState struct {
 	filter  string
 	kindIdx int
 	sel     int
-	scrollY int32
 	scroll  modalScroll
 
 	loadingCatalog bool

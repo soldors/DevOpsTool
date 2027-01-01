@@ -32,7 +32,6 @@ type scopeFilterUI struct {
 	d      *nativeWindow
 	win    *host.Window
 	search host.Edit
-	scroll modalScroll
 
 	rowH    int32
 	visible int
@@ -256,10 +255,8 @@ func (st *scopeFilterState) setFilter(text string) bool {
 	st.filter = text
 	if ui := st.ui; ui != nil {
 		ui.search.Value = text
-		ui.scroll.move(0)
 	}
-	st.clearSelection()
-	st.applyScopeFilter()
+	st.resetFilteredList()
 	return true
 }
 
@@ -268,9 +265,13 @@ func (st *scopeFilterState) setKind(idx int) {
 		return
 	}
 	st.kindIdx = idx
-	if ui := st.ui; ui != nil {
-		ui.scroll.move(0)
-	}
+	st.resetFilteredList()
+}
+
+// User changes start at the first result. Catalog refreshes only clamp the existing position.
+func (st *scopeFilterState) resetFilteredList() {
+	st.scroll.move(0)
+	st.scroll.remainder = 0
 	st.clearSelection()
 	st.applyScopeFilter()
 }
@@ -293,9 +294,6 @@ func (st *scopeFilterState) revealIndex(idx int) {
 
 func (st *scopeFilterState) Wheel(p gfx.Point, delta int) {
 	st.scroll.Wheel(p, delta)
-	if ui := st.ui; ui != nil {
-		st.scrollY = int32(st.scroll.scroll)
-	}
 }
 
 func (st *scopeFilterState) Drag(_ host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
@@ -434,7 +432,6 @@ func (st *scopeFilterState) Draw(f *host.Frame) {
 	}
 	st.scroll.layout(f, inner, len(st.matched), rowH)
 	ui.visible = st.scroll.visible
-	st.scrollY = int32(st.scroll.scroll)
 	ui.rowRects = ui.rowRects[:0]
 	ui.rowKeys = ui.rowKeys[:0]
 	if ui.rowWidgetIDs == nil {
@@ -485,8 +482,10 @@ func (st *scopeFilterState) Draw(f *host.Frame) {
 				nameX := icon.Right + px(8)
 				f.Text(gfx.Rect{Left: nameX, Top: row.Top, Right: nameX + nameW, Bottom: row.Bottom},
 					gfx.FontBody, c.Text, item.name, gfx.AlignLeft)
+				schemaLeft := nameX + nameW + px(6)
+				schemaRight := schemaLeft + schemaW
 				if item.schema != "" {
-					f.Text(gfx.Rect{Left: nameX + nameW + px(6), Top: row.Top, Right: nameX + nameW + px(6) + schemaW, Bottom: row.Bottom},
+					f.Text(gfx.Rect{Left: schemaLeft, Top: row.Top, Right: schemaRight, Bottom: row.Bottom},
 						gfx.FontSub, c.Muted, item.schema, gfx.AlignLeft)
 				}
 				detailRight := row.Right - px(8)
@@ -495,8 +494,9 @@ func (st *scopeFilterState) Draw(f *host.Frame) {
 					f.Text(check, gfx.FontBody, c.AccentText, "✓", gfx.AlignCenter)
 					detailRight = check.Left - px(4)
 				}
-				if item.detail != "" && detailRight > nameX+nameW+schemaW+px(16) {
-					f.Text(gfx.Rect{Left: detailRight - px(180), Top: row.Top, Right: detailRight, Bottom: row.Bottom},
+				detailLeft := max(schemaRight+px(8), detailRight-px(180))
+				if item.detail != "" && detailRight-detailLeft >= px(24) {
+					f.Text(gfx.Rect{Left: detailLeft, Top: row.Top, Right: detailRight, Bottom: row.Bottom},
 						gfx.FontSub, c.Muted, item.detail, gfx.AlignRight)
 				}
 			}

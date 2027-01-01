@@ -106,6 +106,7 @@ try {
         $required += @('TestP21DenseIncrementalContinuation','TestP21DenseNavigationInBothDirections','TestP21ExampleContinuousAppendPauseFollowAndEviction')
         $required += @('TestP21ExampleSearchNavEvictionAndSelectionIO','TestP21ExternalSourceUIBatchesAndExactMatches','TestP21ExternalTailEditIncrementalAndSelectionIO')
         $required += @('TestP21LiteralSearchCaseFoldOriginalByteOffsets','TestP21MixedBudgetAndPrefix','TestP21NextPrevBeyondRetainedCacheAndCaseOption')
+        $required += @('TestP21SparseNavigationBatchBudgetAndWrap','TestP21PendingNavigationIsolation','TestP21SparseWorkerAndQueuePressure')
         $required += @('TestP21QueueBackpressureAndReplacement','TestP21RealWindowKeyboardScrollbarsSelectionAndDPIThemes','TestP21SearchStaleResultGuardsCancelResetAndWindowClose')
         $required += @('TestP21SelectionSourceIsolation','TestP21SelectionWriteShortWritesErrorsAndCancel','TestP21SliceLogSource')
         $required += @('TestP21SourceAtCallsProportionalToVisibleNotTotal','TestP21TextViewEvictionFollowSelectionAndLongLineWindow','TestP21ThirtyRoundsSwitchSearchCancelGDIUSERAndTasksExit')

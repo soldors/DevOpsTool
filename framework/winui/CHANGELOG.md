@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 修复 `TextView` 查找稀疏文本时跨缓存提前回绕的问题。远处命中分批查找，支持取消和反向切换，使用 nil 窗口时通过 `StepSearchBatch` 继续导航。
+
 - 新增 `scripts/stress-resources.ps1` 双架构资源长跑，覆盖不同 DPI、主题、模态窗口和隐藏回收。
 - 新增可选的只读 UIA 根提供程序、语义快照和 `Window.IMECandidateBounds`。修复组合输入时关窗误写预编辑文本、浮层下 Tab 误提交以及失效节点保留焦点的问题。
 - 新增 `TextView` 和 `BoundedLogSource`，支持有界追加、UTF-8 分片、增量搜索、跨缓存导航和流式选区输出。

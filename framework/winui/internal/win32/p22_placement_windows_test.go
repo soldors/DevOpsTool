@@ -1,6 +1,7 @@
 package win32
 
 import (
+	"runtime"
 	"testing"
 	"unsafe"
 
@@ -8,6 +9,10 @@ import (
 )
 
 func TestP22Win32MonitorCollectionAndPlacementPrimitives(t *testing.T) {
+	// Show and destroy each HWND on the thread that created it. No other
+	// thread pumps messages for these standalone test windows.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	EnableDPI() // match host register() DPI context in isolated desktop; never change real monitor settings
 
 	mons := CollectMonitors()
@@ -37,11 +42,14 @@ func TestP22Win32MonitorCollectionAndPlacementPrimitives(t *testing.T) {
 	createWin := user.NewProc("CreateWindowExW")
 	cls, _ := windows.UTF16PtrFromString("STATIC")
 	normalHwnd, _, _ := createWin.Call(0, uintptr(unsafe.Pointer(cls)), 0, uintptr(0x80000000), 100, 80, 500, 360, 0, 0, 0, 0)
-	toolHwnd, _, _ := createWin.Call(0x80, uintptr(unsafe.Pointer(cls)), 0, uintptr(0x80000000), 160, 120, 500, 360, 0, 0, 0, 0)
-	if normalHwnd == 0 || toolHwnd == 0 {
-		t.Fatalf("failed creating test HWNDs: %x %x", normalHwnd, toolHwnd)
+	if normalHwnd == 0 {
+		t.Fatal("failed creating normal test HWND")
 	}
 	defer Destroy(normalHwnd)
+	toolHwnd, _, _ := createWin.Call(0x80, uintptr(unsafe.Pointer(cls)), 0, uintptr(0x80000000), 160, 120, 500, 360, 0, 0, 0, 0)
+	if toolHwnd == 0 {
+		t.Fatal("failed creating tool test HWND")
+	}
 	defer Destroy(toolHwnd)
 
 	if IsToolWindow(normalHwnd) {

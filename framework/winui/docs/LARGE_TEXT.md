@@ -129,8 +129,9 @@ tv.SetSearch(w, bsrc, "ERROR", false, widget.SearchOptions{MaxMatches: 4096, Bat
 ### 4.3 命中缓存上限与跨缓存前后导航
 
 - 保留命中集合硬上限 `SearchOptions.MaxMatches`（默认 **4096**）。初始/增量扫描一旦达到缓存上限即暂停继续填充（`SearchStats().Partial = true`，`CachedMatches == MaxMatches`），`ScanCursor`/`scanByte` 精确记录下一个未扫位置（包括行内字节断点）。外部 capped 测试实测 `2000` 行（共 80 个匹配）在 `MaxMatches=50` 时只扫描了 **1226** 行、保留 **50** 个命中就停止，证明首次搜索按需分批、不强迫读完整个百万行源。
-- `NextMatch`：游标在缓存内时直接 `+1`；到达当前缓存末尾但源还有未扫行时，通过 `scanMoreForNav` 在 UI 线程按有界行预算（`max(BatchLines*16, 512)` 行上限/轮，最多 6 轮）**每次精确定位下一个新命中**（`maxMatchesOut=1`），滑入缓存并最多从前端挤出 1 条最旧项，按前一匹配键在滑动后缓存中定位紧随其后的那一项（测试在 `MaxMatches=5`、超过百个匹配源上连续 Next 遍历到 **25 个不同命中**而 `CachedMatches` 始终 `<=5`）。到达源末尾后回绕到当前保留首个命中。
-- `PrevMatch`：缓存内回退；当游标在缓存首项且前面仍有源行时，回扫前序有界窗口（`max(BatchLines*4, 256)` 行）**只保留 O(1) 标量的最后一个命中**并前插到缓存，否则回绕到当前保留最后一个命中。
+- `NextMatch` 与 `PrevMatch` 优先在缓存内移动。越过缓存边界后按 `BatchLines` 分批向前或向后找相邻命中，保留行内原始 UTF-8 字节位置。扫描跨过文档末尾才回到开头，反向跨过开头才从末尾继续。回绕时若目标已被淘汰，则从该命中重新建立连续缓存。
+- 返回 true 表示已受理导航请求。若目标较远，当前命中暂时不动，`SearchStats().Searching` 为 true。有窗口时由 `Window.Post` 在 UI 线程续查，命中后自动滚入视口。传入 nil 窗口时，调用方需继续调用 `StepSearchBatch(src)`，直到返回 false。
+- 续查期间重复的同向请求合并，反向请求以当前位置为准。取消、清空、重新搜索或切换数据源会撤销旧导航。
 - 每次 `mergeMatches` 用 `(LineID 或 Index, StartByte, EndByte)` 去重（小批量用零分配线性比较，大批量用 hash map），异步结果、UI 批次与同步导航交错也不会产生重复命中。
 
 ### 4.4 线程模型、`Window.Post`/`Done` 契约与生命周期守卫

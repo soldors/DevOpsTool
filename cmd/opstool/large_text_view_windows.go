@@ -44,7 +44,6 @@ type largeTextView struct {
 	tv          widget.TextView
 	edit        host.Edit
 	matchCase   bool
-	firstMatch  bool
 	note, scope string
 	ctx         context.Context
 	cancel      context.CancelFunc
@@ -180,15 +179,13 @@ func (v *largeTextView) Draw(f *host.Frame) {
 	body := gfx.Rect{Left: left, Top: y, Right: right, Bottom: footer - px(34)}
 	status := v.scope
 	if v.src != nil {
-		if v.firstMatch && v.tv.SearchStats().CachedMatches > 0 {
-			v.firstMatch = false
-			v.tv.NextMatch(nil, v.src)
-		}
 		v.tv.Draw(f, f.ID(101), viewSelect, body, v.src)
 		status += fmt.Sprintf(" · %d 行", v.src.Len())
 		stats := v.tv.SearchStats()
 		if stats.Query != "" {
 			switch {
+			case stats.Partial && stats.Searching:
+				status += fmt.Sprintf(" · 继续查找中，已缓存 %d 处", stats.CachedMatches)
 			case stats.Partial:
 				status += fmt.Sprintf(" · 仅缓存 %d 处，继续查找可翻页", stats.CachedMatches)
 			case stats.Searching:
@@ -229,10 +226,11 @@ func (v *largeTextView) search(w *host.Window, prev bool) {
 	}
 	v.note = ""
 	if v.tv.SearchQuery() != v.edit.Value || v.tv.SearchStats().MatchCase != v.matchCase {
-		v.firstMatch = v.edit.Value != ""
 		v.tv.SetSearch(w, v.src, v.edit.Value, v.matchCase, widget.SearchOptions{MaxMatches: 1024, BatchLines: 128})
-	} else if v.firstMatch && v.tv.SearchStats().Searching {
-		return
+		// The search controller selects the first hit when its batch arrives.
+		if v.edit.Value != "" {
+			v.tv.NextMatch(w, v.src)
+		}
 	} else if prev {
 		v.tv.PrevMatch(w, v.src)
 	} else {

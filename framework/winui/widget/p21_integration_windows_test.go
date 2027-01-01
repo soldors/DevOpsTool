@@ -146,3 +146,139 @@ func TestP21QueueBackpressureAndReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestP21SparseNavigationBatchBudgetAndWrap(t *testing.T) {
+	src := make(sliceLog, 31026)
+	for _, i := range []int{0, 601, 16000, 31025} {
+		src[i] = "甲"
+	}
+	for _, limit := range []int{1, 2, 3} {
+		var v TextView
+		const batch = 64
+		v.SetSearch(nil, src, "甲", true, SearchOptions{MaxMatches: limit, BatchLines: batch})
+		for v.StepSearchBatch(src) {
+		}
+		visit := func(prev bool, want int) {
+			t.Helper()
+			scanned := v.SearchStats().ScannedLines
+			move := v.NextMatch
+			if prev {
+				move = v.PrevMatch
+			}
+			if !move(nil, src) {
+				t.Fatal("request rejected")
+			}
+			for turns := 0; ; turns++ {
+				st := v.SearchStats()
+				if turns > 1000 || st.ScannedLines-scanned > batch || st.CachedMatches > limit {
+					t.Fatalf("budget or progress violation at %d: %+v", turns, st)
+				}
+				if !st.Searching {
+					break
+				}
+				scanned = st.ScannedLines
+				v.StepSearchBatch(src)
+			}
+			if got, ok := v.CurrentMatch(); !ok || got.Index != want {
+				t.Fatalf("cap=%d prev=%v want row %d got %+v", limit, prev, want, got)
+			}
+		}
+		for _, i := range []int{0, 601, 16000, 31025, 0, 601} {
+			visit(false, i)
+		}
+		for _, i := range []int{0, 31025, 16000, 601, 0, 31025} {
+			visit(true, i)
+		}
+		visit(false, 0)
+	}
+}
+
+func TestP21PendingNavigationIsolation(t *testing.T) {
+	src := make(sliceLog, 1000)
+	src[0], src[1], src[999] = "hit", "hit", "hit"
+	var v TextView
+	start := func() {
+		v.SetSearch(nil, src, "hit", true, SearchOptions{MaxMatches: 2, BatchLines: 8})
+		for v.StepSearchBatch(src) {
+		}
+		v.NextMatch(nil, src)
+		v.NextMatch(nil, src)
+		v.NextMatch(nil, src)
+		v.NextMatch(nil, src) // key repeat while pending
+		if m, ok := v.CurrentMatch(); !ok || m.Index != 1 || !v.SearchStats().Searching {
+			t.Fatalf("premature wrap: %+v", m)
+		}
+	}
+	start()
+	v.PrevMatch(nil, src)
+	if m, _ := v.CurrentMatch(); m.Index != 0 || v.SearchStats().Searching {
+		t.Fatal("direction change kept stale navigation")
+	}
+	start()
+	v.CancelSearch()
+	if v.StepSearchBatch(src) || v.SearchStats().Searching {
+		t.Fatal("canceled continuation resumed")
+	}
+	start()
+	next := sliceLog{"first", "second", "hit"}
+	v.SetSource(nil, next)
+	for v.StepSearchBatch(next) {
+	}
+	if _, ok := v.CurrentMatch(); ok || v.SearchStats().CachedMatches != 1 {
+		t.Fatal("stale navigation in replacement source")
+	}
+	start()
+	v.ClearSearch()
+	if v.StepSearchBatch(src) || v.SearchStats().Searching || v.SearchStats().CachedMatches != 0 {
+		t.Fatal("cleared search resumed")
+	}
+}
+
+func TestP21SparseWorkerAndQueuePressure(t *testing.T) {
+	b := NewBoundedLogSource(BoundedLogConfig{MaxLines: 2048, MaxBytes: 1 << 20})
+	b.AppendLine("hit")
+	for range 998 {
+		b.AppendLine("other")
+	}
+	b.AppendLine("hit")
+	var v TextView
+	idle := func() bool { return !v.SearchStats().Searching && v.SearchStats().ActiveWorkers == 0 }
+	p21RunFlow(t, &v, false, []func(*p21Flow){
+		func(f *p21Flow) {
+			v.SetSearch(f.w, b, "hit", true, SearchOptions{BatchLines: 8, MaxMatches: 1})
+			v.NextMatch(f.w, b) // request while the worker owns the first scan
+			f.waitFor("initial worker", idle, func() {
+				if m, ok := v.CurrentMatch(); !ok || m.Index != 0 {
+					t.Errorf("initial hit %+v", m)
+				}
+				f.next()
+			})
+		},
+		func(f *p21Flow) {
+			for f.w.Post(func() {}) {
+			}
+			v.NextMatch(f.w, b)
+			if !v.SearchStats().Searching {
+				t.Error("full queue lost navigation")
+			}
+			f.waitFor("retry after queue drains", idle, func() {
+				if m, ok := v.CurrentMatch(); !ok || m.Index != 999 || m.LineID != b.LineID(999) {
+					t.Errorf("next hit %+v", m)
+				}
+				f.next()
+			})
+		},
+		func(f *p21Flow) {
+			v.PrevMatch(f.w, b)
+			b.Reset()
+			b.AppendLine("other")
+			v.NotifySourceUpdated(f.w, b)
+			f.waitFor("reset during backward navigation", idle, func() {
+				if _, ok := v.CurrentMatch(); ok || v.SearchStats().CachedMatches != 0 {
+					t.Error("stale result after reset")
+				}
+				f.next()
+			})
+		},
+	})
+}

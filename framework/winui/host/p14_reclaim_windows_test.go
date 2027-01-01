@@ -284,9 +284,13 @@ func TestP14WindowIdleReclaimThirtyCycles(t *testing.T) {
 			if w.buffer != nil || p14ScratchBytes(w) != 0 || !w.idleReclaimed {
 				return fmt.Errorf("cycle did not reclaim")
 			}
-			w.Show()
+			// Exercise the real WM_SHOWWINDOW restore without requesting
+			// foreground on a non-input desktop. SetForegroundWindow can
+			// add a USER object independently of graphics reclamation.
+			// TestDropViewAndShowHideLifecycle covers public Show.
+			win32.Show(w.hwnd, 5) // SW_SHOW
 			win32.Update(w.hwnd)
-			if w.buffer == nil || !win32.IsWindowVisible(w.hwnd) {
+			if w.buffer == nil || !win32.IsWindowVisible(w.hwnd) || w.idleReclaimed || !w.reclaimAt.IsZero() {
 				return fmt.Errorf("cycle did not restore")
 			}
 			return nil

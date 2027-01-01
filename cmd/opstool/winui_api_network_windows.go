@@ -428,6 +428,20 @@ func (st *apiNetworkModalState) Activate(w *host.Window, _ host.WidgetID, cmd ho
 	}
 }
 
+const apiNetTLSWarning = "安全提示：跳过校验将失去证书身份与链验证，仅建议在内网自签名场景临时开启。"
+
+// The redirect row and certificate fields move together. Reserve scrollbar
+// width when measuring so showing the bar cannot add an unaccounted line.
+func (st *apiNetworkModalState) redirectTop(f *host.Frame, width int32) int32 {
+	px := f.Px
+	if !st.draft.insecureTLS {
+		return px(222) + px(8)
+	}
+	textW := max(1, width-2*px(24)-px(12)-2*px(10))
+	h := f.Fonts.Font(gfx.FontSub).WrappedHeight(f.DC, apiNetTLSWarning, textW)
+	return px(228) + max(px(42), h+2*px(2)) + px(8)
+}
+
 func (st *apiNetworkModalState) Draw(f *host.Frame) {
 	if st == nil {
 		return
@@ -482,11 +496,12 @@ func (st *apiNetworkModalState) Draw(f *host.Frame) {
 	st.draft.clientKeyPassRef = st.pass.Value
 
 	f.Fill(body, c.CardSurface)
-	contentH := px(546)
+	redirectY := st.redirectTop(f, body.Right-body.Left)
+	contentH := redirectY + px(268) // last field ends at 252, plus bottom padding
 	st.scroll.Draw(f, f.ID(uint64(apiNetScrollCmd)), apiNetScrollCmd, body, contentH, func(content, viewport gfx.Rect) {
 		st.content = content
 		st.view = viewport
-		st.paintBody(f, content, viewport)
+		st.paintBody(f, content, viewport, redirectY)
 	})
 	if d := st.d; d != nil {
 		d.modal.networkScrollY = st.scroll.Offset
@@ -516,13 +531,12 @@ func (st *apiNetworkModalState) Draw(f *host.Frame) {
 	dialogButton(f, apiNetSaveCmd, st.saveRect, "应用", widget.Primary)
 }
 
-func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.Rect) {
+func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.Rect, redirectY int32) {
 	px, c := f.Px, f.Theme
 	left, right := content.Left+px(24), content.Right-px(24)
 	if right < left {
 		right = left
 	}
-	room := right - left
 	top := content.Top
 	at := func(off, h int32) gfx.Rect {
 		return gfx.Rect{Left: left, Top: top + px(off), Right: right, Bottom: top + px(off+h)}
@@ -602,7 +616,7 @@ func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.R
 	}
 	widget.Panel(f, boxR, px(5), tlsBorder, boxFill)
 	if st.draft.insecureTLS {
-		f.Text(boxR, gfx.FontSub, c.AccentText, "✓", gfx.AlignCenter)
+		f.Text(boxR, gfx.FontSub, c.CardSurface, "✓", gfx.AlignCenter)
 	}
 	tlsTitle := c.Text
 	if st.draft.insecureTLS {
@@ -614,10 +628,10 @@ func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.R
 		gfx.FontSub, c.Muted, "默认严格校验；仅用于自签名证书或本地测试环境。", gfx.AlignLeft)
 	st.warningRect = gfx.Rect{}
 	if st.draft.insecureTLS {
-		st.warningRect = at(228, 42)
+		st.warningRect = gfx.Rect{Left: left, Right: right, Top: top + px(228), Bottom: top + redirectY - px(8)}
 		widget.Panel(f, st.warningRect, px(6), c.WarningBg, c.WarningBg)
-		f.Text(gfx.Rect{Left: st.warningRect.Left + px(10), Top: st.warningRect.Top + px(2), Right: st.warningRect.Right - px(10), Bottom: st.warningRect.Bottom - px(2)},
-			gfx.FontSub, c.Warning, "安全提示：跳过校验将失去证书身份与链验证，仅建议在内网自签名场景临时开启。", gfx.AlignLeft)
+		f.TextWrapped(gfx.Rect{Left: st.warningRect.Left + px(10), Top: st.warningRect.Top + px(2), Right: st.warningRect.Right - px(10), Bottom: st.warningRect.Bottom - px(2)},
+			gfx.FontSub, c.Warning, apiNetTLSWarning)
 	}
 
 	// Stop-follow-redirects toggle.
@@ -625,7 +639,10 @@ func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.R
 	if st.draft.noFollowRedirects {
 		nfFill, nfBorder = c.AccentSoft, c.Accent
 	}
-	st.noFollowRect = at(278, 40)
+	belowTLS := func(y, height int32) gfx.Rect {
+		return gfx.Rect{Left: left, Right: right, Top: top + redirectY + px(y), Bottom: top + redirectY + px(y+height)}
+	}
+	st.noFollowRect = belowTLS(0, 40)
 	widget.Panel(f, st.noFollowRect, px(8), nfBorder, nfFill)
 	f.Hit(host.HashID(f.ID(30), 4), apiNetToggleNoFollowCmd, st.noFollowRect)
 	f.Cursor(st.noFollowRect, host.CursorHand)
@@ -636,49 +653,51 @@ func (st *apiNetworkModalState) paintBody(f *host.Frame, content, viewport gfx.R
 	}
 	widget.Panel(f, nfBox, px(4), nfBorder, nfBoxFill)
 	if st.draft.noFollowRedirects {
-		f.Text(nfBox, gfx.FontSub, c.AccentText, "✓", gfx.AlignCenter)
+		f.Text(nfBox, gfx.FontSub, c.CardSurface, "✓", gfx.AlignCenter)
 	}
 	f.Text(gfx.Rect{Left: nfBox.Right + px(10), Top: st.noFollowRect.Top, Right: st.noFollowRect.Right - px(10), Bottom: st.noFollowRect.Bottom},
 		gfx.FontBody, c.Text, "停止自动跟随 3xx 重定向（停在跳转页查看 Location）", gfx.AlignLeft)
 
 	// mTLS section: only paths and a credential reference, never plaintext.
-	st.mtlsTitle = at(326, 20)
-	st.mtlsHint = at(346, 18)
+	st.mtlsTitle = belowTLS(48, 20)
+	st.mtlsHint = belowTLS(68, 18)
 	f.Text(st.mtlsTitle, gfx.FontBodyBold, c.Text, "客户端证书 (mTLS)（可选）", gfx.AlignLeft)
 	f.Text(st.mtlsHint, gfx.FontSub, c.Muted, "仅保存本机文件路径；私钥口令请使用 DPAPI 凭据引用，不在此处填明文。", gfx.AlignLeft)
 	browseW := px(74)
 	gap := px(6)
-	st.certLabel = at(368, 18)
+	st.certLabel = belowTLS(90, 18)
 	f.Text(st.certLabel, gfx.FontSub, c.Muted, "证书文件 (.pem / .crt)", gfx.AlignLeft)
-	st.certShell = gfx.Rect{Left: left, Top: top + px(388), Right: max(left, right-browseW-gap), Bottom: top + px(388+30)}
+	st.certShell = belowTLS(110, 30)
+	st.certShell.Right = max(left, right-(browseW+gap))
 	_, _ = widget.TextFieldIn(f, f.ID(apiNetCertEditID), &st.cert, st.certShell, viewport)
-	st.certBrowse = gfx.Rect{Left: st.certShell.Right + gap, Top: top + px(388), Right: right, Bottom: top + px(388+30)}
+	st.certBrowse = gfx.Rect{Left: st.certShell.Right + gap, Top: st.certShell.Top, Right: right, Bottom: st.certShell.Bottom}
 	if st.certBrowse.Right > st.certBrowse.Left {
 		dialogButton(f, apiNetBrowseCertCmd, st.certBrowse, "浏览…", 0)
 	}
-	st.fieldContentY[1], st.fieldHeight[1] = px(388), px(30)
+	st.fieldContentY[1], st.fieldHeight[1] = st.certShell.Top-top, st.certShell.Bottom-st.certShell.Top
 
-	st.keyLabel = at(424, 18)
+	st.keyLabel = belowTLS(146, 18)
 	f.Text(st.keyLabel, gfx.FontSub, c.Muted, "私钥文件 (.pem / .key)", gfx.AlignLeft)
-	st.keyShell = gfx.Rect{Left: left, Top: top + px(444), Right: max(left, right-browseW-gap), Bottom: top + px(444+30)}
+	st.keyShell = belowTLS(166, 30)
+	st.keyShell.Right = max(left, right-(browseW+gap))
 	_, _ = widget.TextFieldIn(f, f.ID(apiNetKeyEditID), &st.key, st.keyShell, viewport)
-	st.keyBrowse = gfx.Rect{Left: st.keyShell.Right + gap, Top: top + px(444), Right: right, Bottom: top + px(444+30)}
+	st.keyBrowse = gfx.Rect{Left: st.keyShell.Right + gap, Top: st.keyShell.Top, Right: right, Bottom: st.keyShell.Bottom}
 	if st.keyBrowse.Right > st.keyBrowse.Left {
 		dialogButton(f, apiNetBrowseKeyCmd, st.keyBrowse, "浏览…", 0)
 	}
-	st.fieldContentY[2], st.fieldHeight[2] = px(444), px(30)
+	st.fieldContentY[2], st.fieldHeight[2] = st.keyShell.Top-top, st.keyShell.Bottom-st.keyShell.Top
 
 	clearW := px(92)
-	st.passLabel = at(480, 18)
+	st.passLabel = belowTLS(202, 18)
 	f.Text(st.passLabel, gfx.FontSub, c.Muted, "私钥口令凭据引用（可选）", gfx.AlignLeft)
-	st.passShell = gfx.Rect{Left: left, Top: top + px(500), Right: max(left, right-clearW-px(8)), Bottom: top + px(500+30)}
+	st.passShell = belowTLS(222, 30)
+	st.passShell.Right = max(left, right-(clearW+px(8)))
 	_, _ = widget.TextFieldIn(f, f.ID(apiNetPassEditID), &st.pass, st.passShell, viewport)
-	st.clearCertRect = gfx.Rect{Left: st.passShell.Right + px(8), Top: top + px(500), Right: right, Bottom: top + px(500+30)}
+	st.clearCertRect = gfx.Rect{Left: st.passShell.Right + px(8), Top: st.passShell.Top, Right: right, Bottom: st.passShell.Bottom}
 	if st.clearCertRect.Right > st.clearCertRect.Left {
 		dialogButton(f, apiNetClearCertCmd, st.clearCertRect, "清空证书", 0)
 	}
-	st.fieldContentY[3], st.fieldHeight[3] = px(500), px(30)
-	_ = room
+	st.fieldContentY[3], st.fieldHeight[3] = st.passShell.Top-top, st.passShell.Bottom-st.passShell.Top
 }
 
 func (d *nativeWindow) apiNetworkHeightDip() int32 {

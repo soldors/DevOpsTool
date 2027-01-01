@@ -24,6 +24,7 @@
 - `Frame.Cursor(r, Cursor)` 按绘制顺序登记客户区光标区，后登记覆盖先登记；拖拽捕获期间保持按下时的光标。`Cursor` 提供 Arrow/Hand/IBeam/SizeWE/SizeNS，非客户区缩放边框仍由系统处理。
 - `Options.TopMost`、`Window.SetTopMost(top)` / `TopMost()` 切换置顶带；`Options.IconICO` 与 `Window.SetIconICO(data)` 从 .ico 字节加载并设置大/小图标，旧句柄由宿主释放，无效数据返回错误且不改状态。
 - `Placement` 使用物理屏幕坐标与窗口外框尺寸（`Maximized` 保留还原矩形）。`Options.Placement` 打开时会钳制到最近连接监视器的工作区，`Maximized` 以 `SW_SHOWMAXIMIZED` 展示；`Window.Placement()` 通过 `GetWindowPlacement` 返回还原矩形。
+- `WindowState` 由应用按稳定窗口键保存。在 UI 线程调用 `w.CaptureWindowState(key)`，成功后保存返回值。下次打开前调用 `state.RestorePlacement(minWidthPx, minHeightPx)`，仅在成功时设置 `Options.Placement`。显示器变化时可调用 `w.RecheckPlacement`。详见[窗口状态与恢复](WINDOW_STATE.md)。
 - 实现 `DropView.Drop(w, paths, point)` 的窗口打开时自动 `DragAcceptFiles`；Explorer 投下的 Unicode 路径（支持超长）与客户区物理像素落点在 `WM_DROPFILES` 中交付，`DragFinish` 必定执行，文件选窗/模态期间不回调。
 - `Frame.WithClip` 对图片与背景材质文字保留原布局，只绘制视口内的像素。绘制段落使用 `Frame.TextWrapped(r, role, ink, text)`，与 `Font.WrappedHeight` 共用断行方式和中日韩字体回退。材质生效时单行与折行文字都保留背景 Alpha。直接向 DIB 合成时，可用 `gfx.Raster.TextAlphaClipped` 或 `gfx.Raster.TextWrappedAlphaClipped` 分别传入布局矩形和裁剪矩形。
 - `Window.NewTray(TrayOptions{Tooltip, IconICO, OnEvent})` 为托盘图标持有独立资源。创建失败会返回错误，只有成功后才应隐藏主窗。单击在松开时触发一次，双击后的最后一次松开不再派发单击。Explorer 重启时自动重新注册，若所有图标都恢复失败则显示隐藏的窗口，未附着时更新和通知返回错误。窗口关闭时自动释放托盘资源。隔离桌面测试使用内存模拟。

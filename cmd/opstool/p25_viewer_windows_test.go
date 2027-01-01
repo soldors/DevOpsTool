@@ -493,3 +493,73 @@ func TestP25ThreeRoutesHandles(t *testing.T) {
 		t.Fatal("viewer handle growth")
 	}
 }
+
+func TestP25SparseMatchNavigation(t *testing.T) {
+	d, _ := p25Owner(t)
+	data := "命中\n" + strings.Repeat("other\n", 600) + strings.Repeat("命中\n", 1023) + strings.Repeat("other\n", 15000) + "命中"
+	d.openLargeText("viewer", "sparse", []string{data})
+	v := p25Ready(t, d)
+	w := d.modal.winuiWin
+	edit := ownedModalEdit(t, d)
+	p19SetEditText(edit, "命中")
+	p19SendKey(edit, 13, 0)
+	check := func(row int) {
+		t.Helper()
+		p19WaitUntil(t, 3*time.Second, func() bool { pumpMessages(); return !v.tv.SearchStats().Searching }, "navigation stalled")
+		snapshotOwnedModal(t, d)
+		m, ok := v.tv.CurrentMatch()
+		if !ok || m.Index != row || v.tv.SearchStats().CachedMatches > 1024 || row < v.tv.Offset || row >= v.tv.Offset+v.tv.VisibleRows() {
+			t.Fatalf("expected visible row=%d got %+v offset=%d stats=%+v", row, m, v.tv.Offset, v.tv.SearchStats())
+		}
+	}
+	key := func(prev bool) {
+		t.Helper()
+		p19SetShiftState(prev)
+		defer p19SetShiftState(false)
+		p19SendKey(edit, 114, 0)
+	}
+	check(0)
+	for range 1023 {
+		v.search(w, false)
+	}
+	check(1623)
+	key(false)
+	check(16624)
+	for range 1023 {
+		v.search(w, true)
+	}
+	check(601)
+	key(true)
+	check(0)
+	key(true)
+	check(16624)
+	key(false)
+	check(0)
+
+	// Replace a queued navigation before the posted continuation executes.
+	v.search(w, false)
+	if !v.tv.SearchStats().Searching {
+		t.Fatal("sparse navigation did not yield")
+	}
+	p19SetEditText(edit, "other")
+	v.search(w, false)
+	check(1)
+	p19SetEditText(edit, "命中")
+	v.search(w, false)
+	check(0)
+	// A fresh query fills the first 1024 slots. Advance to the last cached
+	// hit before closing during the scan across the 15,000-line gap.
+	for range 1023 {
+		v.search(w, false)
+	}
+	check(1623)
+	v.search(w, false)
+	if !v.tv.SearchStats().Searching {
+		t.Fatal("expected continuation before close")
+	}
+	d.closeModal()
+	pumpMessages()
+	if v.tv.SearchStats().Searching || v.tv.SearchStats().CachedMatches != 0 {
+		t.Fatal("closed viewer kept search state")
+	}
+}
