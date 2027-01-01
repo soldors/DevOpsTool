@@ -306,7 +306,13 @@ try {
         $templateParent = Join-Path $scratch '独立 外部 消费'
         $templateDir = Join-Path $templateParent '我的 模板 应用'
         Invoke-P31Step 'template_generate' {
-            & (Join-Path $trustedMod 'scripts\new-winui-project.ps1') -ProjectDir $templateDir -Module 'example.org/p31/template-consumer' -WinUI $trustedMod -GoExe $go
+            # Run the P24 generator in its own PowerShell process so its strict
+            # error preference cannot turn go mod init informational stderr
+            # into a terminating error inside the drill.
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+                -File (Join-Path $trustedMod 'scripts\new-winui-project.ps1') `
+                -ProjectDir $templateDir -Module 'example.org/p31/template-consumer' `
+                -WinUI $trustedMod -GoExe $go
             if ($LASTEXITCODE) { throw 'template generation failed.' }
         }
         $tplMod = Get-Content -LiteralPath (Join-Path $templateDir 'go.mod') -Raw
