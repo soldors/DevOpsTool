@@ -485,7 +485,7 @@ func mustSSHHostRecords(t *testing.T, raw []byte) []sshHostRecord {
 	return recs
 }
 
-// TestSSHP2SSHConfigModalOpenConfirm 用真实模态窗口覆盖打开、预览绘制、点击导入与关闭清理。
+// TestSSHP2SSHConfigModalOpenConfirm 用真实 owned 弹窗覆盖打开、预览、点击导入与关闭清理。
 func TestSSHP2SSHConfigModalOpenConfirm(t *testing.T) {
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
@@ -507,27 +507,22 @@ func TestSSHP2SSHConfigModalOpenConfirm(t *testing.T) {
 	defer d.closeModal()
 	d.openSSHConfigImport()
 	m := &d.modal
-	if !m.open || m.kind != modalSSHConfigImport || m.hwnd == 0 || len(m.configEdits) != 2 {
-		t.Fatalf("import modal did not open correctly: open=%v kind=%v hwnd=%#x edits=%d",
-			m.open, m.kind, m.hwnd, len(m.configEdits))
+	if !m.open || m.kind != modalSSHConfigImport || m.winuiWin == nil || m.configUI == nil {
+		t.Fatalf("import modal did not open correctly: open=%v kind=%v winuiWin=%v ui=%v",
+			m.open, m.kind, m.winuiWin != nil, m.configUI != nil)
+	}
+	if m.winuiWin.Snapshot() == nil {
+		t.Fatal("import modal first frame failed")
 	}
 	st := &d.app.ssh.configImport
 	if len(st.rows) != 1 || st.rows[0].name != "alpha" || st.rows[0].hostName != "10.0.0.9" {
 		t.Fatalf("default config path was not parsed: %+v err=%q", st.rows, st.err)
 	}
-	surface, _, ok := newIconBitmap(0, d.px(900))
-	if !ok {
-		t.Skip("no DIB")
-	}
-	defer surface.release()
-	d.paintModal(surface.dc)
-	importRect, ok := m.configHits["import"]
-	if !ok || importRect.Right <= importRect.Left {
+	ui := m.configUI
+	if ui.importBtn.Right <= ui.importBtn.Left {
 		t.Fatal("import button hit rect missing after paint")
 	}
-	if !d.sshConfigModalClick((importRect.Left+importRect.Right)/2, (importRect.Top+importRect.Bottom)/2) {
-		t.Fatal("import button click not handled")
-	}
+	clickOwnedModal(t, d, ui.importBtn)
 	if d.modal.open || d.modal.kind == modalSSHConfigImport || st.open {
 		t.Fatal("import modal did not close after confirm")
 	}
