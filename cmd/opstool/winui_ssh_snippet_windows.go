@@ -130,7 +130,6 @@ func (st *winuiSSHSnippetView) nativeEditHandles() (nameH, groupH, cmdH uintptr)
 	}
 	cls, _ := windows.UTF16PtrFromString("EDIT")
 	findProc := user32.NewProc("FindWindowExW")
-	s2cProc := user32.NewProc("ScreenToClient")
 	var prev uintptr
 	for i := 0; i < 64; i++ {
 		h, _, _ := findProc.Call(mh, prev, uintptr(unsafe.Pointer(cls)), 0)
@@ -143,7 +142,7 @@ func (st *winuiSSHSnippetView) nativeEditHandles() (nameH, groupH, cmdH uintptr)
 			continue
 		}
 		pt := wapi.POINT{X: (r.Left + r.Right) / 2, Y: (r.Top + r.Bottom) / 2}
-		s2cProc.Call(mh, uintptr(unsafe.Pointer(&pt)))
+		procScreenToClient.Call(mh, uintptr(unsafe.Pointer(&pt)))
 		p := gfx.Point{X: pt.X, Y: pt.Y}
 		inRect := func(b gfx.Rect) bool {
 			return p.X >= b.Left && p.X < b.Right && p.Y >= b.Top && p.Y < b.Bottom
