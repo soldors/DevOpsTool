@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/soldors/winui/gfx"
@@ -33,6 +34,7 @@ const (
 	cmdSelectPage   host.CommandID = 17
 	cmdStreamOut    host.CommandID = 18
 	cmdSimWriteFail host.CommandID = 19
+	cmdOpenFile     host.CommandID = 20
 
 	idPauseResume  host.WidgetID = 0x3101
 	idFollowBottom host.WidgetID = 0x3102
@@ -43,6 +45,7 @@ const (
 	idSelectPage   host.WidgetID = 0x3107
 	idStreamOut    host.WidgetID = 0x3108
 	idSimFail      host.WidgetID = 0x3109
+	idOpenFile     host.WidgetID = 0x310A
 )
 
 var demoQueries = []string{"ERROR", "WARN", "中文关键字", "INFO"}
@@ -85,6 +88,9 @@ type textDemoView struct {
 	queryIdx  int
 	matchCase bool
 	status    string
+	file      *fileTextSource
+	fileName  string
+	choose    func(host.FileDialog) (string, bool, error)
 }
 
 func newTextDemoView() *textDemoView {
@@ -214,13 +220,35 @@ func (d *textDemoView) Draw(f *host.Frame) {
 	mk(1, y2, idSelectPage, cmdSelectPage, "选择当前页", false)
 	mk(2, y2, idStreamOut, cmdStreamOut, "分块写出选区", false)
 	mk(3, y2, idSimFail, cmdSimWriteFail, "模拟写失败", false)
+	fileLabel := "打开本地文本…"
+	if d.file != nil {
+		fileLabel = "关闭本地文件"
+	}
+	mk(4, y2, idOpenFile, cmdOpenFile, fileLabel, false)
 
 	statsBox := gfx.Rect{Left: rowBox.Left, Top: y2 + btnH + px(4), Right: rowBox.Right, Bottom: y2 + btnH + px(44)}
 	f.Fill(statsBox, c.CardSurface)
-	st := d.src.Stats()
-	summary := fmt.Sprintf("保留:%d/%d行 字节:%d/%d 淘汰:%d 丢弃:%dB 暂停:%v 跟底:%v 命中:%d 在途:%d",
-		st.Lines, st.MaxLines, st.Bytes, st.MaxBytes, st.EvictedLines, st.DroppedBytes, d.paused, d.tv.Follow,
-		d.tv.SearchStats().CachedMatches, d.tv.SearchStats().ActiveWorkers)
+	var active widget.LogSource = d.src
+	var summary string
+	if d.file != nil {
+		active = d.file
+		fst := d.file.stats()
+		state := "建立稀疏索引"
+		if fst.Ready {
+			state = "按页缓存就绪"
+		} else if e := d.file.Err(); e != nil {
+			state = "读取失败"
+		} else if fst.IndexDone {
+			state = "已索引"
+		}
+		summary = fmt.Sprintf("本地文件(只读): %s 状态:%s 行:%d 缓存页:%d 在途:%d",
+			d.fileName, state, fst.Lines, fst.CachedPages, fst.Pending)
+	} else {
+		st := d.src.Stats()
+		summary = fmt.Sprintf("保留:%d/%d行 字节:%d/%d 淘汰:%d 丢弃:%dB 暂停:%v 跟底:%v 命中:%d 在途:%d",
+			st.Lines, st.MaxLines, st.Bytes, st.MaxBytes, st.EvictedLines, st.DroppedBytes, d.paused, d.tv.Follow,
+			d.tv.SearchStats().CachedMatches, d.tv.SearchStats().ActiveWorkers)
+	}
 	f.Text(statsBox, gfx.FontBody, c.Muted, summary, gfx.AlignLeft)
 	f.Text(gfx.Rect{Left: rowBox.Left, Top: statsBox.Bottom, Right: rowBox.Right, Bottom: statsBox.Bottom + px(20)}, gfx.FontBody, c.Text, d.status, gfx.AlignLeft)
 
@@ -228,7 +256,7 @@ func (d *textDemoView) Draw(f *host.Frame) {
 	if bodyTop >= f.Bounds.Bottom-px(4) {
 		bodyTop = f.Bounds.Top + px(80)
 	}
-	d.tv.Draw(f, f.ID(99), cmdSelectPage, gfx.Rect{Left: rowBox.Left, Top: bodyTop, Right: rowBox.Right, Bottom: f.Bounds.Bottom - px(6)}, d.src)
+	d.tv.Draw(f, f.ID(99), cmdSelectPage, gfx.Rect{Left: rowBox.Left, Top: bodyTop, Right: rowBox.Right, Bottom: f.Bounds.Bottom - px(6)}, active)
 }
 
 func (d *textDemoView) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
@@ -243,7 +271,11 @@ func (d *textDemoView) Activate(w *host.Window, id host.WidgetID, c host.Command
 			break
 		}
 		d.tv.SetSelection(d.tv.Offset, d.tv.Offset+max(1, d.tv.VisibleRows())-1)
-		txt, tr := d.tv.SelectedTextBounded(d.src, widget.DefaultShortCopyMaxBytes)
+		var active widget.LogSource = d.src
+		if d.file != nil {
+			active = d.file
+		}
+		txt, tr := d.tv.SelectedTextBounded(active, widget.DefaultShortCopyMaxBytes)
 		d.status = fmt.Sprintf("当前页选区：字节=%d 触发短复制上限=%v (上限=%d)", len(txt), tr, widget.DefaultShortCopyMaxBytes)
 	case cmdPauseResume:
 		d.setPaused(!d.paused)
@@ -252,26 +284,70 @@ func (d *textDemoView) Activate(w *host.Window, id host.WidgetID, c host.Command
 		d.tv.ScrollToBottom()
 		d.status = "已重新开启跟底并跳到最新底部"
 	case cmdNextQuery:
+		if d.file != nil {
+			d.status = "按需文件视图当前仅提供分页查看、选择与滚动"
+			break
+		}
 		d.queryIdx = (d.queryIdx + 1) % len(demoQueries)
 		q := demoQueries[d.queryIdx]
 		d.tv.SetSearch(w, d.src, q, d.matchCase, widget.SearchOptions{MaxMatches: 512, BatchLines: 128})
 		d.status = "已启动搜索：" + q
 	case cmdToggleCase:
+		if d.file != nil {
+			d.status = "按需文件视图当前仅提供分页查看、选择与滚动"
+			break
+		}
 		d.matchCase = !d.matchCase
 		q := demoQueries[d.queryIdx]
 		d.tv.SetSearch(w, d.src, q, d.matchCase, widget.SearchOptions{MaxMatches: 512, BatchLines: 128})
 		d.status = fmt.Sprintf("大小写选项 matchCase=%v 重新搜索 %q", d.matchCase, q)
 	case cmdPrevMatch:
+		if d.file != nil {
+			d.status = "按需文件视图当前仅提供分页查看、选择与滚动"
+			break
+		}
 		if d.tv.PrevMatch(w, d.src) {
 			d.status = "上一处命中已定位"
 		}
 	case cmdNextMatch:
+		if d.file != nil {
+			d.status = "按需文件视图当前仅提供分页查看、选择与滚动"
+			break
+		}
 		if d.tv.NextMatch(w, d.src) {
 			d.status = "下一处命中已定位"
 		}
 	case cmdStreamOut, cmdSimWriteFail:
 		if _, err := d.exportSelection(c == cmdSimWriteFail); err != nil {
 			d.status = "分块写出返回错误（已停止）：" + err.Error()
+		}
+	case cmdOpenFile:
+		if d.file != nil {
+			d.closeLocalText(w)
+			d.status = "已关闭本地文件，返回本地生成日志"
+		} else {
+			choose := d.choose
+			if choose == nil && w != nil {
+				choose = w.ChooseFile
+			}
+			if choose == nil {
+				d.status = "当前窗口不支持文件选择"
+				break
+			}
+			path, ok, err := choose(host.FileDialog{
+				Title: "打开本地 UTF-8 文本（只读）",
+				Filters: []host.FileFilter{
+					{Name: "文本文件", Pattern: "*.txt;*.log;*.json;*.xml;*.sql;*.md;*.csv"},
+					{Name: "所有文件", Pattern: "*.*"},
+				},
+			})
+			if err != nil {
+				d.status = "无法选择文件：" + err.Error()
+			} else if !ok || path == "" {
+				d.status = "已取消打开文件"
+			} else if err := d.openLocalText(w, path); err != nil {
+				d.status = "打开文件失败：" + err.Error()
+			}
 		}
 	}
 	if w != nil {
@@ -282,6 +358,11 @@ func (d *textDemoView) Activate(w *host.Window, id host.WidgetID, c host.Command
 // exportSelection streams current selection to an in-memory short-write writer
 // (or simulated failure writer), never touching files or clipboard.
 func (d *textDemoView) exportSelection(simulateFail bool) (int64, error) {
+	if d.file != nil {
+		err := errors.New("按需文件视图当前未启用导出")
+		d.status = err.Error()
+		return 0, err
+	}
 	if d.tv.Offset < 0 {
 		return 0, errors.New("无有效行")
 	}
@@ -306,6 +387,13 @@ func (d *textDemoView) exportSelection(simulateFail bool) (int64, error) {
 func (d *textDemoView) Key(w *host.Window, ev host.KeyEvent) bool {
 	switch ev.Key {
 	case 114: // VK_F3
+		if d.file != nil {
+			d.status = "按需文件视图当前仅提供分页查看、选择与滚动"
+			if w != nil {
+				w.Invalidate()
+			}
+			return true
+		}
 		if ev.Shift {
 			return d.tv.PrevMatch(w, d.src)
 		}
@@ -345,10 +433,80 @@ func openDemoWindow(a *host.App, withTimers bool) (*host.Window, *textDemoView, 
 		return nil, nil, err
 	}
 	d.w = w
+	d.choose = w.ChooseFile
 	if withTimers {
 		d.scheduleTicks()
 	}
 	return w, d, nil
+}
+
+func (d *textDemoView) closeLocalText(w *host.Window) {
+	if d.file == nil {
+		return
+	}
+	d.file.Close()
+	d.file = nil
+	d.fileName = ""
+	d.tv.ClearSearch()
+	d.tv.SetSource(w, d.src)
+	if w != nil {
+		w.Invalidate()
+	}
+}
+
+func (d *textDemoView) openLocalText(w *host.Window, path string) error {
+	if w == nil {
+		return errors.New("窗口尚未就绪")
+	}
+	if old := d.file; old != nil {
+		old.Close()
+		d.file = nil
+	}
+	d.fileName = filepath.Base(path)
+	var attached bool
+	var src *fileTextSource
+	src, err := openFileTextSource(path, func() {
+		if w == nil {
+			return
+		}
+		_ = w.Post(func() {
+			if d.file != src || src == nil {
+				return
+			}
+			if e := src.Err(); e != nil {
+				d.file = nil
+				d.fileName = ""
+				src.Close()
+				d.tv.SetSource(w, d.src)
+				d.status = "本地文件读取失败：" + e.Error()
+				w.Invalidate()
+				return
+			}
+			if src.Ready() && !attached {
+				attached = true
+				d.tv.SetSource(w, src)
+				d.status = fmt.Sprintf("本地文件按需读取：%s（只读，分页缓存）", d.fileName)
+			}
+			w.Invalidate()
+		})
+	})
+	if err != nil {
+		return err
+	}
+	d.file = src
+	d.tv.ClearSearch()
+	attached = src.Ready()
+	if attached {
+		d.tv.SetSource(w, src)
+		d.status = fmt.Sprintf("本地文件按需读取：%s（只读，分页缓存）", d.fileName)
+	} else {
+		d.tv.SetSource(w, src) // Len()==0 while indexing; shows loading note
+		d.status = "正在后台建立稀疏索引与分页缓存（UI 不等待磁盘）"
+	}
+	if w != nil {
+		w.Invalidate()
+	}
+	return nil
 }
 
 func runApp() error {
