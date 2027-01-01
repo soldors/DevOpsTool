@@ -379,6 +379,7 @@ try {
         $report.checks = $script:Checks.ToArray()
         [IO.File]::WriteAllLines($logPath, ($script:Steps | ForEach-Object { "{0}`t{1}`texit={2}`tms={3}`t{4}" -f $_.name, $_.ok, $_.exit_code, $_.elapsed_ms, ($_.detail -replace '\s+',' ') }))
         Write-P31Report (Join-Path $dest 'p31-candidate.json') $report
+        Write-P31Report $ReportPath $report
         $lines = @(
             "P31 $Version LOCAL CANDIDATE DRILL (NOT RELEASED)",
             "SOURCE_COMMIT=$($script:Rev)",
@@ -406,6 +407,7 @@ try {
             [IO.File]::WriteAllLines($logPath, (@("FAILED: $($_.Exception.Message)") + ($script:Steps | ForEach-Object { "{0}`t{1}`texit={2}`tms={3}" -f $_.name, $_.ok, $_.exit_code, $_.elapsed_ms })))
             Write-P31Report (Join-Path $dest 'p31-failure.json') $report
         }
+        Write-P31Report $ReportPath $report
         $report | ConvertTo-Json -Depth 6
         throw
     } finally {
