@@ -329,6 +329,15 @@ func TestP31CandidateOutDirConflict(t *testing.T) {
 	if report["status"] != "failed" || !strings.Contains(fmt.Sprint(report["failure"]), "output path is a file") {
 		t.Fatalf("file output not rejected: %v\n%s", report, out)
 	}
+	entries, err := os.ReadDir(p31WinUIRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".p31-scan-") {
+			t.Fatalf("scratch created in source module: %s", e.Name())
+		}
+	}
 }
 
 func TestP31CandidateFailurePreservesOldCandidate(t *testing.T) {

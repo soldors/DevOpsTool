@@ -177,17 +177,20 @@ try {
     $mod = Assert-P31Module $ModuleDir
     $report.module_dir = $mod
 
-    if ($Archive) {
-        $zip = Resolve-P31Path $Archive
-        $scanBase = if ($OutDir) { Split-Path -Parent (Resolve-P31Path $OutDir) } else { Split-Path -Parent $zip }
-        $info = Test-P31Archive $zip $ExpectedSHA256 $scanBase
-        Add-P31Check 'archive_integrity' $true ("sha256=$($info.sha256) entries=$($info.entries)")
-        $report.archive = [ordered]@{ path = $zip; sha256 = $info.sha256; entries = $info.entries }
-    }
+    # Check the output directory before any archive extraction so an invalid
+    # destination can never create scratch trees inside the source module.
     if ($OutDir) {
         $reason = Test-P31OutDir $OutDir $mod
         Add-P31Check 'outdir_safe' ($reason -eq '') $(if ($reason) { $reason } else { "outdir='$(Resolve-P31Path $OutDir)'" })
         $report.output_dir = Resolve-P31Path $OutDir
+    }
+    if ($Archive) {
+        $zip = Resolve-P31Path $Archive
+        $scanBase = if ($ReportPath) { Split-Path -Parent (Resolve-P31Path $ReportPath) } else { [IO.Path]::GetTempPath() }
+        if (Test-P31Inside $scanBase $mod) { $scanBase = [IO.Path]::GetTempPath() }
+        $info = Test-P31Archive $zip $ExpectedSHA256 $scanBase
+        Add-P31Check 'archive_integrity' $true ("sha256=$($info.sha256) entries=$($info.entries)")
+        $report.archive = [ordered]@{ path = $zip; sha256 = $info.sha256; entries = $info.entries }
     }
 
     if ($Mode -eq 'Validate') {
