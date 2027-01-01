@@ -256,32 +256,7 @@ func (d *nativeWindow) refreshAuthRefs() {
 	}
 }
 
-// openAuthModal 打开认证设置弹窗，预填当前引用与认证方式。
-func (d *nativeWindow) openAuthModal() {
-	if d.modal.kind == modalAPIAuth && d.modal.open {
-		return
-	}
-	a := &d.app.api
-	a.authModal = true
-	a.authErr = ""
-	a.authDraftRef = a.credRef
-	a.authOriginalStyle = a.authStyle
-	a.authDraftStyle = a.authStyle
-	a.authDraftUser = ""
-	a.authDraftKey = ""
-	a.authField = 0
-	d.refreshAuthRefs()
-	if d.hwnd != 0 {
-		if d.openModalFrame(modalAPIAuth, "认证设置", d.px(540), d.px(440), func() {
-			d.modal.apiAuth = &apiAuthModalState{}
-			d.apiAuthBuildEdits()
-		}) {
-			d.apiAuthFocusFirst()
-			return
-		}
-	}
-	d.invalidate()
-}
+// openAuthModal 的当前实现位于 winui_api_auth_windows.go（P30 迁移）。
 
 // cancelAuthModal 取消录入：不改动既有绑定。
 func (d *nativeWindow) cancelAuthModal() {
@@ -309,16 +284,14 @@ func (d *nativeWindow) apiAuthResetDraft() {
 // 成功时刷新引用列表并设置 credRef；返回是否成功。
 func (d *nativeWindow) commitAuthDraft() bool {
 	if d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
-		// 点保存/按 Enter 时可能还未触发 WM_KILLFOCUS；提交前强制吸一次 EDIT 真值。
+		// 点保存/按 Enter 时可能还未触发失焦；提交前强制吸一次控件真值。
 		d.apiAuthSyncDraftFromEdits()
 	}
 	a := &d.app.api
 	fail := func(message string) bool {
 		a.authErr = message
 		d.invalidate()
-		if d.modal.kind == modalAPIAuth {
-			invalidatePopup(d.modal.hwnd, nil)
-		}
+		d.invalidateAPIAuthModal()
 		return false
 	}
 	style := effectiveAuthDraftStyle(a)
