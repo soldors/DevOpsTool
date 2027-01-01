@@ -241,7 +241,7 @@ tv.SetSearch(w, bsrc, "ERROR", false, widget.SearchOptions{MaxMatches: 4096, Bat
 
 ---
 
-### 7.4 正式验收命令实测退出码与日志位置（`$logDir = D:\Builds\WinUI\P20-P22-339c204b\logs\P21`）
+### 7.4 正式验收命令实测退出码与日志位置（`$logDir = P20-P22-339c204b\logs\P21`）
 
 | 验收命令 | 真实退出码 | 日志文件 |
 | --- | --- | --- |
@@ -371,7 +371,7 @@ P27 在保留上述第 1–8 节默认行为的前提下增加可选能力。`Te
 
 环境：Windows 隔离桌面，`go1.26.1`、`CGO_ENABLED=0`、`GOWORK=off`；同一机器
 Intel i7-12700H。正式双架构命令与日志保存在
-`D:\Builds\WinUI\P26-P28-ffb7e66c\logs\P27`。
+`P26-P28-ffb7e66c\logs\P27`。
 
 新增测试：
 - `widget`: `TestP27ChunkedLineFixtures`（1/8/32 MiB 单行 JSON/XML/SQL/中文 UTF-8，

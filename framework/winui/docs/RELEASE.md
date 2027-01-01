@@ -12,7 +12,7 @@ $env:GOWORK = 'off'
 go test -count=1 -run '^TestPublicReference$' ./uitest -args -write-public-reference
 git diff -- docs/REFERENCE.md
 .\scripts\test-winui.ps1
-.\scripts\test-winui.ps1 -Win7 -GoExe 'D:\SDK\go-win7\bin\go.exe'
+.\scripts\test-winui.ps1 -Win7 -GoExe $env:WIN7_GO_EXE
 ~~~
 
 脚本同时测试 amd64 和 386，检查实际依赖、vet、构建和必跑用例。外部消费测试在空目录另建模块，复制各示例的生产源码，通过 replace 引用本地框架，关闭代理并执行独立桌面自检。跨项目测试不依赖父项目。
@@ -32,7 +32,7 @@ git diff -- docs/REFERENCE.md
 使用干净的 Git 检出，输出目录放到模块外。把示例 SDK 位置改为已安装的 XTLS/go-win7 路径。先备好两套工具链和 go.sum 对应的模块缓存。
 
 ~~~powershell
-.\scripts\package-winui.ps1 -OutDir 'D:\Builds\WinUI' -Win7GoExe 'D:\SDK\go-win7\bin\go.exe'
+.\scripts\package-winui.ps1 -OutDir (Join-Path $env:TEMP ([guid]::NewGuid().ToString())) -Win7GoExe $env:WIN7_GO_EXE
 ~~~
 
 脚本从 HEAD 中只归档当前模块。在输出目录下的独立 .check 子目录解压并离线运行两套门禁。全部成功后输出 zip、同名 .sha256、源提交号和验收目录。已存在的候选不会被覆盖。接收方核对 SHA256 后解压，在自己的项目中按 [接入说明](../README.md#接入其他项目) 使用本地 replace。解压副本可直接测试，无需 Git。重新从提交打包时需要 Git 检出。
@@ -42,12 +42,12 @@ git diff -- docs/REFERENCE.md
 新增 `scripts/p31-candidate.ps1`，串联 P24 兼容性检测、源码归档、摘要校验后干净解压、现代 SDK 与 Win7 SDK 双工具链检查、模板生成与消费，以及 7 个示例的双架构自动化入口。仅允许显式 `vMAJOR.MINOR.PATCH-rc.N` 候选号，报告始终标记 `formal_release = false`。不创建标签、签名、远端、上传、推送或正式发布。
 
 ~~~powershell
-$baseline = 'D:\Builds\WinUI\P29-P31-after-P28\baseline\REFERENCE-ffb7e66c.md'
-$sdk = 'D:\Codes\DevOpsTool\.cache\go-win7-local-1.26.1\bin\go.exe'
-$dest = 'D:\Builds\WinUI\P29-P31-after-P28\logs\P31\P31 候选 演练 v0.1.0-rc.1'
+$baseline = (Resolve-Path .\framework\winui\uitest\testdata\REFERENCE-ffb7e66c.md).Path
+$sdk = $env:WIN7_GO_EXE  # 指向已安装的 XTLS/go-win7 go.exe
+$dest = Join-Path $env:TEMP ("WinUI 候选 " + [guid]::NewGuid().ToString('N'))
 Push-Location framework/winui
 try {
-    # 快速校验：版本格式、基线摘要、候选包摘要与归档安全、公开声明差异
+    # 快速校验：版本格式、基线摘要、公开声明差异。验证已有包时同时传 -Archive 和 -ExpectedSHA256
     .\scripts\p31-candidate.ps1 -Mode Validate -Version 'v0.1.0-rc.1' -Baseline $baseline
     if ($LASTEXITCODE) { throw 'P31 validate failed' }
     # 完整演练：以上 + 干净归档 + 双工具链 + 离线独立模板消费 + 示例双架构
@@ -60,9 +60,9 @@ try {
 - 失败保留 `p31-steps.log`、`p31-failure.json` 与失败摘要，不删除也不覆盖已有候选包。
 - 成功输出 `p31-candidate.json`（机器可读报告：版本、源提交、模块树、两套 Go 版本、amd64/386、基线摘要、ZIP 与 SHA256、各步骤结论）、`p31-manifest.txt`（简明清单）、`p31-steps.log`、ZIP 与 `.sha256`。
 - 归档安全扫描禁止 `.git`、主仓目录、凭据/密钥、日志、缓存、图片、构建产物、绝对开发路径以及未跟踪文件；仅在摘要核对通过后解压可信候选。
-- 回归入口：`go test -v -count=1 -run '^TestP31' ./uitest`（10 个 `TestP31*` 与 8 个归档安全子用例，覆盖正常校验、版本非法、基线与签名差异、摘要不匹配、损坏包、输出冲突、失败不覆盖旧候选、脏模块拒绝）。
+- 回归入口：`go test -v -count=1 -run '^TestP31' ./uitest`（11 个 `TestP31*` 与 9 个归档安全子用例，覆盖正常校验、版本非法、基线与签名差异、摘要不匹配、损坏包、输出冲突、失败不覆盖旧候选、脏模块拒绝）。
 
-兼容性策略与最小旧消费方编译验证见 [兼容性说明](COMPATIBILITY.md)。本次候选只包含当前分支 `build/winui-p31-release-759ed413` 的提交；P29、P30 集成后，由集成人重新生成最终候选并复核 HEAD 与报告源提交一致。
+兼容性策略与最小旧消费方编译验证见 [兼容性说明](COMPATIBILITY.md)。候选只包含报告中 `module_tree` 所标识的 WinUI 模块。评审合并后应从干净检出重新生成，核实 `source_commit` 等于已验收的 HEAD。指定额外的 `-ReportPath` 时须选择模块及输出目录之外的新文件。
 
 ## 独立仓库准备清单
 

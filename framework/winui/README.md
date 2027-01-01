@@ -104,7 +104,7 @@ func TestMain(m *testing.M) { os.Exit(host.RunChecks(0, m.Run)) }
 
 ```powershell
 go mod edit '-require=github.com/soldors/winui@v0.0.0'
-go mod edit '-replace=github.com/soldors/winui=D:/Codes/DevOpsTool/framework/winui'
+go mod edit '-replace=github.com/soldors/winui=../winui'
 ```
 
 在新项目的 `main_windows.go` 中使用公开包，再运行 `go mod tidy`。下面是一个可点击并切换主题的窗口。
@@ -231,7 +231,7 @@ if _, err := f.Edit(f.ID(10), &p.query, box, f.Bounds); err != nil {
 
 ```powershell
 .\scripts\test-winui.ps1
-.\scripts\test-winui.ps1 -Win7 -GoExe 'C:\SDK\go-win7\bin\go.exe'
+.\scripts\test-winui.ps1 -Win7 -GoExe $env:WIN7_GO_EXE
 ```
 
 第二条命令需要安装 XTLS/go-win7 工具链。两条命令各自检查 amd64、386 下的依赖、vet、构建、测试、双窗口绘制与资源回收。外部项目测试在临时目录创建独立模块，禁止使用工作区和在线模块代理，运行 hello 后解码 PNG 核对像素。Win7 补丁工具链的验证仍需配合目标系统上的实机测试。

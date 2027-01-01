@@ -1,4 +1,4 @@
-# P31 local release-candidate drill for the standalone WinUI module.
+﻿# P31 local release-candidate drill for the standalone WinUI module.
 # Never tags, pushes, signs, uploads or publishes. Artifacts stay outside Git.
 [CmdletBinding()]
 param(
@@ -72,7 +72,9 @@ function Write-P31Report([string]$Path, [object]$Data) {
     $dir = Split-Path -Parent $Path
     if ($dir) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
     $json = $Data | ConvertTo-Json -Depth 10
-    [IO.File]::WriteAllText($Path, $json + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json + [Environment]::NewLine)
+    $file = [IO.File]::Open($Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $file.Write($bytes,0,$bytes.Length) } finally { $file.Dispose() }
 }
 function Test-P31Version([string]$V) {
     return ($V -cmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$')
@@ -107,7 +109,8 @@ function Test-P31Archive([string]$Zip, [string]$Expected, [string]$WorkDir) {
     if ([string]::IsNullOrWhiteSpace($Zip) -or !(Test-Path -LiteralPath $Zip -PathType Leaf)) { throw 'Missing archive.' }
     # Verify the digest before any extraction: only trusted candidates are unpacked.
     $actual = Get-P31SHA256 $Zip
-    if ($Expected -and $actual -ne $Expected.ToUpperInvariant()) { throw "SHA256 mismatch: got $actual want $Expected" }
+    if ($Expected -notmatch '^[0-9a-fA-F]{64}$') { throw 'ExpectedSHA256 is required to validate an archive.' }
+    if ($actual -ne $Expected.ToUpperInvariant()) { throw "SHA256 mismatch: got $actual want $Expected" }
     $base = if ($WorkDir) { Resolve-P31Path $WorkDir } else { Split-Path -Parent (Resolve-P31Path $Zip) }
     $scan = Join-Path $base ('.p31-scan-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $scan | Out-Null
@@ -136,10 +139,8 @@ function Test-P31Archive([string]$Zip, [string]$Expected, [string]$WorkDir) {
             }
             if ($item.PSIsContainer) { continue }
             $ext = [IO.Path]::GetExtension($rel).ToLowerInvariant()
-            if ($textExt -contains $ext -and $item.Length -gt 0 -and $item.Length -lt 2MB) {
-                $content = [IO.File]::ReadAllText($item.FullName)
-                # Absolute development paths are rejected in production code, scripts and metadata.
-                if ($ext -ne '.md' -and $content -match $script:AbsoluteDevPath) {
+            if ($textExt -contains $ext -and $item.Length -gt 0) {
+                if ([IO.File]::ReadAllText($item.FullName) -match $script:AbsoluteDevPath) {
                     $problems.Add("absolute development path in $rel")
                 }
             }
@@ -161,6 +162,15 @@ function Assert-P31Module([string]$Dir) {
     return $mod
 }
 
+# Validate the optional mirror before any failure path can write to it.
+$mod = Assert-P31Module $ModuleDir
+if ($ReportPath) {
+    $ReportPath = Resolve-P31Path $ReportPath
+    if ((Test-Path -LiteralPath $ReportPath) -or (Test-P31Inside $ReportPath $mod) -or
+        ($OutDir -and (Test-P31Inside $ReportPath (Resolve-P31Path $OutDir)))) {
+        throw 'ReportPath must be a new file outside the source module and output directory.'
+    }
+}
 $report = [ordered]@{
     task = 'P31'
     kind = 'local-release-candidate-drill'
@@ -174,6 +184,10 @@ $report = [ordered]@{
 
 try {
     # Version format is strict: only explicit release-candidate identifiers.
+    # Custom digests are only for negative fixtures in Validate mode.
+    if ($Mode -eq 'Full' -and $BaselineSHA256 -ne 'C40893D68BF7D05C57123E6D4D891E8A7A3EA2C6D671BC9C50A8579D85DD156B') {
+        throw 'Full mode requires the frozen API baseline digest.'
+    }
     $vOk = Test-P31Version $Version
     Add-P31Check 'version_format' $vOk "version='$Version' (requires vMAJOR.MINOR.PATCH-rc.N)"
     $report.version_valid = $vOk
@@ -184,7 +198,6 @@ try {
         Add-P31Check 'baseline_sha256' $bOk "baseline='$base'"
         $report.api_baseline = $base
     }
-    $mod = Assert-P31Module $ModuleDir
     $report.module_dir = $mod
 
     # Check the output directory before any archive extraction so an invalid
@@ -219,7 +232,7 @@ try {
                 $apiText = $_.Exception.Message
             }
             Add-P31Check 'api_diff' ($apiCode -eq 0) $(if ($apiCode) { "check-winui-api exit=$apiCode $($apiText.Trim())" } else { "check-winui-api exit=0" })
-            $report.api_summary = ($apiText -split "`n" | Where-Object { $_ -match 'declarations,|ADDED|REMOVED|CHANGED|STRUCT' } | Select-Object -First 40) -join ' | '
+            $report.api_summary = ($apiText -split "`n" | Where-Object { $_ -match 'declarations,|ADDED|REMOVED|CHANGED|STRUCT' }) -join ' | '
         }
         $report.status = 'pass'
         $report.checks = $script:Checks.ToArray()
@@ -260,6 +273,7 @@ try {
     New-Item -ItemType Directory -Path $scratch | Out-Null
     $report.scratch_dir = $scratch
     $logPath = Join-Path $dest 'p31-steps.log'
+    $oldToolchain = $env:GOTOOLCHAIN
     $oldProxy = $env:GOPROXY
     $oldWork = $env:GOWORK
     $oldCgo = $env:CGO_ENABLED
@@ -271,8 +285,8 @@ try {
         $env:GOARCH = 'amd64'
         $env:GOTOOLCHAIN = 'local'
 
-        $apiText = Invoke-P31Step 'api_baseline' { & (Join-Path $mod 'scripts\check-winui-api.ps1') -Baseline (Resolve-P31Path $Baseline) }
-        $report.api_summary = ($apiText -split "`n" | Where-Object { $_ -match 'declarations,|ADDED|REMOVED|CHANGED|STRUCT' } | Select-Object -First 40) -join ' | '
+        $apiText = Invoke-P31Step 'api_baseline' { & (Join-Path $mod 'scripts\check-winui-api.ps1') -Baseline (Resolve-P31Path $Baseline) -GoExe $go }
+        $report.api_summary = ($apiText -split "`n" | Where-Object { $_ -match 'declarations,|ADDED|REMOVED|CHANGED|STRUCT' }) -join ' | '
 
         $zipName = "winui-source-$($script:Rev.Substring(0,12)).zip"
         $zip = Join-Path $scratch $zipName
@@ -300,7 +314,7 @@ try {
         $report.source_sha256 = $sha
         $report.trusted_unpack = $trustedMod
 
-        Invoke-P31Step 'toolchain_modern' { & (Join-Path $trustedMod 'scripts\test-winui.ps1') }
+        Invoke-P31Step 'toolchain_modern' { & (Join-Path $trustedMod 'scripts\test-winui.ps1') -GoExe $go }
         Invoke-P31Step 'toolchain_win7' { & (Join-Path $trustedMod 'scripts\test-winui.ps1') -Win7 -GoExe $win7 }
 
         $templateParent = Join-Path $scratch '独立 外部 消费'
@@ -315,9 +329,16 @@ try {
                 -WinUI $trustedMod -GoExe $go
             if ($LASTEXITCODE) { throw 'template generation failed.' }
         }
-        $tplMod = Get-Content -LiteralPath (Join-Path $templateDir 'go.mod') -Raw
-        $wantReplace = "replace github.com/soldors/winui => $($trustedMod.Replace('\','/'))"
-        if (!$tplMod.Contains($wantReplace)) { throw "Unexpected template replace: $tplMod" }
+        # Verify the effective module, including paths quoted by go mod edit.
+        Push-Location -LiteralPath $templateDir
+        try {
+            $resolved = & $go list -mod=readonly -m -f '{{with .Replace}}{{.Dir}}{{end}}' github.com/soldors/winui
+            if ($LASTEXITCODE -or !$resolved -or ![IO.Path]::GetFullPath($resolved).Equals(
+                [IO.Path]::GetFullPath($trustedMod), [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Template did not resolve the unpacked candidate: $resolved"
+            }
+            $wantReplace = $resolved
+        } finally { Pop-Location }
         $templateMatrix = [ordered]@{}
         foreach ($arch in 'amd64','386') {
             $env:GOARCH = $arch
@@ -399,7 +420,7 @@ try {
             "STEPS=$($script:Steps.Count) PASS=$((@($script:Steps | Where-Object ok)).Count)",
             "TEMPLATE=PASS (amd64,386)",
             "EXAMPLES=PASS (hello,monitor,controls,gallery,accessibility,textviewer,workspace x amd64,386)",
-            "NOTE=This artifact covers only the current branch; regenerate after P29/P30 integration."
+            "NOTE=Local source candidate for the recorded module tree only. No tag or upload."
         )
         [IO.File]::WriteAllLines((Join-Path $dest 'p31-manifest.txt'), $lines)
         $report | ConvertTo-Json -Depth 6
@@ -417,6 +438,7 @@ try {
         $report | ConvertTo-Json -Depth 6
         throw
     } finally {
+        $env:GOTOOLCHAIN = $oldToolchain
         $env:GOPROXY = $oldProxy
         $env:GOWORK = $oldWork
         $env:CGO_ENABLED = $oldCgo

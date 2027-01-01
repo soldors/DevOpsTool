@@ -83,7 +83,7 @@ _ = applied
 
 ## 3. 两条专项复现（输入与修复前后对比）
 
-证据日志目录：`D:\Builds\WinUI\P20-P22-339c204b\logs\P22\`。
+证据日志目录：`P20-P22-339c204b\logs\P22\`。
 
 ### 复现 1：`clampPlacement` 用 `int32` 构造候选矩形的 `Left+Width` / `Top+Height` 溢出
 
@@ -218,7 +218,7 @@ _ = applied
    - 预热 5 轮后 **30 轮**双窗开关、焦点切换、捕获/还原往返、Hide+回收+Show 循环，浅深主题各自测量 GDI 与 USER 句柄：两主题均实测 `GDI 1 -> 1 (delta=0)`、`USER 1 -> 1 (delta=0)`，净增长 `<= 0`。
 4. **Win32 封装层与示例文件测试**：`internal/win32` 的 `TestP22Win32MonitorCollectionAndPlacementPrimitives` 在隔离桌面覆盖显示器枚举、工具窗 `WS_EX_TOOLWINDOW` 判定、`MoveResizeWindowNoActivate`、模拟 `EnumDisplayMonitors`/`MonitorFromRect`/`GetDpiForMonitor` 导出缺失时的安全降级与恢复，以及进程 DPI 感知不变。示例测试全部使用 `t.TempDir()` 或纯内存（`package main` 含测试文件均不导入 `internal/win32`、`uitest`、`golang.org/x/sys/windows`），覆盖损坏/截断/未知版本/未知字段/尾随垃圾/超限、注入写中途失败与重命名失败保留旧文件、目录零临时残留、损坏文件加载不覆写、保存失败取消退出与成功保存退出。示例 `TestMain` 为 `host.RunChecks(0, m.Run)`。
 
-### 7.2 正式验收命令实测退出码与日志（`$logDir = D:\Builds\WinUI\P20-P22-339c204b\logs\P22`）
+### 7.2 正式验收命令实测退出码与日志（`$logDir = P20-P22-339c204b\logs\P22`）
 
 | 命令 | 真实退出码 | 日志文件 |
 | --- | --- | --- |

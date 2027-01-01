@@ -6,24 +6,26 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 基线文件 | `baseline/REFERENCE-ffb7e66c.md`（任务包内） |
+| 基线文件 | `uitest/testdata/REFERENCE-ffb7e66c.md`（与原任务包逐字节一致） |
 | 原始 SHA256 | `C40893D68BF7D05C57123E6D4D891E8A7A3EA2C6D671BC9C50A8579D85DD156B` |
 | 来源提交 | `ffb7e66cee3e6875550fdf047bf51fa9f9ed9819` |
 | 对照命令 | `.\scripts\check-winui-api.ps1 -Baseline <baseline>` |
 
-比较结果：`637 -> 654 declarations, 17 changes`。17 项全部为 `ADDED`，没有 `REMOVED`、`CHANGED` 或 `STRUCT` 字段变化。因此冻结基线声明的旧消费方公开调用面保持完整。
+比较结果：`637 -> 721 declarations, 84 changes`。84 项全部为 `ADDED`，没有 `REMOVED`、`CHANGED` 或 `STRUCT` 字段变化。因此冻结基线声明的旧消费方公开调用面保持完整。
 
-### 新增公开声明（17 项）
+### 新增公开声明（84 项）
 
 - `host.HoverDamageView`
 - `widget.CharacterRange`、`widget.CharacterRangeTextBounded`、`widget.TextRangeWriter`、`widget.WriteCharacterRangeTo`
 - `widget.TextView.CharacterRange`、`widget.TextView.CharacterSelection`、`widget.TextView.CharacterSelectionEnabled`、`widget.TextView.ClearCharacterSelection`、`widget.TextView.CurrentMatchPosition`、`widget.TextView.JumpToLine`、`widget.TextView.PointerDown`、`widget.TextView.PointerDrag`、`widget.TextView.SetCharacterSelection`、`widget.TextView.SetCharacterSelectionEnabled`、`widget.TextView.SetWrap`、`widget.TextView.WrapEnabled`
 
+- [表格工作流](TABLE_WORKFLOW.md) 新增 67 项，涵盖列筛选、布局快照、TSV 限制、批量提交、历史记录及相关错误。所有名称及签名见 [公开声明](REFERENCE.md)。
+
 声明比较按包、接收类型和名字规范化 Go AST，忽略注释、换行和文件移动；它不推断运行时行为、隐式接口满足或未导出状态变化。新增结构体字段（本轮无）仍可能影响旧代码中的无键字面量，消费方应尽量使用字段名初始化。
 
 ## 升级说明与行为兼容清单
 
-1. 现有旧消费方无需改动 `gfx`、`host`、`widget` 的既有调用。仅当希望使用字符范围选择与自动换行控制时，再按需接入上表新增接口。
+1. 现有旧消费方无需改动 `gfx`、`host`、`widget` 的既有调用。字符范围、自动折行和表格工作流均可按需接入。
 2. 新增的 `TextView` 选择与换行能力属于可选行为，旧调用方继续使用默认配置；不会改变既有指针拖拽、键盘焦点、绘制裁剪与资源回收约定。
 3. `host.HoverDamageView` 为新增悬停局部重绘接口，旧窗口不实现它时也照常工作。
 4. 依赖闭包未变化：框架仍仅依赖标准库和 `golang.org/x/sys/windows`，`GOWORK=off`、`GOPROXY=off`、`CGO_ENABLED=0`，`go.mod`/`go.sum` 未增加依赖。
@@ -37,9 +39,10 @@
 $env:GOWORK = 'off'
 $env:GOPROXY = 'off'
 $env:CGO_ENABLED = '0'
-& .\scripts\new-winui-project.ps1 -ProjectDir 'D:\Builds\独立 外部 消费\我的 应用' `
-    -Module 'example.org/legacy/consumer' -WinUI <解压候选>\winui
-Push-Location 'D:\Builds\独立 外部 消费\我的 应用'
+$project = Join-Path $env:TEMP ("独立 消费 " + [guid]::NewGuid().ToString())
+& .\scripts\new-winui-project.ps1 -ProjectDir $project `
+    -Module 'example.org/legacy/consumer' -WinUI (Get-Location).Path
+Push-Location $project
 go build -mod=readonly -o legacy.exe .
 go list -mod=readonly -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' .
 .\legacy.exe -smoke

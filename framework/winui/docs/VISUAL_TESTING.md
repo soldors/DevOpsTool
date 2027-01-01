@@ -140,8 +140,8 @@
 ## 5. 独立复现与验收
 
 ```powershell
-$tree = 'D:\Codes\DevOpsTool\.cache\winui-round-p26-p28\p28-visual'
-$logDir = 'D:\Builds\WinUI\P26-P28-ffb7e66c\logs\P28'
+$tree = (Get-Location).Path  # 从 OpsTool 仓库根目录运行
+$logDir = Join-Path $env:TEMP 'WinUI-P28'
 $env:WINUI_VISUAL_REPORT_DIR = Join-Path $logDir 'artifacts'
 Set-Location -LiteralPath $tree
 

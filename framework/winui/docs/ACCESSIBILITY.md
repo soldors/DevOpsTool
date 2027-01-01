@@ -55,8 +55,7 @@ if snap, ok := w.AccessibilitySnapshot(); ok {
   ```powershell
   $env:CGO_ENABLED = '0'; $env:GOWORK = 'off'
   Push-Location framework\winui
-  go build -o D:\Builds\WinUI\P20-P22-339c204b\logs\P20\p20-a11y-example.exe .\examples\accessibility
-  & D:\Builds\WinUI\P20-P22-339c204b\logs\P20\p20-a11y-example.exe -smoke
+  go run .\examples\accessibility -smoke
   Pop-Location
   ```
 

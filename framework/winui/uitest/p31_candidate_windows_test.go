@@ -30,30 +30,7 @@ func p31WinUIRoot(t *testing.T) string {
 
 func p31FindBaseline(t *testing.T) string {
 	t.Helper()
-	if env := os.Getenv("P31_BASELINE"); env != "" {
-		return env
-	}
-	candidates := []string{}
-	for dir := p31WinUIRoot(t); ; dir = filepath.Dir(dir) {
-		candidates = append(candidates,
-			filepath.Join(dir, "baseline", "REFERENCE-ffb7e66c.md"),
-			filepath.Join(dir, "P29-P31-after-P28", "baseline", "REFERENCE-ffb7e66c.md"))
-		if vol := filepath.VolumeName(dir); vol != "" {
-			candidates = append(candidates, filepath.Join(vol+string(filepath.Separator),
-				"Builds", "WinUI", "P29-P31-after-P28", "baseline", "REFERENCE-ffb7e66c.md"))
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-	}
-	for _, path := range candidates {
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path
-		}
-	}
-	t.Fatal("frozen baseline not found; set P31_BASELINE")
-	return ""
+	return filepath.Join(p31WinUIRoot(t), "uitest", "testdata", "REFERENCE-ffb7e66c.md")
 }
 
 func p31SHA(t *testing.T, path string) string {
@@ -112,8 +89,19 @@ func p31Run(t *testing.T, args ...string) (string, map[string]any) {
 	script := p31Script(t)
 	psArgs := append([]string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script}, args...)
 	cmd := exec.CommandContext(t.Context(), "powershell.exe", psArgs...)
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off", "CGO_ENABLED=0", "GOARCH="+runtime.GOARCH)
-	out, _ := cmd.CombinedOutput()
+	// Let Windows PowerShell initialize its own module path even under pwsh 7.
+	for _, entry := range os.Environ() {
+		if !strings.EqualFold(strings.SplitN(entry, "=", 2)[0], "PSModulePath") {
+			cmd.Env = append(cmd.Env, entry)
+		}
+	}
+	cmd.Env = append(cmd.Env, "GOWORK=off", "GOPROXY=off", "CGO_ENABLED=0", "GOARCH="+runtime.GOARCH)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		if _, ok := err.(*exec.ExitError); !ok {
+			t.Fatal(err)
+		}
+	}
 	text := string(out)
 	var report map[string]any
 	if idx := strings.LastIndex(text, "\n{"); idx >= 0 {
@@ -322,6 +310,7 @@ func TestP31CandidateOutDirConflict(t *testing.T) {
 	if err := os.WriteFile(fileTarget, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	reportPath = filepath.Join(dir, "file-conflict.json")
 	out, _ = p31Run(t, "-Mode", "Validate", "-Version", p31CandidateVersion,
 		"-Baseline", baseline, "-Archive", zipPath, "-ExpectedSHA256", sha,
 		"-OutDir", fileTarget, "-ReportPath", reportPath)
@@ -387,6 +376,7 @@ func TestP31CandidateArchiveSafety(t *testing.T) {
 		{"log", "winui/logs/run.log", "trace\n", "forbidden entry"},
 		{"cache", "winui/.cache/entry", "cache\n", "forbidden entry"},
 		{"absolute", "winui/scripts/dev.ps1", "$root = 'D:\\Codes\\DevOpsTool'\n", "absolute development path"},
+		{"absolute-doc", "winui/docs/local.md", "D:\\Users\\example\\project\n", "absolute development path"},
 		{"main-repo-inside", "winui/cmd/opstool/main.go", "package main\n", "forbidden entry"},
 		{"main-repo-outside", "cmd/opstool/main.go", "package main\n", "Archive root"},
 	}
@@ -453,4 +443,24 @@ func TestP31CandidateDirtyModuleRejected(t *testing.T) {
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("packaging ran on dirty module: %v %v", entries, err)
 	}
+}
+
+func TestP31CandidateReportAndDigestGuards(t *testing.T) {
+	dir := t.TempDir()
+	zipPath := filepath.Join(dir, "candidate.zip")
+	sha := p31WriteZip(t, zipPath, p31SafeFixture(nil))
+	reportPath := p31ReportFile(t, dir)
+	if err := os.WriteFile(reportPath, []byte("prior"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p31Run(t, "-Mode", "Validate", "-Archive", zipPath, "-ExpectedSHA256", sha, "-ReportPath", reportPath)
+	if b, err := os.ReadFile(reportPath); err != nil || string(b) != "prior" {
+		t.Error("overwrote prior report")
+	}
+	reportPath = filepath.Join(dir, "missing.json")
+	p31Run(t, "-Mode", "Validate", "-Archive", zipPath, "-ReportPath", reportPath)
+	if report := p31ReadReport(t, reportPath); report["status"] != "failed" || !strings.Contains(fmt.Sprint(report["failure"]), "SHA256") {
+		t.Error("accepted archive without expected digest")
+	}
+	p31ScanLeftovers(t, dir)
 }
