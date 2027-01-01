@@ -6,7 +6,7 @@
 
 ## 运行示例
 
-接入请参阅 [API 指南](docs/API.md) 和 [公开声明](docs/REFERENCE.md)。[本地打包说明](docs/RELEASE.md) 包括离线验证和实机检查项。
+接入请参阅 [API 指南](docs/API.md)、[公开声明](docs/REFERENCE.md) 和 [P31 兼容性说明](docs/COMPATIBILITY.md)。[本地打包说明](docs/RELEASE.md) 包括 `v0.1.0-rc.1` 本地候选演练入口、离线验证、独立仓库准备清单、实机验收矩阵与回退步骤；该候选仅用于本地演练，尚未正式发布。
 
 ### WinUI Gallery 控件展示
 
@@ -235,5 +235,7 @@ if _, err := f.Edit(f.ID(10), &p.query, box, f.Bounds); err != nil {
 ```
 
 第二条命令需要安装 XTLS/go-win7 工具链。两条命令各自检查 amd64、386 下的依赖、vet、构建、测试、双窗口绘制与资源回收。外部项目测试在临时目录创建独立模块，禁止使用工作区和在线模块代理，运行 hello 后解码 PNG 核对像素。Win7 补丁工具链的验证仍需配合目标系统上的实机测试。
+
+本地候选演练入口为 `.\scripts\p31-candidate.ps1 -Mode Full -Version 'v0.1.0-rc.1' -Baseline <基线> -OutDir <模块外新空目录> -Win7GoExe <Win7 SDK>`；使用 `-Mode Validate` 可只做版本、基线、归档与接口差异快检。它复用上述门禁并增加独立模板消费与机器可读报告，详见 [本地打包说明](docs/RELEASE.md#p31-本地候选演练入口v010-rc1未正式发布)。
 
 更多说明见 [绘图与资源约定](docs/UI_DESIGN_SPEC.md) 和 [变更记录](CHANGELOG.md)。
