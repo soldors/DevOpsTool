@@ -200,6 +200,7 @@ type resultSnapshot struct {
 	sets           []*resultSnapshot
 	activeSet      int
 	serverMessages []string
+	previewLayout p32SavedLayout
 }
 
 // active 返回当前选中的结果集快照；单结果集直接返回 r（行为完全不变）。

@@ -49,6 +49,7 @@ const (
 	modalAPIDiff
 	modalAPIEnvBulk
 	modalLargeText
+	modalSQLGridPreview
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
