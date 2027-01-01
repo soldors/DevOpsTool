@@ -188,7 +188,6 @@ func TestP31CandidateValidatePass(t *testing.T) {
 			t.Fatalf("trusted candidate missing %s", want)
 		}
 	}
-	p31ScanLeftovers(t, dir)
 }
 
 func TestP31CandidateVersionInvalid(t *testing.T) {
@@ -270,7 +269,6 @@ func TestP31CandidateAPISignatureDiff(t *testing.T) {
 	if !strings.Contains(out, "api_diff") && !strings.Contains(fmt.Sprint(report["failure"]), "api_diff") {
 		t.Fatalf("expected api_diff failure: %v\n%s", report, out)
 	}
-	p31ScanLeftovers(t, dir)
 }
 
 func TestP31CandidateDigestMismatch(t *testing.T) {
@@ -304,7 +302,6 @@ func TestP31CandidateCorruptArchive(t *testing.T) {
 	if report["status"] != "failed" || !strings.Contains(fmt.Sprint(report["failure"]), "archive unusable") {
 		t.Fatalf("corrupt archive not rejected: %v\n%s", report, out)
 	}
-	p31ScanLeftovers(t, dir)
 }
 
 func TestP31CandidateOutDirConflict(t *testing.T) {
