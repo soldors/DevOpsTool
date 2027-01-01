@@ -109,6 +109,10 @@ type Window struct {
 	idleReclaimed            bool
 	lastClient               gfx.Rect
 	drawing                  bool
+	paintFull                bool
+	paintClip                gfx.Rect
+	paintClipped             bool
+	stats                    paintStats
 	children                 map[WidgetID]*childSlot
 	editBrush                uintptr
 	iconLarge                uintptr
@@ -223,7 +227,7 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 	if owner != nil {
 		parent = owner.hwnd
 	}
-	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), opacity: 255, owner: owner, externalOwner: external, done: make(chan struct{})}
+	w := &Window{app: a, options: o, view: v, token: token, dpi: win32.DPI(parent), opacity: 255, owner: owner, externalOwner: external, done: make(chan struct{}), paintFull: true}
 	w.effects = windowEffects{setBackdrop: win32.ApplyBackdrop, setShadow: win32.ApplyWindowShadow}
 	if owner != nil {
 		w.dpi = owner.dpi
@@ -465,8 +469,23 @@ func (w *Window) SetTheme(t gfx.Theme) {
 }
 func (w *Window) Invalidate() {
 	if w.hwnd != 0 {
+		w.paintFull = true
 		win32.Invalidate(w.hwnd)
 	}
+}
+
+// invalidateRect requests a partial repaint. A pending full invalidation is
+// never downgraded by a later partial request.
+func (w *Window) invalidateRect(r gfx.Rect) {
+	if w.hwnd == 0 || w.paintFull {
+		return
+	}
+	b := win32.Client(w.hwnd)
+	r = intersect(r, b)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	win32.InvalidateRect(w.hwnd, r)
 }
 
 // Close requests shutdown. External modals close synchronously on their
@@ -514,6 +533,7 @@ func (w *Window) drain() {
 }
 
 func (w *Window) closeGraphics() {
+	w.paintFull = true
 	w.buffer.Close()
 	w.buffer = nil
 	if w.fonts != nil {

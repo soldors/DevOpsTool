@@ -653,6 +653,10 @@ type DragPressView interface {
 	DragPress(*Window, WidgetID, CommandID, gfx.Point, bool) bool
 }
 
+type HoverDamageView interface {
+	HoverDamage(from, to gfx.Point) (gfx.Rect, bool)
+}
+
 type PressInfo struct {
 	Widget  WidgetID
 	Command CommandID

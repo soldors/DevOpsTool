@@ -82,6 +82,7 @@ func (w *Window) reclaimIdleGraphics() bool {
 	if w == nil || w.hwnd == 0 || w.drawing || !w.idleReclaimEligible() {
 		return false
 	}
+	w.paintFull = true
 	if w.buffer != nil {
 		w.buffer.Close()
 		w.buffer = nil

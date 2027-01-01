@@ -81,6 +81,22 @@ type DragPressView interface {
 	DragPress(*Window, WidgetID, CommandID, gfx.Point, bool) bool
 }
 
+// HoverDamageView optionally narrows repaint work for pointer movement inside
+// the client area. HoverDamage receives the previous and new physical client
+// points and returns a rectangle containing every visual that may change, not
+// just hit-testing bounds. Returning false requests a full repaint. Returning
+// true with an empty rectangle asserts that this view's pixels, hit regions
+// and cursor zones are unchanged by the move; any non-empty rectangle is
+// clipped to the client with an antialias fringe and repainted through the
+// normal frame path (hits, focus, children, UIA, cursors and timers still run).
+//
+// Entering or leaving the client, moving through the host-drawn title strip,
+// crossing a mounted native child, dragging or pressing, overlays, dialogs,
+// file dialogs and any full invalidation remain conservative full repaints.
+type HoverDamageView interface {
+	HoverDamage(from, to gfx.Point) (gfx.Rect, bool)
+}
+
 // PressInfo is read-only state for the pointer press in progress. It is valid
 // during a mouse-down/double-click drag callback and while the button is held;
 // outside that lifetime all fields are zero. Double is the system-generated
@@ -379,6 +395,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 	case wmLeave:
 		s.inside, s.tracking = false, false
 	case wmMoveMouse, wmDown, wmDouble, wmUp:
+		prevPoint, prevInside := s.point, s.inside
 		s.point = mousePoint(lp)
 		s.inside = contains(win32.Client(w.hwnd), s.point)
 		if !s.tracking {
@@ -450,6 +467,9 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				}
 			}
 		}
+		if msg == wmMoveMouse && w.hoverMove(prevPoint, prevInside, wp) {
+			return true
+		}
 	case wmKillFocus, wmCancel:
 		w.CloseOverlay()
 		w.cancelPress()
@@ -515,6 +535,63 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		}
 	}
 	w.Invalidate()
+	return true
+}
+
+const (
+	hoverDamageFringe int32   = 2
+	hoverMouseButtons uintptr = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040
+)
+
+// hoverMove applies the opt-in HoverDamageView contract. It returns true when
+// the move was handled as a partial or empty repaint (or a full repaint was
+// already pending). Returning false asks the caller to issue a full
+// invalidation, preserving conservative behavior for every unknown case.
+func (w *Window) hoverMove(from gfx.Point, fromInside bool, wp uintptr) bool {
+	s := &w.input
+	if !fromInside || !s.inside || wp&hoverMouseButtons != 0 || s.dragging ||
+		s.pressed != (target{}) || s.blocked || w.overlay.view != nil ||
+		w.dialog != nil || w.modal() || w.choosingFile {
+		return false
+	}
+	client := win32.Client(w.hwnd)
+	if top := min(w.px(38), client.Bottom); from.Y < top || s.point.Y < top {
+		return false
+	}
+	if !contains(client, from) || !contains(client, s.point) {
+		return false
+	}
+	for _, c := range w.children {
+		if c.visible && !c.parked && (contains(c.cut, from) || contains(c.cut, s.point)) {
+			return false
+		}
+	}
+	v, ok := w.view.(HoverDamageView)
+	if !ok {
+		return false
+	}
+	if w.paintFull {
+		// A full invalidation is already pending and must not be narrowed.
+		w.applyCursor()
+		return true
+	}
+	r, partial := v.HoverDamage(from, s.point)
+	if !partial {
+		return false
+	}
+	r = intersect(r, client)
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		// true + empty means the view content did not change. Hits, focus and
+		// cursor regions remain from the previous complete frame.
+		w.applyCursor()
+		return true
+	}
+	r.Left = max(client.Left, r.Left-hoverDamageFringe)
+	r.Top = max(client.Top, r.Top-hoverDamageFringe)
+	r.Right = min(client.Right, r.Right+hoverDamageFringe)
+	r.Bottom = min(client.Bottom, r.Bottom+hoverDamageFringe)
+	w.invalidateRect(r)
+	w.applyCursor()
 	return true
 }
 
