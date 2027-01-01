@@ -184,7 +184,14 @@ try {
             'TestP31CandidateOutDirConflict',
             'TestP31CandidateReportAndDigestGuards',
             'TestP31CandidateValidatePass',
-            'TestP31CandidateVersionInvalid'
+            'TestP31CandidateVersionInvalid',
+            'TestP34MillionTableViewportAndBatchGuard',
+            'TestP34ReclaimGDIAndRestoreSerial',
+            'TestP34TextViewStaleCallbackAndCancelIsolation',
+            'TestP34MixedResources',
+            'TestP34ReportValidationGo',
+            'TestP34ReportValidation',
+            'TestP34ScriptLiveGuards'
         )
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }

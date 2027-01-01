@@ -680,12 +680,17 @@ func p34ValidateRun(samples []p34Sample, sum p34Summary, goarch string) error {
 		!p34CounterIdentity(p34CounterSetOf(*postRow), sum.PostRun) {
 		return errors.New("summary baseline/final/post_run counters do not match sample rows")
 	}
+	if samples[0].Stage != "baseline" || samples[len(samples)-1].Stage != "post_run" ||
+		finalRow.Round != sum.CompletedRounds || postRow.Round != sum.CompletedRounds ||
+		finalRow.RelMS-baseRow.RelMS < sum.EffectiveNS/int64(time.Millisecond) {
+		return errors.New("sample timeline or final rounds disagree with summary")
+	}
 	if baseRow.Config == "" || baseRow.Config != finalRow.Config || baseRow.EditChildren != finalRow.EditChildren || baseRow.EditChildren <= 0 {
 		return fmt.Errorf("baseline/final state mismatch: cfg %q vs %q children %d vs %d",
 			baseRow.Config, finalRow.Config, baseRow.EditChildren, finalRow.EditChildren)
 	}
 	for _, p := range periodicRows {
-		if p.Config != baseRow.Config {
+		if p.Config != baseRow.Config || p.EditChildren != baseRow.EditChildren {
 			return fmt.Errorf("periodic sample not at steady state config: %q != %q", p.Config, baseRow.Config)
 		}
 	}
@@ -705,7 +710,7 @@ func p34ValidateRun(samples []p34Sample, sum p34Summary, goarch string) error {
 	if sum.MinuteRecords != len(minuteRows) {
 		return fmt.Errorf("minute record count mismatch: summary=%d rows=%d", sum.MinuteRecords, len(minuteRows))
 	}
-	needMinutes := int(math.Floor(sum.RequestedMinutes - 1e-9))
+	needMinutes := int(math.Floor(sum.RequestedMinutes))
 	if len(minuteRows) < needMinutes {
 		return fmt.Errorf("minute progress records %d < requested minutes %d", len(minuteRows), needMinutes)
 	}
@@ -2075,7 +2080,7 @@ func (s *p34MixedState) stepOnce() {
 		}
 		if elapsedNS >= s.targetNS && s.rounds >= s.minRounds && s.reclaims >= 1 {
 			// Closing minute progress record guarantees >= floor(minutes) records.
-			if s.rounds > s.lastMinuteRound {
+			if s.minuteRecords < int(math.Ceil(s.requestedMinutes)) && s.rounds > s.lastMinuteRound {
 				m := s.emitSample("minute", "minute", "minute-progress-config", 0)
 				s.samples = append(s.samples, m)
 				s.minuteRecords++
@@ -2104,7 +2109,8 @@ func smallCopySlice(in []widget.DiffLine) []widget.DiffLine {
 
 // minuteDueTick is a precise-due timer callback avoiding cumulative drift.
 func (s *p34MixedState) minuteDueTick() {
-	if s.isStopped() || !s.measuring {
+	// A queued tick may run while the final aligned sample waits for reclaim.
+	if s.isStopped() || !s.measuring || s.effectiveNS != 0 {
 		return
 	}
 	s.touch()
@@ -2225,7 +2231,10 @@ func TestP34MixedResources(t *testing.T) {
 		bigLog.Len(), expectedQB, len(bigDiff), smallHunks, time.Duration(targetNS), minRounds)
 
 	s := &p34MixedState{
-		t: t, timers: newP34Timers(), cols: cols,
+		// Reserve sample records before the baseline, so slice growth is not
+		// mistaken for a leak in the windows being measured.
+		samples: make([]p34Sample, 0, int(math.Ceil(sumMinutes))*100+8),
+		t:       t, timers: newP34Timers(), cols: cols,
 		bigLog: bigLog, bigWrap: bigWrap, smallLog: smallLog, smallWrap: smallWrap,
 		queryA: "P34_ALPHA", queryB: queryB, expectedQBCapped: expectedQB,
 		bigDiff: bigDiff, smallDiff: smallDiff, smallHunks: smallHunks,
@@ -2925,6 +2934,13 @@ func TestP34ReportValidation(t *testing.T) {
 			meta: map[string]any{"wall_seconds": 12.0}, build: clonePair,
 		},
 		{name: "summary_file_tampered", wantOK: false, rawKind: "ok", build: clonePair},
+		{name: "sample_changed_same_count", build: clonePair},
+		{name: "partial_batch", build: clonePair},
+		{name: "rounds_mismatch", build: func() ([]p34Sample, p34Summary) {
+			s, su := clonePair()
+			su.CompletedRounds++
+			return s, su
+		}},
 		{name: "jsonl_truncated_vs_summary", wantOK: false, rawKind: "ok", build: clonePair},
 		{name: "missing_summary_json", wantOK: false, omitSumm: true, rawKind: "ok", build: clonePair},
 		{
@@ -2979,6 +2995,22 @@ func TestP34ReportValidation(t *testing.T) {
 			m["final"] = map[string]any{"gdi": 1, "user": 39}
 			bad, _ := json.Marshal(m)
 			_ = os.WriteFile(filepath.Join(dir, "summary-amd64.json"), bad, 0o644)
+		}
+		if sp.name == "sample_changed_same_count" {
+			p := filepath.Join(dir, "samples-amd64.jsonl")
+			data, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data = bytes.Replace(data, []byte(`"heap_alloc":20971520`), []byte(`"heap_alloc":20971521`), 1)
+			if err := os.WriteFile(p, data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if sp.name == "partial_batch" {
+			if err := os.WriteFile(filepath.Join(dir, "summary.json"), []byte(`{"complete":true,"arch_selection":"all","arches":[{"arch":"amd64"},{"arch":"386"}]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if sp.name == "jsonl_truncated_vs_summary" {
 			p := filepath.Join(dir, "samples-amd64.jsonl")

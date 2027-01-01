@@ -17,6 +17,21 @@ function Write-P34Utf8File {
     [System.IO.File]::WriteAllText($Path, $Content, $enc)
 }
 
+function Test-P34RawSamples {
+    param([string]$RawPath, [string]$JsonlPath)
+    $rows = [System.IO.File]::OpenText($JsonlPath)
+    try {
+        foreach ($line in [System.IO.File]::ReadLines($RawPath)) {
+            if ($line.StartsWith('P34SAMPLE ') -and $line.Substring(10) -cne $rows.ReadLine()) {
+                throw 'Sample contents do not match the raw log'
+            }
+        }
+        if ($null -ne $rows.ReadLine()) { throw 'Unexpected extra JSONL record' }
+    } finally {
+        $rows.Dispose()
+    }
+}
+
 function Test-P34Artifacts {
     param([string]$Dir, [string]$Arch)
 
@@ -44,7 +59,7 @@ function Test-P34Artifacts {
             throw "Summary missing field: $req"
         }
     }
-    if ($sum.PSObject.Properties.Name -notcontains 'process_exit_code' -or [int]$sum.process_exit_code -ne 0) {
+    if ($sum.PSObject.Properties.Name -notcontains 'process_exit_code' -or $null -eq $sum.process_exit_code -or [int]$sum.process_exit_code -ne 0) {
         throw "Process exit code missing or non-zero: $($sum.process_exit_code)"
     }
     if ($sum.PSObject.Properties.Name -notcontains 'timed_out' -or [bool]$sum.timed_out) {
@@ -100,7 +115,9 @@ function Test-P34Artifacts {
     }
 
     # Cross-check summary JSON against Go-emitted summary line to catch file tampering.
-    if ([int]$sum.samples -ne [int]$rawSumObj.samples -or [int]$sum.completed_rounds -ne [int]$rawSumObj.completed_rounds -or
+    Test-P34RawSamples -RawPath $rawPath -JsonlPath $jsonlPath
+    if ($rawSumObj.arch -ne $Arch -or [double]$sum.requested_minutes -ne [double]$rawSumObj.requested_minutes -or
+        [int]$sum.samples -ne [int]$rawSumObj.samples -or [int]$sum.completed_rounds -ne [int]$rawSumObj.completed_rounds -or
         [long]$sum.effective_ns -ne [long]$rawSumObj.effective_ns -or [int]$sum.baseline.gdi -ne [int]$rawSumObj.baseline.gdi -or
         [int]$sum.final.gdi -ne [int]$rawSumObj.final.gdi -or [bool]$sum.complete -ne [bool]$rawSumObj.complete) {
         throw "Summary JSON disagrees with raw log P34SUMMARY (tampered or mismatched files)"
@@ -195,6 +212,10 @@ function Test-P34Artifacts {
     if ($baseCount -ne 1 -or $finalCount -ne 1 -or $postCount -ne 1 -or $null -eq $baseRow -or $null -eq $finalRow -or $null -eq $postRow) {
         throw "Expected unique baseline/final/post_run sample rows (got $baseCount/$finalCount/$postCount)"
     }
+    if ([long]$finalRow.rel_ms - [long]$baseRow.rel_ms -lt [Math]::Floor([double]$sum.effective_ns / 1000000.0) -or
+        [int]$finalRow.round -ne [int]$sum.completed_rounds -or [int]$postRow.round -ne [int]$sum.completed_rounds) {
+        throw 'Sample timeline or final rounds disagree with summary'
+    }
     if ($null -eq $baseRow.config -or [string]$baseRow.config -eq '' -or [string]$baseRow.config -ne [string]$finalRow.config) {
         throw "Baseline and final state config labels differ or empty"
     }
@@ -242,7 +263,7 @@ function Test-P34Artifacts {
         throw "Long run requires >= 30 full rounds per arch"
     }
 
-    $needMinutes = [int][Math]::Floor([double]$sum.requested_minutes - 1e-9)
+    $needMinutes = [int][Math]::Floor([double]$sum.requested_minutes)
     if ($minuteCount -ne [int]$sum.minute_records -or $minuteCount -lt $needMinutes) {
         throw "Minute progress records count=$minuteCount summary=$($sum.minute_records) required>=$needMinutes"
     }
@@ -295,6 +316,23 @@ function Invoke-P34ValidateOnly {
     if ($sumFiles.Count -eq 0) {
         throw "No per-arch summary-<arch>.json files found in $resolved"
     }
+    $manifestPath = Join-Path $resolved 'summary.json'
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        $batch = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $expected = switch ($batch.arch_selection) {
+            'all' { 'amd64'; '386' }
+            'amd64' { 'amd64' }
+            '386' { '386' }
+            default { throw 'Unknown batch architecture' }
+        }
+        if ($batch.complete -ne $true -or @($expected).Count -ne $sumFiles.Count -or
+            @($batch.arches).Count -ne $sumFiles.Count) { throw 'Incomplete architecture batch' }
+        foreach ($cpu in $expected) {
+            if ($sumFiles.Name -notcontains "summary-$cpu.json" -or $batch.arches.arch -notcontains $cpu) {
+                throw "Missing batch results for $cpu"
+            }
+        }
+    }
     foreach ($f in $sumFiles) {
         $null = $f.Name -match '^summary-(amd64|386)\.json$'
         $arch = $Matches[1]
@@ -321,6 +359,9 @@ try {
 
     $root = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).ProviderPath
     $repoRoot = Split-Path -Parent $root
+    if ((Split-Path -Leaf $repoRoot) -eq 'framework' -and (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $repoRoot) 'go.mod'))) {
+        $repoRoot = Split-Path -Parent $repoRoot
+    }
     if (!(Test-Path -LiteralPath (Join-Path $root 'go.mod') -PathType Leaf)) {
         throw "WinUI module go.mod not found under $root"
     }
@@ -344,7 +385,7 @@ try {
     $oldEnv = @{}
     foreach ($name in $envNames) { $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
-    New-Item -ItemType Directory -Path $resolvedOut -Force | Out-Null
+    New-Item -ItemType Directory -Path $resolvedOut | Out-Null
     Push-Location -LiteralPath $root
     try {
         $env:CGO_ENABLED = '0'
@@ -361,6 +402,8 @@ try {
         $archSummaries = New-Object 'System.Collections.Generic.List[object]'
         $batchStart = Get-Date
 
+        # PowerShell variable names are case-insensitive. Keep the original selection.
+        $requestedArch = $Arch
         foreach ($arch in $arches) {
             $env:GOARCH = $arch
             $rawPath = Join-Path $resolvedOut "raw-$arch.log"
@@ -373,7 +416,7 @@ try {
             $startedAt = Get-Date
             Write-Output ("P34 stress-mixed start arch={0} minutes={1} go_timeout_s={2} outer_timeout_s={3} out={4}" -f $arch, $Minutes, $goTimeoutSec, $outerTimeoutSec, $resolvedOut)
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $p = Start-Process -FilePath $goPath -ArgumentList $argLine -WorkingDirectory $root -PassThru `
+            $p = Start-Process -WindowStyle Hidden -FilePath $goPath -ArgumentList $argLine -WorkingDirectory $root -PassThru `
                 -RedirectStandardOutput $rawPath -RedirectStandardError $errPath
             # Cache native process handle immediately: on Windows PowerShell 5.1 accessing
             # HasExited without a cached handle can make ExitCode return $null.
@@ -451,6 +494,9 @@ try {
                 throw "Expected 1 P34SUMMARY line in $rawPath, found $summaryLines (process exit=$exitCode timed_out=$timedOut)"
             }
 
+            if ([double]$goSummary.requested_minutes -ne $Minutes) {
+                throw "Test duration request does not match -Minutes $Minutes for $arch"
+            }
             # Write per-arch summary JSON (Go summary fields + script process metadata).
             $sumMap = [ordered]@{}
             foreach ($prop in $goSummary.PSObject.Properties) { $sumMap[$prop.Name] = $prop.Value }
@@ -479,14 +525,14 @@ try {
         $manifest = [ordered]@{
             complete = $true
             requested_minutes = $Minutes
-            arch_selection = $Arch
+            arch_selection = $requestedArch
             started_at = $batchStart.ToString('o')
             finished_at = $batchEnd.ToString('o')
             go_exe = $goPath
             arches = $archSummaries.ToArray()
         }
         Write-P34Utf8File -Path (Join-Path $resolvedOut 'summary.json') -Content ($manifest | ConvertTo-Json -Depth 10)
-        Write-Output ("P34 stress-mixed all complete arch={0} minutes={1} out={2}" -f $Arch, $Minutes, $resolvedOut)
+        Write-Output ("P34 stress-mixed all complete arch={0} minutes={1} out={2}" -f $requestedArch, $Minutes, $resolvedOut)
         $global:LASTEXITCODE = 0
     } finally {
         foreach ($name in $oldEnv.Keys) {

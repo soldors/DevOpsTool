@@ -19,7 +19,7 @@
 | `TestP34ReclaimGDIAndRestoreSerial` | ~2.31 s | 串行单窗口 >2 s 隐藏回收：P17 进程 GDI 下降门禁（`gHidden < gBefore`）、隐藏/恢复像素逐字节一致、隐藏 `Snapshot` 后不残留 GDI。 |
 | `TestP34TextViewStaleCallbackAndCancelIsolation` | <0.3 s | 有界分片跨 CRLF 输入、同步分批取消与替换（独立 `strings.Count` 预言机核对）、超限缓存稀疏 `NextMatch`、有界源逐出与 `Reset` 释放、关窗取消旧后台 worker（`ActiveWorkers==0`）及旧缓存不变、新窗口新搜索不受污染。 |
 | `TestP34ReportValidationGo` | <0.01 s | Go 报告校验函数 `p34ValidateRun` 的 1 组合成合法样本通过 + 22 组损坏变体逐一拒绝。 |
-| `TestP34ReportValidation` | ~4–5 s | 通过 Windows PowerShell 5.1 对 `stress-mixed.ps1 -ValidateOnly` 运行 19 个临时合成用例（1 正例 + 18 负例，全部位于 `t.TempDir()`）并核对直接 `powershell.exe -File` 调用的真实进程退出码。 |
+| `TestP34ReportValidation` | ~4–5 s | 通过 Windows PowerShell 5.1 对 `stress-mixed.ps1 -ValidateOnly` 运行 22 个临时合成用例（1 正例 + 21 负例，全部位于 `t.TempDir()`）并核对直接 `powershell.exe -File` 调用的真实进程退出码。 |
 | `TestP34ScriptLiveGuards` | ~6 s | live 模式守卫负例：已存在 `-OutDir` 拒绝且不改动原文件、仓库内 `-OutDir` 拒绝且不创建目录、假子进程“打印 PASS 但无匹配测试/无摘要行”与“子进程退出码 7”均返回非零，且失败后进程环境变量完全还原。 |
 | `BenchmarkP34TableViewport` | `-benchtime=300ms` | 子基准 `rows200`、`rows1000000`：同一固定视口（`Offset=20`）、同一固定值池，输出 `ns/op`、`B/op`、`allocs/op`、`cell_text_calls`、`visible_rows`，断言两档行数 `cell_text_calls` 相等。 |
 | `BenchmarkP34TextViewViewport` | `-benchtime=300ms` | 子基准 `lines200`、`lines1000000`：同一固定 `TextView` 视口，输出 `ns/op`、`B/op`、`allocs/op`、`at_calls_per_frame`、`visible_rows`。 |
@@ -153,13 +153,15 @@
 
 1. 必需文件缺失、为空；`summary` 或 `arch` 字段缺失/与实际架构不符；`process_exit_code` 非 0 或缺失；`timed_out` 非 false；`wall_seconds < effective_seconds`。
 2. 原始日志缺少唯一一条 `--- PASS: TestP34MixedResources (`、缺少包级 `PASS` 或 `ok  ` 行（截断/早退/进程被杀）、出现 `--- FAIL`/`FAIL` 行、`--- SKIP: TestP34MixedResources`、`no tests to run`、`panic:`、`P34SAMPLE_ERROR`/`P34SUMMARY_ERROR`。
-3. `P34SUMMARY` 行数不为 1；`summary-<arch>.json` 与原始日志内 `P34SUMMARY` 核心计数不一致（防止只改汇总文件伪造通过）；原始日志 `P34SAMPLE` 行数、JSONL 行数与 `summary.samples` 三者不相等。
-4. 任一样本 `arch` 不符、`gdi/user/heap_alloc/goroutines` 非正、`private_bytes == 0`、`rel_ms < 0` 或 `rel_ms` 非单调递减、`dib_est < 0`、`kind` 未知。
+3. `P34SUMMARY` 行数不为 1；`summary-<arch>.json` 与原始日志内 `P34SUMMARY` 核心计数不一致（防止只改汇总文件伪造通过）；原始日志 `P34SAMPLE` 行数、JSONL 行数与 `summary.samples` 三者不相等，或逐行比对发现 JSONL 与原始样本内容不符。
+4. 任一样本 `arch` 不符、`gdi/user/heap_alloc/goroutines` 非正、`private_bytes == 0`、`rel_ms < 0` 或 `rel_ms` 出现倒退、`dib_est < 0`、`kind` 未知。
 5. 缺少必需阶段（`baseline`、`periodic`、`final`、`reclaim_before`、`reclaim_hidden`、`reclaim_restored`、`post_run`）或 `baseline`/`final`/`post_run` 不唯一；`baseline`/`final` 配置标签或 EDIT 子窗数不一致；任一 `periodic` 不是稳态配置；汇总 `baseline/final/post_run` 句柄数与样本行不一致。
 6. 预热后同状态 `final.gdi > baseline.gdi` 或 `final.user > baseline.user`；`net` 与 `final-baseline` 不一致。
 7. `periodic` 样本不足（或长跑少于 60 个）；相邻稳态样本最大间隔 `> 30000 ms` 或与汇总 `max_sample_gap_ms` 不一致。
-8. `effective_ns` 小于 `target_ns` 或 `requested_minutes*60e9`（容差 1 µs 浮点舍入）、`effective_seconds` 与 `effective_ns` 不一致；完整轮数小于 `min_rounds` 或长跑不足 30 轮；`minute` 进展记录数不足、汇总计数不符或相邻记录轮次未严格递增。
+8. `effective_ns` 小于 `target_ns` 或 `requested_minutes*60e9`（容差 1 µs 浮点舍入）、`effective_seconds` 与 `effective_ns` 不一致；完整轮数小于 `min_rounds` 或长跑不足 30 轮；`minute` 进展记录数少于请求的完整分钟数、汇总计数不符或相邻记录轮次未严格递增。`final` 和 `post_run` 的轮数必须与汇总相同，基线至终点的时间跨度须覆盖有效时长。
 9. 回收阶段计数关系不一致（完成的恢复周期数等于汇总 `reclaims`，结束前最多允许一个在途周期差一）；场景覆盖计数（模态、回收、关窗取消、批量拒绝、搜索取消、文本完成、表格检查、Diff 跳转）缺失或为 0，或长跑覆盖量过低；`memory_status` 非法或 `memory_note` 为空；收尾 `goroutines` 超过基线 +4。
+
+10. 若目录中存在批次清单 `summary.json`，其完成标志、请求架构、架构列表与分架构报告必须一致。`-Arch all` 必须同时包含 `amd64` 和 `386` 的完整结果。
 
 ## 6. 复核与已知未覆盖范围
 
