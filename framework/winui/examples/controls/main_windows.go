@@ -343,7 +343,7 @@ func (d *desk) Key(w *host.Window, ev host.KeyEvent) bool {
 	if d.tabs.Active != queue {
 		return false
 	}
-	if ev.Ctrl && !ev.Alt && (ev.Key == 'Z' || ev.Key == 'z' || ev.Key == 'Y' || ev.Key == 'y') {
+	if d.cellMode && d.list.CellSelection != nil && ev.Ctrl && !ev.Alt && (ev.Key == 'Z' || ev.Key == 'z' || ev.Key == 'Y' || ev.Key == 'y') {
 		if d.list.Editing() {
 			return false
 		}
@@ -555,6 +555,9 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		widget.OpenMenu(w, id, d.choices())
 		return
 	case small, large:
+		if d.compact != (c == small) {
+			d.clearHistory()
+		}
 		d.compact = c == small
 	case pending:
 		d.onlyPending = !d.onlyPending
@@ -613,9 +616,14 @@ func (d *desk) Activate(w *host.Window, id host.WidgetID, c host.CommandID) {
 		return
 	}
 	d.list.Offset, d.list.Selected = 0, 0
-	d.cols[0].Sort = 1
-	if d.reverse {
-		d.cols[0].Sort = -1
+	for i := range d.cols {
+		d.cols[i].Sort = 0
+		if d.cols[i].Key == 1 {
+			d.cols[i].Sort = 1
+			if d.reverse {
+				d.cols[i].Sort = -1
+			}
+		}
 	}
 	d.touchSource()
 	d.rebuildView()
@@ -675,6 +683,7 @@ func (d *desk) copyCells(w *host.Window, format widget.ExportFormat) {
 }
 
 type exportRows struct {
+	keys              []uint64
 	base, step, total int
 	reverse           bool
 	pendingFirst      bool
@@ -687,8 +696,18 @@ func (d *desk) exportSnapshot() *exportRows {
 	for k, v := range d.edits {
 		edits[k] = v
 	}
+	// The export runs off-thread. Freeze the filtered row order, keeping the
+	// constant-space sequence for unfiltered million-row views.
+	var keys []uint64
+	if !d.filters.Empty() {
+		total = d.rowCount()
+		keys = make([]uint64, total)
+		for i := range keys {
+			keys[i] = d.view.RowKey(i)
+		}
+	}
 	return &exportRows{
-		base: base, step: step, total: total, reverse: d.reverse,
+		keys: keys, base: base, step: step, total: total, reverse: d.reverse,
 		pendingFirst: d.onlyPending && d.tree.Selected == 1, edits: edits,
 	}
 }
@@ -696,6 +715,9 @@ func (d *desk) exportSnapshot() *exportRows {
 func (s *exportRows) RowKey(i int) uint64 {
 	if i < 0 || i >= s.total {
 		return 0
+	}
+	if s.keys != nil {
+		return s.keys[i]
 	}
 	if s.reverse {
 		i = s.total - i - 1
@@ -742,7 +764,7 @@ func (d *desk) startCellExport(w *host.Window, path string, format widget.Export
 			w.Invalidate()
 		},
 	}
-	if err := d.cellExport.Start(w, d.list.CellSelection, src, d.total(), d.cols, opts); err != nil {
+	if err := d.cellExport.Start(w, d.list.CellSelection, src, src.total, d.cols, opts); err != nil {
 		if errors.Is(err, widget.ErrNoCellSelection) {
 			return errors.New("请先框选单元格")
 		}
@@ -825,8 +847,9 @@ func (d *desk) drawDetail(f *host.Frame, b gfx.Rect) {
 	}
 }
 func run(smoke bool) error {
+	d := newDesk()
+	defer d.clearHistory()
 	return host.Run(func(a *host.App) error {
-		d := newDesk()
 		w, e := a.Open(host.Options{Title: "WinUI  ·  离线示例", Width: 920, Height: 594, MinWidth: 740, MinHeight: 400, Theme: gfx.DefaultTheme(false)}, d)
 		if e != nil {
 			return e

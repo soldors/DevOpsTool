@@ -197,7 +197,7 @@ func (e *TableBatchEditor) Capture(t *Table, src TableRows, total int, cols []Co
 		return zero, newBatchError(ErrBatchNoSelection, "")
 	}
 	batchSrc, ok := src.(TableBatchSource)
-	if !ok || batchSrc == nil {
+	if !ok || !sameBatchSource(batchSrc, batchSrc) {
 		return zero, newBatchError(ErrBatchUnsupported, "")
 	}
 	if !s.Revalidate(src, total, cols) {
@@ -247,7 +247,7 @@ func (e *TableBatchEditor) validateRequest(t *Table, src TableRows, total int, c
 		return fail(ErrBatchStale, "source or row count changed")
 	}
 	batchSrc, ok := src.(TableBatchSource)
-	if !ok || batchSrc == nil {
+	if !ok || !sameBatchSource(batchSrc, batchSrc) {
 		return fail(ErrBatchUnsupported, "")
 	}
 	if !sameBatchSource(req.source, src) {
@@ -294,12 +294,11 @@ func sameBatchSource(stored any, current TableRows) bool {
 	if !a.IsValid() || !b.IsValid() || a.Type() != b.Type() {
 		return false
 	}
-	if a.Type().Comparable() {
-		return a.Interface() == b.Interface()
+	// A comparable struct can still contain an interface holding a slice.
+	if !a.Comparable() || !b.Comparable() || (a.Kind() == reflect.Pointer && (a.IsNil() || b.IsNil())) {
+		return false
 	}
-	// Non-comparable value sources cannot be compared safely; their version
-	// and row fingerprints still reject data/layout changes.
-	return true
+	return a.Equal(b)
 }
 
 type batchPlan struct {
@@ -335,10 +334,10 @@ func (e *TableBatchEditor) buildPlan(t *Table, batchSrc TableBatchSource, src Ta
 	if topRowIndex < 0 || topColPos < 0 || topRowIndex >= total || topColPos >= len(keys) {
 		return failAt(ErrBatchOutOfBounds, topRowIndex, topColPos, "batch anchor is outside the grid")
 	}
-	if int64(topColPos)+int64(colsCount) > int64(len(keys)) {
+	if colsCount > len(keys)-topColPos {
 		return failAt(ErrBatchOutOfBounds, topRowIndex, len(keys), "batch columns exceed visible columns")
 	}
-	if int64(topRowIndex)+int64(rows) > int64(total) {
+	if rows > total-topRowIndex {
 		return failAt(ErrBatchOutOfBounds, total, topColPos, "batch rows exceed available rows")
 	}
 	plan := &batchPlan{
@@ -364,7 +363,7 @@ func (e *TableBatchEditor) buildPlan(t *Table, batchSrc TableBatchSource, src Ta
 			old := src.CellText(rowIdx, colKey)
 			// Clone each new value so neither the source nor history can keep
 			// the full input text alive through a field substring.
-			next := strings.Clone(newValue(r, c))
+			next := newValue(r, c)
 			plan.edits = append(plan.edits, TableBatchEdit{Row: rowKey, Column: colKey, Old: old, New: next})
 			plan.rowIndices = append(plan.rowIndices, rowIdx)
 			plan.viewCols = append(plan.viewCols, colPos)
@@ -454,7 +453,7 @@ func (e *TableBatchEditor) ApplyPaste(t *Table, src TableRows, total int, cols [
 			req.topRowIndex, req.topColPos, "paste text rejected")
 	}
 	plan, err := e.buildPlan(t, batchSrc, src, total, cols, req.topRowIndex, req.topColPos,
-		len(grid), len(grid[0]), req.version, limits, func(r, c int) string { return grid[r][c] })
+		len(grid), len(grid[0]), req.version, limits, func(r, c int) string { return strings.Clone(grid[r][c]) })
 	if err != nil {
 		return zero, err
 	}
@@ -483,6 +482,8 @@ func (e *TableBatchEditor) ApplyFill(t *Table, src TableRows, total int, cols []
 		return zero, newBatchErrorAt(ErrBatchLimit, CellTarget{Row: req.topRowKey, Column: req.topColKey},
 			req.topRowIndex, req.topColPos, "fill value exceeds byte limit")
 	}
+	// All targets can share one immutable copy, even for large fills.
+	value = strings.Clone(value)
 	rows, colsCount := req.rowHigh-req.rowLow+1, req.colHigh-req.colLow+1
 	plan, err := e.buildPlan(t, batchSrc, src, total, cols, req.rowLow, req.colLow,
 		rows, colsCount, req.version, limits, func(_, _ int) string { return value })
@@ -539,7 +540,7 @@ func (e *TableBatchEditor) historyStep(t *Table, src TableRows, total int, cols 
 		return zero, newBatchError(ErrBatchStale, "source is empty")
 	}
 	batchSrc, ok := src.(TableBatchSource)
-	if !ok || batchSrc == nil {
+	if !ok || !sameBatchSource(batchSrc, batchSrc) {
 		return zero, newBatchError(ErrBatchUnsupported, "")
 	}
 	limits := e.limits()
@@ -564,6 +565,8 @@ func (e *TableBatchEditor) historyStep(t *Table, src TableRows, total int, cols 
 		rowIndices: make([]int, 0, len(entry.Edits)),
 		viewCols:   make([]int, 0, len(entry.Edits)),
 	}
+	// After a reorder, resolve all stale hints with at most one traversal.
+	var rowPositions map[uint64]int
 	for i, stored := range entry.Edits {
 		target := CellTarget{Row: stored.Row, Column: stored.Column}
 		colPos, exists := colPositions[stored.Column]
@@ -574,7 +577,24 @@ func (e *TableBatchEditor) historyStep(t *Table, src TableRows, total int, cols 
 		if i < len(entry.Hints) {
 			hint = entry.Hints[i]
 		}
-		rowIdx := findKey(src, total, stored.Row, hint)
+		rowIdx := hint
+		if hint < 0 || hint >= total || src.RowKey(hint) != stored.Row {
+			if rowPositions == nil {
+				rowPositions = make(map[uint64]int)
+				for _, edit := range entry.Edits {
+					rowPositions[edit.Row] = -1
+				}
+				left := len(rowPositions)
+				for j := 0; j < total && left > 0; j++ {
+					key := src.RowKey(j)
+					if idx, needed := rowPositions[key]; needed && idx < 0 {
+						rowPositions[key] = j
+						left--
+					}
+				}
+			}
+			rowIdx = rowPositions[stored.Row]
+		}
 		if rowIdx < 0 {
 			return zero, newBatchErrorAt(ErrBatchStale, target, -1, -1, "target row is missing")
 		}

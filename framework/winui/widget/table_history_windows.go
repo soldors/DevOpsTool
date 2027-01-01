@@ -100,7 +100,7 @@ func (h *TableHistory) limits() (int, int64) {
 // historyEntryBytes is an intentionally conservative accounting: per-edit
 // metadata plus both strings. It saturates instead of overflowing on 386.
 func historyEntryBytes(edits []TableBatchEdit) int64 {
-	const overhead, perEdit = int64(64), int64(32)
+	const overhead, perEdit = int64(80), int64(56)
 	total := overhead
 	for _, e := range edits {
 		total += perEdit + int64(len(e.Old)) + int64(len(e.New))
@@ -138,16 +138,17 @@ func (h *TableHistory) push(version uint64, edits []TableBatchEdit, hints []int)
 	}
 	h.ClearRedo()
 	steps, maxBytes := h.limits()
+	size := historyEntryBytes(edits)
+	if size > maxBytes || steps <= 0 {
+		h.Clear()
+		return false
+	}
 	cloned, nextHints := cloneBatchEdits(edits, hints)
 	entry := tableHistoryEntry{
 		Version: version,
 		Edits:   cloned,
 		Hints:   nextHints,
-		Bytes:   historyEntryBytes(cloned),
-	}
-	if entry.Bytes > maxBytes || steps <= 0 {
-		h.Clear()
-		return false
+		Bytes:   size,
 	}
 	h.undo = append(h.undo, entry)
 	h.bytes += entry.Bytes

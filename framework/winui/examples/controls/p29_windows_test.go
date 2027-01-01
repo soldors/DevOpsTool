@@ -296,3 +296,30 @@ func TestP29ControlsStalePasteAfterWindowCloseIsIgnored(t *testing.T) {
 		t.Fatalf("closed-window callback applied: cell=%q before=%q steps=%d", d.cellValue(1, 2), before, d.history.UndoSteps())
 	}
 }
+
+func TestP29ControlsExportMatchesFilteredSelection(t *testing.T) {
+	d := newDesk()
+	d.compact = true
+	d.reverse = true
+	var err error
+	d.filters, err = widget.CompileColumnFilters([]widget.ColumnFilter{{Column: 2, Text: teams[0], Mode: widget.FilterExact}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.rebuildView()
+	s := d.exportSnapshot()
+	if d.rowCount() != 250 || s.total != d.rowCount() {
+		t.Fatalf("export includes filtered rows: %d, want %d", s.total, d.rowCount())
+	}
+	for i := 0; i < d.rowCount(); i++ {
+		if s.RowKey(i) != d.rows().RowKey(i) {
+			t.Fatalf("wrong key at %d", i)
+		}
+	}
+	key := s.RowKey(0)
+	d.filters.Clear()
+	d.rebuildView()
+	if s.RowKey(0) != key {
+		t.Fatal("snapshot mutated with live view")
+	}
+}

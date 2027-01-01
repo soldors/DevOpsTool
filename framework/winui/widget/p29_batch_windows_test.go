@@ -731,3 +731,33 @@ func TestP29HistoryConflictsBoundsCloneAndRelease(t *testing.T) {
 		}
 	})
 }
+
+type p29UncomparableSource struct {
+	*p29Grid
+	items []int
+}
+
+func TestP29BatchSourceIdentityGuards(t *testing.T) {
+	f := newP29BatchFixture()
+	f.selectCell(0, 2)
+	a, b := p29UncomparableSource{f.grid, nil}, p29UncomparableSource{p29BatchGrid(), nil}
+	req, err := f.batch.Capture(&f.table, a, 4, f.cols)
+	if err == nil {
+		_, err = f.batch.ApplyPaste(&f.table, b, 4, f.cols, req, "stale")
+	}
+	if err == nil || b.batchCalls != 0 {
+		t.Error("ambiguous source identity allowed a write after source replacement")
+	}
+	var missing *p29Grid
+	if _, err = f.batch.Capture(&f.table, missing, 4, f.cols); err == nil {
+		t.Error("typed nil must not be editable")
+	}
+}
+
+func TestP29OverBudgetHistoryDoesNotClonePayload(t *testing.T) {
+	h := TableHistory{MaxBytes: 1}
+	edits := []TableBatchEdit{{Row: 1, Column: 2, New: "new text", Old: "old text"}}
+	if n := testing.AllocsPerRun(20, func() { h.push(1, edits, nil) }); n != 0 {
+		t.Fatalf("over-budget history allocated %.0f objects", n)
+	}
+}
