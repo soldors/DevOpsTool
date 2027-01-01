@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -55,11 +56,18 @@ func TestSSHBugEmptyPrimaryButtonOpensForm(t *testing.T) {
 // ---------- 2) 密码框掩码与内嵌眼睛 ----------
 
 func TestSSHBugPasswordMaskedByDefaultAndEyeEmbedded(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 	d.openSSHHostForm()
-	d.modal = modalDialog{kind: modalSSHHost, open: true,
-		width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight()}
-	if d.modal.sshPwVisible {
+	if !d.modal.open || d.modal.sshHostUI == nil || d.modal.winuiWin.Snapshot() == nil {
+		t.Fatal("SSH host modal did not open")
+	}
+	st := d.modal.sshHostUI
+	if st.pwVisible {
 		t.Fatal("弹窗打开默认必须是密文态（不得明文）")
 	}
 	// 掩码字符必须是可见字形，不能用 ES_PASSWORD 常量 0x0080（控制字符→空白）。
@@ -67,58 +75,58 @@ func TestSSHBugPasswordMaskedByDefaultAndEyeEmbedded(t *testing.T) {
 		t.Fatalf("掩码字符非法: %#x", editPasswordMaskChar)
 	}
 	// 眼睛内嵌在密码输入框外壳右侧内部。
-	shell := d.sshHostFieldShell("password")
-	eye := d.sshHostEyeRect()
-	if shell.Right <= shell.Left || eye.Right <= eye.Left {
+	shell, ok := st.editShells["password"]
+	eye := st.eyeRect
+	if !ok || shell.Right <= shell.Left || eye.Right <= eye.Left {
 		t.Fatalf("密码框/眼睛矩形无效 shell=%+v eye=%+v", shell, eye)
 	}
 	if eye.Left < shell.Left || eye.Right > shell.Right || eye.Top < shell.Top || eye.Bottom > shell.Bottom {
 		t.Fatalf("眼睛未内嵌：eye=%+v shell=%+v", eye, shell)
 	}
 	// 眼睛不得越出卡片右缘。
-	if eye.Right > d.modal.width {
-		t.Fatalf("眼睛越出卡片：eye.Right=%d width=%d", eye.Right, d.modal.width)
+	if eye.Right > st.width {
+		t.Fatalf("眼睛越出卡片：eye.Right=%d width=%d", eye.Right, st.width)
 	}
 	// 点眼睛切明文，再点回密文。
-	d.modal.sshEyeRect = eye
-	mid := packPoint((eye.Left+eye.Right)/2, (eye.Top+eye.Bottom)/2)
-	if !d.sshHostModalClick(int32(int16(mid&0xFFFF)), int32(int16((mid>>16)&0xFFFF))) {
-		t.Fatal("眼睛点击未命中")
-	}
-	if !d.modal.sshPwVisible {
+	clickOwnedModal(t, d, eye)
+	st = sshHostDrawFrame(t, d)
+	if !st.pwVisible {
 		t.Fatal("点眼睛后应切到明文态")
 	}
-	d.sshHostModalClick(int32(int16(mid&0xFFFF)), int32(int16((mid>>16)&0xFFFF)))
-	if d.modal.sshPwVisible {
+	clickOwnedModal(t, d, eye)
+	st = sshHostDrawFrame(t, d)
+	if st.pwVisible {
 		t.Fatal("再次点眼睛应回到密文态")
 	}
 }
 
-// TestSSHBugMaskedPaintNotBlank 掩码态离屏绘制密码区非全白（不得整框空白）。
+// TestSSHBugMaskedPaintNotBlank 掩码态真实窗口绘制密码区非全白（不得整框空白）。
 func TestSSHBugMaskedPaintNotBlank(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
-	d.openSSHHostForm()
-	d.app.ssh.hostForm.password = "secret-password"
-	d.modal = modalDialog{kind: modalSSHHost, open: true,
-		width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight(),
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
-		hover: -1, pressed: -1}
-	d.app.theme.dark = false
-	d.painter.release()
-	d.painter = newNativePainter(d.dpi, d.app.theme)
-	surface, pixels, ok := newIconBitmap(0, d.modal.width)
-	if !ok {
-		t.Skip("no DIB")
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", password: "secret-password"}
+	d.openSSHHostModal()
+	if !d.modal.open || d.modal.sshHostUI == nil {
+		t.Fatal("SSH host modal did not open")
 	}
-	defer surface.release()
-	d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
+	d.app.theme.dark = false
+	st := sshHostDrawFrame(t, d)
+	snap := d.modal.winuiWin.Snapshot()
+	if snap == nil {
+		t.Fatal("snapshot failed")
+	}
 	// 密码行外壳内应有描边等非纯白像素（掩码态不是整块留白）。
-	shell := d.sshHostFieldShell("password")
+	shell := st.editShells["password"]
 	nonWhite := 0
-	w := int(d.modal.width)
-	for y := int(shell.Top); y < int(shell.Bottom) && y < int(d.modal.height); y++ {
+	w := snap.Bounds().Dx()
+	for y := int(shell.Top); y < int(shell.Bottom) && y < snap.Bounds().Dy(); y++ {
 		for x := int(shell.Left); x < int(shell.Right) && x < w; x++ {
-			if pixels[y*w+x] != 0xFFFFFFFF {
+			c := snap.RGBAAt(x, y)
+			if c.R != 0xFF || c.G != 0xFF || c.B != 0xFF {
 				nonWhite++
 			}
 		}
@@ -126,6 +134,7 @@ func TestSSHBugMaskedPaintNotBlank(t *testing.T) {
 	if nonWhite == 0 {
 		t.Fatal("密码区绘制为整块空白（掩码态不可见）")
 	}
+	d.closeModal()
 }
 
 // ---------- 3) 徽标联动（走真实绘制路径） ----------
@@ -205,36 +214,56 @@ func TestSSHBugAnsiSplitAcrossPackets(t *testing.T) {
 // ---------- 5) 反馈带不与输入框重叠 ----------
 
 func TestSSHBugFeedbackBandNoOverlap(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 	d.openSSHHostForm()
-	d.modal = modalDialog{kind: modalSSHHost, open: true,
-		width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight(),
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
-		hover: -1, pressed: -1}
+	if !d.modal.open || d.modal.sshHostUI == nil || d.modal.winuiWin.Snapshot() == nil {
+		t.Fatal("SSH host modal did not open")
+	}
 	d.app.ssh.hostForm.tested = "10.0.0.9：服务可达，认证通过"
 	d.app.ssh.hostForm.err = ""
-	d.paintSSHHostModal(0, box(0, 0, d.modal.width, d.modal.height))
-	band := d.modal.sshFeedbackRect
+	st := sshHostDrawFrame(t, d)
+	band := st.feedbackRect
 	if band.Right <= band.Left || band.Bottom <= band.Top {
 		t.Fatalf("反馈带矩形无效: %+v", band)
 	}
-	testBtn, cancelBtn := d.modal.sshFooterBtns["test"], d.modal.sshFooterBtns["cancel"]
-	if band.Left != testBtn.Left || band.Right < cancelBtn.Right || band.Top < d.modal.sshBodyRect.Bottom || band.Bottom > testBtn.Top || d.modal.sshBodyRect.Bottom != d.modal.height-d.modal.sshFooterH {
-		t.Fatalf("feedback must sit above footer buttons: test=%+v feedback=%+v cancel=%+v body=%+v", testBtn, band, cancelBtn, d.modal.sshBodyRect)
+	testBtn, cancelBtn := st.footTest, st.footCancel
+	if band.Left != testBtn.Left || band.Right < cancelBtn.Right || band.Top < st.body.Bottom || band.Bottom > testBtn.Top {
+		t.Fatalf("feedback must sit above footer buttons: test=%+v feedback=%+v cancel=%+v body=%+v", testBtn, band, cancelBtn, st.body)
 	}
 	// 与任意输入框外壳交集面积为 0。
 	for _, key := range sshHostModalRows(&d.app.ssh.hostForm) {
 		if !sshHostModalFieldIsEdit(key) {
 			continue
 		}
-		shell := d.sshHostFieldShell(key)
-		if area := rectOverlapArea(band, shell); area != 0 {
+		shell, ok := st.editShells[key]
+		if !ok {
+			t.Fatalf("输入框 %q 外壳缺失", key)
+		}
+		if area := gfxRectOverlapArea(band, shell); area != 0 {
 			t.Fatalf("反馈带与 %q 输入框重叠 %d", key, area)
 		}
 	}
+	d.closeModal()
 }
 
-// rectOverlapArea 返回两矩形交集面积。
+// gfxRectOverlapArea 返回两矩形交集面积。
+func gfxRectOverlapArea(a, b gfx.Rect) int64 {
+	left := max(a.Left, b.Left)
+	top := max(a.Top, b.Top)
+	right := min(a.Right, b.Right)
+	bottom := min(a.Bottom, b.Bottom)
+	if right <= left || bottom <= top {
+		return 0
+	}
+	return int64(right-left) * int64(bottom-top)
+}
+
+// rectOverlapArea 返回两 wapi 矩形交集面积。
 func rectOverlapArea(a, b wapi.RECT) int64 {
 	left := max(a.Left, b.Left)
 	top := max(a.Top, b.Top)
@@ -338,26 +367,24 @@ func TestSSHBugSearchPlaceholderAndEmptyCopy(t *testing.T) {
 func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
-	d.openSSHHostForm()
-	d.modal = modalDialog{kind: modalSSHHost, open: true,
-		width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight(),
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
-		hover: -1, pressed: -1}
-	surface, _, ok := newIconBitmap(0, d.modal.width)
-	if !ok {
-		t.Skip("no DIB")
-	}
-	defer surface.release()
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", password: "pw"}
 
 	owner, _ := polishModalWindow(t)
 	defer owner.closeModal()
 	round := func() {
-		d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
-		d.modal.sshPwVisible = !d.modal.sshPwVisible // 切换密码显隐
-		d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
+		d.openSSHHostModal()
+		if !d.modal.open || d.modal.sshHostUI == nil {
+			t.Fatal("SSH host modal did not open")
+		}
+		st := sshHostDrawFrame(t, d)
+		clickOwnedModal(t, d, st.eyeRect) // 切换密码显隐
+		sshHostDrawFrame(t, d)
 		d.app.ssh.hostForm.tested = "10.0.0.9：服务可达" // 触发反馈条
-		d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
+		sshHostDrawFrame(t, d)
 		d.app.ssh.hostForm.tested = ""
 		owner.app.ssh.prompt = hostKeyPrompt{open: true, host: "10.0.0.5", port: "22", algorithm: "ssh-ed25519", fingerprint: "SHA256:abc"}
 		if !owner.openHostKeyModal() {
@@ -365,6 +392,8 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 		}
 		snapshotOwnedModal(t, owner)
 		owner.closeModal()
+		d.closeModal()
+		d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", password: "pw"}
 	}
 	round() // 预热：建字体/画笔缓存
 	round() // 预热：覆盖「明文/密文 × 反馈条」另一分支（两者都会首次创建缓存画刷）

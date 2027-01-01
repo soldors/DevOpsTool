@@ -1,11 +1,17 @@
 package main
 
+// api_auth_modal_windows_test.go：API 认证设置弹窗回归。
+// P30 起弹窗本体为 WinUI owned 视图（winui_api_auth_windows.go）：
+// 布局断言走 apiAuthLayoutFor 真源，交互断言走真实 owned HWND
+// （snapshotOwnedModal / clickOwnedModal / p19 辅助），验收意图与否定断言不变。
+
 import (
 	"runtime"
 	"strings"
 	"testing"
 	"unsafe"
 
+	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
 )
@@ -102,44 +108,70 @@ func TestAPIAuthShortNameNormalizedToAPIScope(t *testing.T) {
 	}
 }
 
+func gfxRectInside(outer, r gfx.Rect) bool {
+	return r.Left >= outer.Left && r.Right <= outer.Right && r.Top >= outer.Top && r.Bottom <= outer.Bottom
+}
+
+func gfxRectOverlap(a, b gfx.Rect) gfx.Rect {
+	r := gfx.Rect{Left: max(a.Left, b.Left), Top: max(a.Top, b.Top), Right: min(a.Right, b.Right), Bottom: min(a.Bottom, b.Bottom)}
+	if r.Right > r.Left && r.Bottom > r.Top {
+		return r
+	}
+	return gfx.Rect{}
+}
+
 func TestAPIAuthBasicFieldsNeverOverlap(t *testing.T) {
 	for _, dpi := range []int32{96, 144, 192} {
 		d := uiGateWindow(dpi, false)
-		d.modal = modalDialog{open: true, kind: modalAPIAuth, width: d.px(apiAuthModalWidth), height: d.px(apiAuthModalHeight)}
-		d.app.api.authDraftStyle = "basic"
-		l := d.apiAuthModalLayout()
-		if l.refShell.Right <= l.refShell.Left || l.userShell.Right <= l.userShell.Left || l.secretShell.Right <= l.secretShell.Left {
-			t.Fatalf("dpi %d shells missing: %+v %+v %+v", dpi, l.refShell, l.userShell, l.secretShell)
-		}
-		if l.refEditRect.Right <= l.refEditRect.Left || l.userEditRect.Right <= l.userEditRect.Left || l.secretEditRect.Right <= l.secretEditRect.Left {
-			t.Fatalf("dpi %d native edit rects missing: %+v %+v %+v", dpi, l.refEditRect, l.userEditRect, l.secretEditRect)
-		}
-		shells := []wapi.RECT{l.refShell, l.userShell, l.secretShell}
-		edits := []wapi.RECT{l.refEditRect, l.userEditRect, l.secretEditRect}
-		for i := range shells {
-			if !inside(l.body, shells[i].Left+1, shells[i].Top+1) || shells[i].Right > l.body.Right || shells[i].Bottom > l.body.Bottom {
-				t.Fatalf("dpi %d shell %d outside viewport: %+v body=%+v", dpi, i, shells[i], l.body)
+		b := dialogBox(0, 0, d.px(apiAuthModalWidth), d.px(apiAuthModalHeight))
+		for _, style := range []string{"none", "bearer", "apikey", "basic"} {
+			l := apiAuthLayoutFor(b, d.px, style)
+			if l.seg.Right <= l.seg.Left || l.hint.Right <= l.hint.Left ||
+				l.saveRect.Right <= l.saveRect.Left || l.cancelRect.Right <= l.cancelRect.Left ||
+				l.body.Right <= l.body.Left || l.body.Bottom <= l.body.Top {
+				t.Fatalf("dpi %d style %s core layout missing: %+v", dpi, style, l)
 			}
-			if edits[i].Left < shells[i].Left || edits[i].Right > shells[i].Right || edits[i].Top < shells[i].Top || edits[i].Bottom > shells[i].Bottom {
-				t.Fatalf("dpi %d edit %d outside own shell: %+v %+v", dpi, i, edits[i], shells[i])
-			}
-			for j := i + 1; j < len(shells); j++ {
-				if r := intersectRect(shells[i], shells[j]); r.Right > r.Left && r.Bottom > r.Top {
-					t.Fatalf("dpi %d shells overlap: %+v %+v -> %+v", dpi, shells[i], shells[j], r)
-				}
-				if r := intersectRect(edits[i], edits[j]); r.Right > r.Left && r.Bottom > r.Top {
-					t.Fatalf("dpi %d native edits overlap: %+v %+v -> %+v", dpi, edits[i], edits[j], r)
-				}
-				if r := intersectRect(shells[i], edits[j]); r.Right > r.Left && r.Bottom > r.Top {
-					t.Fatalf("dpi %d shell %d overlaps native edit %d: %+v", dpi, i, j, r)
-				}
-				if r := intersectRect(edits[i], shells[j]); r.Right > r.Left && r.Bottom > r.Top {
-					t.Fatalf("dpi %d native edit %d overlaps shell %d: %+v", dpi, i, j, r)
+			for _, r := range []gfx.Rect{l.seg, l.hint, l.saveRect, l.cancelRect} {
+				if !gfxRectInside(b, r) {
+					t.Fatalf("dpi %d style %s rect outside window: %+v", dpi, style, r)
 				}
 			}
-		}
-		if !(l.refShell.Bottom < l.userShell.Top && l.userShell.Bottom < l.secretShell.Top) {
-			t.Fatalf("dpi %d basic rows not vertically ordered: %+v %+v %+v", dpi, l.refShell, l.userShell, l.secretShell)
+			if l.saveRect.Left < l.cancelRect.Right {
+				t.Fatalf("dpi %d style %s save/cancel overlap", dpi, style)
+			}
+			if !isProtectedAuthStyle(style) {
+				if l.emptyCard.Right <= l.emptyCard.Left || !gfxRectInside(l.body, l.emptyCard) {
+					t.Fatalf("dpi %d style %s empty card outside body: %+v", dpi, style, l.emptyCard)
+				}
+				continue
+			}
+			shells := []gfx.Rect{l.refShell, l.secretShell}
+			if style == "basic" {
+				shells = []gfx.Rect{l.refShell, l.userShell, l.secretShell}
+			}
+			for i := range shells {
+				s := shells[i]
+				if s.Right <= s.Left || s.Bottom <= s.Top {
+					t.Fatalf("dpi %d style %s shell %d missing: %+v", dpi, style, i, s)
+				}
+				if !gfxRectInside(l.body, s) {
+					t.Fatalf("dpi %d style %s shell %d outside body: %+v body=%+v", dpi, style, i, s, l.body)
+				}
+				for j := i + 1; j < len(shells); j++ {
+					if r := gfxRectOverlap(s, shells[j]); r.Right > r.Left {
+						t.Fatalf("dpi %d style %s shells %d/%d overlap: %+v", dpi, style, i, j, r)
+					}
+				}
+			}
+			if !(shells[0].Bottom <= shells[len(shells)-1].Top) {
+				t.Fatalf("dpi %d style %s rows not vertically ordered", dpi, style)
+			}
+			if l.eye.Right <= l.eye.Left || !gfxRectInside(l.secretShell, l.eye) {
+				t.Fatalf("dpi %d style %s eye outside secret shell: %+v", dpi, style, l.eye)
+			}
+			if l.listArea.Bottom <= l.listArea.Top || !gfxRectInside(l.body, l.listArea) {
+				t.Fatalf("dpi %d style %s list area outside body: %+v", dpi, style, l.listArea)
+			}
 		}
 		d.painter.release()
 	}
@@ -160,6 +192,40 @@ func countNativeEditsUnder(parent uintptr) int {
 	return n
 }
 
+func apiAuthDrawFrame(t *testing.T, d *nativeWindow) *apiAuthModalState {
+	t.Helper()
+	w := d.modal.winuiWin
+	if w == nil {
+		t.Fatal("auth modal window missing")
+	}
+	if w.Snapshot() == nil {
+		t.Fatal("auth modal snapshot failed")
+	}
+	st := d.modal.apiAuth
+	if st == nil {
+		t.Fatal("auth modal state missing")
+	}
+	return st
+}
+
+// p30ModalPx 以弹窗自身 DPI 换算逻辑像素（owned WinUI 弹窗随系统 DPI 缩放，
+// 与夹具窗口的 d.px 逻辑 DPI 无关）。
+func p30ModalPx(d *nativeWindow) func(int32) int32 {
+	dpi := d.modal.winuiWin.DPI()
+	return func(n int32) int32 { return (n*dpi + 48) / 96 }
+}
+
+func apiAuthOpenReal(t *testing.T, d *nativeWindow, style, credRef string) *apiAuthModalState {
+	t.Helper()
+	a := &d.app.api
+	a.authStyle, a.credRef = style, credRef
+	d.openAuthModal()
+	if !d.modal.open || d.modal.kind != modalAPIAuth || d.modal.apiAuth == nil || d.modal.winuiWin == nil {
+		t.Fatalf("modalAPIAuth did not open: %+v", d.modal)
+	}
+	return apiAuthDrawFrame(t, d)
+}
+
 func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -175,69 +241,77 @@ func TestAPIAuthRealWindowLifecycleAndGDINoLeak(t *testing.T) {
 
 	allEdits := map[uintptr]bool{}
 	cycle := func() {
+		st := apiAuthOpenReal(t, d, "bearer", "cred://api/existing")
 		a := &d.app.api
-		a.authStyle, a.credRef = "bearer", "cred://api/existing"
-		d.openAuthModal()
-		if !d.modal.open || d.modal.kind != modalAPIAuth || d.modal.apiAuth == nil {
-			t.Fatalf("modalAPIAuth did not open: %+v", d.modal)
+		draw := func() *apiAuthModalState { return apiAuthDrawFrame(t, d) }
+		if st.seg.Right <= st.seg.Left || st.body.Right <= st.body.Left {
+			t.Fatalf("auth layout missing: seg=%+v body=%+v", st.seg, st.body)
 		}
-		if len(d.modal.connSegRects["apiAuthStyle"]) != 4 {
-			t.Fatalf("api auth segments=%d want 4", len(d.modal.connSegRects["apiAuthStyle"]))
+		// bearer：引用 + 秘密两个输入框；控件文本单向同步回草稿。
+		first := p19OwnedModalEdits(t, d)
+		if len(first) != 2 {
+			t.Fatalf("bearer edits=%d want 2", len(first))
 		}
-		seg := d.modal.connSegRects["apiAuthStyle"][2]
-		if !d.apiAuthModalClick((seg.Left+seg.Right)/2, (seg.Top+seg.Bottom)/2) || a.authDraftStyle != "basic" {
-			t.Fatalf("direct segment click did not select basic: %q", a.authDraftStyle)
+		for _, e := range first {
+			allEdits[e] = true
 		}
-		d.apiAuthSetDraftStyle("bearer")
-		capture := func() {
-			st := d.modal.apiAuth
-			for _, h := range []uintptr{st.refEdit, st.userEdit, st.secretEdit} {
-				if h != 0 {
-					allEdits[h] = true
-				}
-			}
-		}
-		capture()
-		if d.modal.apiAuth.refEdit == 0 || d.modal.apiAuth.userEdit != 0 || d.modal.apiAuth.secretEdit == 0 {
-			t.Fatal("bearer mode should create ref+secret only")
-		}
-		wapi.SendMessageW(d.modal.apiAuth.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("cred://api/typed"))))
+		p19SetEditText(first[0], "cred://api/typed")
+		draw()
 		if a.authDraftRef != "cred://api/typed" {
 			t.Fatalf("native EDIT -> draft sync missed: %q", a.authDraftRef)
 		}
 		for _, style := range []string{"none", "bearer", "basic", "apikey"} {
 			d.apiAuthSetDraftStyle(style)
-			capture()
-			st := d.modal.apiAuth
+			st = draw()
+			edits := p19OwnedModalEdits(t, d)
+			for _, e := range edits {
+				allEdits[e] = true
+			}
 			switch style {
 			case "none":
-				if st.refEdit != 0 || st.userEdit != 0 || st.secretEdit != 0 {
+				if len(edits) != 0 {
 					t.Fatal("none mode must not create native edits")
 				}
 			case "bearer", "apikey":
-				if st.refEdit == 0 || st.secretEdit == 0 || st.userEdit != 0 {
-					t.Fatalf("%s edits ref=%#x user=%#x secret=%#x", style, st.refEdit, st.userEdit, st.secretEdit)
+				if len(edits) != 2 {
+					t.Fatalf("%s edits=%d want ref+secret", style, len(edits))
 				}
 			case "basic":
-				if st.refEdit == 0 || st.userEdit == 0 || st.secretEdit == 0 {
-					t.Fatal("basic mode must create ref+user+secret edits")
+				if len(edits) != 3 {
+					t.Fatalf("basic edits=%d want ref+user+secret", len(edits))
 				}
 			}
 		}
-		wapi.SendMessageW(d.modal.apiAuth.secretEdit, 0x0102, 'x', 1)
-		if a.authDraftKey != "x" {
-			t.Fatalf("WM_CHAR edit sync missed: %q", a.authDraftKey)
+		// apikey 当前生效：秘密框严格遮蔽；点眼睛切换显隐且文本保留。
+		st = draw()
+		edits := p19OwnedModalEdits(t, d)
+		const emGetPasswordChar = 0x00D2
+		var secret uintptr
+		for _, e := range edits {
+			if wapi.SendMessageW(e, emGetPasswordChar, 0, 0) != 0 {
+				secret = e
+				break
+			}
 		}
-		// apikey 当前生效：点眼睛切换密码显隐。
-		d.modal.apiAuth.eyeRect = d.apiAuthModalLayout().eye
-		e := d.modal.apiAuth.eyeRect
-		if !d.apiAuthModalClick((e.Left+e.Right)/2, (e.Top+e.Bottom)/2) || !d.modal.apiAuth.pwVisible {
-			t.Fatal("eye click did not toggle password visibility")
+		if secret == 0 {
+			t.Fatal("masked secret edit missing")
+		}
+		clickOwnedModal(t, d, st.eye)
+		draw()
+		if !st.pwVisible || wapi.SendMessageW(secret, emGetPasswordChar, 0, 0) != 0 {
+			t.Fatal("eye click did not reveal password")
+		}
+		clickOwnedModal(t, d, st.eye)
+		draw()
+		if st.pwVisible || wapi.SendMessageW(secret, emGetPasswordChar, 0, 0) != 0 {
+			t.Fatal("eye click did not re-mask password")
 		}
 		d.apiAuthSetDraftStyle("none")
-		capture()
-		d.cancelAuthModal()
-		if d.modal.open || d.modal.hwnd != 0 || d.app.api.authModal {
+		draw()
+		// Esc 关闭：销毁回调回滚草稿并还原请求绑定。
+		h := snapshotOwnedModal(t, d)
+		wapi.SendMessageW(h, wapi.WM_KEYDOWN, 27, 0)
+		if d.modal.open || d.modal.winuiWin != nil || d.app.api.authModal {
 			t.Fatal("auth modal did not close cleanly")
 		}
 		if d.app.api.authStyle != "bearer" || d.app.api.credRef != "cred://api/existing" ||
@@ -282,44 +356,50 @@ func TestAPIAuthModalSyncsBeforeEnterAndSaveClick(t *testing.T) {
 	d.authProv = newMockAuthProvider()
 	a := &d.app.api
 
-	a.authStyle, a.credRef = "none", ""
-	d.openAuthModal()
+	// 保存按钮点击：未失焦也要先吸取控件真值再提交。
+	st := apiAuthOpenReal(t, d, "none", "")
 	d.apiAuthSetDraftStyle("bearer")
-	st := d.modal.apiAuth
-	if st == nil || st.refEdit == 0 || st.secretEdit == 0 {
+	st = apiAuthDrawFrame(t, d)
+	edits := p19OwnedModalEdits(t, d)
+	if len(edits) != 2 {
 		t.Fatal("bearer modal edits missing")
 	}
-	wapi.SendMessageW(st.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("his-gateway"))))
-	wapi.SendMessageW(st.secretEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("tok-save"))))
-	sr := st.saveRect
-	if sr.Right <= sr.Left {
-		sr = d.apiAuthModalLayout().saveRect
-	}
-	if !d.apiAuthModalClick((sr.Left+sr.Right)/2, (sr.Top+sr.Bottom)/2) {
-		t.Fatal("save click was not handled")
-	}
+	p19SetEditText(edits[0], "his-gateway")
+	p19SetEditText(edits[1], "tok-save")
+	st = apiAuthDrawFrame(t, d)
+	clickOwnedModal(t, d, st.saveRect)
 	if a.credRef != "cred://api/his-gateway" || a.authStyle != "bearer" || d.modal.open {
 		t.Fatalf("save click without blur did not bind: ref=%q style=%q modal=%v", a.credRef, a.authStyle, d.modal.open)
 	}
 
+	// Enter 提交：秘密框聚焦时 Enter 走 Submit 命令。
 	a.authStyle, a.credRef = "none", ""
-	d.openAuthModal()
+	st = apiAuthOpenReal(t, d, "none", "")
 	d.apiAuthSetDraftStyle("bearer")
-	st = d.modal.apiAuth
-	if st == nil || st.refEdit == 0 || st.secretEdit == 0 {
+	st = apiAuthDrawFrame(t, d)
+	edits = p19OwnedModalEdits(t, d)
+	if len(edits) != 2 {
 		t.Fatal("second bearer modal edits missing")
 	}
-	wapi.SendMessageW(st.refEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("enter-ref"))))
-	wapi.SendMessageW(st.secretEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16("tok-enter"))))
-	wapi.SendMessageW(st.secretEdit, 0x0100, vkReturn, 1)
+	p19SetEditText(edits[0], "enter-ref")
+	p19SetEditText(edits[1], "tok-enter")
+	st = apiAuthDrawFrame(t, d)
+	p19SendKey(edits[1], vkReturn, 1)
 	if a.credRef != "cred://api/enter-ref" || a.authStyle != "bearer" || d.modal.open {
 		t.Fatalf("Enter without blur did not bind: ref=%q style=%q modal=%v err=%q", a.credRef, a.authStyle, d.modal.open, a.authErr)
 	}
 }
 
 func TestAPIAuthDeleteRefRequiresTwoStepConfirmAndCountsUsage(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := uiGateWindow(96, false)
-	defer d.painter.release()
+	defer p17ReleaseWindowGDI(d)
+	defer d.closeModal()
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleAPI
 	d.authProv = newMockAuthProvider()
 	a := &d.app.api
 	const ref = "cred://api/shared"
@@ -329,22 +409,17 @@ func TestAPIAuthDeleteRefRequiresTwoStepConfirmAndCountsUsage(t *testing.T) {
 	a.authStyle, a.credRef, a.authDraftStyle = "bearer", ref, "bearer"
 	a.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求", credRef: ref}}}}
 	a.environments = []apiEnvironment{{id: "e1", name: "环境", vars: []apiVar{{key: "token", secret: true, credRef: ref}}}}
-	d.refreshAuthRefs()
-	d.modal = modalDialog{open: true, kind: modalAPIAuth, width: d.px(apiAuthModalWidth), height: d.px(apiAuthModalHeight), connSegRects: map[string][]wapi.RECT{}}
-	d.modal.apiAuth = &apiAuthModalState{}
-	buf := testOffscreenSurface(t, 2000)
-	d.paintAPIAuthModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	st := d.modal.apiAuth
+	st := apiAuthOpenReal(t, d, "bearer", ref)
 	if len(st.deleteRects) == 0 || len(st.deleteRefs) == 0 || st.deleteRefs[0] != ref {
 		t.Fatalf("delete hit not laid out: rects=%d refs=%v", len(st.deleteRects), st.deleteRefs)
+	}
+	if got := st.deleteRects[0].Right - st.deleteRects[0].Left; got != p30ModalPx(d)(20) {
+		t.Fatalf("initial delete hit width=%d want %d", got, p30ModalPx(d)(20))
 	}
 	if got := d.apiAuthRefUsageCount(ref); got != 2 {
 		t.Fatalf("apiAuthRefUsageCount=%d want 2 (one request + one env var)", got)
 	}
-	hit := st.deleteRects[0]
-	if !d.apiAuthModalClick((hit.Left+hit.Right)/2, (hit.Top+hit.Bottom)/2) {
-		t.Fatal("first delete click was not handled")
-	}
+	clickOwnedModal(t, d, st.deleteRects[0])
 	if st.confirmDeleteRef != ref {
 		t.Fatalf("first click confirmDeleteRef=%q want %q", st.confirmDeleteRef, ref)
 	}
@@ -365,14 +440,11 @@ func TestAPIAuthDeleteRefRequiresTwoStepConfirmAndCountsUsage(t *testing.T) {
 	}
 
 	// 确认态重绘：热区应拓宽为 56px 胶囊按钮，且不改变确认对象。
-	d.paintAPIAuthModal(buf.dc, box(0, 0, d.modal.width, d.modal.height))
-	if got := st.deleteRects[0].Right - st.deleteRects[0].Left; got != d.px(56) {
-		t.Fatalf("confirm delete hit width=%d want %d", got, d.px(56))
+	st = apiAuthDrawFrame(t, d)
+	if got := st.deleteRects[0].Right - st.deleteRects[0].Left; got != p30ModalPx(d)(56) {
+		t.Fatalf("confirm delete hit width=%d want %d", got, p30ModalPx(d)(56))
 	}
-	hit = st.deleteRects[0]
-	if !d.apiAuthModalClick((hit.Left+hit.Right)/2, (hit.Top+hit.Bottom)/2) {
-		t.Fatal("second delete click was not handled")
-	}
+	clickOwnedModal(t, d, st.deleteRects[0])
 	if st.confirmDeleteRef != "" {
 		t.Fatalf("confirmDeleteRef not cleared after confirm: %q", st.confirmDeleteRef)
 	}

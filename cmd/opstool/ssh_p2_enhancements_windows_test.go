@@ -219,22 +219,27 @@ func TestSSHHostKeepaliveOverrideAndForwardAgentRoundTrip(t *testing.T) {
 	// GDI: repeated host modal with new controls shows no growth.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	g := sshHostModalTestWindow(t)
-	surface, _, ok := newIconBitmap(0, g.px(680))
-	if !ok {
-		t.Skip("no DIB")
-	}
-	defer surface.release()
-	area := box(0, 0, g.px(600), g.px(500))
+	g.hwnd = parent
+	g.instance = wapi.GetModuleHandleW("")
 	g.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", keepaliveSec: 30, forwardAgent: true}
-	g.modal = modalDialog{kind: modalSSHHost, open: true, width: g.px(560), height: g.sshHostModalDesiredHeight(), connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
 	round := func() {
 		g.app.ssh.hostForm.open = true
-		g.modal = modalDialog{kind: modalSSHHost, open: true, width: g.px(560), height: g.sshHostModalDesiredHeight(),
-			connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
-		g.sshHostModalLayout()
-		g.paintSSHHostModal(surface.dc, area)
-		g.closeModal()
+		g.openSSHHostModal()
+		if !g.modal.open || g.modal.sshHostUI == nil || g.modal.winuiWin.Snapshot() == nil {
+			t.Fatal("SSH host modal did not open")
+		}
+		st := g.modal.sshHostUI
+		if st.keepaliveSeg.Right <= st.keepaliveSeg.Left || st.forwardRect.Right <= st.forwardRect.Left {
+			t.Fatal("keepalive/forwardAgent rows missing")
+		}
+		h := snapshotOwnedModal(t, g)
+		wapi.SendMessageW(h, wapi.WM_KEYDOWN, 27, 0)
+		if g.modal.open {
+			t.Fatal("Esc did not close the SSH host modal")
+		}
+		g.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", keepaliveSec: 30, forwardAgent: true}
 	}
 	round()
 	before := gdiHandleCount()

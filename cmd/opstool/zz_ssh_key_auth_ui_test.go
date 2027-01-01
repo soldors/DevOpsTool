@@ -9,8 +9,11 @@ package main
 //  4) 旧 cred:// 引用保持向后兼容。
 
 import (
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core"
 	"opstool/internal/core/credentials"
@@ -18,20 +21,32 @@ import (
 
 // TestSSHHostBrowseButtonAndFill 「浏览…」命中、回填与保存落库。
 func TestSSHHostBrowseButtonAndFill(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 	d.authProv = newMockAuthProvider()
 	d.openSSHHostForm()
-	d.app.ssh.hostForm.authMode = sshAuthKey
-	// headless：手动给定模态尺寸，使字段布局可计算。
-	d.modal = modalDialog{kind: modalSSHHost, open: true,
-		width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight()}
-
-	br := d.sshHostBrowseRect()
+	// 先关闭首个弹窗（销毁回调会清空表单），再以私钥方式重新打开。
+	wapi.SendMessageW(snapshotOwnedModal(t, d), wapi.WM_KEYDOWN, 27, 0)
+	pumpMessages()
+	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthKey, port: "22"}
+	d.openSSHHostModal()
+	if !d.modal.open || d.modal.sshHostUI == nil || d.modal.winuiWin.Snapshot() == nil {
+		t.Fatal("SSH host modal did not open")
+	}
+	st := d.modal.sshHostUI
+	br := st.browseKey
 	if br.Right <= br.Left || br.Bottom <= br.Top {
 		t.Fatalf("浏览按钮矩形无效: %+v", br)
 	}
 	// 按钮必须落在私钥路径字段外壳内。
-	shell := d.sshHostFieldShell("keyPath")
+	shell, ok := st.editShells["keyPath"]
+	if !ok {
+		t.Fatal("私钥路径外壳缺失")
+	}
 	if br.Left < shell.Left || br.Right > shell.Right || br.Top < shell.Top || br.Bottom > shell.Bottom {
 		t.Fatalf("浏览按钮越出字段外壳: btn=%+v shell=%+v", br, shell)
 	}
@@ -43,13 +58,20 @@ func TestSSHHostBrowseButtonAndFill(t *testing.T) {
 	}
 	t.Cleanup(func() { sshHostFilePicker = prev })
 
-	d.sshHostBrowseKey()
+	clickOwnedModal(t, d, br)
 	if got := d.app.ssh.hostForm.keyPath; got != `C:\Users\test\.ssh\id_ed25519` {
 		t.Fatalf("浏览未回填路径: %q", got)
 	}
+	if st.edits["keyPath"].Value != `C:\Users\test\.ssh\id_ed25519` {
+		t.Fatalf("浏览未回填控件: %q", st.edits["keyPath"].Value)
+	}
+	d.closeModal()
 
 	// 填齐其余字段后保存：私钥方式应落库并写 KindSSHKey 凭据。
+	// 关闭清理会清空表单，这里恢复私钥方式与浏览回填的路径。
 	f := &d.app.ssh.hostForm
+	f.authMode = sshAuthKey
+	f.keyPath = `C:\Users\test\.ssh\id_ed25519`
 	f.name, f.host, f.port, f.user = "jump-key", "10.0.0.5", "22", "root"
 	f.keyPass = "pp-secret"
 	d.sshHostModalSave()
