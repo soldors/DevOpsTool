@@ -354,15 +354,15 @@ try {
             $env:GOARCH = $arch
             $exampleMatrix[$arch] = [ordered]@{}
             foreach ($name in $examples.Keys) {
-                $args = @('run','-mod=readonly',"./examples/$name") + $examples[$name]
+                $runArgs = @('run','-mod=readonly',"./examples/$name") + $examples[$name]
                 if ($name -eq 'hello') {
                     $png = Join-Path $scratch "hello-$arch.png"
-                    $args += @('-out', $png)
+                    $runArgs += @('-out', $png)
                 }
                 Invoke-P31Step "example_${name}_${arch}" {
                     Push-Location -LiteralPath $trustedMod
                     try {
-                        & $go @args | Out-Null
+                        & $go @runArgs | Out-Null
                         if ($LASTEXITCODE) { throw "example $name failed." }
                         if ($name -eq 'hello' -and !(Test-Path -LiteralPath $png -PathType Leaf)) { throw 'hello PNG missing.' }
                         "example $name $arch PASS"
