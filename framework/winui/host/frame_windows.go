@@ -349,8 +349,6 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		dirty, full = b, true
 	}
 	w.paintFull = false
-	w.paintClip, w.paintClipped = dirty, true
-	defer func() { w.paintClipped = false }()
 	if w.fonts == nil {
 		w.fonts = gfx.NewFontSet(w.dpi, gfx.QualityStandard)
 	}
@@ -375,6 +373,10 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 			win32.RestoreDC(dc, saved)
 		}
 	}()
+	// SaveDC/IntersectClipRect may have promoted the update to a full
+	// frame. CPU writes into the DIB must follow that final decision too.
+	w.paintClip, w.paintClipped = dirty, true
+	defer func() { w.paintClipped = false }()
 	w.input.begin()
 	for _, s := range w.children {
 		s.mounted = false
@@ -434,8 +436,6 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	if dest != 0 && w.buffer != nil {
 		presented = painted
 		w.buffer.Present(dest, dirty)
-	} else {
-		win32.RecordPaintFrame(full, rectArea(b), painted, 0)
 	}
 	w.stats.frames++
 	if full {
@@ -446,9 +446,7 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	w.stats.fullPixels += rectArea(b)
 	w.stats.paintedPixels += painted
 	w.stats.presentedPixels += presented
-	if dest != 0 && w.buffer != nil {
-		win32.RecordPaintFrame(full, rectArea(b), painted, presented)
-	}
+	win32.RecordPaintFrame(full, rectArea(b), painted, presented)
 }
 
 func (w *Window) chrome(f *Frame) {

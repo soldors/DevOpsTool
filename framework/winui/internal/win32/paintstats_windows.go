@@ -17,6 +17,7 @@ type PaintMetrics struct {
 }
 
 var paintMetrics struct {
+	enabled                           atomic.Bool
 	frames, fullFrames, partialFrames atomic.Int64
 	fullPixels, paintedPixels         atomic.Int64
 	presentedPixels                   atomic.Int64
@@ -33,6 +34,7 @@ func ResetPaintMetrics() {
 	paintMetrics.presentedPixels.Store(0)
 	paintMetrics.measureCalls.Store(0)
 	paintMetrics.measureMisses.Store(0)
+	paintMetrics.enabled.Store(true)
 }
 
 // PaintMetricsSnapshot reads the diagnostic counters atomically.
@@ -53,6 +55,9 @@ func PaintMetricsSnapshot() PaintMetrics {
 // area; PaintedPixels is the area surviving the paint clip; PresentedPixels is
 // the area copied by Present (zero for an offscreen snapshot frame).
 func RecordPaintFrame(full bool, fullPixels, paintedPixels, presentedPixels int64) {
+	if !paintMetrics.enabled.Load() {
+		return
+	}
 	paintMetrics.frames.Add(1)
 	if full {
 		paintMetrics.fullFrames.Add(1)
@@ -67,6 +72,9 @@ func RecordPaintFrame(full bool, fullPixels, paintedPixels, presentedPixels int6
 // RecordMeasure counts one font measurement request. miss reports whether it
 // reached GDI (the cached path records a hit as miss=false).
 func RecordMeasure(miss bool) {
+	if !paintMetrics.enabled.Load() {
+		return
+	}
 	paintMetrics.measureCalls.Add(1)
 	if miss {
 		paintMetrics.measureMisses.Add(1)
