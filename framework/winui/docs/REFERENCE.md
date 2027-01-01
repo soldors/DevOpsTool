@@ -1870,6 +1870,200 @@ type StatusItem struct {
 func StatusBar(f *host.Frame, r gfx.Rect, items []StatusItem)
 ~~~
 
+### [table_batch_windows.go](../widget/table_batch_windows.go)
+
+~~~go
+var (
+	ErrBatchUnsupported = errors.New("winui: source does not support atomic batch edits")
+	ErrBatchNoEditor    = errors.New("winui: batch editing requires a configured CellEditor")
+	ErrBatchNoSelection = errors.New("winui: no cell selection for batch edit")
+	ErrBatchOutOfBounds = errors.New("winui: batch edit target is outside the grid")
+	ErrBatchReadOnly    = errors.New("winui: batch edit target is not editable")
+	ErrBatchStale       = errors.New("winui: batch edit request is stale")
+	ErrBatchConflict    = errors.New("winui: batch edit expected value no longer matches")
+	ErrBatchLimit       = errors.New("winui: batch edit exceeds limits")
+	ErrBatchEditing     = errors.New("winui: finish or cancel the active cell edit first")
+	ErrBatchNoUndo      = errors.New("winui: no batch edit to undo")
+	ErrBatchNoRedo      = errors.New("winui: no batch edit to redo")
+	ErrBatchInvalid     = errors.New("winui: invalid batch edit request")
+)
+
+type TableBatchEdit struct {
+	Row, Column uint64
+	Old, New    string
+}
+
+type TableBatchSource interface {
+	TableRows
+	TableVersion() uint64
+	ApplyTableBatch(version uint64, edits []TableBatchEdit) error
+}
+
+type TableBatchError struct {
+	Err        error
+	Target     CellTarget
+	ViewRow    int
+	ViewColumn int
+	Message    string
+}
+
+func (e *TableBatchError) Error() string
+
+func (e *TableBatchError) Unwrap() error
+
+type TableBatchResult struct {
+	Applied int
+	Version uint64
+}
+
+type TableBatchEditor struct {
+	History *TableHistory
+	Limits  TableTextLimits
+}
+
+type TableBatchRequest struct {
+	// contains filtered or unexported fields
+}
+
+func (e *TableBatchEditor) Capture(t *Table, src TableRows, total int, cols []Column) (TableBatchRequest, error)
+
+func (e *TableBatchEditor) PasteTSV(t *Table, src TableRows, total int, cols []Column, text string) (TableBatchResult, error)
+
+func (e *TableBatchEditor) ApplyPaste(t *Table, src TableRows, total int, cols []Column, req TableBatchRequest, text string) (TableBatchResult, error)
+
+func (e *TableBatchEditor) Fill(t *Table, src TableRows, total int, cols []Column, value string) (TableBatchResult, error)
+
+func (e *TableBatchEditor) ApplyFill(t *Table, src TableRows, total int, cols []Column, req TableBatchRequest, value string) (TableBatchResult, error)
+
+func (e *TableBatchEditor) Undo(t *Table, src TableRows, total int, cols []Column) (TableBatchResult, error)
+
+func (e *TableBatchEditor) Redo(t *Table, src TableRows, total int, cols []Column) (TableBatchResult, error)
+~~~
+
+### [table_filter_windows.go](../widget/table_filter_windows.go)
+
+~~~go
+type ColumnFilterMode uint8
+
+const (
+	FilterContains ColumnFilterMode = iota
+
+	FilterExact
+)
+
+type ColumnFilter struct {
+	Column        uint64
+	Text          string
+	Mode          ColumnFilterMode
+	CaseSensitive bool
+}
+
+var ErrTableFilterInvalid = errors.New("winui: invalid column filter")
+
+type ColumnFilterSet struct {
+	// contains filtered or unexported fields
+}
+
+func CompileColumnFilters(filters []ColumnFilter) (ColumnFilterSet, error)
+
+func (s ColumnFilterSet) Empty() bool
+
+func (s ColumnFilterSet) Len() int
+
+func (s *ColumnFilterSet) Clear()
+
+func (s ColumnFilterSet) Match(src TableRows, index int) bool
+
+func (v *TableView) ResetFiltered(src TableRows, total int, filters ColumnFilterSet, keep func(index int) bool, compare func(a, b int) int)
+~~~
+
+### [table_history_windows.go](../widget/table_history_windows.go)
+
+~~~go
+const (
+	DefaultTableHistorySteps = 64
+	DefaultTableHistoryBytes = 1 << 20
+)
+
+type TableHistory struct {
+	MaxSteps int
+	MaxBytes int
+	// contains filtered or unexported fields
+}
+
+func (h *TableHistory) Clear()
+
+func (h *TableHistory) ClearRedo()
+
+func (h *TableHistory) UndoSteps() int
+
+func (h *TableHistory) RedoSteps() int
+
+func (h *TableHistory) CanUndo() bool
+
+func (h *TableHistory) CanRedo() bool
+
+func (h *TableHistory) Bytes() int64
+~~~
+
+### [table_layout_windows.go](../widget/table_layout_windows.go)
+
+~~~go
+const TableLayoutVersion = 1
+
+var (
+	ErrTableLayoutVersion = errors.New("winui: unsupported table layout version")
+
+	ErrTableLayoutInvalid = errors.New("winui: invalid table layout")
+)
+
+type TableLayout struct {
+	Version int
+	Columns []ColumnState
+	Frozen  int
+	SortKey uint64
+	SortDir int
+}
+
+func SaveTableLayout(cols []Column, frozen int, sortKey uint64, sortDir int) TableLayout
+
+func RestoreTableLayout(cols []Column, layout TableLayout) error
+
+func (t *Table) SaveLayout(cols []Column) TableLayout
+
+func (t *Table) RestoreLayout(src TableRows, total int, cols []Column, layout TableLayout) error
+~~~
+
+### [table_tsv_windows.go](../widget/table_tsv_windows.go)
+
+~~~go
+const (
+	DefaultTableTextMaxBytes = 1 << 20
+	DefaultTableTextMaxRows  = 4096
+	DefaultTableTextMaxCols  = 256
+	DefaultTableTextMaxCells = 65536
+)
+
+type TableTextLimits struct {
+	MaxBytes int
+	MaxRows  int
+	MaxCols  int
+	MaxCells int
+}
+
+var (
+	ErrTableTSVEmpty = errors.New("winui: empty TSV text")
+
+	ErrTableTSVQuote = errors.New("winui: malformed TSV quoted field")
+
+	ErrTableTSVRagged = errors.New("winui: TSV rows have different column counts")
+
+	ErrTableTSVLimit = errors.New("winui: TSV text exceeds limits")
+)
+
+func ParseTableTSV(text string, limits TableTextLimits) ([][]string, error)
+~~~
+
 ### [tags_windows.go](../widget/tags_windows.go)
 
 ~~~go
