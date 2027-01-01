@@ -1,7 +1,7 @@
 // Command textviewer demonstrates P21 large read-only text and incremental logs
 // using public WinUI APIs only: locally generated batches, pause/resume, Follow,
 // search navigation, eviction counters and bounded selection / chunked io.Writer
-// output in memory. Never reads real log files and never touches system clipboard.
+// output in memory. Only opens files chosen by the user and never touches the clipboard.
 package main
 
 import (
@@ -155,7 +155,7 @@ func (d *textDemoView) scheduleTicks() {
 			return
 		default:
 		}
-		if d.paused || gen != d.tickGen {
+		if d.paused || d.file != nil || gen != d.tickGen {
 			return
 		}
 		d.seq++
@@ -256,6 +256,10 @@ func (d *textDemoView) Draw(f *host.Frame) {
 	if bodyTop >= f.Bounds.Bottom-px(4) {
 		bodyTop = f.Bounds.Top + px(80)
 	}
+	if d.file != nil {
+		d.file.setDrawing(true)
+		defer d.file.setDrawing(false)
+	}
 	d.tv.Draw(f, f.ID(99), cmdSelectPage, gfx.Rect{Left: rowBox.Left, Top: bodyTop, Right: rowBox.Right, Bottom: f.Bounds.Bottom - px(6)}, active)
 }
 
@@ -265,19 +269,27 @@ func (d *textDemoView) Activate(w *host.Window, id host.WidgetID, c host.Command
 		if id != idSelectPage {
 			// Row click from TextView hit target:
 			d.tv.Click(id, w.Activation().Shift)
+			if d.file != nil {
+				d.status = "已选择文件行（只读）"
+				break
+			}
 			if txt, _ := d.tv.SelectedTextBounded(d.src, widget.DefaultShortCopyMaxBytes); txt != "" {
 				d.status = fmt.Sprintf("已选择行，选区字节数=%d", len(txt))
 			}
 			break
 		}
 		d.tv.SetSelection(d.tv.Offset, d.tv.Offset+max(1, d.tv.VisibleRows())-1)
-		var active widget.LogSource = d.src
 		if d.file != nil {
-			active = d.file
+			d.status = "已选择当前页（只读）"
+			break
 		}
-		txt, tr := d.tv.SelectedTextBounded(active, widget.DefaultShortCopyMaxBytes)
+		txt, tr := d.tv.SelectedTextBounded(d.src, widget.DefaultShortCopyMaxBytes)
 		d.status = fmt.Sprintf("当前页选区：字节=%d 触发短复制上限=%v (上限=%d)", len(txt), tr, widget.DefaultShortCopyMaxBytes)
 	case cmdPauseResume:
+		if d.file != nil {
+			d.status = "查看文件期间暂停生成日志"
+			break
+		}
 		d.setPaused(!d.paused)
 		d.status = fmt.Sprintf("连续批量追加已切换 paused=%v", d.paused)
 	case cmdFollowBottom:
@@ -404,6 +416,8 @@ func (d *textDemoView) Key(w *host.Window, ev host.KeyEvent) bool {
 	return false
 }
 
+func (d *textDemoView) Wheel(pt gfx.Point, delta int) { d.tv.Wheel(pt, delta) }
+
 // Drag routes vertical and horizontal scrollbar drags (host.DragView).
 func (d *textDemoView) Drag(id host.WidgetID, _ host.CommandID, pt gfx.Point, start bool) bool {
 	if d.tv.IsScrollBar(id) {
@@ -448,7 +462,11 @@ func (d *textDemoView) closeLocalText(w *host.Window) {
 	d.file = nil
 	d.fileName = ""
 	d.tv.ClearSearch()
+	d.tv.SetWrap(false)
 	d.tv.SetSource(w, d.src)
+	if !d.paused {
+		d.scheduleTicks()
+	}
 	if w != nil {
 		w.Invalidate()
 	}
@@ -463,49 +481,60 @@ func (d *textDemoView) openLocalText(w *host.Window, path string) error {
 		d.file = nil
 	}
 	d.fileName = filepath.Base(path)
-	var attached bool
-	var src *fileTextSource
-	src, err := openFileTextSource(path, func() {
-		if w == nil {
-			return
-		}
-		_ = w.Post(func() {
-			if d.file != src || src == nil {
-				return
-			}
-			if e := src.Err(); e != nil {
-				d.file = nil
-				d.fileName = ""
-				src.Close()
-				d.tv.SetSource(w, d.src)
-				d.status = "本地文件读取失败：" + e.Error()
-				w.Invalidate()
-				return
-			}
-			if src.Ready() && !attached {
-				attached = true
-				d.tv.SetSource(w, src)
-				d.status = fmt.Sprintf("本地文件按需读取：%s（只读，分页缓存）", d.fileName)
-			}
-			w.Invalidate()
-		})
-	})
-	if err != nil {
-		return err
-	}
+	d.tickGen++ // pause generated log notifications while a file owns the view
+	src := newFileSource(path, nil)
 	d.file = src
 	d.tv.ClearSearch()
-	attached = src.Ready()
-	if attached {
-		d.tv.SetSource(w, src)
-		d.status = fmt.Sprintf("本地文件按需读取：%s（只读，分页缓存）", d.fileName)
-	} else {
-		d.tv.SetSource(w, src) // Len()==0 while indexing; shows loading note
-		d.status = "正在后台建立稀疏索引与分页缓存（UI 不等待磁盘）"
-	}
-	if w != nil {
+	d.tv.SetSource(w, src)
+	d.tv.SetWrap(true)
+	d.tv.Follow = false
+	d.status = "正在后台建立稀疏索引与分页缓存（UI 不等待磁盘）"
+	attached := false
+	refresh := func() {
+		if d.file != src {
+			return
+		}
+		if e := src.Err(); e != nil {
+			d.closeLocalText(w)
+			d.status = "本地文件读取失败：" + e.Error()
+			return
+		}
+		if !attached && src.Ready() {
+			attached = true
+			d.tv.SetSource(w, src)
+			d.status = fmt.Sprintf("本地文件按需读取：%s（只读，分页缓存）", d.fileName)
+		}
 		w.Invalidate()
 	}
+	src.onChange = func() {
+		for !w.Post(refresh) {
+			select {
+			case <-w.Done():
+				return
+			case <-src.ctx.Done():
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}
+	src.wg.Add(1)
+	go func() {
+		if err := src.open(); err != nil {
+			src.setErr(err)
+			src.wg.Done()
+			return
+		}
+		src.run()
+	}()
+	// Programmatic Window.Close bypasses CanClose. Tie the file to Done too.
+	go func() {
+		select {
+		case <-w.Done():
+			src.Close()
+		case <-src.ctx.Done():
+		}
+	}()
+	w.Invalidate()
 	return nil
 }
 

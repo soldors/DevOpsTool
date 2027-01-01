@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -16,10 +18,16 @@ const (
 	filePageLines   = 64
 	fileReadChunk   = 64 << 10
 	fileMaxCached   = 6
+	filePageTarget  = 2 << 20
+	fileLineLimit   = 8 << 20
+	fileCacheLimit  = 16 << 20
+	fileIndexLimit  = 1 << 20
 	filePlaceholder = "… 正在按需读取分页 …"
 )
 
 var (
+	errFileIndex   = errors.New("文件稀疏索引超出 1048576 页上限")
+	errFileLine    = errors.New("文件单行超过 8 MiB 查看上限")
 	errFileUTF8    = errors.New("文件不是有效的 UTF-8 文本")
 	errFileBinary  = errors.New("文件包含 NUL，按二进制处理")
 	errFileChanged = errors.New("文件在查看期间被截短或替换")
@@ -28,14 +36,13 @@ var (
 
 var fileMaxInt = int(^uint(0) >> 1)
 
-type fileLine struct {
-	text string
-	term string
+type fileCheckpoint struct {
+	offset int64
+	row    int
 }
 
 type filePage struct {
-	index int
-	lines []fileLine
+	lines []string
 	bytes int64
 }
 
@@ -51,8 +58,8 @@ type fileTextStats struct {
 }
 
 // fileTextSource is an on-demand UTF-8 file LogSource for the example viewer.
-// A background pass builds a compact sparse checkpoint table (one int64 offset
-// per 64 logical lines); lines are read in fixed pages by bounded background
+// A background pass builds a compact sparse checkpoint table (at most 64 lines per page,
+// split earlier for large payloads); pages are read by bounded background
 // I/O and kept in a small LRU cache. At never performs file I/O on the UI
 // thread: a missing page returns a placeholder and schedules its load, then the
 // onChange callback asks the view to repaint when the page arrives.
@@ -72,45 +79,71 @@ type fileTextSource struct {
 	indexing    bool
 	indexDone   bool
 	lineCount   int
-	checkpoints []int64
+	checkpoints []fileCheckpoint
 	err         error
 
-	cache      map[int]*filePage
-	cacheOrder []int
-	pending    map[int]bool
-	loading    int
-	closed     bool
+	cache              map[int]*filePage
+	cacheOrder         []int
+	pending            map[int]bool
+	requests           chan int
+	closeOnce          sync.Once
+	drawing, requested bool
+	closed             bool
 }
 
-func openFileTextSource(path string, onChange func()) (*fileTextSource, error) {
-	f, err := os.Open(path)
+func newFileSource(path string, onChange func()) *fileTextSource {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &fileTextSource{path: path, gen: 1, ctx: ctx, cancel: cancel, onChange: onChange, indexing: true, requests: make(chan int, fileMaxCached), cache: make(map[int]*filePage), pending: make(map[int]bool)}
+}
+
+// open executes on the reader worker in the viewer. Do not hold mu across
+// file system calls, including Stat (which may involve a network redirector).
+func (s *fileTextSource) open() error {
+	f, err := os.Open(s.path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	info, err := f.Stat()
-	if err != nil {
+	if err != nil || !info.Mode().IsRegular() {
 		f.Close()
-		return nil, err
+		if err != nil {
+			return err
+		}
+		return errors.New("请选择普通文本文件")
 	}
-	if info.IsDir() {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
 		f.Close()
-		return nil, errors.New("不能打开目录")
+		return context.Canceled
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	s := &fileTextSource{
-		path: path, file: f, info: info, size: info.Size(), modTime: info.ModTime(),
-		gen: 1, ctx: ctx, cancel: cancel, onChange: onChange,
-		cache: make(map[int]*filePage), pending: make(map[int]bool),
-	}
-	if info.Size() == 0 {
+	s.file, s.info, s.size, s.modTime = f, info, info.Size(), info.ModTime()
+	if s.size == 0 {
+		s.indexing = false
 		s.indexDone = true
-		s.lineCount = 0
-		return s, nil
 	}
-	s.indexing = true
-	s.wg.Add(1)
-	go s.indexLoop()
-	return s, nil
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *fileTextSource) run() {
+	defer s.wg.Done()
+	if s.size == 0 {
+		s.notify()
+		return
+	}
+	s.indexLoop()
+	if !s.Ready() {
+		return
+	}
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case page := <-s.requests:
+			s.loadPage(page)
+		}
+	}
 }
 
 func (s *fileTextSource) notify() {
@@ -135,7 +168,7 @@ func (s *fileTextSource) setErr(err error) {
 	s.notify()
 }
 
-func (s *fileTextSource) stillSamePathLocked() bool {
+func (s *fileTextSource) stillSamePath() bool {
 	cur, err := os.Stat(s.path)
 	if err != nil {
 		return false
@@ -144,9 +177,10 @@ func (s *fileTextSource) stillSamePathLocked() bool {
 }
 
 func indexUTF8Chunk(data []byte, carry *[]byte) error {
-	buf := make([]byte, 0, len(*carry)+len(data))
-	buf = append(buf, *carry...)
-	buf = append(buf, data...)
+	buf := data
+	if len(*carry) != 0 {
+		buf = append(*carry, data...)
+	}
 	*carry = (*carry)[:0]
 	for i := 0; i < len(buf); {
 		if buf[i] == 0 {
@@ -169,7 +203,6 @@ func indexUTF8Chunk(data []byte, carry *[]byte) error {
 }
 
 func (s *fileTextSource) indexLoop() {
-	defer s.wg.Done()
 	s.mu.Lock()
 	f := s.file
 	size := s.size
@@ -179,8 +212,24 @@ func (s *fileTextSource) indexLoop() {
 		return
 	}
 	buf := make([]byte, fileReadChunk)
-	checkpoints := []int64{0}
-	var lineIndex int64
+	checkpoints := []fileCheckpoint{{}}
+	var lineIndex int
+	var lineStart int64
+	finishLine := func(next int64) error {
+		if lineIndex >= fileMaxInt-1 {
+			return errFileTooMany
+		}
+		lineIndex++
+		lineStart = next
+		last := checkpoints[len(checkpoints)-1]
+		if lineIndex-last.row >= filePageLines || next-last.offset >= filePageTarget {
+			if len(checkpoints) >= fileIndexLimit {
+				return errFileIndex
+			}
+			checkpoints = append(checkpoints, fileCheckpoint{offset: next, row: lineIndex})
+		}
+		return nil
+	}
 	var off int64
 	pendingCR := false
 	var carry []byte
@@ -206,32 +255,37 @@ func (s *fileTextSource) indexLoop() {
 				listErr = verr
 				break
 			}
-			for i := 0; i < n; i++ {
-				b := chunk[i]
+			for i, b := range chunk {
 				abs := off + int64(i)
 				if pendingCR {
 					pendingCR = false
 					if b == '\n' {
-						lineIndex++
-						if lineIndex%int64(filePageLines) == 0 {
-							checkpoints = append(checkpoints, abs+1)
+						listErr = finishLine(abs + 1)
+						if listErr != nil {
+							break
 						}
 						continue
 					}
-					lineIndex++
-					if lineIndex%int64(filePageLines) == 0 {
-						checkpoints = append(checkpoints, abs)
+					if listErr = finishLine(abs); listErr != nil {
+						break
 					}
 				}
 				switch b {
 				case '\r':
 					pendingCR = true
 				case '\n':
-					lineIndex++
-					if lineIndex%int64(filePageLines) == 0 {
-						checkpoints = append(checkpoints, abs+1)
+					listErr = finishLine(abs + 1)
+				default:
+					if abs-lineStart >= fileLineLimit {
+						listErr = errFileLine
 					}
 				}
+				if listErr != nil {
+					break
+				}
+			}
+			if listErr != nil {
+				break
 			}
 			off += int64(n)
 		}
@@ -247,47 +301,24 @@ func (s *fileTextSource) indexLoop() {
 		}
 	}
 	if listErr == nil && pendingCR {
-		lineIndex++
-		if lineIndex%int64(filePageLines) == 0 {
-			checkpoints = append(checkpoints, size)
-		}
+		listErr = finishLine(size)
 	}
 	if listErr == nil && len(carry) != 0 {
 		listErr = errFileUTF8
+	}
+	if listErr == nil && !s.stillSamePath() {
+		listErr = errFileChanged
+	}
+	if listErr != nil {
+		s.setErr(listErr)
+		return
 	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return
 	}
-	if listErr == nil && !s.stillSamePathLocked() {
-		listErr = errFileChanged
-	}
-	if listErr != nil {
-		s.indexing = false
-		s.indexDone = true
-		s.err = listErr
-		s.lineCount = 0
-		s.mu.Unlock()
-		s.notify()
-		return
-	}
-	// A non-empty file always has at least the current (possibly trailing
-	// empty) logical line.
-	count64 := lineIndex + 1
-	if count64 > int64(fileMaxInt) {
-		s.indexing = false
-		s.indexDone = true
-		s.err = errFileTooMany
-		s.lineCount = 0
-		s.mu.Unlock()
-		s.notify()
-		return
-	}
-	s.lineCount = int(count64)
-	if s.lineCount < 1 {
-		s.lineCount = 1
-	}
+	s.lineCount = lineIndex + 1
 	s.checkpoints = checkpoints
 	s.indexing = false
 	s.indexDone = true
@@ -352,13 +383,21 @@ func (s *fileTextSource) stats() fileTextStats {
 		Lines:       s.lineCount,
 		Checkpoints: len(s.checkpoints),
 		CachedPages: len(s.cache),
-		Pending:     len(s.pending) + s.loading,
+		Pending:     len(s.pending),
 		Indexing:    s.indexing,
 	}
 	for _, p := range s.cache {
 		st.CachedBytes += p.bytes
 	}
 	return st
+}
+
+// Placeholder rows are short. Avoid queuing a whole screen of pages before
+// the first real wrapped row has arrived and its visual height is known.
+func (s *fileTextSource) setDrawing(active bool) {
+	s.mu.Lock()
+	s.drawing, s.requested = active, false
+	s.mu.Unlock()
 }
 
 // At returns the cached line or a bounded placeholder while its page loads in
@@ -372,20 +411,26 @@ func (s *fileTextSource) At(row int) widget.LogEntry {
 		s.mu.Unlock()
 		return widget.LogEntry{}
 	}
-	pageIdx := row / filePageLines
+	pageIdx := sort.Search(len(s.checkpoints), func(i int) bool { return s.checkpoints[i].row > row }) - 1
 	if p := s.cache[pageIdx]; p != nil {
-		local := row - pageIdx*filePageLines
-		text := ""
-		if local >= 0 && local < len(p.lines) {
-			text = p.lines[local].text
-		}
+		text := p.lines[row-s.checkpoints[pageIdx].row]
+		s.touchLocked(pageIdx)
 		s.mu.Unlock()
 		return widget.LogEntry{Text: text}
 	}
+	if s.drawing {
+		if s.requested {
+			s.mu.Unlock()
+			return widget.LogEntry{Text: filePlaceholder}
+		}
+		s.requested = true
+	}
 	if !s.pending[pageIdx] {
-		s.pending[pageIdx] = true
-		s.wg.Add(1)
-		go s.loadPage(pageIdx)
+		select {
+		case s.requests <- pageIdx:
+			s.pending[pageIdx] = true
+		default: // A completion invalidates the view and retries visible misses.
+		}
 	}
 	s.mu.Unlock()
 	return widget.LogEntry{Text: filePlaceholder}
@@ -395,54 +440,47 @@ func (s *fileTextSource) touchLocked(pageIdx int) {
 	for i, x := range s.cacheOrder {
 		if x == pageIdx {
 			copy(s.cacheOrder[i:], s.cacheOrder[i+1:])
-			s.cacheOrder = s.cacheOrder[:len(s.cacheOrder)-1]
-			break
+			s.cacheOrder[len(s.cacheOrder)-1] = pageIdx
+			return
 		}
 	}
 	s.cacheOrder = append(s.cacheOrder, pageIdx)
-	for len(s.cacheOrder) > fileMaxCached {
+	var used int64
+	for _, p := range s.cache {
+		used += p.bytes
+	}
+	for len(s.cacheOrder) > fileMaxCached || used > fileCacheLimit {
 		old := s.cacheOrder[0]
-		s.cacheOrder = s.cacheOrder[1:]
+		used -= s.cache[old].bytes
 		delete(s.cache, old)
+		s.cacheOrder = s.cacheOrder[1:]
 	}
 }
 
 func (s *fileTextSource) loadPage(pageIdx int) {
-	defer s.wg.Done()
 	s.mu.Lock()
+	if s.closed || s.err != nil {
+		s.mu.Unlock()
+		return
+	}
 	f := s.file
-	ctx := s.ctx
-	if s.closed || s.err != nil || f == nil || pageIdx < 0 || pageIdx >= len(s.checkpoints) {
-		delete(s.pending, pageIdx)
-		s.mu.Unlock()
-		return
+	start := s.checkpoints[pageIdx]
+	end := fileCheckpoint{offset: s.size, row: s.lineCount}
+	if pageIdx+1 < len(s.checkpoints) {
+		end = s.checkpoints[pageIdx+1]
 	}
-	offset := s.checkpoints[pageIdx]
-	if pageIdx > fileMaxInt/filePageLines {
-		delete(s.pending, pageIdx)
-		s.mu.Unlock()
-		return
-	}
-	startRow := pageIdx * filePageLines
-	expected := min(filePageLines, s.lineCount-startRow)
-	size := s.size
-	s.loading++
 	s.mu.Unlock()
 
-	page, err := s.readPage(ctx, f, pageIdx, offset, expected, size)
-
+	page, err := s.readPage(f, start, end)
 	s.mu.Lock()
-	s.loading--
 	delete(s.pending, pageIdx)
 	if s.closed {
 		s.mu.Unlock()
 		return
 	}
 	if err != nil {
-		if s.err == nil {
-			s.err = err
-		}
-	} else if s.err == nil {
+		s.err = err
+	} else {
 		s.cache[pageIdx] = page
 		s.touchLocked(pageIdx)
 	}
@@ -450,137 +488,74 @@ func (s *fileTextSource) loadPage(pageIdx int) {
 	s.notify()
 }
 
-func (s *fileTextSource) readPage(ctx context.Context, f *os.File, pageIdx int, offset int64, expected int, size int64) (*filePage, error) {
-	if expected <= 0 {
-		return &filePage{index: pageIdx}, nil
-	}
-	s.mu.Lock()
-	same := s.stillSamePathLocked()
-	s.mu.Unlock()
-	if !same {
+// Read precisely up to the next checkpoint. Reading past it and decoding
+// the entire last chunk would reject a split rune in an unrelated page.
+func (s *fileTextSource) readPage(f *os.File, start, end fileCheckpoint) (*filePage, error) {
+	size := end.offset - start.offset
+	if size < 0 || size > filePageTarget+fileLineLimit+2 || !s.stillSamePath() {
 		return nil, errFileChanged
 	}
-	buf := make([]byte, fileReadChunk)
-	page := &filePage{index: pageIdx, lines: make([]fileLine, 0, expected)}
-	var line []byte
-	pendingCR := false
-	emitted := 0
-	var carry []byte
-	off := offset
-	stopped := false
-	emit := func(term string) {
-		text := string(line)
-		page.lines = append(page.lines, fileLine{text: text, term: term})
-		page.bytes += int64(len(text) + len(term))
-		line = line[:0]
-		emitted++
-	}
-	for off < size && emitted < expected && !stopped {
-		if err := ctx.Err(); err != nil {
+	buf := make([]byte, int(size))
+	for pos := 0; pos < len(buf); {
+		if err := s.ctx.Err(); err != nil {
 			return nil, err
 		}
-		want := int64(len(buf))
-		if rem := size - off; rem < want {
-			want = rem
-		}
-		n, err := f.ReadAt(buf[:want], off)
-		if n > 0 {
-			chunk := buf[:n]
-			if verr := indexUTF8Chunk(chunk, &carry); verr != nil {
-				return nil, verr
-			}
-			for i := 0; i < n; i++ {
-				b := chunk[i]
-				if pendingCR {
-					pendingCR = false
-					if b == '\n' {
-						emit("\r\n")
-						if emitted >= expected {
-							stopped = true
-							break
-						}
-						continue
-					}
-					emit("\r")
-					if emitted >= expected {
-						stopped = true
-						break
-					}
-				}
-				switch b {
-				case '\r':
-					pendingCR = true
-				case '\n':
-					emit("\n")
-					if emitted >= expected {
-						stopped = true
-					}
-				default:
-					line = append(line, b)
-				}
-				if stopped {
-					break
-				}
-			}
-			off += int64(n)
-		}
-		if stopped {
-			break
-		}
-		if err == io.EOF || n == 0 {
-			break
+		part := buf[pos:min(len(buf), pos+fileReadChunk)]
+		n, err := f.ReadAt(part, start.offset+int64(pos))
+		if err == io.EOF || n != len(part) {
+			return nil, errFileChanged
 		}
 		if err != nil {
 			return nil, err
 		}
+		pos += n
 	}
-	if !stopped && emitted < expected {
-		if pendingCR {
-			emit("\r")
-		}
-		if emitted < expected {
-			emit("")
-		}
-	}
-	if emitted != expected {
+	if !s.stillSamePath() || !utf8.Valid(buf) {
 		return nil, errFileChanged
 	}
-	if len(carry) != 0 {
-		return nil, errFileUTF8
+	page := &filePage{bytes: size, lines: make([]string, 0, end.row-start.row)}
+	rest := string(buf)
+	for row := start.row; row < end.row; row++ {
+		i := strings.IndexAny(rest, "\r\n")
+		if i < 0 {
+			if row != end.row-1 || end.offset != s.size {
+				return nil, errFileChanged
+			}
+			page.lines = append(page.lines, rest)
+			rest = ""
+			break
+		}
+		page.lines = append(page.lines, rest[:i])
+		if rest[i] == '\r' && i+1 < len(rest) && rest[i+1] == '\n' {
+			i++
+		}
+		rest = rest[i+1:]
 	}
-	s.mu.Lock()
-	same = s.stillSamePathLocked()
-	s.mu.Unlock()
-	if !same {
+	if len(rest) != 0 {
 		return nil, errFileChanged
 	}
 	return page, nil
 }
 
-// Close cancels background indexing/page I/O and closes the file handle
-// immediately, before waiting for helper goroutines to observe cancellation.
 func (s *fileTextSource) Close() {
 	if s == nil {
 		return
 	}
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return
-	}
-	s.closed = true
-	if s.cancel != nil {
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.closed = true
 		s.cancel()
-	}
-	f := s.file
-	s.file = nil
-	s.cache = nil
-	s.cacheOrder = nil
-	s.pending = nil
-	s.onChange = nil
-	s.mu.Unlock()
-	if f != nil {
-		_ = f.Close()
-	}
-	s.wg.Wait()
+		f := s.file
+		s.file = nil
+		s.checkpoints = nil
+		s.cache = nil
+		s.cacheOrder = nil
+		s.pending = nil
+		s.onChange = nil
+		s.mu.Unlock()
+		if f != nil {
+			_ = f.Close()
+		}
+		s.wg.Wait()
+	})
 }

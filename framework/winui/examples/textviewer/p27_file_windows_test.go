@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -102,8 +103,8 @@ func TestP27FileSourceEmptyInvalidBinaryAndLongLine(t *testing.T) {
 	}
 	info, _ := os.Stat(path)
 	t.Logf("P27 file fixture: %d bytes, %d rows requested, actual lines=%d", info.Size(), rows, rows+1)
-	var calls int
-	src, err = openFileTextSource(path, func() { calls++ })
+	var calls atomic.Int32
+	src, err = openFileTextSource(path, func() { calls.Add(1) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,8 +139,8 @@ func TestP27FileSourceEmptyInvalidBinaryAndLongLine(t *testing.T) {
 	if st.CachedPages > fileMaxCached || st.CachedBytes >= info.Size() || st.Ready == false {
 		t.Fatalf("file cache/file size report: %+v file=%d", st, info.Size())
 	}
-	t.Logf("P27 file cache: pages=%d cached_bytes=%d file_bytes=%d callbacks=%d", st.CachedPages, st.CachedBytes, info.Size(), calls)
-	if calls == 0 {
+	t.Logf("P27 file cache: pages=%d cached_bytes=%d file_bytes=%d callbacks=%d", st.CachedPages, st.CachedBytes, info.Size(), calls.Load())
+	if calls.Load() == 0 {
 		t.Fatal("page load did not invoke repaint callback")
 	}
 	src.Close()
@@ -278,11 +279,14 @@ func TestP27ExampleOpenFileButtonOnDemand(t *testing.T) {
 				// Draw once to trigger on-demand page loading, then wait for callback.
 				_ = w.Snapshot()
 				if d.file.stats().CachedPages > 0 {
+					if !d.tv.WrapEnabled() {
+						t.Fatal("file rows must wrap without loading offscreen pages")
+					}
 					if !strings.Contains(d.fileName, "explicit.txt") {
 						t.Errorf("file name=%q", d.fileName)
 					}
 					d.Activate(w, idOpenFile, cmdOpenFile) // close local file
-					if d.file != nil || chosen != 1 {
+					if d.file != nil || chosen != 1 || d.tv.WrapEnabled() {
 						t.Errorf("close button failed file=%v chosen=%d", d.file, chosen)
 					}
 					if err := os.Remove(path); err != nil {
@@ -309,5 +313,117 @@ func TestP27ExampleOpenFileButtonOnDemand(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestP27FilePageUTF8Boundary(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "page.txt")
+	data := strings.Repeat("x\n", filePageLines) + strings.Repeat("a", fileReadChunk-filePageLines*2-1) + "中文"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := openFileTextSource(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p27WaitFile(t, s, func() bool { return s.Ready() || s.Err() != nil }, "UTF-8 page")
+	if got := p27WaitPage(t, s, 0); got != "x" {
+		t.Fatalf("first page %q error %v", got, s.Err())
+	}
+	if !strings.HasSuffix(p27WaitPage(t, s, filePageLines), "中文") {
+		t.Fatal("next page lost characters")
+	}
+}
+
+func TestP27FileOwnerClose(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "owner.log")
+	if err := os.WriteFile(path, []byte("only local fixtures"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var src *fileTextSource
+	err := host.Run(func(a *host.App) error {
+		w, d, err := openDemoWindow(a, false)
+		if err != nil {
+			return err
+		}
+		if err := d.openLocalText(w, path); err != nil {
+			return err
+		}
+		src = d.file
+		w.Close()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	if src == nil {
+		t.Fatal("no file")
+	}
+	p27WaitFile(t, src, src.Closed, "window release")
+	src.Close()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func openFileTextSource(path string, onChange func()) (*fileTextSource, error) {
+	s := newFileSource(path, onChange)
+	if err := s.open(); err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.wg.Add(1)
+	go s.run()
+	return s, nil
+}
+
+func TestP27FileLimitsAndQueue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "long.txt")
+	line := strings.Repeat("a", filePageTarget)
+	if err := os.WriteFile(path, []byte(strings.Repeat(line+"\n", 10)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := openFileTextSource(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p27WaitFile(t, s, func() bool { return s.Ready() || s.Err() != nil }, "byte pages")
+	s.setDrawing(true)
+	for row := 0; row < 10; row++ {
+		s.At(row)
+	}
+	s.setDrawing(false)
+	if st := s.stats(); st.CachedPages+st.Pending != 1 {
+		t.Fatalf("placeholder rows scheduled extra reads: %+v", st)
+	}
+	for row := 0; row < 10; row++ {
+		s.At(row)
+	}
+	if s.stats().Pending > fileMaxCached+1 {
+		t.Fatal("unbounded page requests")
+	}
+	for row := 0; row < 10; row++ {
+		if p27WaitPage(t, s, row) != line {
+			t.Fatalf("row %d not preserved", row)
+		}
+		if s.stats().CachedBytes > fileCacheLimit {
+			t.Fatal("cache over byte budget")
+		}
+	}
+	s.Close()
+	if err := os.WriteFile(path, []byte(strings.Repeat("b", fileLineLimit+1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err = openFileTextSource(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p27WaitFile(t, s, func() bool { return s.stats().IndexDone }, "oversize line")
+	if !errors.Is(s.Err(), errFileLine) || s.Len() != 0 {
+		t.Fatalf("unbounded line accepted: %v", s.Err())
 	}
 }
