@@ -2,6 +2,10 @@
 
 ## 未发布
 
+- 新增可选的 `host.HoverDamageView`，支持悬停局部刷新。短文本尺寸按窗口字体集缓存，关闭或重建时释放。
+- `TextView` 支持分批搜索长行、按逻辑行跳转、软折行、字符拖选及流式导出。`examples/textviewer` 支持在后台分页读取用户选中的本地 UTF-8 文件。
+- 新增 `uitest` 视觉回归工具，支持布局、裁剪、文字和对比度检查，失败时可记录诊断图片与 JSON。
+
 - 修复 `TextView` 查找稀疏文本时跨缓存提前回绕的问题。远处命中分批查找，支持取消和反向切换，使用 nil 窗口时通过 `StepSearchBatch` 继续导航。
 
 - 新增 `scripts/stress-resources.ps1` 双架构资源长跑，覆盖不同 DPI、主题、模态窗口和隐藏回收。

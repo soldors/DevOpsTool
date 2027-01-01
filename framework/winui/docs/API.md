@@ -5,7 +5,9 @@
 ## 专题指南
 
 - [中文输入与只读无障碍](ACCESSIBILITY.md) 介绍 `Window.IMECandidateBounds` 的物理坐标、输入焦点和 UIA 根节点的能力范围。
-- [有界日志与大文本](LARGE_TEXT.md) 介绍 `TextView`、`BoundedLogSource`、分批搜索和选区导出。
+- [局部重绘与文字测量](REPAINT.md) 介绍 `host.HoverDamageView`。仅当视图能覆盖新旧指针影响的全部像素时才返回局部矩形。无法确定时返回 `false` 请求整窗重绘。
+- [有界日志与大文本](LARGE_TEXT.md) 介绍 `TextView`、`BoundedLogSource`、分批搜索和选区导出。按需调用 `SetCharacterSelectionEnabled(true)` 和 `SetWrap(true)`。字符范围 `CharacterRange` 的行号和 UTF-8 字节偏移从 0 开始，终点不含在内。`JumpToLine` 与 `CurrentMatchPosition` 的行列从 1 开始，列按 Unicode 码点计算。实现 `TextRangeWriter` 可在导出时保留原始换行符。
+- [视觉回归](VISUAL_TESTING.md) 介绍测试包 `uitest` 的场景检查、对照样例和失败证据。测试只使用合成数据。
 - [多窗口布局](WINDOW_STATE.md) 介绍按窗口键保存与恢复布局，以及显示器和工作区变化时的位置重检。
 
 ## 一次窗口的生命周期

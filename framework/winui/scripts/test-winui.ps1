@@ -119,6 +119,42 @@ try {
         $required += 'TestP20ReentrantRootQuery'
         $required += @('TestExternalAccessibility','TestExternalTextViewer','TestExternalWorkspace')
         $required += @('TestP24CompareAPI','TestP24DeclarationChanges','TestP24NewProject')
+        $required += @(
+            'TestP26ChildFocusUIAAndNestedClipSurvivePartial',
+            'TestP26ConservativePathsAudit',
+            'TestP26DamageMergeFullDominanceAndEmpty',
+            'TestP26DualWindowIsolation',
+            'TestP26HiddenMinimizedAndThirtyRestores',
+            'TestP26HoverDamageMatrixDPIThemeBackdrop',
+            'TestP26HoverDamagePartialFrameAndPixelEquivalence',
+            'TestP26MonitorHoverRealPath',
+            'TestP26TextMeasureCacheCapacityIsolationAndCleanup',
+            'TestP26TextMeasureKeysLayoutAndFallback',
+            'TestP26TextMeasureRepeatedShortStrings',
+            'TestP27CharacterPointerDragWrapGutterAndTabs',
+            'TestP27CharacterSelectionRangesCopyAndEviction',
+            'TestP27ChunkBoundaryCrossMatchesNonOverlapAndCaseFold',
+            'TestP27ChunkedLineFixtures',
+            'TestP27ExampleOpenFileButtonOnDemand',
+            'TestP27FileLimitsAndQueue',
+            'TestP27FileOwnerClose',
+            'TestP27FilePageUTF8Boundary',
+            'TestP27FileSourceEmptyInvalidBinaryAndLongLine',
+            'TestP27FileThirtyRoundCloseCancelAndReopen',
+            'TestP27FixedViewportAllocationsNotProportionalToTotal',
+            'TestP27LongLineWorkerYieldsAndCancels',
+            'TestP27SearchBatchHardBoundary',
+            'TestP27SearchBudgetLongLineEmptyLinesCapsAndNavigation',
+            'TestP27SearchRevealsLongMatch',
+            'TestP27WrapLazyLayoutLogicalAnchorSearchAndJump',
+            'TestP27WrappedScrollingAfterHistoryAndEnd',
+            'TestP27WrappedViewportStorage',
+            'TestP28VisualControlledEvidenceSamples',
+            'TestP28VisualFailureArtifactsUniqueAndWriteErrors',
+            'TestP28VisualFontPixelsTextCheckboxesAndRegions',
+            'TestP28VisualLayoutPositiveAndControlledBadCases',
+            'TestP28VisualThirtyRoundHandleStability'
+        )
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {
