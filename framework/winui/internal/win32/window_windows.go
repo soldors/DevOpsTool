@@ -225,8 +225,18 @@ func Show(hwnd, cmd uintptr)          { show.Call(hwnd, cmd) }
 func Destroy(hwnd uintptr)            { destroy.Call(hwnd) }
 func Update(hwnd uintptr)             { update.Call(hwnd) }
 func Invalidate(hwnd uintptr)         { invalidate.Call(hwnd, 0, 0) }
-func Zoomed(hwnd uintptr) bool        { v, _, _ := isZoomed.Call(hwnd); return v != 0 }
-func Capture(hwnd uintptr)            { capture.Call(hwnd) }
+
+// InvalidateRect marks only r (physical client pixels) for painting without
+// erasing the background. Windows unions later invalidations, so a pending
+// full-client update is never reduced by a subsequent partial rectangle.
+func InvalidateRect(hwnd uintptr, r Rect) {
+	if hwnd == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	invalidate.Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+}
+func Zoomed(hwnd uintptr) bool { v, _, _ := isZoomed.Call(hwnd); return v != 0 }
+func Capture(hwnd uintptr)     { capture.Call(hwnd) }
 func ReleaseCapture(hwnd uintptr) {
 	if current, _, _ := getCapture.Call(); current == hwnd && hwnd != 0 {
 		releaseCapture.Call()

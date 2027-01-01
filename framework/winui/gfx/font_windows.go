@@ -143,10 +143,11 @@ type faceKey struct {
 // FontSet owns fonts for one window and one DPI/quality pair. Keep it on
 // the window thread. Recreate it on DPI or quality changes.
 type FontSet struct {
-	dpi     int32
-	quality byte
-	fonts   map[faceKey]uintptr
-	roles   [fontRoleCount]Font
+	dpi      int32
+	quality  byte
+	fonts    map[faceKey]uintptr
+	roles    [fontRoleCount]Font
+	measures measureCache
 }
 
 func NewFontSet(dpi int32, quality byte) *FontSet {
@@ -166,6 +167,7 @@ func (s *FontSet) Face(face string, spec FontSpec) uintptr {
 	h := CreateFont(face, spec, s.dpi, s.quality)
 	if h != 0 {
 		s.fonts[key] = h
+		s.registerFont(h)
 	}
 	return h
 }
@@ -195,6 +197,7 @@ func (s *FontSet) Close() {
 	if s == nil {
 		return
 	}
+	s.unregisterFonts()
 	for _, h := range s.fonts {
 		ReleaseFont(h)
 	}

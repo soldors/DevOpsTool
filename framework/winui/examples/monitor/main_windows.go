@@ -50,6 +50,13 @@ type dashboard struct {
 	processes bool
 	list      processTable
 	inspect   func(*host.Window, *dashboard)
+
+	hoverClient   gfx.Rect
+	hoverControls [8]gfx.Rect
+	hoverControlN int
+	hoverCards    [4]gfx.Rect
+	hoverCardN    int
+	hoverReady    bool
 }
 
 func main() {

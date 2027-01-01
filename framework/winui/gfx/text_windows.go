@@ -91,6 +91,7 @@ func (f Font) MeasureText(dc uintptr, text string) (width, height int32) {
 	if text == "" || f.Primary == 0 {
 		return 0, 0
 	}
+	keyDC := dc
 	if dc == 0 {
 		dc = win32.ScreenDC()
 		if dc == 0 {
@@ -98,12 +99,26 @@ func (f Font) MeasureText(dc uintptr, text string) (width, height int32) {
 		}
 		defer win32.ReleaseScreenDC(dc)
 	}
+	owner := measureOwner(f)
+	var key measureKey
+	cacheable := owner != nil && len(text) <= measureTextLimit
+	if cacheable {
+		key = owner.measureKey(f, keyDC, text, false, 0)
+		if v, ok := owner.measures.lookup(key); ok {
+			win32.RecordMeasure(false)
+			return v.width, v.height
+		}
+	}
+	win32.RecordMeasure(true)
 	f.runs(text, func(s string, h uintptr) bool {
 		w, line := win32.Extent(dc, h, s)
 		width += w
 		height = max(height, line)
 		return true
 	})
+	if cacheable && (width != 0 || height != 0) {
+		owner.measures.store(key, measureSize{width, height})
+	}
 	return
 }
 
@@ -194,6 +209,7 @@ func (f Font) WrappedSize(dc uintptr, text string, width int32) (int32, int32) {
 	if width <= 0 || text == "" || f.Primary == 0 {
 		return 0, 0
 	}
+	keyDC := dc
 	if dc == 0 {
 		dc = win32.ScreenDC()
 		if dc == 0 {
@@ -201,7 +217,22 @@ func (f Font) WrappedSize(dc uintptr, text string, width int32) (int32, int32) {
 		}
 		defer win32.ReleaseScreenDC(dc)
 	}
-	return win32.TextSize(dc, f.paragraph(text), Rect{Right: width}, 0, text, win32.Wrap|win32.CalcRect)
+	owner := measureOwner(f)
+	var key measureKey
+	cacheable := owner != nil && len(text) <= measureTextLimit
+	if cacheable {
+		key = owner.measureKey(f, keyDC, text, true, width)
+		if v, ok := owner.measures.lookup(key); ok {
+			win32.RecordMeasure(false)
+			return v.width, v.height
+		}
+	}
+	win32.RecordMeasure(true)
+	w, h := win32.TextSize(dc, f.paragraph(text), Rect{Right: width}, 0, text, win32.Wrap|win32.CalcRect)
+	if cacheable && (w != 0 || h != 0) {
+		owner.measures.store(key, measureSize{w, h})
+	}
+	return w, h
 }
 
 func (f Font) DrawWrapped(dc uintptr, rect Rect, color Color, text string) {

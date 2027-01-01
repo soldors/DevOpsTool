@@ -5,6 +5,21 @@ import (
 	"github.com/soldors/winui/internal/win32"
 )
 
+type paintStats struct {
+	frames                    int
+	fullFrames, partialFrames int
+	fullPixels                int64
+	paintedPixels             int64
+	presentedPixels           int64
+}
+
+func rectArea(r gfx.Rect) int64 {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return 0
+	}
+	return int64(r.Right-r.Left) * int64(r.Bottom-r.Top)
+}
+
 // WidgetID identifies a stable interactive element. CommandID describes the
 // operation shared by one or more elements. Zero is reserved for no target.
 type WidgetID uint64
@@ -79,6 +94,13 @@ func (f *Frame) clipRect() gfx.Rect {
 	return f.Bounds
 }
 
+func (f *Frame) paintClipRect() (gfx.Rect, bool) {
+	if f == nil || f.window == nil || !f.window.paintClipped {
+		return gfx.Rect{}, false
+	}
+	return f.window.paintClip, true
+}
+
 // ClipBounds returns the current physical viewport, including nested WithClip regions.
 func (f *Frame) ClipBounds() gfx.Rect { return f.clipRect() }
 
@@ -147,6 +169,9 @@ func (f *Frame) fillOpaque(s *gfx.Surface, r gfx.Rect, c gfx.Color) {
 	if f.clipped {
 		r = intersect(r, f.clip)
 	}
+	if pc, ok := f.paintClipRect(); ok {
+		r = intersect(r, pc)
+	}
 	w, h := int64(s.Width()), int64(s.Height())
 	left, top := max(int64(r.Left), 0), max(int64(r.Top), 0)
 	right, bottom := min(int64(r.Right), w), min(int64(r.Bottom), h)
@@ -203,6 +228,9 @@ func (f *Frame) drawText(r gfx.Rect, role gfx.FontRole, ink gfx.Color, s string,
 		if f.clipped {
 			clip = f.clip
 		}
+		if pc, ok := f.paintClipRect(); ok {
+			clip = intersect(clip, pc)
+		}
 		if target := f.alphaTarget(); target != nil {
 			if wrap {
 				if f.Raster.TextWrappedAlphaClipped(target, font, r, clip, ink, s) {
@@ -228,6 +256,9 @@ func (f *Frame) Image(r gfx.Rect, img *gfx.Image) {
 		return
 	}
 	visible := intersect(f.clipRect(), r)
+	if pc, ok := f.paintClipRect(); ok {
+		visible = intersect(visible, pc)
+	}
 	if visible.Right <= visible.Left || visible.Bottom <= visible.Top {
 		return
 	}
@@ -272,6 +303,25 @@ func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State {
 	return f.input.add(t, r)
 }
 
+func clearPixelsRect(s *gfx.Surface, r gfx.Rect, value uint32) {
+	if s == nil {
+		return
+	}
+	w, h := int(s.Width()), int(s.Height())
+	left, top := max(int(r.Left), 0), max(int(r.Top), 0)
+	right, bottom := min(int(r.Right), w), min(int(r.Bottom), h)
+	if right <= left || bottom <= top {
+		return
+	}
+	pixels := s.Pixels()
+	for y := top; y < bottom; y++ {
+		row := pixels[y*w : y*w+w]
+		for x := left; x < right; x++ {
+			row[x] = value
+		}
+	}
+}
+
 func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	if w.drawing {
 		return
@@ -282,9 +332,12 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		return
 	}
 	w.lastClient = b
+	dirty = intersect(dirty, b)
+	full := w.paintFull || dirty.Right <= dirty.Left || dirty.Bottom <= dirty.Top
 	if w.buffer == nil || w.buffer.Width() != b.Right || w.buffer.Height() != b.Bottom {
 		w.buffer.Close()
 		w.buffer = gfx.NewDIB(dest, b.Right, b.Bottom)
+		full = true
 	}
 	dc := dest
 	if w.buffer != nil {
@@ -292,9 +345,36 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	} else if dc == 0 {
 		return
 	}
+	if full || dirty == b {
+		dirty, full = b, true
+	}
+	w.paintFull = false
+	w.paintClip, w.paintClipped = dirty, true
+	defer func() { w.paintClipped = false }()
 	if w.fonts == nil {
 		w.fonts = gfx.NewFontSet(w.dpi, gfx.QualityStandard)
 	}
+	saved := 0
+	if w.buffer != nil {
+		saved = win32.SaveDC(dc)
+		if saved == 0 || !win32.IntersectClipRect(dc, dirty) {
+			if saved != 0 {
+				win32.RestoreDC(dc, saved)
+			}
+			// A failed clip or SaveDC cannot safely preserve partial pixels:
+			// fall back to a complete frame and a full Present.
+			dirty, full = b, true
+			saved = win32.SaveDC(dc)
+			if saved != 0 {
+				win32.IntersectClipRect(dc, dirty)
+			}
+		}
+	}
+	defer func() {
+		if saved != 0 {
+			win32.RestoreDC(dc, saved)
+		}
+	}()
 	w.input.begin()
 	for _, s := range w.children {
 		s.mounted = false
@@ -307,14 +387,11 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 		gfx.Flush()
 		// Initialize the premultiplied DIB before chrome and controls.
 		// Tinting the background preserves text and child edit opacity.
-		pixels := w.buffer.Pixels()
 		if a := w.BackdropTint(); a != 0 {
 			base := uint32(a)<<24 | uint32(gfx.Mix(0, f.Theme.PageCanvas, float64(a)/255))
-			for i := range pixels {
-				pixels[i] = base
-			}
+			clearPixelsRect(w.buffer, dirty, base)
 		} else {
-			clear(pixels)
+			clearPixelsRect(w.buffer, dirty, 0)
 		}
 	} else {
 		f.Fill(b, f.Theme.PageCanvas)
@@ -348,8 +425,29 @@ func (w *Window) draw(dest uintptr, b, dirty gfx.Rect) {
 	}
 	w.finishChildren()
 	w.finishInput()
+	if saved != 0 {
+		win32.RestoreDC(dc, saved)
+		saved = 0
+	}
+	painted := rectArea(dirty)
+	presented := int64(0)
 	if dest != 0 && w.buffer != nil {
+		presented = painted
 		w.buffer.Present(dest, dirty)
+	} else {
+		win32.RecordPaintFrame(full, rectArea(b), painted, 0)
+	}
+	w.stats.frames++
+	if full {
+		w.stats.fullFrames++
+	} else {
+		w.stats.partialFrames++
+	}
+	w.stats.fullPixels += rectArea(b)
+	w.stats.paintedPixels += painted
+	w.stats.presentedPixels += presented
+	if dest != 0 && w.buffer != nil {
+		win32.RecordPaintFrame(full, rectArea(b), painted, presented)
 	}
 }
 

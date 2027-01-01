@@ -20,6 +20,7 @@ func button(f *host.Frame, r gfx.Rect, cmd host.CommandID, text string, style wi
 
 func (d *dashboard) Draw(f *host.Frame) {
 	b, c, px := f.Bounds, f.Theme, f.Px
+	d.resetHover(b)
 	pad, gap := px(18), px(12)
 	b.Left += pad
 	b.Right -= pad
@@ -59,14 +60,18 @@ func (d *dashboard) Draw(f *host.Frame) {
 			item.label, item.width = strings.TrimSuffix(themeLabel, "模式"), 52
 		}
 		l := right - px(item.width)
-		button(f, rect(l, top, right, top+px(30)), item.cmd, item.label, style)
+		area := rect(l, top, right, top+px(30))
+		d.addHoverControl(area)
+		button(f, area, item.cmd, item.label, style)
 		right = l - px(8)
 	}
 	active := overview
 	if d.processes {
 		active = processList
 	}
-	widget.Tabs(f, f.ID(80), rect(b.Left, top, b.Left+px(146), top+px(30)), []widget.Tab{
+	tabs := rect(b.Left, top, b.Left+px(146), top+px(30))
+	d.addHoverControl(tabs)
+	widget.Tabs(f, f.ID(80), tabs, []widget.Tab{
 		{Command: overview, Label: "概览"}, {Command: processList, Label: "进程"},
 	}, active)
 	f.Raster.Circle(f.DC, point(b.Left+px(164), top+px(15)), px(3), color, 0)
@@ -92,6 +97,7 @@ func (d *dashboard) Draw(f *host.Frame) {
 	d.card(f, rect(midX+gap, b.Top, b.Right, midY), memory, "物理内存", c.Success)
 	d.card(f, rect(b.Left, midY+gap, midX, b.Bottom), disk, "系统盘  "+filepath.VolumeName(systemDir()), c.Warning)
 	d.card(f, rect(midX+gap, midY+gap, b.Right, b.Bottom), down, "网络吞吐", c.Accent)
+	d.hoverReady = true
 }
 
 func (d *dashboard) card(f *host.Frame, b gfx.Rect, k int, title string, ink gfx.Color) {
@@ -99,6 +105,7 @@ func (d *dashboard) card(f *host.Frame, b gfx.Rect, k int, title string, ink gfx
 	if b.Right-b.Left < px(125) || b.Bottom-b.Top < px(95) {
 		return
 	}
+	d.addHoverCard(b)
 	widget.Panel(f, b, px(11), c.CardBorder, c.CardSurface)
 	l, r, t := b.Left+px(16), b.Right-px(16), b.Top+px(12)
 	graph := rect(l, t+px(64), r, b.Bottom-px(17))
