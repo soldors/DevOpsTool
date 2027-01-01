@@ -951,7 +951,8 @@ func BenchmarkP32TableNavigate(b *testing.B) {
 				w.Invalidate()
 				wapi.UpdateWindow(hwnd)
 				// 预热选择并确认按键序列确实被消费（不进计时）。
-				rowKey := st.view.RowKey(5)
+				// CellRect 只定位上一帧已绘制的可见行，故取当前滚动首行 st.table.Offset。
+				rowKey := st.view.RowKey(st.table.Offset)
 				cr, ok := st.table.CellRect(rowKey, p32ColKeyOf(1))
 				if !ok {
 					b.Fatal("benchmark setup CellRect missing")
