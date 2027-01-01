@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"golang.org/x/sys/windows"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/twgh/xcgui/wapi"
@@ -279,6 +281,39 @@ func TestP33SSHSnippetIMECompositionGuardsEnterEscAndSubmitModes(t *testing.T) {
 	}
 }
 
+func TestP33SSHSnippetSaveIgnoresPreeditAndUnavailableFields(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := detailModalWindow(t)
+	defer d.closeModal()
+	d.app.module = moduleSSH
+	d.liveDataDir = t.TempDir()
+	for _, preedit := range []bool{true, false} {
+		d.openSSHSnippetModal("")
+		st := d.modal.sshSnippetUI
+		name, _, command := p33SnippetFieldHandles(t, d, st)
+		p19SetEditText(command, "echo draft")
+		if preedit {
+			wapi.SendMessageW(name, 0x10d, 0, 0) // WM_IME_STARTCOMPOSITION
+			p19SetEditText(name, "未确认")
+			if st.nameEdit.Value != "" || nativeEditText(name) == "" {
+				t.Fatal("IME fixture did not isolate native draft")
+			}
+		} else {
+			p19SetEditText(name, "valid")
+			st.nameEdit.Multiline = true // incompatible with Submit, forces TextField to return an error
+			d.modal.winuiWin.Invalidate()
+			_ = snapshotOwnedModal(t, d)
+		}
+		n := len(d.app.ssh.sidebar.Snippets)
+		st.saveDraft(d.modal.winuiWin)
+		if !d.modal.open || len(d.app.ssh.sidebar.Snippets) != n {
+			t.Errorf("saved invalid draft (preedit=%v)", preedit)
+		}
+		d.closeModal()
+	}
+}
+
 func TestP33SSHSnippetValidationStorageFailureStaleAndSingleWrite(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -428,6 +463,16 @@ func TestP33SSHSnippetCloseModesFocusRestoreAndDestroyedGuards(t *testing.T) {
 		if d.app.ssh.termFocus != sess.id {
 			t.Fatalf("%s did not restore connected SSH terminal focus: termFocus=%d want %d", mode, d.app.ssh.termFocus, sess.id)
 		}
+	}
+
+	// 同一会话重连后不可把关闭事件转交给新一代终端。
+	d.app.ssh.termFocus = 0
+	p19ActivateOwner(d.hwnd)
+	d.openSSHSnippetModal(id)
+	sess.gen++
+	d.closeModal()
+	if d.app.ssh.termFocus != 0 {
+		t.Error("old snippet modal restored focus to a reconnected session")
 	}
 
 	// 会话已断开/不再连接时关窗：禁止误还焦给该会话、不发送字节。
@@ -596,4 +641,44 @@ func TestP33SSHSnippetThemesDPINarrowDynamicSwitchAndThirtyRounds(t *testing.T) 
 	if g0 <= 0 || u0 <= 0 || g1 > g0 || u1 > u0 {
 		t.Fatalf("SSH snippet 30-round handle growth: GDI %d->%d USER %d->%d", g0, g1, u0, u1)
 	}
+}
+
+// 仅测试通过几何位置定位 EDIT，用于发送原生消息。
+func (st *winuiSSHSnippetView) nativeEditHandles() (nameH, groupH, cmdH uintptr) {
+	if st == nil || st.d == nil || st.d.hwnd == 0 || st.closed {
+		return 0, 0, 0
+	}
+	mh, _, _ := getWindow.Call(st.d.hwnd, 6) // GW_ENABLEDPOPUP
+	if mh == 0 || mh == st.d.hwnd {
+		return 0, 0, 0
+	}
+	cls, _ := windows.UTF16PtrFromString("EDIT")
+	findProc := user32.NewProc("FindWindowExW")
+	var prev uintptr
+	for i := 0; i < 64; i++ {
+		h, _, _ := findProc.Call(mh, prev, uintptr(unsafe.Pointer(cls)), 0)
+		if h == 0 {
+			break
+		}
+		prev = h
+		var r wapi.RECT
+		if !wapi.GetWindowRect(h, &r) {
+			continue
+		}
+		pt := wapi.POINT{X: (r.Left + r.Right) / 2, Y: (r.Top + r.Bottom) / 2}
+		procScreenToClient.Call(mh, uintptr(unsafe.Pointer(&pt)))
+		p := gfx.Point{X: pt.X, Y: pt.Y}
+		inRect := func(b gfx.Rect) bool {
+			return p.X >= b.Left && p.X < b.Right && p.Y >= b.Top && p.Y < b.Bottom
+		}
+		switch {
+		case nameH == 0 && inRect(st.nameShell):
+			nameH = h
+		case groupH == 0 && inRect(st.groupShell):
+			groupH = h
+		case cmdH == 0 && inRect(st.cmdShell):
+			cmdH = h
+		}
+	}
+	return nameH, groupH, cmdH
 }

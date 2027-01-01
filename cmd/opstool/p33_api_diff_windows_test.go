@@ -380,6 +380,20 @@ func TestP33APIDiffContentTypesLineNumbersFoldsAndHunkNav(t *testing.T) {
 	d.closeModal()
 }
 
+func TestP33DiffButtonSpacing(t *testing.T) {
+	for _, room := range []int32{820, 464, 183, 91, 20} {
+		boxes := p33FitButtonRow(20, 20+room, []int32{108, 108, 152, 72}, 8, 28)
+		for i, b := range boxes {
+			if b.Left < 20 || b.Right > 20+room || b.Right <= b.Left || (i > 0 && b.Left < boxes[i-1].Right) {
+				t.Fatalf("room %d, bad buttons: %+v", room, boxes)
+			}
+		}
+		if last := boxes[3]; last.Right != 20+room || last.Right-last.Left > 72 {
+			t.Errorf("close button absorbs spare width: %+v", last)
+		}
+	}
+}
+
 func TestP33APIDiffScrollSelectKeyboardAndCloseModes(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -407,6 +421,10 @@ func TestP33APIDiffScrollSelectKeyboardAndCloseModes(t *testing.T) {
 	w := d.modal.winuiWin
 	mh := snapshotOwnedModalHWNDForP33(d)
 
+	if !st.Key(w, host.KeyEvent{Key: 40, Shift: true}) || st.dv.Anchor != 0 || st.dv.Active != 1 || st.dv.SelectedText() == "" {
+		t.Errorf("first Shift+Down produced invalid selection: %d..%d", st.dv.Anchor, st.dv.Active)
+	}
+	st.dv.SetSelection(-1, -1)
 	// 滚轮真实消息滚动列表。
 	if st.dv.Offset != 0 {
 		t.Fatal("initial offset nonzero")
@@ -455,6 +473,12 @@ func TestP33APIDiffScrollSelectKeyboardAndCloseModes(t *testing.T) {
 	p33ClickModalPoint(d, gfx.Point{X: xText, Y: y})
 	if st.dv.Active != targetIdx {
 		t.Fatalf("body click selected wrong row: active=%d want %d", st.dv.Active, targetIdx)
+	}
+	lp := packPoint16(wapi.POINT{X: xText, Y: y + st.lineH})
+	wapi.SendMessageW(mh, 0x0201, 1|4, lp) // MK_LBUTTON | MK_SHIFT
+	wapi.SendMessageW(mh, 0x0202, 4, lp)
+	if st.dv.Anchor != targetIdx || st.dv.Active != targetIdx+1 {
+		t.Errorf("Shift+click lost anchor: %d..%d", st.dv.Anchor, st.dv.Active)
 	}
 	selText := st.dv.SelectedText()
 	if selText == "" {

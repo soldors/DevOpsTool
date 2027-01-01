@@ -57,65 +57,37 @@ type winuiAPIDiffView struct {
 func p33FitButtonRow(left, right int32, widths []int32, gap, minW int32) []gfx.Rect {
 	n := len(widths)
 	out := make([]gfx.Rect, n)
-	room := right - left
+	room := int64(right) - int64(left)
 	if n == 0 || room <= 0 {
 		return out
 	}
-	if gap < 0 {
+	gap = max(0, gap)
+	if int64(gap)*int64(n-1)+int64(n) > room {
 		gap = 0
 	}
-	gapsTotal := int64(gap) * int64(n-1)
-	if gapsTotal >= int64(room) {
-		gap = 0
-		gapsTotal = 0
-	}
-	avail := int64(room) - gapsTotal
-	w := make([]int64, n)
-	var sum int64
-	for i := 0; i < n; i++ {
-		if widths[i] < minW {
-			widths[i] = minW
-		}
-		w[i] = int64(widths[i])
-		sum += w[i]
-	}
-	if sum > avail && sum > 0 {
-		for i := 0; i < n; i++ {
-			w[i] = avail * w[i] / sum
-			if w[i] < int64(minW) && avail/int64(n) >= int64(minW) {
-				w[i] = int64(minW)
-			}
-		}
-	}
-	// 二次精确归一，消除整数舍入导致的总宽超界。
+	avail := room - int64(gap)*int64(n-1)
 	var total int64
-	for _, v := range w {
-		total += v
+	for _, width := range widths {
+		total += int64(max(width, minW))
 	}
-	if total != avail && avail > 0 {
-		// 把所有余量/超量放到最后一个按钮（已保证不小于合理下限或按比例兜底）。
-		w[n-1] += avail - total
-		if w[n-1] < 1 {
-			// 极端窄到放不下时按等比精确分配。
-			for i := 0; i < n; i++ {
-				w[i] = avail * int64(i+1) / int64(n)
-				if i > 0 {
-					w[i] -= avail * int64(i) / int64(n)
-				}
-			}
-		}
-	}
+	// 宽窗使用自然宽度，关闭靠右。窄窗只压缩超过最小宽度的部分。
+	floor := min(int64(max(0, minW)), avail/int64(n))
+	budget, weight := min(avail, total)-floor*int64(n), total-floor*int64(n)
+	var used, extra int64
 	x := left
-	for i := 0; i < n; i++ {
-		r := x + int32(w[i])
-		if r > right {
-			r = right
+	for i, width := range widths {
+		used += int64(max(width, minW)) - floor
+		next := extra
+		if weight > 0 {
+			next = budget * used / weight
 		}
-		if r < x {
-			r = x
+		size := int32(floor + next - extra)
+		if i == n-1 {
+			x = right - size
 		}
-		out[i] = gfx.Rect{Left: x, Top: 0, Right: r, Bottom: 0}
-		x = r + gap
+		out[i] = gfx.Rect{Left: x, Right: x + size}
+		x += size + gap
+		extra = next
 	}
 	return out
 }
@@ -188,11 +160,11 @@ func (st *winuiAPIDiffView) messageText() (string, bool) {
 	if st == nil {
 		return "", false
 	}
-	if st.result.TooLarge {
-		return st.result.Message, true
-	}
 	if st.statusMsg != "" {
 		return st.statusMsg, st.statusErr
+	}
+	if st.result.TooLarge {
+		return st.result.Message, true
 	}
 	hc := st.dv.HunkCount()
 	if st.result.Added == 0 && st.result.Removed == 0 {
@@ -246,6 +218,9 @@ func (st *winuiAPIDiffView) copyDiff(w *host.Window) {
 	ok := st.d.copyForInput(text, func() {
 		if !st.closed {
 			st.statusMsg = "已复制 unified diff（完整快照，不受折叠/选区/屏幕滚动影响）"
+			if st.result.TooLarge {
+				st.statusMsg = "已复制超限提示，未生成完整差异"
+			}
 			st.statusErr = false
 		}
 		if w != nil {
@@ -371,22 +346,21 @@ func (st *winuiAPIDiffView) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Poi
 	if len(st.lines) == 0 || st.lineH <= 0 {
 		return false
 	}
-	trackPad := st.lineH / 2
-	if trackPad < 4 {
-		trackPad = 4
-	}
-	bodyRight := st.diffBox.Right - trackPad
-	if len(st.dv.Lines) > 0 && p.X >= bodyRight {
+	if st.diffBox.Bottom <= st.diffBox.Top {
 		return false
 	}
-	if p.Y < st.diffBox.Top || p.Y >= st.diffBox.Bottom {
+	if start && (p.Y < st.diffBox.Top || p.Y >= st.diffBox.Bottom) {
 		return false
 	}
+	p.Y = max(st.diffBox.Top, min(p.Y, st.diffBox.Bottom-1))
 	rowIdx := st.dv.Offset + int((p.Y-st.diffBox.Top)/st.lineH)
 	rowIdx = max(0, min(len(st.lines)-1, rowIdx))
 	if start {
 		st.dragAnchor = rowIdx
-		st.dv.SetSelection(rowIdx, rowIdx)
+		if st.win != nil && st.win.PressInfo().Shift && st.dv.Anchor >= 0 {
+			st.dragAnchor = st.dv.Anchor
+		}
+		st.dv.SetSelection(st.dragAnchor, rowIdx)
 		st.draggingSel = true
 		if st.win != nil {
 			st.win.Invalidate()
@@ -470,7 +444,11 @@ func (st *winuiAPIDiffView) Key(w *host.Window, ev host.KeyEvent) bool {
 		return false
 	}
 	if ev.Shift {
-		st.dv.SetSelection(st.dv.Anchor, next)
+		anchor := st.dv.Anchor
+		if anchor < 0 || anchor >= len(st.lines) {
+			anchor = cur
+		}
+		st.dv.SetSelection(anchor, next)
 	} else {
 		st.dv.SetSelection(next, next)
 	}

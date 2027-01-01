@@ -7,13 +7,11 @@ package main
 
 import (
 	"strings"
-	"unsafe"
 
 	"github.com/soldors/winui/gfx"
 	"github.com/soldors/winui/host"
 	"github.com/soldors/winui/widget"
 	"github.com/twgh/xcgui/wapi"
-	"golang.org/x/sys/windows"
 )
 
 const (
@@ -37,12 +35,13 @@ type winuiSSHSnippetView struct {
 	cmdEdit   host.Edit
 	autoEnter bool
 
-	errMsg   string
-	errField int
-	closed   bool
-	saved    bool
+	errMsg      string
+	errField    int
+	closed      bool
+	saved       bool
+	fieldsReady bool
 
-	// 布局外壳矩形（Draw 刷新，物理像素；测试与原生 HWND 匹配共用）。
+	// 布局外壳矩形（Draw 刷新，物理像素；测试用来定位原生 HWND）。
 	subtitleR  gfx.Rect
 	nameShell  gfx.Rect
 	groupShell gfx.Rect
@@ -85,12 +84,17 @@ func (d *nativeWindow) openWinUISSHSnippetModal(id string) {
 		Submit: 0, Cancel: 0, Multiline: true, Monospace: true,
 	}
 	st.nameEdit.RequestFocus()
+	target := d.app.ssh.activeSession()
+	var generation int
+	if target != nil {
+		generation = target.gen
+	}
 	if !d.openWinUIModal(modalSSHSnippet, title, sshSnippetModalW, sshSnippetModalH, st, func() {
 		st.closeView()
 		// 沿用原 closeModal 片段关闭还焦逻辑：仅当主窗仍存在且目标会话仍是
 		// 当前已连接会话时恢复 SSH 视口焦点；只还焦不发命令，主窗/会话销毁不误还焦。
-		if d.app != nil {
-			if sess := d.app.ssh.activeSession(); sess != nil && sess.status == sshConnected &&
+		if d.app != nil && d.app.module == moduleSSH && target != nil {
+			if sess := d.app.ssh.activeSession(); sess == target && sess.gen == generation && sess.status == sshConnected &&
 				!d.closed && d.hwnd != 0 && wapi.IsWindow(d.hwnd) && d.sshSessionByID(sess.id) == sess {
 				d.sshTermFocusViewport(sess)
 			}
@@ -111,66 +115,12 @@ func (st *winuiSSHSnippetView) closeView() {
 	if st.d != nil && st.d.modal.sshSnippetUI == st {
 		st.d.modal.sshSnippetUI = nil
 	}
+	st.orig = sshSnippet{}
 	st.nameEdit.Value = ""
 	st.groupEdit.Value = ""
 	st.cmdEdit.Value = ""
 	st.win = nil
 	st.d = nil
-}
-
-// nativeEditHandles 返回名称、分组、命令三个原生 EDIT HWND（按各字段外壳中心匹配）。
-// 原生句柄由 host 按子窗口归属与回收，这里只借读最新原生文本，不持有也不销毁句柄。
-func (st *winuiSSHSnippetView) nativeEditHandles() (nameH, groupH, cmdH uintptr) {
-	if st == nil || st.d == nil || st.d.hwnd == 0 || st.closed {
-		return 0, 0, 0
-	}
-	mh, _, _ := getWindow.Call(st.d.hwnd, 6) // GW_ENABLEDPOPUP
-	if mh == 0 || mh == st.d.hwnd {
-		return 0, 0, 0
-	}
-	cls, _ := windows.UTF16PtrFromString("EDIT")
-	findProc := user32.NewProc("FindWindowExW")
-	var prev uintptr
-	for i := 0; i < 64; i++ {
-		h, _, _ := findProc.Call(mh, prev, uintptr(unsafe.Pointer(cls)), 0)
-		if h == 0 {
-			break
-		}
-		prev = h
-		var r wapi.RECT
-		if !wapi.GetWindowRect(h, &r) {
-			continue
-		}
-		pt := wapi.POINT{X: (r.Left + r.Right) / 2, Y: (r.Top + r.Bottom) / 2}
-		procScreenToClient.Call(mh, uintptr(unsafe.Pointer(&pt)))
-		p := gfx.Point{X: pt.X, Y: pt.Y}
-		inRect := func(b gfx.Rect) bool {
-			return p.X >= b.Left && p.X < b.Right && p.Y >= b.Top && p.Y < b.Bottom
-		}
-		switch {
-		case nameH == 0 && inRect(st.nameShell):
-			nameH = h
-		case groupH == 0 && inRect(st.groupShell):
-			groupH = h
-		case cmdH == 0 && inRect(st.cmdShell):
-			cmdH = h
-		}
-	}
-	return nameH, groupH, cmdH
-}
-
-// syncFromNative 在保存前吸一次原生 EDIT 最新文本（按钮点击/回车时焦点可能未离开 EDIT）。
-func (st *winuiSSHSnippetView) syncFromNative() {
-	nameH, groupH, cmdH := st.nativeEditHandles()
-	if nameH != 0 {
-		st.nameEdit.Value = nativeEditText(nameH)
-	}
-	if groupH != 0 {
-		st.groupEdit.Value = nativeEditText(groupH)
-	}
-	if cmdH != 0 {
-		st.cmdEdit.Value = nativeEditText(cmdH)
-	}
 }
 
 func (st *winuiSSHSnippetView) focusField(field int, w *host.Window) {
@@ -187,16 +137,6 @@ func (st *winuiSSHSnippetView) focusField(field int, w *host.Window) {
 		target = &st.nameEdit
 	}
 	target.RequestFocus()
-	nameH, groupH, cmdH := st.nativeEditHandles()
-	h := nameH
-	if field == p33SnippetCmdGroupError {
-		h = groupH
-	} else if field == p33SnippetCmdCmdError {
-		h = cmdH
-	}
-	if h != 0 {
-		wapi.SetFocus(h)
-	}
 	if w == nil {
 		w = st.win
 	}
@@ -215,7 +155,11 @@ func (st *winuiSSHSnippetView) saveDraft(w *host.Window) {
 	if st == nil || st.closed || st.saved || st.d == nil || st.d.modal.sshSnippetUI != st {
 		return
 	}
-	st.syncFromNative()
+	if !st.fieldsReady {
+		return
+	}
+	// host.Edit 在 EN_CHANGE、组合结束及提交前同步文本。直接读取 HWND
+	// 会绕过输入法组合保护，可能把尚未确认的候选词写回片段。
 	name, command, group := st.nameEdit.Value, st.cmdEdit.Value, st.groupEdit.Value
 	if strings.TrimSpace(name) == "" {
 		st.fail("请输入片段名称和 Shell 命令", p33SnippetCmdNameError, w)
@@ -304,23 +248,29 @@ func (st *winuiSSHSnippetView) Draw(f *host.Frame) {
 	f.Text(gfx.Rect{Left: left, Top: b.Top + px(142), Right: right, Bottom: b.Top + px(160)}, gfx.FontSub, c.Text, "Shell 命令", gfx.AlignLeft)
 
 	// 按 Tab 顺序依次登记：名称 → 分组 → 命令 → 自动回车 → 取消 → 保存。
-	_, _ = widget.TextField(f, f.ID(4431), &st.nameEdit, st.nameShell)
-	_, _ = widget.TextField(f, f.ID(4432), &st.groupEdit, st.groupShell)
-	_, _ = widget.TextField(f, f.ID(4433), &st.cmdEdit, st.cmdShell)
+	_, nameErr := widget.TextField(f, f.ID(4431), &st.nameEdit, st.nameShell)
+	_, groupErr := widget.TextField(f, f.ID(4432), &st.groupEdit, st.groupShell)
+	_, cmdErr := widget.TextField(f, f.ID(4433), &st.cmdEdit, st.cmdShell)
 	widget.CheckBox(f, f.ID(4434), p33SnippetCmdAutoEnter, st.autoR, "保存后自动回车执行", st.autoEnter, false)
 
 	f.WithClip(st.hintR, func() {
 		f.Text(st.hintR, gfx.FontSub, c.Muted,
 			"支持 {{变量}} 与 {{变量:默认值}}（如 {{host:localhost}}）；重复变量自动合并。", gfx.AlignLeft)
 	})
-	if st.errMsg != "" {
+	st.fieldsReady = nameErr == nil && groupErr == nil && cmdErr == nil
+	msg, style := st.errMsg, widget.Style(widget.Primary)
+	if !st.fieldsReady {
+		msg = "输入框不可用，请关闭后重试"
+		style |= widget.Disabled
+	}
+	if msg != "" {
 		f.WithClip(st.errR, func() {
-			f.Text(st.errR, gfx.FontSub, c.Danger, st.errMsg, gfx.AlignLeft)
+			f.Text(st.errR, gfx.FontSub, c.Danger, msg, gfx.AlignLeft)
 		})
 	}
 
 	dialogButton(f, p33SnippetCmdCancel, st.cancelR, "取消", 0)
-	dialogButton(f, p33SnippetCmdSave, st.okR, "保存", widget.Primary)
+	dialogButton(f, p33SnippetCmdSave, st.okR, "保存", style)
 }
 
 func (st *winuiSSHSnippetView) Activate(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
