@@ -1942,6 +1942,43 @@ type SearchOptions struct {
 }
 ~~~
 
+### [text_view_char_windows.go](../widget/text_view_char_windows.go)
+
+~~~go
+type CharacterRange struct {
+	StartLine, StartByte int
+	EndLine, EndByte     int
+}
+
+type TextRangeWriter interface {
+	WriteTextRange(ctx context.Context, dst io.Writer, startLine, startByte, endLine, endByte int, opt SelectionWriteOptions) (int64, error)
+}
+
+func (v *TextView) SetCharacterSelectionEnabled(enabled bool)
+
+func (v *TextView) CharacterSelectionEnabled() bool
+
+func (v *TextView) SetCharacterSelection(anchorRow, anchorByte, activeRow, activeByte int) bool
+
+func (v *TextView) ClearCharacterSelection()
+
+func (v *TextView) CharacterSelection() (anchorRow, anchorByte, activeRow, activeByte int, ok bool)
+
+func (v *TextView) CharacterRange(src LogSource) (CharacterRange, bool)
+
+func WriteCharacterRangeTo(ctx context.Context, dst io.Writer, src LogSource, cr CharacterRange, opt SelectionWriteOptions) (int64, error)
+
+func CharacterRangeTextBounded(src LogSource, cr CharacterRange, maxBytes int64) (text string, truncated bool)
+
+func (v *TextView) SetWrap(enabled bool)
+
+func (v *TextView) WrapEnabled() bool
+
+func (v *TextView) PointerDown(id host.WidgetID, pt gfx.Point, shift bool) bool
+
+func (v *TextView) PointerDrag(pt gfx.Point) bool
+~~~
+
 ### [textview_windows.go](../widget/textview_windows.go)
 
 ~~~go
@@ -2004,6 +2041,10 @@ func (v *TextView) SearchStats() SearchStats
 func (v *TextView) SearchMatches() []LineMatch
 
 func (v *TextView) CurrentMatch() (LineMatch, bool)
+
+func (v *TextView) JumpToLine(line int) bool
+
+func (v *TextView) CurrentMatchPosition(src LogSource) (line, column int, ok bool)
 
 func (v *TextView) SearchQuery() string
 
