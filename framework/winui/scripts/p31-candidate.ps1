@@ -48,7 +48,11 @@ function Invoke-P31Step([string]$Name, [scriptblock]$Body) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $code = 1
     $detail = ''
+    $oldPref = $ErrorActionPreference
     try {
+        # Native tools write informational text to stderr; keep it as captured
+        # output and rely on explicit exit-code checks inside each step.
+        $ErrorActionPreference = 'Continue'
         $detail = (& $Body 2>&1 | Out-String).Trim()
         $code = $LASTEXITCODE
         if ($null -eq $code) { $code = 0 }
@@ -57,6 +61,7 @@ function Invoke-P31Step([string]$Name, [scriptblock]$Body) {
         $detail += "EXCEPTION: $($_.Exception.Message)"
         $code = 1
     } finally {
+        $ErrorActionPreference = $oldPref
         $sw.Stop()
     }
     Add-P31Step $Name ($code -eq 0) $code $sw.ElapsedMilliseconds $detail
