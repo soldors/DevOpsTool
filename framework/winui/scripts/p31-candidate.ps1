@@ -268,7 +268,7 @@ try {
         }
         $sha = Get-P31SHA256 $zip
         Invoke-P31Step 'verify_digest' {
-            & (Join-Path $mod 'scripts\package-winui.ps1') -Verify -Archive $zip -ExpectedSHA256 $sha
+            & (Join-Path $mod 'scripts\package-winui.ps1') -Archive $zip -ExpectedSHA256 $sha
             if ($LASTEXITCODE) { throw 'P24 verify failed.' }
         }
         $info = Test-P31Archive $zip $sha $scratch
@@ -311,7 +311,7 @@ try {
                     if ($LASTEXITCODE) { throw 'template smoke failed.' }
                     $deps = & $go list -mod=readonly -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' .
                     if ($LASTEXITCODE) { throw 'template deps failed.' }
-                    $foreign = $deps | Where-Object { $_ -cnotmatch '^(example\.org/p31/template-consumer|github\.com/soldors/winui/|golang\.org/x/sys/windows$)' }
+                    $foreign = @($deps | Where-Object { $_ -and $_ -cnotmatch '^(example\.org/p31/template-consumer|github\.com/soldors/winui/|golang\.org/x/sys/windows$)' })
                     if ($foreign) { throw "unexpected dependencies: $foreign" }
                     "template $arch deps=$($deps.Count)"
                 } finally { Pop-Location }
