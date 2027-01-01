@@ -57,45 +57,40 @@ const (
 const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
-	winuiWin           *host.Window
-	localHint          string
-	hwnd               uintptr
-	backdrop           uintptr
-	edit               uintptr
-	snippetEdit        uintptr
-	snippetRect        wapi.RECT
-	snippetGroupEdit   uintptr
-	snippetGroupRect   wapi.RECT
-	snippetAutoChecked bool
-	snippetAutoRect    wapi.RECT
-	snippetVars        *sshSnippetVarsState
-	editRect           wapi.RECT
-	editFocused        bool
-	width, height      int32
-	closeRect          wapi.RECT
-	feedbackRect       wapi.RECT
-	pressed            int
-	validateIdent      bool
-	open               bool
-	kind               modalKind
-	title              string
-	subtitle           string
-	checkLabel         string
-	checked            bool
-	preview            string
-	dangerHint         string
-	okLabel            string
-	okRect             wapi.RECT
-	noRect             wapi.RECT
-	checkRect          wapi.RECT
-	hover              int
-	altLabel           string
-	altRect            wapi.RECT
-	onAlt              func(value string)
-	require            string
-	onOK               func(value string, checked bool)
-	challengeCancel    func()
-	challengeStop      func() bool
+	winuiWin        *host.Window
+	localHint       string
+	hwnd            uintptr
+	backdrop        uintptr
+	edit            uintptr
+	sshSnippetUI    *winuiSSHSnippetView
+	snippetVars     *sshSnippetVarsState
+	editRect        wapi.RECT
+	editFocused     bool
+	width, height   int32
+	closeRect       wapi.RECT
+	feedbackRect    wapi.RECT
+	pressed         int
+	validateIdent   bool
+	open            bool
+	kind            modalKind
+	title           string
+	subtitle        string
+	checkLabel      string
+	checked         bool
+	preview         string
+	dangerHint      string
+	okLabel         string
+	okRect          wapi.RECT
+	noRect          wapi.RECT
+	checkRect       wapi.RECT
+	hover           int
+	altLabel        string
+	altRect         wapi.RECT
+	onAlt           func(value string)
+	require         string
+	onOK            func(value string, checked bool)
+	challengeCancel func()
+	challengeStop   func() bool
 	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
 	validateOK               func(value string) string
 	inlineErr                string
@@ -307,8 +302,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.procModalClick(x, y)
 	case modalSafeUpdate:
 		return d.safeModalClick(x, y)
-	case modalSSHSnippet:
-		return d.sshSnippetModalClick(x, y)
 	case modalWorkspaceImport:
 		return d.workspaceImportClick(x, y)
 	case modalSchemaCompare:
@@ -510,17 +503,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
 		wapi.SendMessageW(edit, 0x00B1, 0, ^uintptr(0))
 	}
-	var snippetEdit uintptr
-	var snippetRect wapi.RECT
-	if kind == modalSSHSnippet {
-		snippetRect = box(d.px(24), editRect.Bottom+d.px(32), width-d.px(48), d.px(134))
-		snippetEdit = d.createFlatMultilineEdit(hwnd, xcc.WS_VSCROLL, flatEditCode)
-		d.layoutFlatMultiLineEdit(snippetEdit, snippetRect)
-		wapi.SendMessageW(snippetEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(strings.ReplaceAll(preview, "\n", "\r\n")))))
-		preview = ""
-	}
 	d.modal = modalDialog{hwnd: hwnd, backdrop: backdrop, edit: edit, editRect: editRect,
-		snippetEdit: snippetEdit, snippetRect: snippetRect,
 		width: width, height: height, open: true, kind: kind, title: title, subtitle: subtitle,
 		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK,
 		brand: brand, pressed: -1, hover: -1}
@@ -536,9 +519,6 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
-	if snippetEdit != 0 {
-		editSubclass.Call(snippetEdit, syscall.NewCallback(modalEditProc), 1, hwnd)
-	}
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
 		showWindowNative.Call(edit, 5)
@@ -622,10 +602,6 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.previewFont != 0 {
 			procDeleteObject.Call(d.modal.previewFont)
 		}
-		var restoreSSHFocus *sshSession
-		if d.modal.kind == modalSSHSnippet && d.app != nil {
-			restoreSSHFocus = d.app.ssh.activeSession()
-		}
 		d.modal = modalDialog{}
 		// Win32 模态窗销毁铁律（顺序不可换）：
 		//   ① EnableWindow(main, TRUE)
@@ -665,9 +641,6 @@ func (d *nativeWindow) closeModal() {
 		if d.hwnd != 0 {
 			modalCloseRecord("restore-focus")
 			d.restoreFocus()
-			if restoreSSHFocus != nil && restoreSSHFocus.status == sshConnected {
-				d.sshTermFocusViewport(restoreSSHFocus)
-			}
 			d.reassertMainWindowAfterDestroy()
 		}
 		modalCloseRecord("done")
@@ -774,9 +747,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.3)
 
 	switch m.kind {
-	case modalSSHSnippet:
-		d.paintSSHSnippetModal(dc, r)
-		return
 	case modalSearch:
 		d.paintSearch(dc, r, p, pal, px)
 		d.paintFlatEdit(dc, m.editRect, pal)
@@ -836,11 +806,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		d.paintTraceLocalButton(dc)
 	} else if m.kind == modalTraceFilter {
 		fieldLabel = m.title
-	}
-	if m.kind == modalSSHSnippet {
-		fieldLabel = "片段名称"
-		d.paintFlatEdit(dc, m.snippetRect, pal)
-		p.textLeft(dc, box(px(24), m.snippetRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, "Shell 命令")
 	}
 	p.textLeft(dc, box(px(24), m.editRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, fieldLabel)
 	nameErr := ""
@@ -989,7 +954,6 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	}
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate ||
-		m.kind == modalSSHSnippet ||
 		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare {
 		return -1
 	}
@@ -1040,8 +1004,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
-				d.modal.kind == modalSSHSnippet {
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -1128,8 +1091,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			}
 			if d.modal.kind == modalConn ||
-				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
-				d.modal.kind == modalSSHSnippet {
+				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
 				procSetCapture.Call(hwnd)
@@ -1482,36 +1444,6 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 				if wParam == vkTabKey {
 					d.schemaCompareCycleFocus(shiftDown())
 					return 0
-				}
-			}
-			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet {
-				if wParam == vkTabKey {
-					fields := []uintptr{d.modal.edit, d.modal.snippetGroupEdit, d.modal.snippetEdit}
-					cur := -1
-					for i, h := range fields {
-						if h == hwnd {
-							cur = i
-							break
-						}
-					}
-					if len(fields) > 0 {
-						next := 0
-						if cur >= 0 {
-							if shiftDown() {
-								next = (cur - 1 + len(fields)) % len(fields)
-							} else {
-								next = (cur + 1) % len(fields)
-							}
-						}
-						if fields[next] != 0 {
-							wapi.SetFocus(fields[next])
-						}
-					}
-					return 0
-				}
-				if wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
-					ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
-					return ret
 				}
 			}
 		}

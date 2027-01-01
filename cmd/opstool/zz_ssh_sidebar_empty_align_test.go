@@ -330,16 +330,22 @@ func TestSSHSidebarEmptyAlignSnippetsAndWelcomeActions(t *testing.T) {
 	d.closeSSHAllSessions()
 	d.dispatch(act("ssh-sidebar-tab", "", sshSidebarSnippets))
 	d.dispatch(act("ssh-snippet-new", "", 0))
-	if !d.modal.open || d.modal.kind != modalSSHSnippet || d.modal.snippetEdit == 0 {
-		t.Fatal("snippet editor does not expose two native fields")
+	if !d.modal.open || d.modal.kind != modalSSHSnippet || d.modal.winuiWin == nil || d.modal.sshSnippetUI == nil {
+		t.Fatal("snippet editor WinUI modal does not open")
+	}
+	mh := snapshotOwnedModal(t, d)
+	nameH, _, cmdH := d.modal.sshSnippetUI.nativeEditHandles()
+	if nameH == 0 || cmdH == 0 {
+		t.Fatal("snippet editor native name/command edits missing")
 	}
 	for _, ch := range "Disk" {
-		wapi.SendMessageW(d.modal.edit, wapi.WM_CHAR, uintptr(ch), 1)
+		wapi.SendMessageW(nameH, wapi.WM_CHAR, uintptr(ch), 1)
 	}
 	for _, ch := range "df -h" {
-		wapi.SendMessageW(d.modal.snippetEdit, wapi.WM_CHAR, uintptr(ch), 1)
+		wapi.SendMessageW(cmdH, wapi.WM_CHAR, uintptr(ch), 1)
 	}
-	d.modalAccept()
+	wapi.UpdateWindow(mh)
+	clickOwnedModal(t, d, d.modal.sshSnippetUI.okR)
 	if d.modal.open || len(d.app.ssh.sidebar.Snippets) != 1 {
 		t.Fatal("new snippet was not saved")
 	}

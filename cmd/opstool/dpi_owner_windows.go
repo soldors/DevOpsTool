@@ -62,14 +62,7 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 				return wapi.RECT{Left: scale(r.Left), Top: scale(r.Top), Right: scale(r.Right), Bottom: scale(r.Bottom)}
 			}
 			m.editRect = resize(m.editRect)
-			m.snippetRect = resize(m.snippetRect)
-			m.snippetGroupRect = resize(m.snippetGroupRect)
-			m.snippetAutoRect = resize(m.snippetAutoRect)
 			d.layoutFlatSingleLineEdit(m.edit, m.editRect, flatEditUI, 0)
-			d.layoutFlatSingleLineEdit(m.snippetGroupEdit, m.snippetGroupRect, flatEditUI, 0)
-			if m.snippetEdit != 0 {
-				d.layoutFlatMultiLineEdit(m.snippetEdit, m.snippetRect)
-			}
 		}
 	}
 	if c := &d.confirm; c.open && c.hwnd != 0 {
