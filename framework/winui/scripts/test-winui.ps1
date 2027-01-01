@@ -155,6 +155,37 @@ try {
             'TestP28VisualLayoutPositiveAndControlledBadCases',
             'TestP28VisualThirtyRoundHandleStability'
         )
+        $required += @(
+            'TestP29BatchPasteFillUndoRedoAndSelection',
+            'TestP29BatchRejectsMiddleCellZeroWritesBoundsLimitsAndUnsupported',
+            'TestP29BatchSourceIdentityGuards',
+            'TestP29BatchStaleRequestsAfterViewSourceSelectionAndPermissions',
+            'TestP29ColumnFiltersMultiColumnCaseEmptyAndClear',
+            'TestP29ControlsExportMatchesFilteredSelection',
+            'TestP29ControlsFiltersLayoutPasteHistoryAndStaleRequests',
+            'TestP29ControlsStalePasteAfterWindowCloseIsIgnored',
+            'TestP29FilteredViewCtrlShiftDragTabAndSameKeySourceSwap',
+            'TestP29FilteredViewStableSortPaginationAndKeep',
+            'TestP29HistoryConflictsBoundsCloneAndRelease',
+            'TestP29LayoutRestoreAtomicRejectsAndRevalidates',
+            'TestP29MillionRowFilteredViewportAndCellTextCalls',
+            'TestP29OverBudgetHistoryDoesNotClonePayload',
+            'TestP29ParseTSVQuotesNewlinesCRLFTrailingBlankEmptyAndLimits',
+            'TestP29ThemesDPIFilterInputHitAndThirtyRoundHandles',
+            'TestP29ThirtyRoundOpenCloseInputAndHandles',
+            'TestP29VersionedLayoutRoundTripAndSerialization',
+            'TestP31CandidateAPISignatureDiff',
+            'TestP31CandidateArchiveSafety',
+            'TestP31CandidateBaselineMismatch',
+            'TestP31CandidateCorruptArchive',
+            'TestP31CandidateDigestMismatch',
+            'TestP31CandidateDirtyModuleRejected',
+            'TestP31CandidateFailurePreservesOldCandidate',
+            'TestP31CandidateOutDirConflict',
+            'TestP31CandidateReportAndDigestGuards',
+            'TestP31CandidateValidatePass',
+            'TestP31CandidateVersionInvalid'
+        )
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }
         foreach ($name in $required) {
