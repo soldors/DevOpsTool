@@ -147,6 +147,7 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		return
 	}
 	resultTab := s.view.resultTab
+	previewRoot, previewKey, previewSample := s.result, snapshot.dataKey(), snapshot.sampleCells()
 	if !preserveSelection {
 		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
 			if col := d.columnIndexByKey(snapshot, hit.action.a); col >= 0 {
@@ -227,6 +228,9 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		case "rs-row-detail":
 			d.openRowDetailFromAction(hit.action)
 		case "rs-grid-preview":
+			if s.result != previewRoot || snapshot.dataKey() != previewKey || !snapshot.sampleMatches(previewSample) {
+				return
+			}
 			d.openSQLGridPreviewMenu(s, snapshot, resultTab)
 		case "rs-export":
 			d.exportCSV()

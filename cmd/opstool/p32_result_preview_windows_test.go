@@ -43,10 +43,34 @@ func (v *p32OneDrawView) Draw(f *host.Frame) {
 
 func (*p32OneDrawView) Activate(*host.Window, host.WidgetID, host.CommandID) {}
 
+// 测试装饰器只统计框架的读取，不让生产路径为基准计数和建表。
+type p32CountingRows struct {
+	widget.TableRows
+	cellReads, keyReads int
+}
+
+func (s *p32CountingRows) RowKey(i int) uint64 { s.keyReads++; return s.TableRows.RowKey(i) }
+func (s *p32CountingRows) CellText(i int, key uint64) string {
+	s.cellReads++
+	return s.TableRows.CellText(i, key)
+}
+func (st *p32PreviewView) counters() *p32CountingRows { return st.baseSrc.(*p32CountingRows) }
+
+func newP32LazyPreviewView(d *nativeWindow, provider *p32RowProvider, labels []string) *p32PreviewView {
+	st := newP32PreviewViewCore(provider, labels)
+	st.baseSrc = &p32CountingRows{TableRows: st.baseSrc}
+	st.d = d
+	st.standalone = true
+	st.rebuildViewIndex(true)
+	st.initialMatched = st.view.Count()
+	st.applySortIndicator()
+	return st
+}
+
 // p32DrawTableOnce 在真实隔离桌面 host 窗口内画一帧 Table.Draw，返回该帧的 CellText 读取增量。
 func p32DrawTableOnce(t *testing.T, st *p32PreviewView, box gfx.Rect) int {
 	t.Helper()
-	before := st.baseSrc.cellReads
+	before := st.counters().cellReads
 	err := host.Run(func(a *host.App) error {
 		v := &p32OneDrawView{}
 		v.draw = func(f *host.Frame) {
@@ -67,7 +91,7 @@ func p32DrawTableOnce(t *testing.T, st *p32PreviewView, box gfx.Rect) int {
 	if err != nil {
 		t.Fatalf("p32DrawTableOnce host.Run: %v", err)
 	}
-	return int(st.baseSrc.cellReads - before)
+	return int(st.counters().cellReads - before)
 }
 
 func p32TSVEscapeOracle(s string) string {
@@ -127,7 +151,10 @@ func TestP32StableKeysDuplicateLabelsAndValueSemantics(t *testing.T) {
 		nulls: []map[string]bool{{}, {"a": true}},
 	}
 	provider := newP32SnapshotProvider(res)
-	base := p32NewBaseRows(provider)
+	base := provider
+	if base.CellText(0, 1<<32|1) != "" {
+		t.Fatal("invalid column key truncated")
+	}
 	if base.RowKey(0) != 1 || base.RowKey(1) != 2 || base.RowKey(-1) != 0 || base.RowKey(99) != 0 {
 		t.Fatalf("row keys wrong: %d %d %d %d", base.RowKey(0), base.RowKey(1), base.RowKey(-1), base.RowKey(99))
 	}
@@ -167,7 +194,7 @@ func TestP32StableKeysDuplicateLabelsAndValueSemantics(t *testing.T) {
 		status: statusDone, raw: raw,
 		columns: []column{{key: "0", label: "x", typ: colText}, {key: "1", label: "x", typ: colText}, {key: "2", label: "x", typ: colText}},
 	}
-	rb := p32NewBaseRows(newP32SnapshotProvider(rawSnap))
+	rb := newP32SnapshotProvider(rawSnap)
 	if got := rb.CellText(0, p32ColKeyOf(0)); got != nullMarker {
 		t.Fatalf("raw NULL not marker: %q", got)
 	}
@@ -227,6 +254,9 @@ func TestP32FilterMultiColumnANDModesNullAndClear(t *testing.T) {
 
 	// 单项清除 slot1：仅保留 slot0 的「包含甲」，空包含条件不残留。
 	st.clearFilterSlot(1)
+	if !strings.Contains(st.notice, "剩余 1 个条件") {
+		t.Errorf("clear used old filter count: %q", st.notice)
+	}
 	if !st.slots[0].appliedOK || st.slots[1].appliedOK {
 		t.Fatalf("clear slot flags wrong: %+v", st.slots)
 	}
@@ -609,7 +639,7 @@ func TestP32CopyLimitsCellsBytesAndWriterFailureKeepClipboard(t *testing.T) {
 	// 超 1 行（4100 格）超限：O(1) 预检 0 次 CellText，剪贴板不变。
 	sOver := newP32LazyPreviewView(d, lazyStringPoolProvider(1025, 4, smallPool), nil)
 	sOver.Key(nil, host.KeyEvent{Key: 'A', Ctrl: true})
-	sOver.baseSrc.cellReads = 0
+	sOver.counters().cellReads = 0
 	clipBefore, callsBefore := clip, writerCalls
 	if sOver.copySelection(nil) {
 		t.Fatal("4100-cell selection unexpectedly copied")
@@ -617,8 +647,8 @@ func TestP32CopyLimitsCellsBytesAndWriterFailureKeepClipboard(t *testing.T) {
 	if _, _, _, err := p32BuildSelectionTSV(&sOver.cells, &sOver.view, sOver.view.Len(), sOver.cols); !errors.Is(err, errP32CopyLimitCells) {
 		t.Fatalf("expected ErrP32CopyLimitCells got %v", err)
 	}
-	if sOver.baseSrc.cellReads != 0 {
-		t.Fatalf("cell-limit precheck read %d cells before rejecting", sOver.baseSrc.cellReads)
+	if sOver.counters().cellReads != 0 {
+		t.Fatalf("cell-limit precheck read %d cells before rejecting", sOver.counters().cellReads)
 	}
 	if writerCalls != callsBefore || clip != clipBefore || !sOver.noticeErr {
 		t.Fatalf("over-cell-limit failure touched clipboard or hid error: calls %d->%d errNotice=%v", callsBefore, writerCalls, sOver.noticeErr)
@@ -627,11 +657,11 @@ func TestP32CopyLimitsCellsBytesAndWriterFailureKeepClipboard(t *testing.T) {
 	// 超列数上限（1 行 × 4200 列）亦由 386 安全算术提前拦截。
 	sWide := newP32LazyPreviewView(d, lazyStringPoolProvider(1, 4200, smallPool), nil)
 	sWide.Key(nil, host.KeyEvent{Key: 'A', Ctrl: true})
-	sWide.baseSrc.cellReads = 0
+	sWide.counters().cellReads = 0
 	if _, _, _, err := p32BuildSelectionTSV(&sWide.cells, &sWide.view, sWide.view.Len(), sWide.cols); !errors.Is(err, errP32CopyLimitCells) {
 		t.Fatalf("4200-col selection err=%v want cell limit", err)
 	}
-	if sWide.baseSrc.cellReads != 0 {
+	if sWide.counters().cellReads != 0 {
 		t.Fatal("wide limit precheck read cells")
 	}
 
@@ -836,11 +866,11 @@ func TestP32MillionConditionalIndexRebuildSeparate(t *testing.T) {
 		t.Fatalf("conditional filter view len=%d want %d err=%v", st.view.Len(), want, err)
 	}
 	// 带条件索引重建单独测量（不进 Draw 计时）。
-	st.baseSrc.cellReads = 0
+	st.counters().cellReads = 0
 	start := time.Now()
 	st.rebuildViewIndex(true)
 	rebuildDur := time.Since(start)
-	rebuildReads := st.baseSrc.cellReads
+	rebuildReads := st.counters().cellReads
 	if rebuildReads != n {
 		t.Fatalf("single-condition rebuild cell reads=%d want %d", rebuildReads, n)
 	}
@@ -903,7 +933,7 @@ func BenchmarkP32TableDraw(b *testing.B) {
 				w.Invalidate()
 				wapi.UpdateWindow(hwnd) // 预热视口与字体缓存
 				g0, u0 := gdiHandleCount(), userHandleCount()
-				c0 := st.baseSrc.cellReads
+				c0 := st.counters().cellReads
 				b.ReportAllocs()
 				b.StartTimer()
 				for i := 0; i < b.N; i++ {
@@ -911,7 +941,7 @@ func BenchmarkP32TableDraw(b *testing.B) {
 					wapi.UpdateWindow(hwnd)
 				}
 				b.StopTimer()
-				avgCells := float64(st.baseSrc.cellReads-c0) / float64(b.N)
+				avgCells := float64(st.counters().cellReads-c0) / float64(b.N)
 				b.ReportMetric(avgCells, "cell_text_calls")
 				b.ReportMetric(float64(st.table.Visible), "visible_rows")
 				g1, u1 := gdiHandleCount(), userHandleCount()
@@ -967,14 +997,14 @@ func BenchmarkP32TableNavigate(b *testing.B) {
 					}
 				}
 				b.ReportAllocs()
-				k0, c0 := st.baseSrc.keyReads, st.baseSrc.cellReads
+				k0, c0 := st.counters().keyReads, st.counters().cellReads
 				b.StartTimer()
 				for i := 0; i < b.N; i++ {
 					st.Key(w, keys[i%len(keys)])
 				}
 				b.StopTimer()
-				b.ReportMetric(float64(st.baseSrc.keyReads-k0)/float64(b.N), "row_key_calls")
-				b.ReportMetric(float64(st.baseSrc.cellReads-c0)/float64(b.N), "cell_text_calls")
+				b.ReportMetric(float64(st.counters().keyReads-k0)/float64(b.N), "row_key_calls")
+				b.ReportMetric(float64(st.counters().cellReads-c0)/float64(b.N), "cell_text_calls")
 				return nil
 			})
 			if err != nil {
@@ -1004,7 +1034,7 @@ func BenchmarkP32FilteredValueLookup(b *testing.B) {
 				b.Fatalf("filtered view too short: %d < %d", st.view.Len(), lookups)
 			}
 			colKey := p32ColKeyOf(1)
-			st.baseSrc.cellReads = 0
+			st.counters().cellReads = 0
 			sum := 0
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -1015,7 +1045,7 @@ func BenchmarkP32FilteredValueLookup(b *testing.B) {
 			}
 			b.StopTimer()
 			p32BenchSink = sum
-			perOp := float64(st.baseSrc.cellReads) / float64(b.N)
+			perOp := float64(st.counters().cellReads) / float64(b.N)
 			b.ReportMetric(perOp, "cell_text_calls")
 			if perOp > lookups {
 				b.Errorf("filtered lookup read %.2f cells/op want <= %d", perOp, lookups)
@@ -1040,13 +1070,13 @@ func BenchmarkP32FilterRebuild100k(b *testing.B) {
 		st.rebuildViewIndex(true)
 		st.rebuildViewIndex(true)
 		b.ReportAllocs()
-		st.baseSrc.cellReads = 0
+		st.counters().cellReads = 0
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			st.rebuildViewIndex(true)
 		}
 		b.StopTimer()
-		avgReads := float64(st.baseSrc.cellReads) / float64(b.N)
+		avgReads := float64(st.counters().cellReads) / float64(b.N)
 		b.ReportMetric(avgReads, "cell_text_calls")
 		b.ReportMetric(float64(st.view.Len()), "matched_rows")
 		if avgReads != n {

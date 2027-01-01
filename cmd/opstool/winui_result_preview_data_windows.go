@@ -97,54 +97,28 @@ func newP32SnapshotProvider(res *resultSnapshot) *p32RowProvider {
 	return p
 }
 
-// p32BaseRows 把源行下标包装成 widget.TableRows；键为稳定非零行列键，与显示顺序无关。
-type p32BaseRows struct {
-	provider  *p32RowProvider
-	colToSrc  map[uint64]int
-	cellReads int // UI 线程纯计数：验证视口外无 CellText 读取，非原子、无跨线程使用
-	keyReads  int // UI 线程纯计数：RowKey 调用次数
+// 行列键固定为源下标加一，解码前先做无符号边界检查，避免 386 截断。
+func (p *p32RowProvider) sourceColumn(key uint64) (int, bool) {
+	if p == nil || p.colCount <= 0 || key == 0 || key > uint64(p.colCount) {
+		return 0, false
+	}
+	return int(key - 1), true
 }
 
-func (s *p32BaseRows) RowKey(index int) uint64 {
-	if s == nil {
-		return 0
-	}
-	s.keyReads++
-	if s.provider == nil || index < 0 || index >= s.provider.rowCount {
+func (p *p32RowProvider) RowKey(index int) uint64 {
+	if p == nil || index < 0 || index >= p.rowCount {
 		return 0
 	}
 	return p32RowKeyOf(index)
 }
 
-func (s *p32BaseRows) CellText(index int, column uint64) string {
-	if s == nil || s.provider == nil {
+func (p *p32RowProvider) CellText(index int, column uint64) string {
+	col, ok := p.sourceColumn(column)
+	if !ok || index < 0 || index >= p.rowCount {
 		return ""
 	}
-	s.cellReads++
-	col, ok := s.colToSrc[column]
-	if !ok {
-		return ""
-	}
-	text, _ := s.provider.readCell(index, col)
+	text, _ := p.readCell(index, col)
 	return text
-}
-
-func p32NewBaseRows(provider *p32RowProvider) *p32BaseRows {
-	colN := 0
-	if provider != nil {
-		colN = provider.colCount
-	}
-	s := &p32BaseRows{provider: provider, colToSrc: make(map[uint64]int, max(0, colN))}
-	if provider != nil {
-		for c := 0; c < provider.colCount; c++ {
-			k := p32ColKeyOf(c)
-			if k == 0 {
-				continue
-			}
-			s.colToSrc[k] = c
-		}
-	}
-	return s
 }
 
 // p32BuildSortCompare 构造仅在显式排序重建时使用的稳定比较函数（源行下标 a、b）。

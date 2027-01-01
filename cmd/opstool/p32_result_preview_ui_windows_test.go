@@ -360,6 +360,13 @@ func TestP32MultiResultOldMenuAndTargetReplacementProtection(t *testing.T) {
 	if st.applyFilters() == nil || st.sortByColumnKey(p32ColKeyOf(0)) || st.copySelection(nil) {
 		t.Fatal("stale preview still allowed filter/sort/copy")
 	}
+	reads, readCell := 0, st.provider.readCell
+	st.provider.readCell = func(row, col int) (string, bool) { reads++; return readCell(row, col) }
+	d.modal.winuiWin.Invalidate()
+	_ = snapshotOwnedModal(t, d)
+	if reads != 0 || st.DragPress(d.modal.winuiWin, 0, p32CmdVBar, gfx.Point{}, true) {
+		t.Error("stale preview still renders data or accepts scrollbar drags")
+	}
 	st.Activate(d.modal.winuiWin, 1, p32CmdCopySelection)
 	_ = st.Key(d.modal.winuiWin, host.KeyEvent{Key: 'C', Ctrl: true})
 	if clipCalls != 0 || clipText != "sentinel-clip" {
@@ -375,6 +382,26 @@ func TestP32MultiResultOldMenuAndTargetReplacementProtection(t *testing.T) {
 	s.view.resultTab = resultTabResults
 	s.view.selMode, s.view.selRow, s.view.selCol, s.view.selected = selCell, 0, 0, 0
 	s.view.selSnapshot = set0
+	for _, change := range []string{"revision", "cell", "rows"} {
+		d.showResultContextMenuPreserveSelection(100, 100, true)
+		idx := p32MenuItemIndex(d, "rs-grid-preview")
+		if idx < 0 {
+			t.Fatal("missing preview action")
+		}
+		switch change {
+		case "revision":
+			set0.revision++
+		case "cell":
+			set0.rows[0]["a"] += " changed"
+		case "rows":
+			set0.rows = append([]cellRow(nil), set0.rows...)
+		}
+		d.explorerMenuChoose(idx)
+		if d.modal.open {
+			t.Errorf("old menu accepted changed snapshot (%s)", change)
+			d.closeModal()
+		}
+	}
 	d.showResultContextMenuPreserveSelection(100, 100, true)
 	mIdx := p32MenuItemIndex(d, "rs-grid-preview")
 	if mIdx < 0 {
@@ -537,6 +564,15 @@ func TestP32RealWindowHitDragKeyboardHeaderScrollAndReorder(t *testing.T) {
 		t.Fatalf("real drag selection mismatch: size=(%d,%d) anchor=(%d,%d) endpoint=(%d,%d)", sr, sc, aR, aC, eR, eC)
 	}
 
+	// 真实 Shift 点击以已有锚点继续扩展，修饰键来自 WM_LBUTTONDOWN。
+	lp := packPoint16(wapi.POINT{X: pEnd.X, Y: pEnd.Y})
+	wapi.SendMessageW(snapshotOwnedModalHWND(d), 0x0201, 1|4, lp)
+	wapi.SendMessageW(snapshotOwnedModalHWND(d), 0x0202, 4, lp)
+	if ar, ac := st.cells.Anchor(); ar != aR || ac != aC {
+		t.Errorf("Shift click changed anchor to %d,%d", ar, ac)
+		p32MouseDragReal(d, pStart, pEnd, 5)
+	}
+
 	// 2) Shift 延伸键盘路径与方向键/翻页/Home/End/Ctrl+A。
 	if !st.Key(w, host.KeyEvent{Key: 40, Shift: true}) || !st.Key(w, host.KeyEvent{Key: 39, Shift: true}) {
 		t.Fatal("Shift arrow extension failed")
@@ -693,12 +729,21 @@ func TestP32RealWindowHitDragKeyboardHeaderScrollAndReorder(t *testing.T) {
 	// 水平滚动条轨道拖动改变 ScrollX。
 	ht := st.rects.hbarTrack
 	if ht.Right > ht.Left && st.table.MaxScrollX > 0 {
+		thumb := st.hbarThumb(st.lastDPI)
+		grip := gfx.Point{X: thumb.Right - 1, Y: (thumb.Top + thumb.Bottom) / 2}
+		if st.table.ScrollX != 0 {
+			grip.X = thumb.Left
+		}
 		sxBefore := st.table.ScrollX
+		p32MouseDragReal(d, grip, grip, 1)
+		if st.table.ScrollX != sxBefore {
+			t.Errorf("thumb jumped on press: %d -> %d", sxBefore, st.table.ScrollX)
+		}
 		p32MouseDragReal(d, gfx.Point{X: ht.Left + (ht.Right-ht.Left)/4, Y: (ht.Top + ht.Bottom) / 2}, gfx.Point{X: ht.Left + (ht.Right-ht.Left)/3*2, Y: (ht.Top + ht.Bottom) / 2}, 4)
 		if st.table.ScrollX == sxBefore {
 			t.Logf("horizontal bar drag stayed at %d (within same thumb pixel), also testing direct Drag path", sxBefore)
 		}
-		if st.Drag(0, p32CmdHBar, gfx.Point{X: ht.Right, Y: (ht.Top + ht.Bottom) / 2}, true) {
+		if st.DragPress(w, 0, p32CmdHBar, gfx.Point{X: ht.Right, Y: (ht.Top + ht.Bottom) / 2}, true) {
 			if st.table.ScrollX <= 0 {
 				t.Fatal("direct HBar drag to right end did not update ScrollX")
 			}
@@ -707,6 +752,29 @@ func TestP32RealWindowHitDragKeyboardHeaderScrollAndReorder(t *testing.T) {
 
 	p32AssertViewUnchanged(t, s.view, beforeView)
 	d.closeModal()
+}
+
+func TestP32NarrowPreviewControls(t *testing.T) {
+	st := new(p32PreviewView)
+	for _, dpi := range []int32{96, 120, 144, 168, 192} {
+		for _, width := range []int32{360, 420, 540, 610, 640, 1040} {
+			f := &host.Frame{DPI: dpi}
+			f.Bounds = gfx.Rect{Top: f.Px(38), Right: f.Px(width), Bottom: f.Px(500)}
+			l := st.computeLayout(f)
+			for _, rects := range [][]gfx.Rect{
+				{l.slotColR[0], l.slotModeR[0], l.slotCaseR[0], l.slotEditR[0], l.slotClearR[0]},
+				{l.applyR, l.clearAllR, l.resetLayoutR, l.reorderR, l.copyR, l.closeR},
+				{l.footerInfoR, l.footerRangeR},
+			} {
+				for i, r := range rects {
+					if r.Left < 0 || r.Right > f.Bounds.Right || r.Left >= r.Right || (i > 0 && r.Left < rects[i-1].Right && r.Top < rects[i-1].Bottom) {
+						t.Errorf("overlap or overflow at width=%d dpi=%d: %v", width, dpi, rects)
+						break
+					}
+				}
+			}
+		}
+	}
 }
 
 func TestP32ThemesDPIsHitClipAndThirtyRoundsGDIUser(t *testing.T) {

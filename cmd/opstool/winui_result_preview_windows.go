@@ -73,11 +73,11 @@ type p32PreviewView struct {
 	snapshot   *resultSnapshot
 	resultTab  int
 	dataKey    resultDataKey
-	revision   uint64
+	sample     []resultSampleCell
 	standalone bool // 仅供百万行惰性源验证直接构造同一视图（非生产菜单路径）
 
 	provider  *p32RowProvider
-	baseSrc   *p32BaseRows
+	baseSrc   widget.TableRows
 	cols      []widget.Column
 	baseCols  []widget.Column
 	colLabels map[uint64]string
@@ -101,10 +101,11 @@ type p32PreviewView struct {
 	notice      string
 	noticeErr   bool
 
-	rects    p32PreviewRects
-	fieldIDs [p32FilterSlotCount]host.WidgetID
-	lastDPI  int32
-	wheelRem int
+	rects                   p32PreviewRects
+	fieldIDs                [p32FilterSlotCount]host.WidgetID
+	lastDPI                 int32
+	wheelRem                int
+	dragStartX, dragScrollX int32
 }
 
 // p32SessionStagedEdits 只读统计两类暂存/未提交编辑数量（不读取、不修改其内容）。
@@ -191,7 +192,7 @@ func newP32SQLGridPreviewView(d *nativeWindow, s *session, snapshot *resultSnaps
 	st.snapshot = snapshot
 	st.resultTab = resultTab
 	st.dataKey = snapshot.dataKey()
-	st.revision = snapshot.revision
+	st.sample = snapshot.sampleCells()
 	st.mainFilterLower = strings.ToLower(strings.TrimSpace(s.view.filter))
 	if s.view.sortKey != "" {
 		for i, col := range snapshot.columns {
@@ -224,7 +225,7 @@ func newP32PreviewViewCore(provider *p32RowProvider, labels []string) *p32Previe
 		provider = &p32RowProvider{}
 	}
 	st := &p32PreviewView{provider: provider}
-	st.baseSrc = p32NewBaseRows(provider)
+	st.baseSrc = provider
 	cols := make([]widget.Column, max(0, provider.colCount))
 	st.colLabels = make(map[uint64]string, len(cols))
 	for i := range cols {
@@ -259,17 +260,6 @@ func newP32PreviewViewCore(provider *p32RowProvider, labels []string) *p32Previe
 	return st
 }
 
-// newP32LazyPreviewView 用任意计数惰性源直接构造同一生产视图，供百万行验证与基准使用。
-func newP32LazyPreviewView(d *nativeWindow, provider *p32RowProvider, labels []string) *p32PreviewView {
-	st := newP32PreviewViewCore(provider, labels)
-	st.d = d
-	st.standalone = true
-	st.rebuildViewIndex(true)
-	st.initialMatched = st.view.Count()
-	st.applySortIndicator()
-	return st
-}
-
 func (st *p32PreviewView) targetMatches() bool {
 	if st == nil || st.released {
 		return false
@@ -289,7 +279,7 @@ func (st *p32PreviewView) targetMatches() bool {
 	if st.session.view.resultTab != st.resultTab || st.resultTab != resultTabResults {
 		return false
 	}
-	return st.snapshot.dataKey() == st.dataKey && st.snapshot.revision == st.revision
+	return st.snapshot.dataKey() == st.dataKey && st.snapshot.sampleMatches(st.sample)
 }
 
 // observeTarget 只置状态标志，绝不关闭窗口（Draw 中禁止重入关闭）。
@@ -308,14 +298,12 @@ func (st *p32PreviewView) ensureUsable() bool {
 	if st == nil || st.released {
 		return false
 	}
-	if !st.stale {
-		st.observeTarget()
-	}
-	return !st.stale && st.targetMatches()
+	st.observeTarget()
+	return !st.stale
 }
 
 func (st *p32PreviewView) persistLayout() {
-	if st == nil || st.released || st.snapshot == nil || st.table.CellSelection == nil {
+	if !st.ensureUsable() || st.snapshot == nil || st.table.CellSelection == nil {
 		return
 	}
 	lay := st.table.SaveLayout(st.cols)
@@ -327,29 +315,15 @@ func (st *p32PreviewView) release() {
 	if st == nil || st.released {
 		return
 	}
-	st.released = true
-	st.cells.Clear()
-	st.table.CellSelection = nil
-	st.table.Editor = nil
-	st.view = widget.TableView{}
-	st.filters.Clear()
-	st.cols = nil
-	st.baseCols = nil
-	st.colLabels = nil
-	st.baseSrc = nil
-	st.provider = nil
-	st.snapshot = nil
-	st.session = nil
-	st.rootResult = nil
-	st.d = nil
-	st.rects = p32PreviewRects{}
+	// 异步复制回调可能晚于关窗，连同 dataKey 内的指针一起释放。
+	*st = p32PreviewView{released: true}
 }
 
 func (st *p32PreviewView) sortCompare() func(a, b int) int {
 	if !st.sortActive || st.sortColKey == 0 || st.baseSrc == nil {
 		return nil
 	}
-	srcCol, ok := st.baseSrc.colToSrc[st.sortColKey]
+	srcCol, ok := st.provider.sourceColumn(st.sortColKey)
 	if !ok {
 		return nil
 	}
@@ -423,7 +397,7 @@ func (st *p32PreviewView) applyFilters() error {
 	return nil
 }
 
-func (st *p32PreviewView) rebuildFromAppliedSlots(notice string) {
+func (st *p32PreviewView) rebuildFromAppliedSlots(cleared int) {
 	var activeList []widget.ColumnFilter
 	for i := 0; i < p32FilterSlotCount; i++ {
 		if st.slots[i].appliedOK {
@@ -438,7 +412,7 @@ func (st *p32PreviewView) rebuildFromAppliedSlots(notice string) {
 	}
 	st.filters = set
 	st.rebuildViewIndex(true)
-	st.notice = notice
+	st.notice = fmt.Sprintf("已清除第 %d 个筛选条件，剩余 %d 个条件生效", cleared+1, set.Len())
 	st.noticeErr = false
 }
 
@@ -453,7 +427,7 @@ func (st *p32PreviewView) clearFilterSlot(slot int) {
 	s.applied = false
 	s.appliedOK = false
 	s.appliedF = widget.ColumnFilter{}
-	st.rebuildFromAppliedSlots(fmt.Sprintf("已清除第 %d 个筛选条件，剩余 %d 个条件生效", slot+1, st.filters.Len()))
+	st.rebuildFromAppliedSlots(slot)
 }
 
 func (st *p32PreviewView) clearAllFilters() {
@@ -480,7 +454,7 @@ func (st *p32PreviewView) sortByColumnKey(key uint64) bool {
 	if key == 0 || !st.ensureUsable() {
 		return false
 	}
-	if _, ok := st.baseSrc.colToSrc[key]; !ok {
+	if _, ok := st.provider.sourceColumn(key); !ok {
 		return false
 	}
 	if st.sortActive && st.sortColKey == key {
@@ -506,6 +480,7 @@ func (st *p32PreviewView) restoreDefaultColumns() {
 	st.table.Offset = 0
 	st.table.ScrollX = 0
 	st.table.Frozen = 0
+	st.applySortIndicator()
 	st.table.RevalidateCells(&st.view, st.view.Len(), st.cols)
 }
 
@@ -581,26 +556,38 @@ func (st *p32PreviewView) computeLayout(f *host.Frame) p32PreviewRects {
 	left, right := b.Left+px(16), b.Right-px(16)
 	l.summaryR = dialogBox(left, b.Top+px(8), right-left, px(20))
 	l.noticeR = dialogBox(left, b.Top+px(30), right-left, px(20))
+	room := right - left
+	gap, modeW, caseW, clearW := px(6), px(58), px(104), px(70)
+	if room < px(400) {
+		gap, modeW, caseW, clearW = px(4), px(48), px(92), px(54)
+	}
+	colW := min(px(168), max(0, room-modeW-caseW-clearW-4*gap-px(64)))
 	for i := 0; i < p32FilterSlotCount; i++ {
-		top := b.Top + px(56) + int32(i)*(px(34))
-		l.slotColR[i] = dialogBox(left, top, px(168), px(28))
-		l.slotModeR[i] = dialogBox(l.slotColR[i].Right+px(6), top, px(58), px(28))
-		l.slotCaseR[i] = dialogBox(l.slotModeR[i].Right+px(6), top, px(104), px(28))
-		l.slotClearR[i] = dialogBox(right-px(70), top, px(70), px(28))
-		editLeft := l.slotCaseR[i].Right + px(6)
-		editRight := max(editLeft+px(40), l.slotClearR[i].Left-px(6))
+		top := b.Top + px(56) + int32(i)*px(34)
+		l.slotColR[i] = dialogBox(left, top, colW, px(28))
+		l.slotModeR[i] = dialogBox(l.slotColR[i].Right+gap, top, modeW, px(28))
+		l.slotCaseR[i] = dialogBox(l.slotModeR[i].Right+gap, top, caseW, px(28))
+		l.slotClearR[i] = dialogBox(right-clearW, top, clearW, px(28))
+		editLeft := l.slotCaseR[i].Right + gap
+		editRight := l.slotClearR[i].Left - gap
 		l.slotEditR[i] = gfx.Rect{Left: editLeft, Top: top, Right: editRight, Bottom: top + px(28)}
 	}
 	barTop := b.Top + px(128)
 	l.applyR = dialogBox(left, barTop, px(88), px(30))
 	l.clearAllR = dialogBox(l.applyR.Right+px(8), barTop, px(88), px(30))
 	l.resetLayoutR = dialogBox(l.clearAllR.Right+px(8), barTop, px(88), px(30))
-	l.reorderR = dialogBox(l.resetLayoutR.Right+px(8), barTop, px(116), px(30))
+	// 工作区受 DPI 或小屏幕限制时将后三个按钮换行。
+	reorderX := l.resetLayoutR.Right + px(8)
+	if reorderX+px(116)+px(96)+px(72)+2*px(8) > right {
+		barTop += px(36)
+		reorderX = left
+	}
+	l.reorderR = dialogBox(reorderX, barTop, px(116), px(30))
 	l.closeR = dialogBox(right-px(72), barTop, px(72), px(30))
 	l.copyR = dialogBox(max(l.reorderR.Right+px(8), l.closeR.Left-px(8)-px(96)), barTop, px(96), px(30))
 
 	tableTop := barTop + px(38)
-	l.footerInfoR = dialogBox(left, b.Bottom-px(32), max(px(120), right-left-px(220)), px(22))
+	l.footerInfoR = dialogBox(left, b.Bottom-px(32), max(0, room-px(210)-px(10)), px(22))
 	l.footerRangeR = dialogBox(right-px(210), b.Bottom-px(32), px(210), px(22))
 	tableBottom := l.footerInfoR.Top - px(14)
 	l.tableBox = gfx.Rect{Left: left, Top: tableTop, Right: right - px(14), Bottom: tableBottom}
@@ -682,10 +669,12 @@ func (st *p32PreviewView) Draw(f *host.Frame) {
 	}
 	f.Text(l.noticeR, gfx.FontSub, noticeInk, noticeText, gfx.AlignLeft)
 
-	btnStyle := widget.Style(0)
 	if st.stale {
-		btnStyle = widget.Disabled
+		// 行索引属于打开时的快照，禁止把它应用到变更后的数据。
+		widget.Button(f, f.ID(uint64(p32CmdClosePreview)), p32CmdClosePreview, l.closeR, "关闭", widget.Primary)
+		return
 	}
+	btnStyle := widget.Style(0)
 	for i := 0; i < p32FilterSlotCount; i++ {
 		s := &st.slots[i]
 		colLabel := st.colLabels[s.colKey]
@@ -698,7 +687,7 @@ func (st *p32PreviewView) Draw(f *host.Frame) {
 			modeLabel = "精确"
 		}
 		widget.Button(f, f.ID(uint64(p32SlotCmd(i, 1))), p32SlotCmd(i, 1), l.slotModeR[i], modeLabel, btnStyle)
-		widget.CheckBox(f, f.ID(uint64(p32SlotCmd(i, 2))), p32SlotCmd(i, 2), l.slotCaseR[i], "区分大小写", s.caseSens, st.stale)
+		widget.CheckBox(f, f.ID(uint64(p32SlotCmd(i, 2))), p32SlotCmd(i, 2), l.slotCaseR[i], "区分大小写", s.caseSens, false)
 		s.edit.Submit = p32CmdApplyFilter
 		st.fieldIDs[i] = f.ID(p32SlotEditWidgetID + uint64(i))
 		if _, err := widget.TextField(f, st.fieldIDs[i], &s.edit, l.slotEditR[i]); err != nil {
@@ -859,8 +848,8 @@ func (st *p32PreviewView) nextNonHiddenColumnKey(cur uint64, delta int) (uint64,
 	return keys[next], true
 }
 
-func (st *p32PreviewView) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
-	if st == nil || st.released {
+func (st *p32PreviewView) DragPress(w *host.Window, id host.WidgetID, cmd host.CommandID, p gfx.Point, start bool) bool {
+	if !st.ensureUsable() {
 		return false
 	}
 	switch cmd {
@@ -878,21 +867,25 @@ func (st *p32PreviewView) Drag(id host.WidgetID, cmd host.CommandID, p gfx.Point
 		if trackW <= 0 || st.table.MaxScrollX <= 0 || travel <= 0 {
 			return true
 		}
-		dx := int64(p.X - track.Left - thumbW/2)
-		off := dx * int64(st.table.MaxScrollX) / int64(travel)
+		if start {
+			st.dragStartX, st.dragScrollX = p.X, st.table.ScrollX
+			if p.X < thumb.Left || p.X >= thumb.Right {
+				// 点击轨道时居中。直接抓住滑块时保留指针在块内的相对位置。
+				st.dragStartX, st.dragScrollX = track.Left+thumbW/2, 0
+			}
+		}
+		dx := int64(p.X) - int64(st.dragStartX)
+		off := int64(st.dragScrollX) + dx*int64(st.table.MaxScrollX)/int64(travel)
 		st.table.ScrollX = int32(max(int64(0), min(int64(st.table.MaxScrollX), off)))
 		return true
 	case p32CmdTable:
 		if st.table.Resize(st.cols, id, int32(p.X), start) { // 表头调宽手柄优先于数据拖选
 			return true
 		}
-		if !st.ensureUsable() {
-			return false
-		}
 		if st.reorderMode && st.table.Reorder(st.cols, id, int32(p.X), start) { // 显式列重排模式
 			return true
 		}
-		return st.table.DragCells(&st.view, st.view.Len(), p, start)
+		return st.table.DragCellsWithPress(&st.view, st.view.Len(), p, start, w.PressInfo())
 	}
 	return false
 }
@@ -915,18 +908,13 @@ func (st *p32PreviewView) Key(w *host.Window, ev host.KeyEvent) bool {
 	return st.table.Key(&st.view, st.view.Len(), st.cols, ev)
 }
 
-// Copy 实现 host.CopyView：原生 EDIT 自己处理其内部 Ctrl+C；表格命中上的 Ctrl+C 走选区复制。
-func (st *p32PreviewView) Copy(w *host.Window, _ host.WidgetID, cmd host.CommandID) {
-	if st == nil || st.released {
-		return
-	}
-	if cmd == p32CmdTable || cmd == 0 {
-		st.copySelection(w)
-	}
+// 原生 EDIT 处理自己的 Ctrl+C。按钮及滚动条获焦时仍复制表格选区。
+func (st *p32PreviewView) Copy(w *host.Window, _ host.WidgetID, _ host.CommandID) {
+	st.copySelection(w)
 }
 
 func (st *p32PreviewView) Wheel(p gfx.Point, delta int) {
-	if st == nil || st.released {
+	if !st.ensureUsable() {
 		return
 	}
 	st.wheelRem += delta
