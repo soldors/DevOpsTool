@@ -443,7 +443,7 @@ func TestP31CandidateDirtyModuleRejected(t *testing.T) {
 	reportPath := p31ReportFile(t, dir)
 	sdk := filepath.Join(runtime.GOROOT(), "bin", "go.exe")
 	out, _ := p31Run(t, "-Mode", "Full", "-Version", p31CandidateVersion,
-		"-Baseline", baseline, "-OutDir", outDir, "-Win7GoExe", sdk,
+		"-Baseline", baseline, "-OutDir", outDir, "-Win7GoExe", sdk, "-GoExe", sdk,
 		"-ModuleDir", mod, "-ReportPath", reportPath)
 	report := p31ReadReport(t, reportPath)
 	if report["status"] != "failed" || !strings.Contains(fmt.Sprint(report["failure"]), "dirty") {

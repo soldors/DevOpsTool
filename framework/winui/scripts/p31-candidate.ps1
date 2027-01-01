@@ -33,28 +33,33 @@ function Add-P31Check([string]$Name, [bool]$Ok, [string]$Detail) {
     if (!$Ok) { throw "P31 check '$Name' failed: $Detail" }
 }
 function Add-P31Step([string]$Name, [bool]$Ok, [int]$Exit, [long]$Ms, [string]$Detail) {
-    if ($Detail.Length -gt 4000) { $Detail = $Detail.Substring($Detail.Length - 4000) }
+    if ($Detail.Length -gt 20000) { $Detail = $Detail.Substring($Detail.Length - 20000) }
     $script:Steps.Add([ordered]@{ name = $Name; ok = $Ok; exit_code = $Exit; elapsed_ms = $Ms; detail = $Detail })
-    if (!$Ok) { throw "P31 step '$Name' failed (exit $Exit): $Detail" }
+    if (!$Ok) { throw "P31 step '$Name' failed (exit $Exit): $($Detail.Substring([Math]::Max(0, $Detail.Length - 800)))" }
+}
+function Resolve-P31Go([string]$Name) {
+    $found = @(Get-Command -Name $Name -CommandType Application -ErrorAction Stop)
+    # Both the modern SDK and the Win7 patched SDK can be on PATH at once.
+    $modern = $found | Where-Object { $_.Source -notmatch '(?i)go-win7|xtls' } | Select-Object -First 1
+    if ($modern) { return $modern.Source }
+    return $found[0].Source
 }
 function Invoke-P31Step([string]$Name, [scriptblock]$Body) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $ok = $false
     $code = 1
     $detail = ''
     try {
-        $out = & $Body 2>&1 | Out-String
+        $detail = (& $Body 2>&1 | Out-String).Trim()
         $code = $LASTEXITCODE
         if ($null -eq $code) { $code = 0 }
-        $detail = $out.Trim()
-        $ok = ($code -eq 0)
     } catch {
-        $detail = $_.Exception.Message
+        if ($detail) { $detail += [Environment]::NewLine }
+        $detail += "EXCEPTION: $($_.Exception.Message)"
         $code = 1
     } finally {
         $sw.Stop()
     }
-    Add-P31Step $Name $ok $code $sw.ElapsedMilliseconds $detail
+    Add-P31Step $Name ($code -eq 0) $code $sw.ElapsedMilliseconds $detail
     return $detail
 }
 function Write-P31Report([string]$Path, [object]$Data) {
@@ -221,8 +226,8 @@ try {
     # Full local candidate drill requires explicit baseline, out dir and Win7 SDK.
     if (!$Baseline -or !$OutDir -or !$Win7GoExe) { throw 'Full mode requires -Baseline, -OutDir and -Win7GoExe.' }
     $dest = Resolve-P31Path $OutDir
-    $win7 = (Get-Command -Name $Win7GoExe -CommandType Application -ErrorAction Stop).Source
-    $go = (Get-Command -Name $GoExe -CommandType Application -ErrorAction Stop).Source
+    $win7 = Resolve-P31Go $Win7GoExe
+    $go = Resolve-P31Go $GoExe
     $report.go_version = (& $go version | Out-String).Trim()
     $report.win7_go_version = (& $win7 version | Out-String).Trim()
     $report.win7_goroot = (& $win7 env GOROOT | Out-String).Trim()
