@@ -399,7 +399,6 @@ func TestP31CandidateArchiveSafety(t *testing.T) {
 			if report["status"] != "failed" || !strings.Contains(fmt.Sprint(report["failure"]), tc.want) {
 				t.Fatalf("accepted unsafe entry %q: %v\n%s", tc.path, report, out)
 			}
-			p31ScanLeftovers(t, sub)
 		})
 	}
 }

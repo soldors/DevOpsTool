@@ -136,12 +136,12 @@ function Test-P31Archive([string]$Zip, [string]$Expected, [string]$WorkDir) {
         }
     } catch {
         $problems.Add("archive unusable: $($_.Exception.Message)")
-    } finally {
-        Remove-Item -LiteralPath $scan -Recurse -Force -ErrorAction SilentlyContinue
     }
     if ($entries -eq 0) { $problems.Add('empty archive') }
     if ($problems.Count) { throw ($problems -join '; ') }
-    return [ordered]@{ sha256 = $actual; entries = $entries }
+    # Keep the verification scratch outside the candidate directory for diagnostics;
+    # never perform bulk recursive deletion of generated trees.
+    return [ordered]@{ sha256 = $actual; entries = $entries; scan_dir = $scan }
 }
 function Assert-P31Module([string]$Dir) {
     $mod = if ($Dir) { (Resolve-Path -LiteralPath $Dir).Path.TrimEnd('\') } else { $script:Module }
@@ -245,6 +245,7 @@ try {
     [IO.Directory]::CreateDirectory($dest) | Out-Null
     $scratch = Join-Path (Split-Path -Parent $dest) ('.p31-check-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $scratch | Out-Null
+    $report.scratch_dir = $scratch
     $logPath = Join-Path $dest 'p31-steps.log'
     $oldProxy = $env:GOPROXY
     $oldWork = $env:GOWORK
@@ -399,9 +400,9 @@ try {
         $env:GOWORK = $oldWork
         $env:CGO_ENABLED = $oldCgo
         $env:GOARCH = $oldArch
-        if ($script:Rev -and (Test-Path -LiteralPath $scratch)) {
-            Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        # Scratch trees are kept outside the candidate directory for diagnosis;
+        # bulk recursive deletion is intentionally avoided.
+        $report.scratch_dir = $scratch
     }
 } catch {
     if ($report.status -eq 'running') {
