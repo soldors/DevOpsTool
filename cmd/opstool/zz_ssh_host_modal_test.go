@@ -2,13 +2,13 @@ package main
 
 // zz_ssh_host_modal_test.go · 「新建 SSH 主机」模态弹窗回归。
 //
-// 覆盖：
-//  1) 模态底座（遮罩 + 卡片）与原生 EDIT 就位、聚焦控件具备光标承载能力；
+// P30 起弹窗本体为 WinUI owned 视图（winui_ssh_host_windows.go）：
+//  1) 打开后进入模态状态并给出正确默认值；
 //  2) 表单不含「环境」控件、不再预填 cred://ssh/default 或 "-"；
-//  3) 默认密码密文框（ES_PASSWORD）与眼睛显隐切换；
+//  3) 默认密码密文框与眼睛显隐切换；
 //  4) 密码/私钥认证方式切换时字段可见性联动；
-//  5) Light/Dark 双主题离屏绘制无 panic；
-//  6) 10 轮「打开→切认证→切显隐→关闭」后 GR_GDIOBJECTS 净增长严格为 0。
+//  5) Light/Dark 双主题真实窗口绘制无 panic；
+//  6) 10 轮「打开→切认证→切显隐→关闭」后 GDI/USER 净增长 ≤ 0。
 
 import (
 	"runtime"
@@ -80,7 +80,7 @@ func TestSSHHostModalNoEnvField(t *testing.T) {
 	}
 }
 
-// TestSSHHostModalAuthSwitchFields 密码/私钥切换时字段联动。
+// TestSSHHostModalAuthSwitchFields 密码/私钥切换时字段联动，窗口高度恒定。
 func TestSSHHostModalAuthSwitchFields(t *testing.T) {
 	f := &sshHostForm{authMode: sshAuthPassword}
 	if !hasRow(sshHostModalRows(f), "password") {
@@ -94,14 +94,12 @@ func TestSSHHostModalAuthSwitchFields(t *testing.T) {
 	if !hasRow(rows, "keyPath") || !hasRow(rows, "keyPass") {
 		t.Fatalf("私钥方式缺少私钥字段: %v", rows)
 	}
-	// 切换认证方式时窗口尺寸固定
-	d := sshHostModalTestWindow(t)
-	d.app.ssh.hostForm = *f
-	keyH := d.sshHostModalDesiredHeight()
-	d.app.ssh.hostForm.authMode = sshAuthPassword
-	pwH := d.sshHostModalDesiredHeight()
-	if keyH != pwH {
-		t.Fatalf("认证方式切换时高度发生变化: key=%d pw=%d", keyH, pwH)
+	// 弹窗高度为常量：三种认证方式切换时窗口尺寸固定。
+	height := sshHostModalHeightDip()
+	maxForm := sshHostForm{authMode: sshAuthKey}
+	plan := sshHostPlan(&maxForm, func(n int32) int32 { return n })
+	if want := sshHostHeader + plan.contentH + sshHostFooter; height != want {
+		t.Fatalf("弹窗高度=%d want %d（私钥态两行凭据）", height, want)
 	}
 }
 
@@ -114,10 +112,10 @@ func hasRow(rows []string, want string) bool {
 	return false
 }
 
-// TestSSHHostModalNativeEdits 打开（有 HWND 语义）时创建原生 EDIT，且密码框带 ES_PASSWORD。
+// TestSSHHostModalNativeEdits 打开（有 HWND 语义）时创建输入框，密码/口令为密文字段。
 func TestSSHHostModalNativeEdits(t *testing.T) {
-	// 该用例需要真实 EDIT 子控件；无可用 HWND 时以「原生创建参数」断言代替，
-	// 保证 style 位与字段集合可被验证（不产生假成功）。
+	// 该用例断言输入框集合与密文标记；无可用 HWND 时以「创建参数」断言代替，
+	// 保证字段集合可被验证（不产生假成功）。
 	d := sshHostModalTestWindow(t)
 	f := &d.app.ssh.hostForm
 	*f = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
@@ -136,7 +134,7 @@ func TestSSHHostModalNativeEdits(t *testing.T) {
 			t.Fatalf("EDIT 字段=%v want %v", keys, want)
 		}
 	}
-	// ES_PASSWORD 只作用于密码/口令
+	// 密文只作用于密码/口令
 	passwordKeys := map[string]bool{"password": true, "keyPass": true}
 	for _, k := range keys {
 		if passwordKeys[k] != sshHostFieldIsPassword(k) {
@@ -145,118 +143,129 @@ func TestSSHHostModalNativeEdits(t *testing.T) {
 	}
 }
 
-// sshHostFieldIsPassword 镜像 sshHostCreateEdit 的密文判定。
+// sshHostFieldIsPassword 镜像视图 configureEdits 的密文判定。
 func sshHostFieldIsPassword(key string) bool { return key == "password" || key == "keyPass" }
+
+func sshHostOpenReal(t *testing.T, d *nativeWindow) *sshHostUIState {
+	t.Helper()
+	d.openSSHHostForm()
+	if !d.modal.open || d.modal.kind != modalSSHHost || d.modal.sshHostUI == nil || d.modal.winuiWin == nil {
+		t.Fatalf("SSH host modal did not open: %+v", d.modal)
+	}
+	return sshHostDrawFrame(t, d)
+}
+
+func sshHostDrawFrame(t *testing.T, d *nativeWindow) *sshHostUIState {
+	t.Helper()
+	w := d.modal.winuiWin
+	if w == nil {
+		t.Fatal("SSH host modal window missing")
+	}
+	if w.Snapshot() == nil {
+		t.Fatal("SSH host modal snapshot failed")
+	}
+	st := d.modal.sshHostUI
+	if st == nil {
+		t.Fatal("SSH host modal state missing")
+	}
+	return st
+}
 
 // TestSSHHostModalPasswordMaskToggle 眼睛按钮切换明文/密文。
 func TestSSHHostModalPasswordMaskToggle(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
-	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
-	d.modal = modalDialog{kind: modalSSHHost, open: true, width: d.sshHostModalWidth(), height: d.sshHostModalDesiredHeight(),
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
-	// 先绘制一帧，填充眼睛命中矩形
-	surface, _, ok := newIconBitmap(0, d.px(600))
-	if !ok {
-		t.Skip("no DIB")
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	st := sshHostOpenReal(t, d)
+	if st.eyeRect.Right <= st.eyeRect.Left {
+		t.Fatalf("眼睛命中矩形未登记: %+v", st.eyeRect)
 	}
-	defer surface.release()
-	d.sshHostModalLayout()
-	d.paintSSHHostModal(surface.dc, box(0, 0, d.modal.width, d.modal.height))
-	eye := d.modal.sshEyeRect
-	if eye.Right <= eye.Left {
-		t.Fatalf("眼睛命中矩形未登记: %+v", eye)
-	}
-	cx, cy := (eye.Left+eye.Right)/2, (eye.Top+eye.Bottom)/2
-	if !d.sshHostModalClick(cx, cy) {
-		t.Fatal("点击眼睛未命中")
-	}
-	if !d.modal.sshPwVisible {
+	clickOwnedModal(t, d, st.eyeRect)
+	st = sshHostDrawFrame(t, d)
+	if !st.pwVisible {
 		t.Fatal("首次点击应切换为明文")
 	}
-	d.sshHostModalClick(cx, cy)
-	if d.modal.sshPwVisible {
+	clickOwnedModal(t, d, st.eyeRect)
+	st = sshHostDrawFrame(t, d)
+	if st.pwVisible {
 		t.Fatal("再次点击应恢复密文")
 	}
 }
 
-// TestSSHHostModalPaintBothThemes 双主题离屏绘制无 panic。
+// TestSSHHostModalPaintBothThemes 双主题真实窗口绘制无 panic（密码/私钥两种方式）。
 func TestSSHHostModalPaintBothThemes(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := sshHostModalTestWindow(t)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 	for _, dark := range []bool{false, true} {
-		d := sshHostModalTestWindow(t)
-		if dark {
-			d.app.theme.dark = true
-		} else {
-			d.app.theme.dark = false
-		}
+		d.app.theme.dark = dark
 		d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22",
 			name: "跳板机", host: "10.0.0.9", user: "root", password: "pw"}
-		d.modal = modalDialog{kind: modalSSHHost, open: true, width: d.px(560), height: d.px(360),
-			connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
-		surface, _, ok := newIconBitmap(0, d.px(600))
-		if !ok {
-			t.Skip("no DIB")
+		d.openSSHHostModal()
+		st := sshHostDrawFrame(t, d)
+		if st.body.Right <= st.body.Left || st.footSave.Right <= st.footSave.Left {
+			t.Fatalf("dark=%v body/footer missing: body=%+v save=%+v", dark, st.body, st.footSave)
 		}
-		d.sshHostModalLayout()
-		d.paintSSHHostModal(surface.dc, box(0, 0, d.px(560), d.px(360)))
 		// 私钥方式同样绘制
-		d.app.ssh.hostForm.authMode = sshAuthKey
+		d.sshHostSwitchAuth(sshAuthKey)
 		d.app.ssh.hostForm.keyPath = "cred://ssh/jump"
-		d.sshHostModalLayout()
-		d.paintSSHHostModal(surface.dc, box(0, 0, d.px(560), d.px(420)))
-		surface.release()
+		sshHostDrawFrame(t, d)
+		d.closeModal()
+		d.app.ssh.hostForm = sshHostForm{}
 	}
 }
 
-// TestSSHHostModalGDINoLeak10Rounds 10 轮开关后 GR_GDIOBJECTS 净增长严格为 0。
+// TestSSHHostModalGDINoLeak10Rounds 10 轮开关后 GDI/USER 净增长严格 ≤ 0。
 func TestSSHHostModalGDINoLeak10Rounds(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshHostModalTestWindow(t)
-	surface, _, ok := newIconBitmap(0, d.px(620))
-	if !ok {
-		t.Skip("no DIB")
-	}
-	defer surface.release()
-	area := box(0, 0, d.px(560), d.px(420))
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 
 	round := func() {
-		// 打开（无 HWND 时仅状态；绘制路径照常执行，覆盖字体/画刷/区域分配）
-		d.openSSHHostForm()
-		d.modal = modalDialog{kind: modalSSHHost, open: true, width: d.px(560), height: d.px(360),
-			connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}}
-		d.app.ssh.hostForm.password = "pw"
-		d.sshHostModalLayout()
-		d.paintSSHHostModal(surface.dc, area)
+		d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22", password: "pw"}
+		st := sshHostOpenReal(t, d)
 		// 切认证方式（密码 → 私钥 → 密码）
-		d.app.ssh.hostForm.authMode = sshAuthKey
+		d.sshHostSwitchAuth(sshAuthKey)
 		d.app.ssh.hostForm.keyPath = "cred://ssh/jump"
-		d.sshHostModalLayout()
-		d.paintSSHHostModal(surface.dc, area)
-		d.app.ssh.hostForm.authMode = sshAuthPassword
-		d.sshHostModalLayout()
-		d.paintSSHHostModal(surface.dc, area)
+		sshHostDrawFrame(t, d)
+		d.sshHostSwitchAuth(sshAuthPassword)
+		sshHostDrawFrame(t, d)
 		// 切密码显隐
-		d.modal.sshPwVisible = !d.modal.sshPwVisible
-		d.paintSSHHostModal(surface.dc, area)
+		clickOwnedModal(t, d, st.eyeRect)
+		sshHostDrawFrame(t, d)
 		// 关闭
-		d.closeModal()
+		h := snapshotOwnedModal(t, d)
+		wapi.SendMessageW(h, wapi.WM_KEYDOWN, 27, 0)
+		if d.modal.open {
+			t.Fatal("Esc did not close the SSH host modal")
+		}
 		d.app.ssh.hostForm = sshHostForm{}
 		d.invalidate()
 	}
-	// 预热 1 轮（字体缓存/离屏缓冲首次分配不计入泄漏）
+	// 预热 2 轮（字体缓存/离屏缓冲首次分配不计入泄漏）
 	round()
-	before := gdiHandleCount()
-	if before == 0 {
-		t.Skip("GR_GDIOBJECTS 不可用")
+	round()
+	beforeG, beforeU := gdiHandleCount(), userHandleCount()
+	if beforeG == 0 || beforeU == 0 {
+		t.Skip("句柄计数不可用")
 	}
 	for i := 0; i < 10; i++ {
 		round()
 	}
-	after := gdiHandleCount()
-	t.Logf("SSH 主机弹窗 10 轮 GDI: before=%d after=%d delta=%d", before, after, after-before)
-	// 只断言「不增长」：负增量表示其它用例的 GDI 资源在本窗口内被回收，不是泄漏。
-	if after > before {
-		t.Fatalf("GDI 句柄泄漏：before=%d after=%d delta=%d", before, after, after-before)
+	afterG, afterU := gdiHandleCount(), userHandleCount()
+	t.Logf("SSH 主机弹窗 10 轮句柄: GDI %d -> %d, USER %d -> %d", beforeG, afterG, beforeU, afterU)
+	// 只断言「不增长」：负增量表示其它用例的资源在本窗口内被回收，不是泄漏。
+	if afterG > beforeG || afterU > beforeU {
+		t.Fatalf("句柄泄漏：GDI %d -> %d, USER %d -> %d", beforeG, afterG, beforeU, afterU)
 	}
 }
 
@@ -347,45 +356,49 @@ func TestSSHHostModalNoDashPrefill(t *testing.T) {
 }
 
 func TestSSHHostModalNativeMaskAndStableSwitch(t *testing.T) {
-	d := uiGateWindow(96, false)
-	defer d.painter.release()
-	d.app.module = moduleSSH
-	d.hwnd = v22CreateParent(t)
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := sshHostModalTestWindow(t)
+	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	wapi.MoveWindow(d.hwnd, 0, 0, 1000, 700, false)
-	defer d.releaseEditBrush()
-	defer d.closeModal()
-	d.openSSHHostForm()
-	m := &d.modal
-	if m.hwnd == 0 || len(m.sshEdits) != 5 {
-		t.Fatal("SSH form failed to open")
+	st := sshHostOpenReal(t, d)
+	dialog := snapshotOwnedModal(t, d)
+	winuiWin := d.modal.winuiWin
+	edits := p30EditsByClientY(t, d)
+	if len(edits) != 6 {
+		t.Fatalf("password-mode edits=%d want 6", len(edits))
 	}
-	bounds := func(hwnd uintptr) wapi.RECT {
-		var rect wapi.RECT
-		wapi.GetWindowRect(hwnd, &rect)
-		return rect
-	}
-	dialog, name := bounds(m.hwnd), m.sshEdits[0]
-	field := bounds(name)
+	name := edits[0]
 	const getPasswordChar = 0x00D2
 	for _, mode := range []string{sshAuthPassword, sshAuthKey, sshAuthPassword} {
 		d.sshHostSwitchAuth(mode)
-		if bounds(m.hwnd) != dialog || m.sshEdits[0] != name || bounds(name) != field {
-			t.Fatal("auth switch moved the dialog or recreated a common field")
+		st = sshHostDrawFrame(t, d)
+		// 公共字段不重建：弹窗与名称输入框身份保持不变。
+		if snapshotOwnedModal(t, d) != dialog || d.modal.winuiWin != winuiWin || p30EditsByClientY(t, d)[0] != name {
+			t.Fatal("auth switch recreated the modal or a common field")
 		}
-		edit := m.sshEdits[len(m.sshEdits)-1]
-		if edit == 0 || wapi.SendMessageW(edit, getPasswordChar, 0, 0) != editPasswordMaskChar {
+		// 末行凭据字段严格为掩码（密文样式）。
+		last := p30EditsByClientY(t, d)
+		edit := last[len(last)-1]
+		if edit == 0 || wapi.SendMessageW(edit, getPasswordChar, 0, 0) == 0 {
 			t.Fatalf("%s mask missing", mode)
 		}
 		if nativeEditText(edit) == "" {
-			wapi.SendMessageW(edit, 0x0102, 'x', 0)
+			p19SetEditText(edit, "x")
 		}
-		m.sshEyeRect = d.sshHostEyeRect()
-		for _, mask := range []int{0, editPasswordMaskChar, 0} {
-			d.sshHostModalClick(m.sshEyeRect.Left+1, m.sshEyeRect.Top+1)
-			if wapi.SendMessageW(edit, getPasswordChar, 0, 0) != mask || nativeEditText(edit) != "x" {
-				t.Fatalf("%s mask toggle or text preservation failed", mode)
-			}
+		clickOwnedModal(t, d, st.eyeRect)
+		st = sshHostDrawFrame(t, d)
+		// 显隐切换按新模式重挂原生控件：按外壳重新定位当前凭据输入框。
+		key := "password"
+		if mode == sshAuthKey {
+			key = "keyPass"
 		}
+		cur := p30VisibleEditInShell(t, d, st.editShells[key])
+		if cur == 0 || wapi.SendMessageW(cur, getPasswordChar, 0, 0) != 0 || nativeEditText(cur) != "x" {
+			t.Fatalf("%s mask toggle or text preservation failed", mode)
+		}
+		clickOwnedModal(t, d, st.eyeRect)
+		sshHostDrawFrame(t, d)
 	}
 }

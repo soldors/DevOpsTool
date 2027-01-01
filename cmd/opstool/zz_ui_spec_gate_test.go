@@ -522,11 +522,11 @@ func testUIGateHandles(t *testing.T) {
 					}
 				case moduleSSH:
 					d.openSSHHostForm()
-					if !d.modal.open || d.modal.hwnd == 0 || d.modal.kind != modalSSHHost {
+					if !d.modal.open || d.modal.winuiWin == nil || d.modal.kind != modalSSHHost {
 						t.Fatal("SSH host modal failed to open")
 					}
 					d.closeModal()
-					if d.modal.open || d.modal.hwnd != 0 || d.app.ssh.hostForm.open {
+					if d.modal.open || d.modal.winuiWin != nil || d.app.ssh.hostForm.open {
 						t.Fatal("SSH host modal failed to close")
 					}
 				}

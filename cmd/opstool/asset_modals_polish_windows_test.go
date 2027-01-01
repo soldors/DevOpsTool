@@ -175,11 +175,12 @@ func TestModalDropdownClosesOnScrollAndModalClose(t *testing.T) {
 func TestSSHHostModalValidationBeforeCredentialWriteAndMask(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := uiGateWindow(96, false)
 	t.Cleanup(d.painter.release)
 	d.app.module = moduleSSH
 	d.app.ssh.hosts = nil
-	d.hwnd = v22CreateParent(t)
+	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
 	wapi.SetWindowPos(d.hwnd, 0, 0, 0, 1000, 700, 0x0002|0x0004)
 	d.authProv = newMockAuthProvider()
@@ -188,27 +189,31 @@ func TestSSHHostModalValidationBeforeCredentialWriteAndMask(t *testing.T) {
 		d.closeModal()
 	})
 	d.openSSHHostForm()
-	if !d.modal.open || d.modal.kind != modalSSHHost || len(d.modal.sshEdits) == 0 {
+	if !d.modal.open || d.modal.kind != modalSSHHost || d.modal.sshHostUI == nil || d.modal.winuiWin == nil {
 		t.Fatal("SSH host modal did not open")
 	}
-	editByKey := func(key string) uintptr {
-		for i, k := range d.modal.sshFieldKeys {
-			if k == key && i < len(d.modal.sshEdits) {
-				return d.modal.sshEdits[i]
-			}
+	draw := func() *sshHostUIState {
+		t.Helper()
+		if d.modal.winuiWin.Snapshot() == nil {
+			t.Fatal("SSH host modal snapshot failed")
 		}
-		return 0
+		return d.modal.sshHostUI
+	}
+	edits := p30EditsByClientY(t, d)
+	if len(edits) != 6 {
+		t.Fatalf("edits=%d want 6 (name,host,port,user,group,password)", len(edits))
 	}
 	const emGetPasswordChar = 0x00D2
-	pw := editByKey("password")
-	if pw == 0 || wapi.SendMessageW(pw, emGetPasswordChar, 0, 0) != editPasswordMaskChar {
-		t.Fatalf("initial password mask=%#x want %#x", wapi.SendMessageW(pw, emGetPasswordChar, 0, 0), editPasswordMaskChar)
+	pw := edits[len(edits)-1]
+	if pw == 0 || wapi.SendMessageW(pw, emGetPasswordChar, 0, 0) == 0 {
+		t.Fatalf("initial password mask missing")
 	}
-	setNativeEditText(editByKey("name"), "jump-invalid")
-	setNativeEditText(pw, "secret")
-	if got := wapi.SendMessageW(pw, emGetPasswordChar, 0, 0); got != editPasswordMaskChar {
-		t.Fatalf("WM_SETTEXT cleared password mask: %#x", got)
+	p19SetEditText(edits[0], "jump-invalid")
+	p19SetEditText(pw, "secret")
+	if got := wapi.SendMessageW(pw, emGetPasswordChar, 0, 0); got == 0 {
+		t.Fatalf("WM_SETTEXT cleared password mask")
 	}
+	draw()
 	// 留空主机与用户名仅填密码点保存：必须在写入凭据前被拦截。
 	d.sshHostModalSave()
 	f := &d.app.ssh.hostForm
@@ -223,25 +228,27 @@ func TestSSHHostModalValidationBeforeCredentialWriteAndMask(t *testing.T) {
 		t.Fatalf("credential written before validation: entries=%+v secrets=%+v", mp.entries, mp.secrets)
 	}
 
-	// 切换认证方式后密码/口令框仍严格为圆点掩码。
+	// 切换认证方式后密码/口令框仍严格掩码。
 	d.sshHostSwitchAuth(sshAuthKey)
-	var keyPass uintptr
-	for i, k := range d.modal.sshFieldKeys {
-		if k == "keyPass" && i < len(d.modal.sshEdits) {
-			keyPass = d.modal.sshEdits[i]
-		}
+	st := draw()
+	last := p30EditsByClientY(t, d)
+	keyPass := last[len(last)-1]
+	if keyPass == 0 || wapi.SendMessageW(keyPass, emGetPasswordChar, 0, 0) == 0 {
+		t.Fatalf("keyPass mask after auth switch missing")
 	}
-	if keyPass == 0 || wapi.SendMessageW(keyPass, emGetPasswordChar, 0, 0) != editPasswordMaskChar {
-		t.Fatalf("keyPass mask after auth switch=%#x", wapi.SendMessageW(keyPass, emGetPasswordChar, 0, 0))
+	p19SetEditText(keyPass, "passphrase")
+	if got := wapi.SendMessageW(keyPass, emGetPasswordChar, 0, 0); got == 0 {
+		t.Fatalf("keyPass mask lost after WM_SETTEXT")
 	}
-	setNativeEditText(keyPass, "passphrase")
-	if got := wapi.SendMessageW(keyPass, emGetPasswordChar, 0, 0); got != editPasswordMaskChar {
-		t.Fatalf("keyPass mask lost after WM_SETTEXT: %#x", got)
+	if st.edits["keyPass"].Value != "passphrase" {
+		t.Fatalf("keyPass draft not mirrored: %q", st.edits["keyPass"].Value)
 	}
 	d.sshHostSwitchAuth(sshAuthPassword)
-	pw = editByKey("password")
-	if pw == 0 || wapi.SendMessageW(pw, emGetPasswordChar, 0, 0) != editPasswordMaskChar {
-		t.Fatalf("password mask after switching back=%#x", wapi.SendMessageW(pw, emGetPasswordChar, 0, 0))
+	draw()
+	last = p30EditsByClientY(t, d)
+	pw = last[len(last)-1]
+	if pw == 0 || wapi.SendMessageW(pw, emGetPasswordChar, 0, 0) == 0 {
+		t.Fatalf("password mask after switching back missing")
 	}
 
 	// 凭据写入后落盘失败：必须回滚，不留下孤儿凭据。
@@ -312,35 +319,38 @@ func TestModalPasswordEyeEmbeddedAndNoDoubleSubtract(t *testing.T) {
 		t.Fatalf("scrolled-out eye should be outside body: eye=%+v body=%+v", d.modal.connEyeRect, d.modal.connBodyRect)
 	}
 
-	// SSH 主机弹框
+	// SSH 主机弹框（真实 owned 弹窗 + 一帧绘制后的几何）
 	d2 := uiGateWindow(96, false)
 	t.Cleanup(d2.painter.release)
+	d2.hwnd = v22CreateParent(t)
+	d2.instance = wapi.GetModuleHandleW("")
 	d2.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
-	d2.modal = modalDialog{
-		kind: modalSSHHost, open: true, width: d2.sshHostModalWidth(), height: d2.sshHostModalDesiredHeight(),
-		pressed: -1, hover: -1,
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
+	d2.openSSHHostModal()
+	if !d2.modal.open || d2.modal.sshHostUI == nil || d2.modal.winuiWin.Snapshot() == nil {
+		t.Fatal("SSH host modal did not open")
 	}
-	sshPw := d2.sshHostFieldShell("password")
-	sshNormal := d2.sshHostFieldShell("user")
+	ui := d2.modal.sshHostUI
+	sshPw, okPw := ui.editShells["password"]
+	sshNormal, okNormal := ui.editShells["user"]
+	if !okPw || !okNormal {
+		t.Fatalf("SSH shells missing: pw=%v normal=%v", okPw, okNormal)
+	}
 	if sshPw.Left != sshNormal.Left || sshPw.Right != sshNormal.Right {
 		t.Fatalf("SSH password shell double-inset: pw=%+v normal=%+v", sshPw, sshNormal)
 	}
-	sshEye := d2.sshHostEyeRect()
+	sshEye := ui.eyeRect
 	if sshEye.Right <= sshEye.Left || sshEye.Left < sshPw.Left || sshEye.Right > sshPw.Right || sshEye.Top < sshPw.Top || sshEye.Bottom > sshPw.Bottom {
 		t.Fatalf("SSH eye not embedded inside password shell: eye=%+v shell=%+v", sshEye, sshPw)
 	}
-	sshInnerPw := d2.flatSingleLineRect(sshPw, flatEditUI, d2.px(sshHostEyeTrailing))
-	sshInnerNormal := d2.flatSingleLineRect(sshNormal, flatEditUI, 0)
-	if sshInnerNormal.Right-sshInnerPw.Right != d2.px(sshHostEyeTrailing) {
-		t.Fatalf("SSH password trailing subtract=%d want %d", sshInnerNormal.Right-sshInnerPw.Right, d2.px(sshHostEyeTrailing))
+	sshPwRect, okPwRect := ui.editRects["password"]
+	sshNormalRect, okNormalRect := ui.editRects["user"]
+	if !okPwRect || !okNormalRect {
+		t.Fatal("SSH edit rects missing")
 	}
-	surface2 := testOffscreenSurface(t, d2.px(640))
-	d2.paintSSHHostModal(surface2.dc, box(0, 0, d2.modal.width, d2.modal.height))
-	paintedEye := d2.modal.sshEyeRect
-	if paintedEye != sshEye || paintedEye.Left < sshPw.Left || paintedEye.Right > sshPw.Right {
-		t.Fatalf("SSH painted eye mismatch: painted=%+v want=%+v", paintedEye, sshEye)
+	if want := p30ModalPx(d2)(sshHostEyeTrailing); sshNormalRect.Right-sshPwRect.Right != want {
+		t.Fatalf("SSH password trailing subtract=%d want %d", sshNormalRect.Right-sshPwRect.Right, want)
 	}
+	d2.closeModal()
 }
 
 func TestAssetsAddMenuAnchorsUpwardToButton(t *testing.T) {

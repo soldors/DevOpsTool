@@ -101,25 +101,35 @@ func TestBackdropClickDoesNotDismissModalsOrLoseInput(t *testing.T) {
 
 	t.Run("ssh-host", func(t *testing.T) {
 		d := newModalBackdropGuardWindow(t)
+		d.app.module = moduleSSH
 		d.openSSHHostForm()
-		if !d.modal.open || d.modal.kind != modalSSHHost || d.modal.hwnd == 0 || d.modal.backdrop == 0 {
+		if !d.modal.open || d.modal.kind != modalSSHHost || d.modal.winuiWin == nil || d.modal.sshHostUI == nil {
 			t.Fatal("SSH host modal did not open")
 		}
-		dialog, backdrop := d.modal.hwnd, d.modal.backdrop
-		if len(d.modal.sshEdits) == 0 || d.modal.sshEdits[0] == 0 {
+		if d.modal.winuiWin.Snapshot() == nil {
+			t.Fatal("SSH host modal snapshot failed")
+		}
+		edits := p30EditsByClientY(t, d)
+		if len(edits) == 0 {
 			t.Fatal("SSH host modal has no native input")
 		}
-		edit := d.modal.sshEdits[0]
-		wapi.SendMessageW(edit, 0x000C, 0, uintptrOfUTF16("111"))
-		sendBackdropClicks(t, backdrop)
-		if !d.modal.open || d.modal.hwnd != dialog || d.modal.backdrop != backdrop {
-			t.Fatal("backdrop click dismissed or replaced the SSH host modal")
+		edit := edits[0]
+		p19SetEditText(edit, "111")
+		// WinUI owned 弹窗无独立遮罩窗：遮罩语义 = 被禁用的属主窗必须吞掉点击。
+		for _, msg := range []uint32{0x0201, 0x0202, 0x0204, 0x0205, 0x0207, 0x0208} {
+			wapi.SendMessageW(d.hwnd, msg, 0, 0)
+		}
+		if !d.modal.open || d.modal.sshHostUI == nil {
+			t.Fatal("owner-area click dismissed or replaced the SSH host modal")
 		}
 		if got := nativeEditText(edit); got != "111" {
-			t.Fatalf("SSH host input lost after backdrop click: %q", got)
+			t.Fatalf("SSH host input lost after owner-area click: %q", got)
 		}
-		wapi.SendMessageW(dialog, wapi.WM_KEYDOWN, vkEscape, 0)
-		if d.modal.open || d.modal.hwnd != 0 {
+		if got := nativeEditText(edit); got != "111" {
+			t.Fatalf("SSH host edit rejected text: %q", got)
+		}
+		wapi.SendMessageW(snapshotOwnedModal(t, d), wapi.WM_KEYDOWN, vkEscape, 0)
+		if d.modal.open || d.modal.winuiWin != nil {
 			t.Fatal("Esc did not close the SSH host modal")
 		}
 		if !isWindowEnabledTest(d.hwnd) {

@@ -247,7 +247,19 @@ func (d *nativeWindow) modalFitWorkRect() (wapi.RECT, bool) {
 	case modalConn:
 		local = d.modal.connBodyRect
 	case modalSSHHost:
-		local = d.modal.sshBodyRect
+		if ui := d.modal.sshHostUI; ui != nil && ui.body.Right > ui.body.Left {
+			h := apiNetworkOwnedHWND(d)
+			if h == 0 {
+				return wapi.RECT{}, false
+			}
+			var origin wapi.POINT
+			wapi.ClientToScreen(h, &origin)
+			return wapi.RECT{
+				Left: origin.X + ui.body.Left, Top: origin.Y + ui.body.Top,
+				Right: origin.X + ui.body.Right, Bottom: origin.Y + ui.body.Bottom,
+			}, true
+		}
+		local = wapi.RECT{}
 	default:
 		return wapi.RECT{}, false
 	}

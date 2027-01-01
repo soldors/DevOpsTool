@@ -135,7 +135,7 @@ func (d *nativeWindow) editTunnelForm(initial ssh.TunnelSpec, save func(ssh.Tunn
 	d.modal = modalDialog{
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalInput, title: title, pressed: -1, hover: -1,
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
+		connSegRects: map[string][]wapi.RECT{},
 	}
 	s := newTunnelFormState(d, hwnd, initial, save)
 	tunnelFormStates.Store(hwnd, s)

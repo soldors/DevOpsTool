@@ -60,9 +60,7 @@ func (d *nativeWindow) openSSHJumpMenu(anchor *wapi.RECT) {
 		a = *anchor
 	}
 	if a.Right <= a.Left || a.Bottom <= a.Top {
-		a = d.modalRectToScreen(d.sshHostFieldShell("jump"))
-	}
-	if a.Right <= a.Left || a.Bottom <= a.Top {
+		// P30：SSH 主机弹窗已迁 WinUI 视图，调用方必须传入有效屏幕锚点。
 		return
 	}
 	d.openTitledContextMenuAt("", items, a.Left, a.Bottom, func(kind string) {

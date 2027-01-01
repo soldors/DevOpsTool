@@ -192,27 +192,8 @@ type modalDialog struct {
 	connEditBrush     uintptr
 	connEditBrushDark bool
 
-	// modalSSHHost：新建/编辑 SSH 主机弹窗（复用新建数据库连接底座）。
-	sshEdits            []uintptr
-	sshEditRects        []wapi.RECT
-	sshFieldKeys        []string
-	sshFocusedKey       string
-	sshPwVisible        bool
-	sshEyeRect          wapi.RECT
-	sshFooterBtns       map[string]wapi.RECT
-	sshBodyRect         wapi.RECT
-	sshBodyScroll       int32
-	sshFeedbackRect     wapi.RECT // 「测试连接」反馈条区域（与 EDIT 不重叠）
-	sshHeaderH          int32
-	sshFooterH          int32
-	sshGroupEdit        uintptr
-	sshGroupPickRect    wapi.RECT
-	sshGroupPickerOpen  bool
-	sshGroupPickerRect  wapi.RECT
-	sshGroupChoices     []wapi.RECT
-	sshGroupChoiceNames []string
-	sshJumpRect         wapi.RECT
-	sshJumpHover        bool
+	// modalSSHHost：新建/编辑 SSH 主机弹窗（WinUI 视图，见 winui_ssh_host_windows.go）。
+	sshHostUI *sshHostUIState
 
 	// modalSSHConfigImport：导入 SSH Config 预览弹窗（WinUI 视图）。
 	configUI *sshConfigImportUIState
@@ -322,8 +303,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 	switch d.modal.kind {
 	case modalConn:
 		return d.connModalClick(x, y)
-	case modalSSHHost:
-		return d.sshHostModalClick(x, y)
 	case modalProcDebug:
 		return d.procModalClick(x, y)
 	case modalSafeUpdate:
@@ -497,7 +476,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		disableWindowTransitions(backdrop)
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
-		keepCorners := kind == modalConn || kind == modalSSHHost ||
+		keepCorners := kind == modalConn ||
 			kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
@@ -631,10 +610,6 @@ func (d *nativeWindow) closeModal() {
 			d.safeDestroyEdits()
 			d.modal.safeUpdate = nil
 			d.modal.safeLayout = nil
-		}
-		if d.modal.kind == modalSSHHost {
-			d.sshHostDestroyEdits()
-			d.app.ssh.hostForm = sshHostForm{}
 		}
 		if d.modal.kind == modalWorkspaceImport {
 			d.modal.workspaceImport = nil
@@ -780,7 +755,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	r := box(0, 0, m.width, m.height)
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
-	if m.kind == modalConn || m.kind == modalSSHHost ||
+	if m.kind == modalConn ||
 		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
 		d.paintFormCorners(dc, radius)
 	}
@@ -819,9 +794,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalConn:
 		d.paintConnModal(dc, r)
-		return
-	case modalSSHHost:
-		d.paintSSHHostModal(dc, r)
 		return
 	case modalProcDebug:
 		d.paintProcDebug(dc, r)
@@ -1138,43 +1110,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					invalidatePopup(hwnd, nil)
 				}
 			}
-			if d.modal.kind == modalSSHHost {
-				eyeHover := inside(d.modal.sshEyeRect, x, y)
-				if eyeHover != (d.modal.hover == 5) {
-					if eyeHover {
-						d.modal.hover = 5
-					} else if d.modal.hover == 5 {
-						d.modal.hover = -1
-					}
-					invalidatePopup(hwnd, nil)
-				}
-				jumpHover := inside(d.modal.sshJumpRect, x, y)
-				if jumpHover != d.modal.sshJumpHover {
-					d.modal.sshJumpHover = jumpHover
-					invalidatePopup(hwnd, nil)
-				}
-				group, index := "", -1
-				if rects, ok := d.modal.connSegRects["sshAuth"]; ok {
-					for i, r := range rects {
-						if inside(r, x, y) {
-							group, index = "sshAuth", i
-						}
-					}
-				}
-				if group == "" {
-					if rects, ok := d.modal.connSegRects["sshEnv"]; ok {
-						for i, r := range rects {
-							if inside(r, x, y) {
-								group, index = "sshEnv", i
-							}
-						}
-					}
-				}
-				if group != d.modal.connSegHoverGroup || index != d.modal.connSegHoverIndex {
-					d.modal.connSegHoverGroup, d.modal.connSegHoverIndex = group, index
-					invalidatePopup(hwnd, nil)
-				}
-			}
 		}
 		return 0
 	case 0x0020: // WM_SETCURSOR：按命中目标设置光标，避免离开 EDIT 后残留 I-beam
@@ -1200,7 +1135,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				procSetCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalConn || d.modal.kind == modalSSHHost ||
+			if d.modal.kind == modalConn ||
 				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff ||
 				d.modal.kind == modalSSHSnippet {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
@@ -1441,9 +1376,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil && d.modal.open {
 			delta := int32(int16(uint16(wParam >> 16)))
 			switch d.modal.kind {
-			case modalSSHHost:
-				d.sshHostModalWheel(delta)
-				return 0
 			case modalWorkspaceImport:
 				d.workspaceImportWheel(delta)
 				return 0
@@ -1506,18 +1438,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			if d.modal.kind == modalSafeUpdate {
 				if wParam == vkEscape {
 					d.closeModal()
-				}
-				return 0
-			}
-			if d.modal.kind == modalSSHHost {
-				// 弹窗无 EDIT 焦点时：Esc 关闭、Enter 保存、Tab 循环字段。
-				switch wParam {
-				case vkEscape:
-					d.closeModal()
-				case vkReturn:
-					d.sshHostModalSave()
-				case 0x09:
-					d.sshHostCycleFocus(shiftDown())
 				}
 				return 0
 			}
@@ -2061,24 +1981,6 @@ func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
 			}
 		}
 		for _, r := range m.connFooterBtns {
-			if inside(r, x, y) {
-				return hand
-			}
-		}
-	}
-	if m.kind == modalSSHHost {
-		if inside(m.sshEyeRect, x, y) {
-			return hand
-		}
-		if m.sshJumpRect.Right > m.sshJumpRect.Left && inside(m.sshJumpRect, x, y) {
-			return hand
-		}
-		for _, r := range m.sshFooterBtns {
-			if inside(r, x, y) {
-				return hand
-			}
-		}
-		for _, r := range m.connSegRects["sshAuth"] {
 			if inside(r, x, y) {
 				return hand
 			}

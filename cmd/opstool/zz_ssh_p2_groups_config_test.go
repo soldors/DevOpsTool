@@ -247,58 +247,57 @@ func TestSSHP2GroupHostModalPersistence(t *testing.T) {
 	if got := d2.sshHostByID("h1"); got == nil || got.Group != "核心生产" || got.env != envProd {
 		t.Fatalf("reloaded host group/env mismatch: %+v", got)
 	}
-	// 4) 环境分段与分组快速选择交互（离屏绘制后点击）。
+	// 4) 环境分段与分组快速选择交互（真实 owned 弹窗）。
 	d3 := sshHostModalTestWindow(t)
+	parent3 := v22CreateParent(t)
+	d3.hwnd = parent3
+	d3.instance = wapi.GetModuleHandleW("")
 	d3.app.ssh.hosts = []sshHost{{id: "a", name: "a", Group: "生产"}}
 	d3.openSSHHostForm()
-	d3.modal = modalDialog{
-		kind: modalSSHHost, open: true, width: d3.sshHostModalWidth(), height: d3.sshHostModalDesiredHeight(),
-		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{}, hover: -1, pressed: -1,
+	if !d3.modal.open || d3.modal.sshHostUI == nil || d3.modal.winuiWin.Snapshot() == nil {
+		t.Fatal("SSH host modal did not open")
 	}
-	surface, _, ok := newIconBitmap(0, d3.px(600))
-	if !ok {
-		t.Skip("no DIB")
-	}
-	defer surface.release()
-	d3.sshHostModalLayout()
-	d3.paintSSHHostModal(surface.dc, box(0, 0, d3.modal.width, d3.modal.height))
-	if len(d3.modal.connSegRects["sshEnv"]) != 0 {
+	st3 := d3.modal.sshHostUI
+	if st3.envSeg.Right > st3.envSeg.Left {
 		t.Fatal("新建主机不应显示运行环境")
 	}
-	newHeight := d3.modal.height
-	pick := d3.sshHostGroupPickRect()
-	if !d3.sshHostModalClick((pick.Left+pick.Right)/2, (pick.Top+pick.Bottom)/2) || !d3.modal.sshGroupPickerOpen {
+	if _, hasEnv := sshHostPlan(&d3.app.ssh.hostForm, func(n int32) int32 { return n }).metaTops["env"]; hasEnv {
+		t.Fatal("新建弹窗行计划不应包含 env 行")
+	}
+	clickOwnedModal(t, d3, st3.groupPickRect)
+	st3 = sshHostDrawFrame(t, d3)
+	if !st3.groupPickerOpen {
 		t.Fatal("group picker did not open")
 	}
-	d3.paintSSHHostModal(surface.dc, box(0, 0, d3.modal.width, d3.modal.height))
-	idx := slices.Index(d3.modal.sshGroupChoiceNames, "生产")
+	sshHostDrawFrame(t, d3)
+	st3 = d3.modal.sshHostUI
+	idx := slices.Index(st3.groupChoiceNames, "生产")
 	if idx < 0 {
-		t.Fatalf("existing group missing from picker: %v", d3.modal.sshGroupChoiceNames)
+		t.Fatalf("existing group missing from picker: %v", st3.groupChoiceNames)
 	}
-	choice := d3.modal.sshGroupChoices[idx]
-	if !d3.sshHostModalClick((choice.Left+choice.Right)/2, (choice.Top+choice.Bottom)/2) {
-		t.Fatal("group choice click not handled")
+	choice := st3.groupChoiceRects[idx]
+	clickOwnedModal(t, d3, choice)
+	st3 = sshHostDrawFrame(t, d3)
+	if d3.app.ssh.hostForm.group != "生产" || st3.groupPickerOpen {
+		t.Fatalf("group quick choose failed: group=%q open=%v", d3.app.ssh.hostForm.group, st3.groupPickerOpen)
 	}
-	if d3.app.ssh.hostForm.group != "生产" || d3.modal.sshGroupPickerOpen {
-		t.Fatalf("group quick choose failed: group=%q open=%v", d3.app.ssh.hostForm.group, d3.modal.sshGroupPickerOpen)
-	}
+	// 先关闭新建弹窗（销毁回调清空表单），再打开编辑弹窗加载目标主机。
+	wapi.SendMessageW(snapshotOwnedModal(t, d3), wapi.WM_KEYDOWN, 27, 0)
+	pumpMessages()
 	d3.openSSHHostEditForm("a")
-	d3.modal.height = d3.sshHostModalDesiredHeight()
-	if d3.modal.height-newHeight != d3.px(sshHostRowStep) {
-		t.Fatal("新建弹窗应减少一行高度")
+	st3 = sshHostDrawFrame(t, d3)
+	if _, ok := sshHostPlan(&d3.app.ssh.hostForm, func(n int32) int32 { return n }).metaTops["env"]; !ok {
+		t.Fatal("编辑弹窗应有运行环境行")
 	}
-	d3.paintSSHHostModal(surface.dc, box(0, 0, d3.modal.width, d3.modal.height))
-	envRects := d3.modal.connSegRects["sshEnv"]
-	if len(envRects) != 4 {
-		t.Fatalf("env segments=%d want 4", len(envRects))
+	if st3.envSeg.Right <= st3.envSeg.Left {
+		t.Fatal("编辑弹窗未渲染运行环境分段")
 	}
-	r := envRects[2]
-	if !d3.sshHostModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
-		t.Fatal("env segment click not handled")
-	}
+	clickOwnedModal(t, d3, p30SegmentRect(st3.envSeg, 2, 4))
+	sshHostDrawFrame(t, d3)
 	if f := &d3.app.ssh.hostForm; f.env != envDev || !f.envSet || f.envProd {
 		t.Fatalf("env segment click mismatch: env=%v set=%v prod=%v", f.env, f.envSet, f.envProd)
 	}
+	d3.closeModal()
 
 }
 

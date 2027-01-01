@@ -31,7 +31,7 @@ func TestFormModalCorners(t *testing.T) {
 				d.windowBuffer = buf
 				d.painter.fillRect(buf.dc, box(0, 0, w, h), d.ideMainBg())
 				check := func() {
-					for _, open := range []func(){d.openConnectionDialog, d.openSSHHostForm} {
+					for _, open := range []func(){d.openConnectionDialog} {
 						open()
 						m := &d.modal
 						v, ok := popupBuffers.Load(m.hwnd)

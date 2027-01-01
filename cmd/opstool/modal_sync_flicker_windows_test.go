@@ -54,6 +54,8 @@ type modalPairCase struct {
 	open  func(d *nativeWindow)
 	close func(d *nativeWindow)
 	hwnd  func(d *nativeWindow) (uintptr, uintptr)
+	// owned 标记 WinUI owned 弹窗：无独立遮罩窗，遮罩语义 = 属主被禁用。
+	owned bool
 }
 
 func modalPairCases() []modalPairCase {
@@ -84,7 +86,11 @@ func modalPairCases() []modalPairCase {
 			name:  "ssh-host",
 			open:  func(d *nativeWindow) { d.openSSHHostForm() },
 			close: func(d *nativeWindow) { d.closeModal() },
-			hwnd:  func(d *nativeWindow) (uintptr, uintptr) { return d.modal.hwnd, d.modal.backdrop },
+			hwnd: func(d *nativeWindow) (uintptr, uintptr) {
+				h, _, _ := getWindow.Call(d.hwnd, 6) // GW_ENABLEDPOPUP
+				return h, 0
+			},
+			owned: true,
 		},
 	}
 }
@@ -99,6 +105,19 @@ func TestBackdropHasNoOpaqueWhiteCardFill(t *testing.T) {
 			cap := captureBackdrop(t)
 			tc.open(d)
 			dialog, backdrop := tc.hwnd(d)
+			if tc.owned {
+				// WinUI owned 弹窗：无独立遮罩窗；可见性 = 弹窗可见 + 属主禁用。
+				if dialog == 0 {
+					t.Fatalf("owned modal not created: dialog=%#x", dialog)
+				}
+				if !wapi.IsWindowVisible(dialog) {
+					t.Fatal("owned modal not visible after open")
+				}
+				if isWindowEnabledTest(d.hwnd) {
+					t.Fatal("owner must be disabled while the owned modal is open")
+				}
+				return
+			}
 			if dialog == 0 || backdrop == 0 {
 				t.Fatalf("modal pair not created: dialog=%#x backdrop=%#x", dialog, backdrop)
 			}
@@ -165,9 +184,6 @@ func TestModalPairVisibilityAtomicOpenAndClose(t *testing.T) {
 			}
 			tc.open(d)
 			dialog, backdrop := tc.hwnd(d)
-			if dialog == 0 || backdrop == 0 {
-				t.Fatalf("modal pair not created: dialog=%#x backdrop=%#x", dialog, backdrop)
-			}
 			closed := false
 			defer func() {
 				if !closed {
@@ -175,6 +191,31 @@ func TestModalPairVisibilityAtomicOpenAndClose(t *testing.T) {
 					pumpMessages()
 				}
 			}()
+			if tc.owned {
+				// WinUI owned 弹窗：原子可见性 = 弹窗可见 + 属主禁用；关闭后立即还原。
+				if dialog == 0 {
+					t.Fatalf("owned modal not created: dialog=%#x", dialog)
+				}
+				if !wapi.IsWindowVisible(dialog) {
+					t.Fatal("owned modal not visible after open")
+				}
+				if isWindowEnabledTest(d.hwnd) {
+					t.Fatal("owner must be disabled while the owned modal is open")
+				}
+				tc.close(d)
+				closed = true
+				if wapi.IsWindowVisible(dialog) {
+					t.Fatal("owned modal still visible after close")
+				}
+				if !isWindowEnabledTest(d.hwnd) {
+					t.Fatal("main window must be enabled immediately after owned modal close")
+				}
+				pumpMessages()
+				return
+			}
+			if dialog == 0 || backdrop == 0 {
+				t.Fatalf("modal pair not created: dialog=%#x backdrop=%#x", dialog, backdrop)
+			}
 			if !wapi.IsWindowVisible(dialog) || !wapi.IsWindowVisible(backdrop) {
 				t.Fatalf("modal pair not visible together after open: dialog=%v backdrop=%v",
 					wapi.IsWindowVisible(dialog), wapi.IsWindowVisible(backdrop))

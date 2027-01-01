@@ -4,6 +4,8 @@ import (
 	"context"
 	"runtime"
 	"testing"
+
+	"github.com/twgh/xcgui/wapi"
 )
 
 func TestSSHTerminalCJKFontRegistrationAndZeroGDILeak(t *testing.T) {
@@ -126,7 +128,12 @@ func TestSSHToolbarOverflowFitsNarrowAndWideWidths(t *testing.T) {
 }
 
 func TestSSHHostLegacyCryptoRoundTrip(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
 	d := sshP2Window(t, sshP2Hosts())
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
 	d.liveDataDir = t.TempDir()
 	if err := d.persistLiveSSHHosts(); err != nil {
 		t.Fatal(err)
@@ -135,12 +142,16 @@ func TestSSHHostLegacyCryptoRoundTrip(t *testing.T) {
 	if !d.openSSHHostEditForm("h1") || d.app.ssh.hostForm.legacyCrypto {
 		t.Fatal("old config must default to false")
 	}
-	d.modal.width = d.sshHostModalWidth()
-	d.modal.height = d.sshHostModalDesiredHeight()
-	r := d.sshLegacyRect(d.sshHostModalLayout())
-	if !d.sshHostModalClick(r.Left+1, r.Top+1) || !d.app.ssh.hostForm.legacyCrypto || !d.sshHostUpdateExisting() {
+	st := sshHostDrawFrame(t, d)
+	if st.legacyRect.Right <= st.legacyRect.Left {
+		t.Fatal("legacy checkbox rect missing")
+	}
+	clickOwnedModal(t, d, st.legacyRect)
+	sshHostDrawFrame(t, d)
+	if !d.app.ssh.hostForm.legacyCrypto || !d.sshHostUpdateExisting() {
 		t.Fatalf("edit %s", d.app.ssh.hostForm.err)
 	}
+	d.closeModal()
 	d.loadLiveSSHHosts(d.liveDataDir)
 	if !d.openSSHHostEditForm("h1") || !d.app.ssh.hostForm.legacyCrypto {
 		t.Fatal("setting lost")

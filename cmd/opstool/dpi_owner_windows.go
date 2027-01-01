@@ -45,8 +45,6 @@ func (d *nativeWindow) syncOwnedGeometry(old int32) {
 		switch m.kind {
 		case modalConn:
 			d.connRelayoutModalEdits()
-		case modalSSHHost:
-			d.sshHostRelayoutEdits()
 		case modalProcDebug:
 			d.procLayoutEdits()
 		case modalSafeUpdate:

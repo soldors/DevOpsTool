@@ -138,7 +138,9 @@ func TestAssetFormFirstFrameOrder(t *testing.T) {
 		}
 	}
 	check("conn_dialog_modal_windows.go", "d.connBuildModalControls()", "d.connRelayoutModalEdits()", "d.showAssetFormFirstFrame(")
-	check("ssh_host_modal_windows.go", "d.sshHostRelayoutEdits()", "d.showAssetFormFirstFrame(")
+	// P30：SSH 主机弹窗已迁 WinUI owned 视图（openWinUIModal），不再走
+	// showAssetFormFirstFrame 原生首帧管线；其打开/关闭原子性由
+	// modal_sync_flicker 与 TestP30 真实窗口断言覆盖。
 	check("modal_windows.go", "func (d *nativeWindow) showAssetFormFirstFrame(", "popupRenderOffscreen(hwnd, w, h, d.paintModal)", "procBeginDeferWindowPos.Call(2)", "procDeferWindowPos.Call(batch, hwnd", "procDeferWindowPos.Call(batch, backdrop", "procEndDeferWindowPos.Call(batch)", "procRedrawWindow.Call")
 }
 
