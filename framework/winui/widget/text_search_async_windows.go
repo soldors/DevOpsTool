@@ -371,6 +371,9 @@ func (t *textSearchController) stepInitialBatch(src LogSource) bool {
 
 	t.mergeMatches(out.matches, false)
 	t.scannedLinesTotal += int64(out.linesRead)
+	if startByte > 0 && out.linesRead > 0 {
+		t.scannedLinesTotal--
+	} // continuation of the same logical row
 	t.scanPos = out.nextRow
 	t.scanByte = out.nextByte
 	if out.lastReadID != 0 && out.lastReadID > t.maxScannedID {
@@ -728,9 +731,13 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 
 			// done = snapshot returned fewer rows than batchLines (current source end reached)
 			// and we scanned all of them without hitting match budget.
+			logicalLines := out.linesRead
+			if startByte > 0 && logicalLines > 0 {
+				logicalLines--
+			}
 			msg := workerBatchMsg{
 				gen: g, epoch: epoch, query: query, matchCase: matchCase,
-				src: bsrc, srcGen: srcGen, matches: matchesCopy, linesRead: out.linesRead,
+				src: bsrc, srcGen: srcGen, matches: matchesCopy, linesRead: logicalLines,
 				lastReadID: lastReadID, done: out.linesRead == len(texts) && len(texts) < batchLines && out.nextByte == 0 && !out.cacheFull,
 				resumeID: resumeID, resumeByte: resumeByte,
 			}
@@ -1065,7 +1072,7 @@ func (t *textSearchController) stepNavigation(canScan bool) {
 			t.scannedLinesTotal++
 		}
 	}
-	for iter := 0; iter < t.opts.BatchLines && used < budget; iter++ {
+	for iter := 0; iter < t.opts.BatchLines && !searchTurnFull(used, budget, t.query, t.folded, t.matchCase); iter++ {
 		if nav.row < 0 || nav.row >= n {
 			if nav.wrapped || n == 0 {
 				if touched {

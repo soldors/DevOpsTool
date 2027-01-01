@@ -292,7 +292,7 @@ func runSearchBatchBudget(ctx context.Context, getLine func(row int) (string, ui
 			return res
 		}
 		row := startRow + i
-		if int64(res.bytesRead) >= int64(byteBudget) {
+		if searchTurnFull(int(res.bytesRead), byteBudget, query, foldedQuery, matchCase) {
 			res.nextRow = row
 			res.nextByte = 0
 			return res

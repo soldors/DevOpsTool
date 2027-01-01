@@ -593,9 +593,48 @@ func (v *TextView) wrapNextVisual(row, byteOff int) (int, int, bool) {
 	return row, 0, true
 }
 
-// scrollWrapLines moves the wrapped top visual anchor by delta lines. Forward
-// steps scan only the needed wrapped-width slices; backward steps reuse a
-// bounded anchor history and fall back to the previous logical row start.
+// previousWrapStart recovers one visual segment when a jump, resize or
+// history eviction left no exact predecessor. Never scan the full prefix.
+func (v *TextView) previousWrapStart(line string, end int) int {
+	pos := alignRuneDown(line, min(end, len(line)))
+	var width int64
+	for pos > 0 {
+		r, n := utf8.DecodeLastRuneInString(line[:pos])
+		rw := int64(textRuneWidth(r, v.charW, v.cjkW))
+		if width > 0 && width+rw > int64(v.wrapStepWidth()) {
+			break
+		}
+		pos -= n
+		width += rw
+	}
+	return pos
+}
+
+// Walk back by at most a viewport so End and Follow include the actual
+// last character even when the final row spans many screens.
+func (v *TextView) followWrappedTail(src LogSource, n int) {
+	v.wrapHistory = v.wrapHistory[:0]
+	row := n - 1
+	line := src.At(row).Text
+	at := len(line)
+	for left := v.visible; left > 0; left-- {
+		at = v.previousWrapStart(line, at)
+		if left == 1 {
+			break
+		}
+		if at == 0 {
+			if row == 0 {
+				break
+			}
+			row--
+			line = src.At(row).Text
+			at = len(line)
+		}
+	}
+	v.Offset, v.wrapTopByte = row, at
+}
+
+// scrollWrapLines moves the wrapped top visual anchor by delta lines.
 func (v *TextView) scrollWrapLines(delta int) bool {
 	if v == nil || !v.wrap || v.lastSrc == nil || delta == 0 {
 		return false
@@ -646,13 +685,14 @@ func (v *TextView) scrollWrapLines(delta int) bool {
 			continue
 		}
 		if byteOff > 0 {
-			byteOff = 0
+			byteOff = v.previousWrapStart(v.lastSrc.At(row).Text, byteOff)
 			moved = true
 			continue
 		}
 		if row > 0 {
 			row--
-			byteOff = 0
+			previous := v.lastSrc.At(row).Text
+			byteOff = v.previousWrapStart(previous, len(previous))
 			moved = true
 			continue
 		}
@@ -872,9 +912,6 @@ func (v *TextView) drawWrapped(f *host.Frame, id host.WidgetID, cmd host.Command
 	v.lastWrapBytes = 0
 	v.view = view
 	v.visible = max(1, int((view.Bottom-view.Top)/lineH))
-	if v.Follow {
-		v.Offset = v.maxOffset()
-	}
 	if v.Offset >= n && n > 0 {
 		v.Offset = n - 1
 	}
@@ -909,6 +946,9 @@ func (v *TextView) drawWrapped(f *host.Frame, id host.WidgetID, cmd host.Command
 	}
 	textW := max(int32(1), view.Right-textLeft)
 	v.wrapWidth = textW
+	if v.Follow {
+		v.followWrappedTail(src, n)
+	}
 	if oldWidth > 0 && oldWidth != textW {
 		v.wrapHistory = v.wrapHistory[:0]
 	}
@@ -924,17 +964,15 @@ func (v *TextView) drawWrapped(f *host.Frame, id host.WidgetID, cmd host.Command
 			key = uint64(row + 1)
 		}
 		baseRID := host.HashID(host.HashID(id, 1), key)
-		// Reuse the per-row match slice across frames.
-		if v.visMatches == nil {
-			v.visMatches = make(map[int][]LineMatch, 64)
-		}
-		rowMatches := v.visMatches[row][:0]
+		// Key reusable slices by viewport slot, never by document row.
+		slot := row - v.Offset
+		rowMatches := v.visMatches[slot][:0]
 		for _, m := range v.search.matches {
 			if m.Index == row {
 				rowMatches = append(rowMatches, m)
 			}
 		}
-		v.visMatches[row] = rowMatches
+		v.visMatches[slot] = rowMatches
 		selLo, selHi, selOK := 0, 0, false
 		if hasChar {
 			selLo, selHi, selOK = charSelectionRow(cr, row, len(line))

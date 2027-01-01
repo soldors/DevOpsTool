@@ -21,6 +21,12 @@ func searchOverlapBytes(query, foldedQuery string, matchCase, asciiCI bool) int 
 	return max(1, len(foldedQuery)*4+utf8.UTFMax)
 }
 
+// Leave the next row for a fresh turn if a complete overlap would exceed
+// what is left of this turn. A fresh turn must always make progress.
+func searchTurnFull(used, budget int, query, folded string, matchCase bool) bool {
+	return used > 0 && budget-used <= searchOverlapBytes(query, folded, matchCase, false)
+}
+
 // lineSearchSpansBudget is the byte-budgeted counterpart of lineSearchSpans.
 // It finds non-overlapping literal matches in line at original UTF-8 byte
 // offsets, scanning at most byteBudget source bytes of line per call. A line
@@ -37,12 +43,12 @@ func lineSearchSpansBudget(line, query, foldedQuery string, matchCase bool, from
 	if fromByte < 0 {
 		fromByte = 0
 	}
-	if byteBudget <= 0 || byteBudget >= len(line)-fromByte {
-		sp, next, done := lineSearchSpans(line, query, foldedQuery, matchCase, fromByte, maxCount, out)
-		return sp, next, done, len(line) - fromByte
+	if byteBudget <= 0 {
+		byteBudget = len(line) - fromByte
 	}
-	asciiCI := !matchCase && isASCIIBytes(query) && isASCIIBytes(line)
-	overlap := searchOverlapBytes(query, foldedQuery, matchCase, asciiCI)
+	// Never classify the entire line for every chunk. Even the final window
+	// must not rescan its prefix when deciding whether to fold ASCII.
+	overlap := searchOverlapBytes(query, foldedQuery, matchCase, false)
 	winLen := byteBudget
 	if winLen <= overlap {
 		// A tiny caller budget still needs one byte of forward progress past the
@@ -53,7 +59,7 @@ func lineSearchSpansBudget(line, query, foldedQuery string, matchCase bool, from
 	if !utf8.RuneStart(line[start]) {
 		start = alignRuneDown(line, start)
 	}
-	winEnd := min(len(line), start+winLen)
+	winEnd := start + min(len(line)-start, winLen)
 	if winEnd < len(line) {
 		winEnd = alignRuneDown(line, winEnd)
 	}
@@ -66,6 +72,10 @@ func lineSearchSpansBudget(line, query, foldedQuery string, matchCase bool, from
 		winEnd = min(len(line), start+sz)
 	}
 	window := line[start:winEnd]
+	asciiCI := !matchCase && isASCIIBytes(query) && isASCIIBytes(window)
+	if asciiCI {
+		overlap = searchOverlapBytes(query, foldedQuery, false, true)
+	}
 	lastEnd := fromByte
 	stopped := false
 	limitLast := maxCount == lastSpanOnly
@@ -129,7 +139,7 @@ func lineSearchSpansBudget(line, query, foldedQuery string, matchCase bool, from
 			pos++
 		}
 	default:
-		if foldedQuery != "" && len(window) >= len(foldedQuery) {
+		if foldedQuery != "" {
 			// Build only the folded window (bounded by byteBudget), then map
 			// folded match positions back to original bytes in one streaming
 			// rune pass; no per-window full-line offset arrays are retained.
@@ -203,6 +213,7 @@ func lineSearchSpansBudget(line, query, foldedQuery string, matchCase bool, from
 	if lastEnd > next {
 		next = lastEnd
 	}
+	next = alignRuneDown(line, next)
 	if next <= fromByte {
 		// Guarantee forward progress even for pathological tiny budgets.
 		next = fromByte

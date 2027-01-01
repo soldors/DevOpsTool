@@ -258,7 +258,8 @@ type TextView struct {
 	hintByte   []int
 	hintPx     []int32
 
-	search textSearchController
+	search   textSearchController
+	position matchPosition
 
 	wrap          bool
 	wrapTopByte   int
@@ -528,6 +529,11 @@ func (v *TextView) syncSourceState(src LogSource) {
 			curBase := idxSrc.BaseLineID()
 			if v.lastBaseID != 0 && curBase > v.lastBaseID {
 				evicted := int64(curBase) - int64(v.lastBaseID)
+				if int64(v.Offset) < evicted {
+					v.wrapTopByte = 0
+				}
+				v.wrapHistory = v.wrapHistory[:0]
+				v.wrapSavedOK = false
 				v.Offset = int(max(int64(0), int64(v.Offset)-evicted))
 				v.hintOffset = -1
 			}
@@ -734,14 +740,68 @@ func (v *TextView) scrollToCurrentMatch() {
 	}
 	v.clampOffset()
 	v.Follow = false
-	// Approximate horizontal alignment to match byte offset (refined by Draw window slice):
-	approxX := int64(m.StartByte) * int64(max(int32(1), v.charW))
-	maxOffX := int64(math.MaxInt32 - 1000)
-	viewPx := int64(v.view.Right - v.view.Left)
-	if viewPx <= 0 {
-		viewPx = int64(vis) * int64(max(int32(1), v.charW))
+	v.wrapSavedOK = false
+	v.hintOffset = -1
+	if v.lastSrc == nil || row < 0 || row >= v.lastSrc.Len() {
+		return
 	}
-	v.OffsetX = int32(max(int64(0), min(approxX-viewPx/2, maxOffX)))
+	line := v.lastSrc.At(row).Text
+	at := alignRuneDown(line, min(m.StartByte, len(line)))
+	// Start a short distance before the hit. Walk backwards only within
+	// the viewport, even when the hit is megabytes into a wrapped row.
+	start := at
+	room := max(int32(0), v.view.Right-v.view.Left) / 4
+	if v.wrap {
+		room = v.wrapWidth / 4
+	}
+	var before int32
+	for start > 0 && before < room {
+		ch, n := utf8.DecodeLastRuneInString(line[:start])
+		before += textRuneWidth(ch, v.charW, v.cjkW)
+		start -= n
+	}
+	if v.wrap {
+		v.Offset, v.wrapTopByte, v.OffsetX = row, start, 0
+		v.wrapHistory = v.wrapHistory[:0]
+		return
+	}
+	pos := v.matchPosition(row, line, at)
+	width := int64(pos.columns)*int64(max(1, v.charW)) + int64(pos.cjk)*int64(max(1, v.cjkW))
+	v.OffsetX = int32(min(int64(math.MaxInt32-1000), max(int64(0), width-int64(before))))
+	v.hMaxRowW = max(v.hMaxRowW, int32(min(int64(math.MaxInt32), width+int64(max(0, v.view.Right-v.view.Left)))))
+	if slot := row - v.Offset; slot >= 0 && slot < len(v.hintByte) && v.OffsetX > 0 && width < math.MaxInt32-1000 {
+		clear(v.hintByte)
+		v.hintOffset = v.Offset
+		v.hintByte[slot], v.hintPx[slot] = start, v.OffsetX
+	}
+}
+
+// Cache counts, not source strings. A new font can reuse the same counts.
+type matchPosition struct {
+	epoch, generation         uint64
+	row, size, at, runes, cjk int
+	columns                   int64
+}
+
+func (v *TextView) matchPosition(row int, line string, at int) matchPosition {
+	p := v.position
+	if p.epoch != v.srcEpoch || p.generation != v.search.gen || p.row != row || p.size != len(line) || p.at > at {
+		p = matchPosition{epoch: v.srcEpoch, generation: v.search.gen, row: row, size: len(line)}
+	}
+	for _, r := range line[p.at:at] {
+		p.runes++
+		switch {
+		case r == '\t':
+			p.columns += 4
+		case r >= 128 && gfx.IsCJKRune(r):
+			p.cjk++
+		default:
+			p.columns++
+		}
+	}
+	p.at = at
+	v.position = p
+	return p
 }
 
 // NextMatch accepts a navigation request. Cached hits move immediately.
@@ -832,7 +892,10 @@ func (v *TextView) CurrentMatchPosition(src LogSource) (line, column int, ok boo
 	text := src.At(row).Text
 	at := max(0, min(m.StartByte, len(text)))
 	at = alignRuneDown(text, at)
-	return row + 1, utf8.RuneCountInString(text[:at]) + 1, true
+	if !sameLogSource(src, v.lastSrc) {
+		return row + 1, utf8.RuneCountInString(text[:at]) + 1, true
+	}
+	return row + 1, v.matchPosition(row, text, at).runes + 1, true
 }
 
 // SearchQuery returns active literal query.
@@ -859,6 +922,7 @@ func (v *TextView) Wheel(pt gfx.Point, delta int) bool {
 	}
 	old := v.Offset
 	v.Offset -= steps * 3
+	v.wrapSavedOK = false
 	v.clampOffset()
 	if v.Offset != old {
 		v.Follow = v.Offset >= v.maxOffset()
@@ -878,6 +942,7 @@ func (v *TextView) Drag(y int32, start bool) bool {
 	}
 	old := v.Offset
 	v.Offset = v.bar.Drag(y, start)
+	v.wrapSavedOK = false
 	v.wrapTopByte = 0
 	v.wrapHistory = v.wrapHistory[:0]
 	v.clampOffset()
@@ -920,6 +985,9 @@ func (v *TextView) Key(w *host.Window, ev host.KeyEvent) bool {
 		return false
 	}
 	page := max(1, v.visible-1)
+	if ev.Key >= 33 && ev.Key <= 40 && ev.Key != 37 && ev.Key != 39 {
+		v.wrapSavedOK = false
+	}
 	switch ev.Key {
 	case 38:
 		if v.wrap {

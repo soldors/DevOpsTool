@@ -498,3 +498,82 @@ func TestP27FixedViewportAllocationsNotProportionalToTotal(t *testing.T) {
 		t.Fatalf("TextView retained unbounded visual rows: now=%d cached=%d visible=%d", len(tv.visuals), len(v), tv.VisibleRows())
 	}
 }
+
+func TestP27SearchRevealsLongMatch(t *testing.T) {
+	f, _ := p15OffscreenDIB(t, 96, false, 460, 240)
+	prefix := strings.Repeat("汉字😀\t", 16000)
+	src := NewBoundedLogSource(BoundedLogConfig{MaxLines: 4, MaxBytes: 1 << 20, MaxLineBytes: 1 << 20})
+	src.AppendLine(prefix + "needle" + strings.Repeat("x", 8192))
+	for _, wrap := range []bool{true, false} {
+		var tv TextView
+		tv.SetSource(nil, src)
+		tv.SetWrap(wrap)
+		tv.Draw(f, 1, 0, f.Bounds, src)
+		tv.SetSearch(nil, src, "needle", true, SearchOptions{})
+		for tv.StepSearchBatch(src) {
+		}
+		if !tv.NextMatch(nil, src) {
+			t.Fatal("navigation refused")
+		}
+		tv.Draw(f, 1, 0, f.Bounds, src)
+		if vis, ok := p27VisualForByte(&tv, 0, len(prefix)); !ok || vis.endByte <= len(prefix) {
+			t.Errorf("wrap=%t: cursor moved but match offscreen, x=%d top=%d", wrap, tv.OffsetX, tv.wrapTopByte)
+		}
+	}
+}
+
+func TestP27SearchBatchHardBoundary(t *testing.T) {
+	first := strings.Repeat("x", defaultSearchBatchBytes-1)
+	second := strings.Repeat("a", 500) + "汉字"
+	b := runSearchBatchBudget(nil, func(row int) (string, uint64) { return []string{first, second}[row], 0 }, 0, 0, 2, "汉字", "汉字", false, 4, defaultSearchBatchBytes, nil)
+	if b.bytesRead > defaultSearchBatchBytes {
+		t.Fatalf("batch %d > %d", b.bytesRead, defaultSearchBatchBytes)
+	}
+}
+
+func TestP27WrappedScrollingAfterHistoryAndEnd(t *testing.T) {
+	f, _ := p15OffscreenDIB(t, 96, false, 440, 240)
+	src := NewBoundedLogSource(BoundedLogConfig{MaxLines: 4, MaxBytes: 1 << 20, MaxLineBytes: 1 << 20})
+	text := strings.Repeat("汉字😀", 45000) + "needletail"
+	src.AppendLine(text)
+	var tv TextView
+	tv.SetSource(nil, src)
+	tv.SetWrap(true)
+	tv.Draw(f, 1, 0, f.Bounds, src)
+	tv.SetSearch(nil, src, "needletail", true)
+	for tv.StepSearchBatch(src) {
+	}
+	if n := tv.SearchStats().ScannedLines; n != 1 {
+		t.Errorf("one logical line counted %d times", n)
+	}
+	if !tv.NextMatch(nil, src) {
+		t.Fatal("no match")
+	}
+	tv.Draw(f, 1, 0, f.Bounds, src)
+	before := tv.wrapTopByte
+	if !tv.scrollWrapLines(-1) || tv.wrapTopByte == 0 || tv.wrapTopByte >= before || before-tv.wrapTopByte > 1024 {
+		t.Errorf("reverse step after search %d -> %d", before, tv.wrapTopByte)
+	}
+	tv.ScrollToBottom()
+	tv.Draw(f, 1, 0, f.Bounds, src)
+	if len(tv.visuals) == 0 || tv.visuals[len(tv.visuals)-1].endByte != len(text) {
+		t.Error("End did not reach tail of wrapped line")
+	}
+}
+
+func TestP27WrappedViewportStorage(t *testing.T) {
+	f, _ := p15OffscreenDIB(t, 96, false, 420, 200)
+	src := &p27GeneratedSource{n: 1_000_000}
+	var tv TextView
+	tv.SetSource(nil, src)
+	tv.SetWrap(true)
+	for row := 1; row < 900000; row += 30000 {
+		if !tv.JumpToLine(row) {
+			t.Fatal("jump refused")
+		}
+		tv.Draw(f, 1, 0, f.Bounds, src)
+	}
+	if len(tv.visMatches) > tv.visible {
+		t.Fatalf("retained %d logical rows for %d slots", len(tv.visMatches), tv.visible)
+	}
+}
