@@ -259,7 +259,22 @@ type TextView struct {
 	hintPx     []int32
 
 	search textSearchController
+
+	wrap          bool
+	wrapTopByte   int
+	wrapHistory   []wrapAnchor
+	charMode      bool
+	charSel       charSelection
+	visuals       []textVisual
+	lastWrapBytes int
+	wrapWidth     int32
+	dragGutter    bool
+	dragGutterRow int
+	wrapSavedRow  int
+	wrapSavedOK   bool
 }
+
+type wrapAnchor struct{ row, byte int }
 
 // ViewRect returns the text viewport rectangle (excluding scrollbars) from last Draw.
 func (v *TextView) ViewRect() gfx.Rect {
@@ -293,7 +308,12 @@ func (v *TextView) ensureInternal() {
 	v.search.ensureDefaults()
 }
 
-func (v *TextView) maxOffset() int { return max(0, v.count-v.visible) }
+func (v *TextView) maxOffset() int {
+	if v.wrap {
+		return max(0, v.count-1)
+	}
+	return max(0, v.count-v.visible)
+}
 
 func (v *TextView) clampOffset() {
 	v.Offset = max(0, min(v.Offset, v.maxOffset()))
@@ -307,6 +327,9 @@ func (v *TextView) ScrollToBottom() {
 	v.Follow = true
 	v.count = max(0, v.count)
 	v.Offset = max(0, v.count-v.visible)
+	v.wrapTopByte = 0
+	v.wrapHistory = v.wrapHistory[:0]
+	v.wrapSavedOK = false
 }
 
 // SetShowLineNo toggles line-number gutter.
@@ -318,7 +341,7 @@ func (v *TextView) SetShowLineNo(show bool) {
 
 // ScrollHorizontal scrolls horizontally by delta physical pixels (clamped >= 0).
 func (v *TextView) ScrollHorizontal(delta int32) bool {
-	if v == nil || delta == 0 {
+	if v == nil || v.wrap || delta == 0 {
 		return false
 	}
 	nx := int32(max(int64(0), min(int64(math.MaxInt32), int64(v.OffsetX)+int64(delta))))
@@ -334,6 +357,7 @@ func (v *TextView) SetSelection(anchor, active int) {
 	if v == nil {
 		return
 	}
+	v.charSel = charSelection{}
 	v.Anchor, v.Active = anchor, active
 	v.selected = anchor >= 0 && active >= 0
 	if !v.selected {
@@ -401,6 +425,29 @@ type textHit struct {
 	lineID uint64
 }
 
+type textCaret struct {
+	row     int
+	lineID  uint64
+	byteOff int
+}
+
+type charSelection struct {
+	active      bool
+	anchor      textCaret
+	activeCaret textCaret
+}
+
+type textVisual struct {
+	row       int
+	lineID    uint64
+	startByte int
+	endByte   int
+	screenX0  int32
+	textLeft  int32
+	rect      gfx.Rect
+	hitID     host.WidgetID
+}
+
 // Click selects the hit row from the last frame; shift extends from Anchor.
 func (v *TextView) Click(id host.WidgetID, shift bool) bool {
 	if v == nil || v.hits == nil {
@@ -439,6 +486,10 @@ func (v *TextView) syncSourceState(src LogSource) {
 	n := src.Len()
 	if !sameLogSource(v.lastSrc, src) {
 		v.SetSelection(-1, -1)
+		v.charSel = charSelection{}
+		v.wrapTopByte = 0
+		v.wrapHistory = v.wrapHistory[:0]
+		v.wrapSavedOK = false
 		if !v.Follow {
 			v.Offset = 0
 		}
@@ -456,6 +507,10 @@ func (v *TextView) syncSourceState(src LogSource) {
 	}
 	if gen := sourceGenerationOf(src); gen != v.lastGen {
 		v.SetSelection(-1, -1)
+		v.charSel = charSelection{}
+		v.wrapTopByte = 0
+		v.wrapHistory = v.wrapHistory[:0]
+		v.wrapSavedOK = false
 		if !v.Follow {
 			v.Offset = 0
 		}
@@ -516,6 +571,7 @@ func (v *TextView) syncSourceState(src LogSource) {
 			}
 		}
 	}
+	v.rebaseCharSelection(src)
 	v.count = n
 }
 
@@ -526,6 +582,10 @@ func (v *TextView) SetSource(w *host.Window, src LogSource) {
 	}
 	// Explicit replacement also handles two opaque sources of the same type.
 	v.SetSelection(-1, -1)
+	v.charSel = charSelection{}
+	v.wrapTopByte = 0
+	v.wrapHistory = v.wrapHistory[:0]
+	v.wrapSavedOK = false
 	v.Offset, v.OffsetX, v.hMaxRowW = 0, 0, 0
 	v.hintOffset = -1
 	clear(v.hits)
@@ -561,6 +621,9 @@ func (v *TextView) SelectedTextBounded(src LogSource, maxBytes int64) (text stri
 		maxBytes = DefaultShortCopyMaxBytes
 	}
 	v.syncSourceState(src)
+	if cr, ok := v.CharacterRange(src); ok {
+		return CharacterRangeTextBounded(src, cr, maxBytes)
+	}
 	if !v.hasSelection() {
 		return "", false
 	}
@@ -573,6 +636,9 @@ func (v *TextView) WriteSelectedTo(ctx context.Context, dst io.Writer, src LogSo
 		return 0, nil
 	}
 	v.syncSourceState(src)
+	if cr, ok := v.CharacterRange(src); ok {
+		return WriteCharacterRangeTo(ctx, dst, src, cr, opt)
+	}
 	if !v.hasSelection() {
 		return 0, nil
 	}
@@ -717,6 +783,58 @@ func (v *TextView) CurrentMatch() (LineMatch, bool) {
 	return v.search.currentMatch()
 }
 
+// JumpToLine scrolls logical line (1-based) into view and disables Follow.
+// Out-of-range input leaves the viewport unchanged and returns false.
+func (v *TextView) JumpToLine(line int) bool {
+	if v == nil || line < 1 || v.lastSrc == nil {
+		return false
+	}
+	v.syncSourceState(v.lastSrc)
+	if line > v.count {
+		return false
+	}
+	v.Offset = line - 1
+	v.Follow = false
+	v.wrapSavedOK = false
+	v.clampOffset()
+	if v.wrap {
+		v.wrapTopByte = 0
+		v.wrapHistory = v.wrapHistory[:0]
+	}
+	return true
+}
+
+// CurrentMatchPosition returns the current hit's 1-based logical line and
+// 1-based rune column (the hit's start byte), or ok=false without a current
+// match. Column counts Unicode code points, not UTF-16 units or bytes.
+func (v *TextView) CurrentMatchPosition(src LogSource) (line, column int, ok bool) {
+	if v == nil || src == nil {
+		return 0, 0, false
+	}
+	m, found := v.CurrentMatch()
+	if !found {
+		return 0, 0, false
+	}
+	row := m.Index
+	if m.LineID != 0 {
+		if idxSrc, has := src.(lineIDIndexer); has {
+			if r, located := idxSrc.IndexOfLineID(m.LineID); located {
+				row = r
+			} else {
+				return 0, 0, false
+			}
+		}
+	}
+	n := src.Len()
+	if row < 0 || row >= n {
+		return 0, 0, false
+	}
+	text := src.At(row).Text
+	at := max(0, min(m.StartByte, len(text)))
+	at = alignRuneDown(text, at)
+	return row + 1, utf8.RuneCountInString(text[:at]) + 1, true
+}
+
 // SearchQuery returns active literal query.
 func (v *TextView) SearchQuery() string {
 	if v == nil {
@@ -736,6 +854,9 @@ func (v *TextView) Wheel(pt gfx.Point, delta int) bool {
 		return false
 	}
 	v.wheel -= steps * 120
+	if v.wrap {
+		return v.scrollWrapLines(-steps * 3)
+	}
 	old := v.Offset
 	v.Offset -= steps * 3
 	v.clampOffset()
@@ -757,6 +878,8 @@ func (v *TextView) Drag(y int32, start bool) bool {
 	}
 	old := v.Offset
 	v.Offset = v.bar.Drag(y, start)
+	v.wrapTopByte = 0
+	v.wrapHistory = v.wrapHistory[:0]
 	v.clampOffset()
 	if v.Offset != old {
 		v.Follow = v.Offset >= v.maxOffset()
@@ -799,32 +922,52 @@ func (v *TextView) Key(w *host.Window, ev host.KeyEvent) bool {
 	page := max(1, v.visible-1)
 	switch ev.Key {
 	case 38:
+		if v.wrap {
+			return v.scrollWrapLines(-1)
+		}
 		v.Offset = max(0, v.Offset-1)
 		v.Follow = false
 		return true
 	case 40:
+		if v.wrap {
+			return v.scrollWrapLines(1)
+		}
 		v.Offset = min(v.maxOffset(), v.Offset+1)
 		v.Follow = v.Offset >= v.maxOffset()
 		return true
 	case 33:
+		if v.wrap {
+			return v.scrollWrapLines(-page)
+		}
 		v.Offset = max(0, v.Offset-page)
 		v.Follow = false
 		return true
 	case 34:
+		if v.wrap {
+			return v.scrollWrapLines(page)
+		}
 		v.Offset = min(v.maxOffset(), v.Offset+page)
 		v.Follow = v.Offset >= v.maxOffset()
 		return true
 	case 36:
 		v.Offset = 0
+		v.wrapTopByte = 0
+		v.wrapHistory = v.wrapHistory[:0]
 		v.Follow = false
 		return true
 	case 35:
 		v.ScrollToBottom()
 		return true
 	case 37:
+		if v.wrap {
+			return false
+		}
 		v.ScrollHorizontal(-max(1, 4*v.charW))
 		return true
 	case 39:
+		if v.wrap {
+			return false
+		}
 		v.ScrollHorizontal(max(1, 4*v.charW))
 		return true
 	case 114:
@@ -878,6 +1021,7 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	if oldCW != v.charW || oldCJK != v.cjkW {
 		v.hintOffset = -1
 		v.hMaxRowW = 0
+		v.wrapHistory = v.wrapHistory[:0]
 	}
 	v.search.charW = v.charW
 
@@ -893,6 +1037,10 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 	needVBar := n > int((b.Bottom-b.Top)/lineH)
 	if needVBar {
 		view.Right = max(b.Left, view.Right-px(12))
+	}
+	if v.wrap {
+		v.drawWrapped(f, id, cmd, b, view, needVBar, lineH, c, font, src)
+		return
 	}
 	probeFirst := max(0, min(v.Offset, max(0, n-max(1, v.visible))))
 	probeCount := min(6, max(0, n-probeFirst))
@@ -953,6 +1101,9 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 
 	first, end := ListRange(n, v.Offset, view.Bottom-view.Top, lineH)
 	v.Offset = first
+	cr, hasCharSel := v.resolvedCharSelection(src)
+	v.visuals = v.visuals[:0]
+	v.lastWrapBytes = 0
 	for _, m := range v.search.matches {
 		if m.Index >= first && m.Index < end {
 			v.visMatches[m.Index-first] = append(v.visMatches[m.Index-first], m)
@@ -1021,6 +1172,17 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 		xStart := textLeft + startPx - v.OffsetX
 		if textRect.Right > textRect.Left && vis != "" {
 			f.WithClip(textRect, func() {
+				if hasCharSel {
+					if lo, hi, ok := charSelectionRow(cr, i, len(line)); ok {
+						s0, s1 := max(lo, startB), min(hi, endB)
+						if s1 > s0 {
+							r0, r1 := s0-startB, s1-startB
+							pw, _ := font.MeasureText(f.DC, vis[:r0])
+							hw, _ := font.MeasureText(f.DC, vis[r0:r1])
+							f.Fill(rect(xStart+pw, y, xStart+pw+hw, y+lineH), c.AccentSoft)
+						}
+					}
+				}
 				for _, m := range v.visMatches[slot] {
 					s0 := max(m.StartByte, startB)
 					s1 := min(m.EndByte, endB)
@@ -1048,6 +1210,10 @@ func (v *TextView) Draw(f *host.Frame, id host.WidgetID, cmd host.CommandID, b g
 				f.Text(drawR, gfx.FontMono, c.Text, vis, gfx.AlignLeft)
 			})
 		}
+		v.visuals = append(v.visuals, textVisual{
+			row: i, lineID: key, startByte: startB, endByte: endB,
+			screenX0: xStart, textLeft: textLeft, rect: rowRect, hitID: rid,
+		})
 	}
 	v.hintOffset = first
 

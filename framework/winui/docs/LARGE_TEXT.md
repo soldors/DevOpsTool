@@ -273,3 +273,133 @@ tv.SetSearch(w, bsrc, "ERROR", false, widget.SearchOptions{MaxMatches: 4096, Bat
 | 自动文件监控 / tail -f 真实日志文件读取、自动后台接管外部 `LogSource` 轮询 | ❌ 不在范围 | 工单明确勿引入文件监控服务；外部 `LogSource` 变更时机由调用方决定（追加后调用 `NotifySourceUpdated` 或显式 `SetSearch`） |
 | 多行正则表达式、正则语法、语法高亮解析、跨行整段匹配 | ❌ 不在范围 | 仅行内字面量搜索与简单大小写折叠；命中高亮显示当前保留窗口内可见行命中 |
 | Win7 SP1 实机、真实百万行外部文件磁盘 I/O 吞吐、真实第三方屏幕阅读器 | ❌ 未实机覆盖 | 纯 Go 实现零新 API/零 Win32 扩展依赖（仅使用标准 `gfx`/`host` 已有绘制），跨 `amd64`/`386` 编译与测试通过；Win7 实机需 XTLS/go-win7 工具链回归 |
+
+## 9. P27 扩展：超长单行、字符选区、折行与按需文件入口
+
+P27 在保留上述第 1–8 节默认行为的前提下增加可选能力。`TextView` 默认仍是无折行、
+行选区的只读视图；不调用新方法时既有测试与调用方行为不变。
+
+### 9.1 字节预算搜索与逻辑行跳转
+
+- 搜索每回合仍有 `SearchOptions.BatchLines` 行数上限，并新增固定 **64 KiB** 源字节
+  预算；正常短行继续走零分配整行快速路径，超长行用 `lineSearchSpansBudget` 分窗扫描，
+  跨批通过现有 `scanByte`/`nextByte` 行内游标续查。窗口重叠覆盖跨窗匹配边界，
+  非重叠、大小写折叠后的原始 UTF-8 字节位置与整行扫描一致。
+- 后台 `BoundedLogSource` worker 与 UI 外部源批次都按同一字节预算让出消息线程；
+  每批记录实际扫描字节数，供 P27 测试断言单批不超过预算。反向导航对超长前缀按窗口
+  扫描并记住最近命中，只有确实跨过文档首尾才回绕。`MaxMatches` 达到上限时
+  `Partial=true`，`CachedMatches` 永远只是缓存数量，不是未扫描完时的全局总数。
+- 新增 `TextView.JumpToLine(line int) bool`（1 起算逻辑行，越界不改位置）与
+  `TextView.CurrentMatchPosition(src) (line, column, ok)`（1 起算逻辑行/Unicode
+  码点列）。OpsTool 只读弹窗 `largeTextView` 增加 Ctrl+G（复用原生查找 EDIT，
+  IME/Enter/Esc 保持原路径），越界或非数字保留原滚动位置并反馈合法范围；状态栏
+  显示当前命中行列与“已扫描行数/局部缓存”进度。Ctrl+F、F3、Shift+F3、Esc 及原生
+  EDIT 的输入法组合继续由同一控件路径处理。
+- 保留的失败/兼容验证：P21 的 MaxMatches 1/2/1024、15,000 空行、队列满、快速换词、
+  取消、换源、关窗，以及 P25 的稀疏 `Next/Prev` 回绕都在双架构定向回归内。
+
+### 9.2 字符选区与原始字节复制/保存
+
+- `TextView.SetCharacterSelectionEnabled(true)` 显式选择加入字符选择（默认 false）；
+  `SetCharacterSelection(anchorRow, anchorByte, activeRow, activeByte)` /
+  `CharacterSelection()` 使用逻辑行稳定 `LineID`（源支持时）和原始 UTF-8 半开字节
+  区间，字节偏移落在有效 rune 边界，反向选择保留 anchor/active 方向、复制按文档顺序。
+  头部淘汰时按稳定行 ID 收缩，全部淘汰/代次变更/换源则清空，不落到错误行。
+- `PointerDown(id, pt, shift)` / `PointerDrag(pt)` 支持真实鼠标点击与拖动：命中来自
+  当前帧可视布局，中文/emoji/Tab 边界按物理字形宽度映射，行号区点击/拖动选择整逻辑
+  行，跨行可选择空行；越出视口时按行/横向小步滚动。OpsTool 的 `DragPressView` 先
+  判断竖向/横向滚动条再认领字符拖动，滚动条与选区互不抢占；行模式仍走原 `Click`。
+- `CharacterRange(src)` 给出有序范围；`WriteCharacterRangeTo` 流式写出，
+  `CharacterRangeTextBounded` 提供带 UTF-8 边界的短复制上限；`TextView` 的
+  `SelectedTextBounded` / `WriteSelectedTo` 在字符选区激活时自动走该路径，否则保持
+  原有行模式（默认 LF 连接）。源可实现可选 `TextRangeWriter` 保留原始
+  CRLF/LF、末尾空行及多段消息间的换行；`cmd/opstool.largeTextSource` 已实现，
+  OpsTool 的字符复制/导出因此逐字节保留原始终结符。P25 行选区与全量复制契约不变。
+
+### 9.3 软折行与视口惰性布局
+
+- `SetWrap(bool)` / `WrapEnabled()` 切换软折行，默认关。折行按 rune 宽度（Tab 4 格、
+  CJK/emoji 等宽规则）切片，不写回或修改 `LogSource` 原文；行号、搜索、命中行列、
+  字符选区与 `JumpToLine` 全部按逻辑行。关/开折行、宽度和 DPI 变化保留逻辑行锚点，
+  字符选区/命中按稳定身份重解析；`SetWrap` 关闭时保存逻辑行锚点并在重新开启时恢复
+  （非折行视口无法把末行置于顶部时只要求锚点仍可见）。
+- 布局只从当前逻辑行/顶部字节偏移开始，按视口行数惰性解码所需视觉片段，视觉行切片
+  上限为可见行数，不构建全文件视觉行表；16 MiB 单行固定视口的 Draw 仅扫描视口宽度
+  所需的约 1.3 KiB 折行字节（见 9.6）。折行模式禁用横向滚动与水平滚动条；滚轮/上下
+  键/翻页在折行内按视觉行推进，上滚使用有界锚点历史，下滚按需只解码前进片段。
+
+### 9.4 `examples/textviewer` 本地文件按需入口
+
+- 工具栏明确增加“打开本地文本…”按钮（经 `host.Window.ChooseFile` 由用户主动选择，
+  不访问真实日志路径或默认目录；测试注入选择回调）。也可由“关闭本地文件”返回本地
+  生成日志。示例文件视图只使用公开运行时 API 与标准库。
+- `fileTextSource` 在后台顺序扫描文件建立**稀疏检查点**（每 64 逻辑行一个 int64
+  偏移；不保存全部行偏移），每页读取 64 行并放入最多 6 页的有界 LRU 缓存；索引、
+  页面读取都在可取消后台 goroutine 进行，`At(row)` 在 UI 线程只读缓存或返回
+  “正在按需读取分页”占位并调度一次页面加载，加载完成回调经 `Window.Post` 重绘。
+  初始 `Len()` 在索引完成前为 0，UI 不阻塞。
+- 规则与现有文本一致：UTF-8 跨块校验、NUL 按二进制拒绝、非法 UTF-8 报错、CRLF/LF/
+  孤立 CR 分行、文件末尾换行产生末尾空行；全部文件偏移使用 int64，行数/页索引在
+  386 上检查整数范围。读取前后校验路径同一文件、大小与 mtime；文件被截短、改写或
+  替换时页面读取返回变化错误，示例关闭旧源并显示失败，不呈现错位页。
+- 空文件、非法 UTF-8、NUL、真实 1,169,671 字节含 512 KiB 单行的 11 页夹具、截短、
+  原地替换、30 轮打开/取消/关闭/重开均测试；每轮 `Close` 先取消并立即关闭文件句柄，
+  再等待后台退出，测试随后 `os.Remove` 必须成功；GDI/USER 净增长 ≤0（进程句柄读数
+  另记，含 Go runtime 线程池，不作为文件泄漏门禁）。
+- 边界：文件按需视图当前用于本地只读查看、滚动、折行、选择；全文搜索/复制导出按钮
+  保持保守提示，不把未加载占位行当作搜索结果或导出内容。OpsTool 三个只读入口仍
+  使用已冻结的 `largeTextSource`，完整搜索/复制/导出可用；按需文件能力未扩展到其它
+  业务模块。
+
+### 9.5 OpsTool 三个只读入口的新交互
+
+- SQL 单元格、执行消息、API 响应弹窗默认启用 `TextView` 字符选择；新增底部
+  “字符选择:开/关”“自动折行:关/开”“跳转行 (Ctrl+G)”按钮。字符选择和原始字节
+  导出走 `largeTextSource.WriteTextRange`；未启用字符选择时行选择保持旧 LF 拼接。
+- 查找状态文案始终区分“仅缓存/缓存不完整”和完整结果，并显示当前命中 `第 X 行第 Y 列`
+  与已扫描行数；`Copy` 字符/行/全部继续遵守 4 MiB 限制和原错误反馈，API 截断正文
+  的“仅限截断预览”范围语义保持不变。
+- P27 测试覆盖三条入口的字符模式、折行切换、跳转行、状态栏局部缓存文案、真实
+  Ctrl+G/Enter 消息、Ctrl+F、真实鼠标拖动、原始 CRLF/多段消息字符复制保存；
+  P25 原有快照、二进制拒绝、原子导出、取消重开和 90 次生命周期句柄回归继续执行。
+
+### 9.6 P27 测试、基准与实测记录（本机）
+
+环境：Windows 隔离桌面，`go1.26.1`、`CGO_ENABLED=0`、`GOWORK=off`；同一机器
+Intel i7-12700H。正式双架构命令与日志保存在
+`D:\Builds\WinUI\P26-P28-ffb7e66c\logs\P27`。
+
+新增测试：
+- `widget`: `TestP27ChunkedLineFixtures`（1/8/32 MiB 单行 JSON/XML/SQL/中文 UTF-8，
+  稀疏命中与跨 64 KiB 窗口匹配、大小写折叠原始字节位置对比、非重叠密集命中）、
+  `TestP27ChunkBoundaryCrossMatchesNonOverlapAndCaseFold`、
+  `TestP27SearchBudgetLongLineEmptyLinesCapsAndNavigation`（15,000 空行 + 4 MiB 行、
+  MaxMatches 1/2/1024、`JumpToLine`/位置、反向跨批回填与边界回绕）、
+  `TestP27LongLineWorkerYieldsAndCancels`、
+  `TestP27CharacterSelectionRangesCopyAndEviction`、
+  `TestP27CharacterPointerDragWrapGutterAndTabs`、
+  `TestP27WrapLazyLayoutLogicalAnchorSearchAndJump`、
+  `TestP27FixedViewportAllocationsNotProportionalToTotal`。
+- `examples/textviewer`: `TestP27FileSourceEmptyInvalidBinaryAndLongLine`、
+  `TestP27FileThirtyRoundCloseCancelAndReopen`、`TestP27ExampleOpenFileButtonOnDemand`。
+- `cmd/opstool`: `TestP27LargeTextRawCharacterRangesCopyAndSave`、
+  `TestP27LargeTextViewGotoStatusWrapCharacterState`、
+  `TestP27PartialSearchStatusNeverReportsCachedAsGlobal`、
+  `TestP27ThreeRoutesUseNewViewerControls`。
+
+新增基准（`./widget`）：`BenchmarkP27ChunkedLineSearch`（1/8/32 MiB ASCII 与 8 MiB
+中文不区分大小写）、`BenchmarkP27WrappedViewport`、`BenchmarkP27CharacterRangeCopy`、
+`BenchmarkP27PointerLookup`。基准在计时前构建夹具并预热；报告 `batches/op`、
+`max-batch-bytes`、`wrap-bytes/op`、`visual-rows/op` 与标准 `ns/op,B/op,allocs/op`。
+
+自审实测（amd64 代表性值）：64 KiB 单批扫描 1/8/32 MiB ASCII 单行分别约 17/129/513
+批、最大批 65536 字节、约 16 B/1 alloc/op；8 MiB 中文不区分大小写最大批 65534 字节；
+16 MiB 单行折行固定视口 `wrap-bytes/op≈1274`、视觉行 16 行；指针字形查表约 70 ns/op、
+0 alloc；固定视口 Draw 在源总量 1,000 与 1,000,000 行时均为 334 allocs/op、21 次
+`At`/帧（总量无关）。真实文件夹具 1,169,671 字节、641 逻辑行、11 页（每页 64 行），
+缓存峰值 6 页/387,840 字节，未整文件驻留；空/非法/NUL/截短/替换均按错误关闭，30 轮
+取消/关闭/重开后文件均可立即移除，GDI/USER 净增长 ≤0（最终双架构日志 GDI 1→1、
+USER 1→1），进程句柄含 Go 线程池另记。
+初次失败保留在 `logs/P27`，例如 `c-p27-stdout.log` 的原始区间/查询夹具失败随后修正；
+不设绝对耗时阈值，门禁使用批字节上限、缓存页/字节上限、匹配位置、像素/文本等价和
+句柄净增长。

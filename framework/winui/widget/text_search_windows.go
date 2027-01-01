@@ -250,6 +250,7 @@ type batchOutcome struct {
 	nextRow     int         // row index to resume from
 	nextByte    int         // byte offset inside nextRow (0 = fresh row)
 	linesRead   int         // exact number of getLine(row) calls made
+	bytesRead   int64       // source bytes actually scanned by line chunking in this batch
 	lastReadRow int         // last row index read (-1 if none)
 	lastReadID  uint64      // line ID of lastReadRow (0 if none)
 	cacheFull   bool        // stopped early due to maxNewMatches cap
@@ -264,6 +265,10 @@ type batchOutcome struct {
 // and has at most maxNewMatches entries (when maxNewMatches > 0); per-line span
 // slices are bounded to <= 128 entries so huge lines never allocate giant spans.
 func runSearchBatch(ctx context.Context, getLine func(row int) (string, uint64), startRow, startByte, count int, query, foldedQuery string, matchCase bool, maxNewMatches int, spanPool [][2]int) batchOutcome {
+	return runSearchBatchBudget(ctx, getLine, startRow, startByte, count, query, foldedQuery, matchCase, maxNewMatches, defaultSearchBatchBytes, spanPool)
+}
+
+func runSearchBatchBudget(ctx context.Context, getLine func(row int) (string, uint64), startRow, startByte, count int, query, foldedQuery string, matchCase bool, maxNewMatches, byteBudget int, spanPool [][2]int) batchOutcome {
 	res := batchOutcome{nextRow: startRow, nextByte: startByte, lastReadRow: -1}
 	if count <= 0 || query == "" {
 		res.canceled = ctx != nil && ctx.Err() != nil
@@ -274,16 +279,24 @@ func runSearchBatch(ctx context.Context, getLine func(row int) (string, uint64),
 	} else {
 		spanPool = spanPool[:0]
 	}
+	if byteBudget <= 0 {
+		byteBudget = defaultSearchBatchBytes
+	}
 	// Reuse one local span buffer per batch (<= 128 entries, never retained).
 	spans := make([][2]int, 0, 32)
 	for i := 0; i < count; i++ {
-		if ctx != nil && i%4 == 0 && ctx.Err() != nil {
+		if ctx != nil && ctx.Err() != nil {
 			res.nextRow = startRow + i
 			res.nextByte = 0
 			res.canceled = true
 			return res
 		}
 		row := startRow + i
+		if int64(res.bytesRead) >= int64(byteBudget) {
+			res.nextRow = row
+			res.nextByte = 0
+			return res
+		}
 		text, lid := getLine(row)
 		res.linesRead++
 		res.lastReadRow = row
@@ -307,8 +320,15 @@ func runSearchBatch(ctx context.Context, getLine func(row int) (string, uint64),
 			}
 		}
 		spans = spans[:0]
+		remaining := byteBudget - int(res.bytesRead)
+		if remaining < 1 {
+			remaining = 1
+		}
 		var lineExhausted bool
-		spans, _, lineExhausted = lineSearchSpans(text, query, foldedQuery, matchCase, from, budget, spans)
+		var used int
+		var nextByte int
+		spans, nextByte, lineExhausted, used = lineSearchSpansBudget(text, query, foldedQuery, matchCase, from, budget, remaining, spans)
+		res.bytesRead += int64(used)
 		for _, sp := range spans {
 			res.matches = append(res.matches, LineMatch{Index: row, LineID: lid, StartByte: sp[0], EndByte: sp[1]})
 		}
@@ -318,7 +338,9 @@ func runSearchBatch(ctx context.Context, getLine func(row int) (string, uint64),
 				res.nextByte = 0
 			} else {
 				res.nextRow = row
-				if len(spans) > 0 {
+				if nextByte > 0 {
+					res.nextByte = nextByte
+				} else if len(spans) > 0 {
 					res.nextByte = spans[len(spans)-1][1]
 				} else {
 					res.nextByte = from
@@ -328,9 +350,11 @@ func runSearchBatch(ctx context.Context, getLine func(row int) (string, uint64),
 			return res
 		}
 		if !lineExhausted {
-			// span budget exhausted inside this line (128 matches in one line) -> continue inside line next batch.
+			// Byte or span budget exhausted inside this line -> continue inside the line next batch.
 			res.nextRow = row
-			if len(spans) > 0 {
+			if nextByte > 0 {
+				res.nextByte = nextByte
+			} else if len(spans) > 0 {
 				res.nextByte = spans[len(spans)-1][1]
 			} else {
 				res.nextByte = from

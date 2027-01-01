@@ -91,6 +91,14 @@ type textSearchController struct {
 
 	scannedLinesTotal int64
 	charW             int32 // measured monospace char advance from last Draw (fallback 8)
+
+	batchBytes int // per-turn source byte budget (zero -> defaultSearchBatchBytes)
+
+	// In-module diagnostics for P27 tests/benchmarks; never exposed as public
+	// debug counters and never read by rendering/search decisions.
+	batchRuns      atomic.Int64
+	batchBytesUsed atomic.Int64
+	maxBatchBytes  atomic.Int64
 }
 
 func (t *textSearchController) ensureDefaults() {
@@ -98,9 +106,36 @@ func (t *textSearchController) ensureDefaults() {
 	if t.charW <= 0 {
 		t.charW = 8
 	}
+	if t.batchBytes <= 0 {
+		t.batchBytes = defaultSearchBatchBytes
+	}
 	if t.matches == nil {
 		t.matches = make([]LineMatch, 0, min(t.opts.MaxMatches, 64))
 	}
+}
+
+func (t *textSearchController) noteBatch(bytes int64) {
+	if bytes < 0 {
+		bytes = 0
+	}
+	t.batchRuns.Add(1)
+	t.batchBytesUsed.Add(bytes)
+	for {
+		old := t.maxBatchBytes.Load()
+		if bytes <= old || t.maxBatchBytes.CompareAndSwap(old, bytes) {
+			break
+		}
+	}
+}
+
+type searchWorkStats struct {
+	Runs      int64
+	BytesUsed int64
+	MaxBytes  int64
+}
+
+func (t *textSearchController) workStats() searchWorkStats {
+	return searchWorkStats{Runs: t.batchRuns.Load(), BytesUsed: t.batchBytesUsed.Load(), MaxBytes: t.maxBatchBytes.Load()}
 }
 
 // stopTasks cancels background worker (if any) and stops UI search flags. Must be UI thread.
@@ -148,6 +183,9 @@ func (t *textSearchController) setQuery(w *host.Window, src LogSource, query str
 	t.incrTo = 0
 	t.incrRescanRow = -1
 	t.maxScannedID = 0
+	t.batchRuns.Store(0)
+	t.batchBytesUsed.Store(0)
+	t.maxBatchBytes.Store(0)
 	if src != nil {
 		n := src.Len()
 		t.knownLen = n
@@ -198,6 +236,9 @@ func (t *textSearchController) clearSearch() {
 	t.scanPos = 0
 	t.scanByte = 0
 	t.scannedLinesTotal = 0
+	t.batchRuns.Store(0)
+	t.batchBytesUsed.Store(0)
+	t.maxBatchBytes.Store(0)
 }
 
 func (t *textSearchController) stats() SearchStats {
@@ -323,9 +364,10 @@ func (t *textSearchController) stepInitialBatch(src LogSource) bool {
 		return false
 	}
 	count := min(t.opts.BatchLines, n-startRow)
-	out := runSearchBatch(nil, func(r int) (string, uint64) {
+	out := runSearchBatchBudget(nil, func(r int) (string, uint64) {
 		return src.At(r).Text, sourceLineID(src, r)
-	}, startRow, startByte, count, t.query, t.folded, t.matchCase, room, nil)
+	}, startRow, startByte, count, t.query, t.folded, t.matchCase, room, t.batchBytes, nil)
+	t.noteBatch(out.bytesRead)
 
 	t.mergeMatches(out.matches, false)
 	t.scannedLinesTotal += int64(out.linesRead)
@@ -590,6 +632,10 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 	folded := t.folded
 	matchCase := t.matchCase
 	batchLines := t.opts.BatchLines
+	batchBytes := t.batchBytes
+	if batchBytes <= 0 {
+		batchBytes = defaultSearchBatchBytes
+	}
 	maxMatches := t.opts.MaxMatches
 	batchMatchCap := min(maxMatches, 256)
 	wDone := w.Done()
@@ -647,10 +693,11 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 			if ids[0] != reqID {
 				startByte = 0 // partial row evicted before snapshot -> start at this surviving row beginning
 			}
-			out := runSearchBatch(ctx, func(r int) (string, uint64) {
+			out := runSearchBatchBudget(ctx, func(r int) (string, uint64) {
 				li := r - firstRow
 				return texts[li], ids[li]
-			}, firstRow, startByte, len(texts), query, folded, matchCase, batchMatchCap, nil)
+			}, firstRow, startByte, len(texts), query, folded, matchCase, batchMatchCap, batchBytes, nil)
+			t.noteBatch(out.bytesRead)
 			if out.canceled {
 				return
 			}
@@ -684,7 +731,7 @@ func (t *textSearchController) startWorker(w *host.Window, bsrc *BoundedLogSourc
 			msg := workerBatchMsg{
 				gen: g, epoch: epoch, query: query, matchCase: matchCase,
 				src: bsrc, srcGen: srcGen, matches: matchesCopy, linesRead: out.linesRead,
-				lastReadID: lastReadID, done: len(texts) < batchLines && out.nextByte == 0 && !out.cacheFull,
+				lastReadID: lastReadID, done: out.linesRead == len(texts) && len(texts) < batchLines && out.nextByte == 0 && !out.cacheFull,
 				resumeID: resumeID, resumeByte: resumeByte,
 			}
 
@@ -899,6 +946,13 @@ type matchNavigation struct {
 	row, offset            int // offset is exclusive in reverse; -1 means a full row
 	baseID                 uint64
 	length                 int
+
+	// Reverse navigation scans a possibly huge prefix in bounded windows,
+	// remembering the last hit found so far and the next byte to scan.
+	revPos      int
+	revFound    bool
+	revSpan     [2]int
+	lastCounted int
 }
 
 func (v *TextView) navigate(w *host.Window, src LogSource, prev bool) bool {
@@ -922,7 +976,7 @@ func (v *TextView) navigate(w *host.Window, src LogSource, prev bool) bool {
 	if len(t.matches) == 0 && !t.searching && !t.incrActive {
 		return false
 	}
-	t.nav = &matchNavigation{view: v, prev: prev}
+	t.nav = &matchNavigation{view: v, prev: prev, lastCounted: -1}
 	// An initial scan may still deliver the adjacent hit. Its next batch
 	// resumes this request without racing a second scan against the worker.
 	if !t.searching && !t.incrActive {
@@ -986,6 +1040,7 @@ func (t *textSearchController) stepNavigation(canScan bool) {
 		nav.started = true
 		nav.baseID = baseLineIDOf(src)
 		nav.length = n
+		nav.revPos, nav.revFound, nav.revSpan = 0, false, [2]int{}
 		if cur, ok := t.currentMatch(); ok {
 			nav.row, nav.offset = cur.Index, cur.EndByte
 			if nav.prev {
@@ -993,12 +1048,29 @@ func (t *textSearchController) stepNavigation(canScan bool) {
 			}
 		} else if nav.prev {
 			nav.row, nav.offset, nav.wrapped = n-1, -1, true
+		} else {
+			nav.row, nav.offset = 0, 0
 		}
 	}
 	var buf [1][2]int
-	for range t.opts.BatchLines {
+	budget := t.batchBytes
+	if budget <= 0 {
+		budget = defaultSearchBatchBytes
+	}
+	used := 0
+	touched := false
+	countRow := func(row int) {
+		if nav.lastCounted != row {
+			nav.lastCounted = row
+			t.scannedLinesTotal++
+		}
+	}
+	for iter := 0; iter < t.opts.BatchLines && used < budget; iter++ {
 		if nav.row < 0 || nav.row >= n {
 			if nav.wrapped || n == 0 {
+				if touched {
+					t.noteBatch(int64(used))
+				}
 				t.nav = nil
 				return
 			}
@@ -1007,31 +1079,79 @@ func (t *textSearchController) stepNavigation(canScan bool) {
 			if nav.prev {
 				nav.row, nav.offset = n-1, -1
 			}
+			nav.revPos, nav.revFound, nav.revSpan = 0, false, [2]int{}
 		}
 		row := nav.row
-		text := src.At(row).Text
-		t.scannedLinesTotal++
-		from, limit := nav.offset, 1
-		if nav.prev {
-			if nav.offset >= 0 {
-				text = text[:min(len(text), nav.offset)]
-			}
-			from, limit = 0, lastSpanOnly
-			nav.row--
-			nav.offset = -1
-		} else {
-			nav.row++
-			nav.offset = 0
-		}
-		spans, _, _ := lineSearchSpans(text, t.query, t.folded, t.matchCase, from, limit, buf[:0])
-		if len(spans) == 0 {
+		if row < 0 || row >= n {
 			continue
 		}
-		m := LineMatch{Index: row, LineID: sourceLineID(src, row), StartByte: spans[0][0], EndByte: spans[0][1]}
-		t.retainNeighbor(m, nav.prev, nav.wrapped)
-		t.nav = nil
-		nav.view.scrollToCurrentMatch()
-		return
+		countRow(row)
+		touched = true
+		text := src.At(row).Text
+		if !nav.prev {
+			from := max(0, nav.offset)
+			if from > len(text) {
+				from = len(text)
+			}
+			remaining := budget - used
+			spans, nextByte, exhausted, bytes := lineSearchSpansBudget(text, t.query, t.folded, t.matchCase, from, 1, remaining, buf[:0])
+			used += bytes
+			if len(spans) > 0 {
+				m := LineMatch{Index: row, LineID: sourceLineID(src, row), StartByte: spans[0][0], EndByte: spans[0][1]}
+				t.noteBatch(int64(used))
+				t.retainNeighbor(m, false, nav.wrapped)
+				t.nav = nil
+				nav.view.scrollToCurrentMatch()
+				return
+			}
+			if !exhausted {
+				nav.offset = nextByte
+				break
+			}
+			nav.row++
+			nav.offset = 0
+		} else {
+			limit := -1
+			if nav.offset >= 0 {
+				limit = min(len(text), nav.offset)
+			}
+			if limit == 0 || len(text) == 0 {
+				nav.row--
+				nav.offset = -1
+				nav.revPos, nav.revFound, nav.revSpan = 0, false, [2]int{}
+				continue
+			}
+			prefix := text
+			if limit >= 0 {
+				prefix = text[:limit]
+			}
+			from := min(max(0, nav.revPos), len(prefix))
+			remaining := budget - used
+			spans, nextByte, exhausted, bytes := lineSearchSpansBudget(prefix, t.query, t.folded, t.matchCase, from, lastSpanOnly, remaining, buf[:0])
+			used += bytes
+			if len(spans) > 0 {
+				nav.revFound = true
+				nav.revSpan = spans[len(spans)-1]
+			}
+			if !exhausted {
+				nav.revPos = nextByte
+				break
+			}
+			if nav.revFound {
+				m := LineMatch{Index: row, LineID: sourceLineID(src, row), StartByte: nav.revSpan[0], EndByte: nav.revSpan[1]}
+				t.noteBatch(int64(used))
+				t.retainNeighbor(m, true, nav.wrapped)
+				t.nav = nil
+				nav.view.scrollToCurrentMatch()
+				return
+			}
+			nav.row--
+			nav.offset = -1
+			nav.revPos, nav.revFound, nav.revSpan = 0, false, [2]int{}
+		}
+	}
+	if touched {
+		t.noteBatch(int64(used))
 	}
 }
 
