@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -25,6 +27,9 @@ const (
 	viewSaveAll
 	viewClose
 	viewCancel
+	viewGoto
+	viewCharMode
+	viewWrap
 )
 
 type textExport struct {
@@ -49,6 +54,7 @@ type largeTextView struct {
 	cancel      context.CancelFunc
 	export      *textExport
 	copyPending bool
+	gotoMode    bool
 	ready       chan struct{}
 	choose      func(host.FileDialog) (string, bool, error)
 	copy        func(string, func(error)) error
@@ -92,6 +98,7 @@ func (d *nativeWindow) openLargeText(title, scope string, records []string) bool
 	ctx, cancel := context.WithCancel(context.Background())
 	v := &largeTextView{ctx: ctx, cancel: cancel, scope: scope, edit: host.Edit{Placeholder: "查找文本（Ctrl+F）", Submit: viewFind}, ready: make(chan struct{})}
 	v.tv.ShowLineNo = true
+	v.tv.SetCharacterSelectionEnabled(true)
 	v.tv.SetSelection(-1, -1)
 	v.edit.RequestFocus()
 	size := 0
@@ -175,34 +182,12 @@ func (v *largeTextView) Draw(f *host.Frame) {
 	}
 	button(viewCase, x+3*step, y, step, "区分大小写", caseStyle)
 	y += h + px(8)
-	footer := b.Bottom - px(44)
+	footer := b.Bottom - px(78)
 	body := gfx.Rect{Left: left, Top: y, Right: right, Bottom: footer - px(34)}
-	status := v.scope
 	if v.src != nil {
 		v.tv.Draw(f, f.ID(101), viewSelect, body, v.src)
-		status += fmt.Sprintf(" · %d 行", v.src.Len())
-		stats := v.tv.SearchStats()
-		if stats.Query != "" {
-			switch {
-			case stats.Partial && stats.Searching:
-				status += fmt.Sprintf(" · 继续查找中，已缓存 %d 处", stats.CachedMatches)
-			case stats.Partial:
-				status += fmt.Sprintf(" · 仅缓存 %d 处，继续查找可翻页", stats.CachedMatches)
-			case stats.Searching:
-				status += fmt.Sprintf(" · 查找中，已找到 %d 处", stats.CachedMatches)
-			default:
-				status += fmt.Sprintf(" · %d 处匹配", stats.CachedMatches)
-			}
-			if m, ok := v.tv.CurrentMatch(); ok {
-				status += fmt.Sprintf(" · 当前第 %d 行", m.Index+1)
-			}
-		}
-	} else if v.note == "" {
-		status += " · 正在建立行索引…"
 	}
-	if v.note != "" {
-		status += " · " + v.note
-	}
+	status := v.statusText()
 	f.Text(dialogBox(left, body.Bottom, width, px(32)), gfx.FontSub, f.Theme.Text, status, gfx.AlignLeft)
 	step = min(px(112), width/5)
 	var disabled widget.Style
@@ -218,11 +203,63 @@ func (v *largeTextView) Draw(f *host.Frame) {
 		button(viewSaveAll, left+3*step-gap, footer, step, "导出全部…", disabled)
 	}
 	button(viewClose, right-step, footer, step, "关闭", 0)
+	row2 := footer + h + px(6)
+	bw := width / 4
+	charLabel := "字符选择:开"
+	if !v.tv.CharacterSelectionEnabled() {
+		charLabel = "字符选择:关"
+	}
+	wrapLabel := "自动折行:关"
+	if v.tv.WrapEnabled() {
+		wrapLabel = "自动折行:开"
+	}
+	var charStyle, wrapStyle widget.Style
+	if v.tv.CharacterSelectionEnabled() {
+		charStyle = widget.Selected
+	}
+	if v.tv.WrapEnabled() {
+		wrapStyle = widget.Selected
+	}
+	button(viewCharMode, left-gap, row2, bw, charLabel, charStyle)
+	button(viewWrap, left+bw-gap, row2, bw, wrapLabel, wrapStyle)
+	button(viewGoto, left+2*bw-gap, row2, width-2*bw, "跳转行 (Ctrl+G)", 0)
+}
+
+func (v *largeTextView) statusText() string {
+	status := v.scope
+	if v.src != nil {
+		status += fmt.Sprintf(" · %d 行", v.src.Len())
+		stats := v.tv.SearchStats()
+		if stats.Query != "" {
+			switch {
+			case stats.Partial && stats.Searching:
+				status += fmt.Sprintf(" · 继续查找中，已缓存 %d 处，已扫描 %d 行", stats.CachedMatches, stats.ScannedLines)
+			case stats.Partial:
+				status += fmt.Sprintf(" · 仅缓存 %d 处，已扫描 %d 行（缓存不完整，可继续翻页）", stats.CachedMatches, stats.ScannedLines)
+			case stats.Searching:
+				status += fmt.Sprintf(" · 查找中，已找到 %d 处，已扫描 %d 行", stats.CachedMatches, stats.ScannedLines)
+			default:
+				status += fmt.Sprintf(" · %d 处匹配，已扫描 %d 行", stats.CachedMatches, stats.ScannedLines)
+			}
+			if line, col, ok := v.tv.CurrentMatchPosition(v.src); ok {
+				status += fmt.Sprintf(" · 当前第 %d 行第 %d 列", line, col)
+			}
+		}
+	} else if v.note == "" {
+		status += " · 正在建立行索引…"
+	}
+	if v.note != "" {
+		status += " · " + v.note
+	}
+	return status
 }
 
 func (v *largeTextView) search(w *host.Window, prev bool) {
 	if v.src == nil {
 		return
+	}
+	if v.gotoMode {
+		v.exitGoto()
 	}
 	v.note = ""
 	if v.tv.SearchQuery() != v.edit.Value || v.tv.SearchStats().MatchCase != v.matchCase {
@@ -244,14 +281,40 @@ func (v *largeTextView) Activate(w *host.Window, id host.WidgetID, cmd host.Comm
 		w.Close()
 		return
 	case viewSelect:
-		if v.tv.Click(id, w.Activation().Shift) {
+		if v.tv.CharacterSelectionEnabled() {
+			if v.tv.PointerDown(id, w.Activation().Point, w.Activation().Shift) {
+				v.note = ""
+			}
+		} else if v.tv.Click(id, w.Activation().Shift) {
 			v.note = ""
+		}
+	case viewCharMode:
+		enabled := !v.tv.CharacterSelectionEnabled()
+		v.tv.SetSelection(-1, -1)
+		v.tv.SetCharacterSelectionEnabled(enabled)
+		if enabled {
+			v.note = "字符选择：拖动选择 UTF-8 字符，Ctrl+C 复制"
+		} else {
+			v.note = "行选择：点击行并配合 Shift"
+		}
+	case viewWrap:
+		v.tv.SetWrap(!v.tv.WrapEnabled())
+		if v.tv.WrapEnabled() {
+			v.note = "自动折行：开（不修改原文）"
+		} else {
+			v.note = "自动折行：关（横向滚动）"
 		}
 	case viewCase:
 		v.matchCase = !v.matchCase
 		v.search(w, false)
 	case viewFind, viewNext, viewPrev:
-		v.search(w, cmd == viewPrev)
+		if cmd == viewFind && v.gotoMode {
+			v.submitGoto(w)
+		} else {
+			v.search(w, cmd == viewPrev)
+		}
+	case viewGoto:
+		v.beginGoto(w)
 	case viewCopy, viewCopyAll:
 		v.copyRange(w, cmd == viewCopyAll)
 	case viewSaveSelection, viewSaveAll:
@@ -263,7 +326,12 @@ func (v *largeTextView) Activate(w *host.Window, id host.WidgetID, cmd host.Comm
 }
 
 func (v *largeTextView) Key(w *host.Window, e host.KeyEvent) bool {
+	if e.Ctrl && e.Key == 'G' {
+		v.beginGoto(w)
+		return true
+	}
 	if e.Ctrl && e.Key == 'F' {
+		v.exitGoto()
 		v.edit.RequestFocus()
 		return true
 	}
@@ -272,6 +340,62 @@ func (v *largeTextView) Key(w *host.Window, e host.KeyEvent) bool {
 		return true
 	}
 	return v.src != nil && v.tv.Key(w, e)
+}
+
+func (v *largeTextView) beginGoto(w *host.Window) {
+	if v.src == nil {
+		v.note = "尚无文本可跳转"
+		if w != nil {
+			w.Invalidate()
+		}
+		return
+	}
+	v.gotoMode = true
+	v.edit.Value = ""
+	v.edit.Placeholder = "跳转到行（1 起算）"
+	v.edit.RequestFocus()
+	v.note = fmt.Sprintf("输入 1–%d 的逻辑行号后回车", v.src.Len())
+	if w != nil {
+		w.Invalidate()
+	}
+}
+
+func (v *largeTextView) exitGoto() {
+	if !v.gotoMode {
+		return
+	}
+	v.gotoMode = false
+	v.edit.Placeholder = "查找文本（Ctrl+F）"
+	v.edit.Value = v.tv.SearchQuery()
+}
+
+func (v *largeTextView) submitGoto(w *host.Window) {
+	if v.src == nil {
+		return
+	}
+	n := v.src.Len()
+	raw := strings.TrimSpace(v.edit.Value)
+	line, err := strconv.Atoi(raw)
+	if err != nil || line < 1 || line > n {
+		if n == 0 {
+			v.note = "文件没有逻辑行，无法跳转"
+		} else {
+			v.note = fmt.Sprintf("行号无效：请输入 1–%d（当前位置保留）", n)
+		}
+		if w != nil {
+			w.Invalidate()
+		}
+		return
+	}
+	if !v.tv.JumpToLine(line) {
+		v.note = fmt.Sprintf("行号无效：请输入 1–%d（当前位置保留）", n)
+	} else {
+		v.note = fmt.Sprintf("已跳转到第 %d 行", line)
+		v.exitGoto()
+	}
+	if w != nil {
+		w.Invalidate()
+	}
 }
 func (v *largeTextView) Wheel(pt gfx.Point, delta int) { v.tv.Wheel(pt, delta) }
 func (v *largeTextView) Drag(id host.WidgetID, _ host.CommandID, pt gfx.Point, start bool) bool {
@@ -282,6 +406,30 @@ func (v *largeTextView) Drag(id host.WidgetID, _ host.CommandID, pt gfx.Point, s
 		return v.tv.HDrag(pt.X, start)
 	}
 	return false
+}
+
+// DragPress handles scrollbar drags first (never stolen by character drag),
+// then claim-character-selection, and line mode falls back to Click/Activate.
+func (v *largeTextView) DragPress(w *host.Window, id host.WidgetID, _ host.CommandID, pt gfx.Point, start bool) bool {
+	if v.tv.IsScrollBar(id) {
+		return v.tv.Drag(pt.Y, start)
+	}
+	if v.tv.IsHScrollBar(id) {
+		return v.tv.HDrag(pt.X, start)
+	}
+	if !v.tv.CharacterSelectionEnabled() {
+		return false
+	}
+	if start {
+		info := w.PressInfo()
+		if !v.tv.PointerDown(id, pt, info.Shift) {
+			return false
+		}
+		v.note = ""
+		return true
+	}
+	v.tv.PointerDrag(pt)
+	return true
 }
 
 func (v *largeTextView) selected() (largeTextRange, bool) {
@@ -298,17 +446,35 @@ func (v *largeTextView) copyRange(w *host.Window, all bool) {
 	if v.copyPending || v.copy == nil || v.src == nil {
 		return
 	}
-	r, ok := v.selected()
+	src := v.src
+	var charRange widget.CharacterRange
+	hasChar := false
+	if !all {
+		charRange, hasChar = v.tv.CharacterRange(src)
+	}
+	var r largeTextRange
 	if all {
-		r = largeTextRange{v.src, -1, -1}
-	} else if !ok {
-		v.note = "请先点击行，按住 Shift 可连续选择"
-		return
+		r = largeTextRange{src, -1, -1}
+	} else if !hasChar {
+		var ok bool
+		r, ok = v.selected()
+		if !ok {
+			v.note = "请先选择字符范围或行"
+			return
+		}
 	}
 	v.copyPending = true
 	v.note = "正在复制…"
 	go func() {
-		text, fits := r.copyText(v.ctx)
+		var text string
+		var fits bool
+		if hasChar {
+			var truncated bool
+			text, truncated = widget.CharacterRangeTextBounded(src, charRange, largeTextCopyLimit)
+			fits = !truncated
+		} else {
+			text, fits = r.copyText(v.ctx)
+		}
 		postText(v.ctx, w, func() {
 			v.copyPending = false
 			if !fits {
@@ -345,12 +511,22 @@ func (v *largeTextView) save(w *host.Window, all bool) {
 	if v.export != nil || v.src == nil || v.choose == nil {
 		return
 	}
-	r, ok := v.selected()
+	src := v.src
+	var charRange widget.CharacterRange
+	hasChar := false
+	if !all {
+		charRange, hasChar = v.tv.CharacterRange(src)
+	}
+	var r largeTextRange
 	if all {
-		r = largeTextRange{v.src, -1, -1}
-	} else if !ok {
-		v.note = "请先选择要导出的行"
-		return
+		r = largeTextRange{src, -1, -1}
+	} else if !hasChar {
+		var ok bool
+		r, ok = v.selected()
+		if !ok {
+			v.note = "请先选择要导出的字符范围或行"
+			return
+		}
 	}
 	path, ok, err := v.choose(host.FileDialog{Title: "导出文本 · " + v.scope, Name: "text.txt", DefaultExt: "txt", Save: true, Filters: append([]host.FileFilter{{Name: "UTF-8 文本", Pattern: "*.txt"}}, allFilesFilter()...)})
 	if v.ctx.Err() != nil {
@@ -371,7 +547,13 @@ func (v *largeTextView) save(w *host.Window, all bool) {
 	go func() {
 		defer close(job.done)
 		defer cancel()
-		err := saveLargeText(path, func(dst io.Writer) error { return r.write(ctx, dst) }, func() bool { return ctx.Err() == nil && job.claimed.CompareAndSwap(false, true) })
+		err := saveLargeText(path, func(dst io.Writer) error {
+			if hasChar {
+				_, err := widget.WriteCharacterRangeTo(ctx, dst, src, charRange, widget.SelectionWriteOptions{})
+				return err
+			}
+			return r.write(ctx, dst)
+		}, func() bool { return ctx.Err() == nil && job.claimed.CompareAndSwap(false, true) })
 		postText(v.ctx, w, func() {
 			if v.export != job {
 				return

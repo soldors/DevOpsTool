@@ -105,6 +105,148 @@ func (s *largeTextSource) At(row int) widget.LogEntry {
 	return widget.LogEntry{Text: strings.TrimRight(p.text[begin:end], "\r\n")}
 }
 
+// rawRow returns row's visible text (same as At(row).Text) and its original
+// terminator bytes: CRLF/LF/CR from the part, an LF between separate message
+// parts, or "" for the document's last line. The concatenation of
+// content+term over every row is exactly the frozen document representation
+// that the viewer's "copy all" uses.
+func (s *largeTextSource) rawRow(row int) (content, term string, ok bool) {
+	if row < 0 || row >= s.count || len(s.parts) == 0 {
+		return "", "", false
+	}
+	i := sort.Search(len(s.parts), func(i int) bool { return s.parts[i].first > row }) - 1
+	if i < 0 || i >= len(s.parts) {
+		return "", "", false
+	}
+	p := &s.parts[i]
+	n := row - p.first
+	begin, end := 0, len(p.text)
+	if n > 0 {
+		begin = p.starts[n-1]
+	}
+	if n < len(p.starts) {
+		end = p.starts[n]
+		raw := p.text[begin:end]
+		content = strings.TrimRight(raw, "\r\n")
+		term = raw[len(content):]
+		return content, term, true
+	}
+	// Last line of this message part has no in-part terminator; a following
+	// message part is separated by exactly one LF in the frozen document.
+	content = p.text[begin:end]
+	if i+1 < len(s.parts) {
+		term = "\n"
+	}
+	return content, term, true
+}
+
+// WriteTextRange implements widget.TextRangeWriter for character selections.
+// It streams original row bytes plus original CRLF/LF terminators and trailing
+// blank lines without constructing the whole selection in memory.
+func (s *largeTextSource) WriteTextRange(ctx context.Context, dst io.Writer, startLine, startByte, endLine, endByte int, opt widget.SelectionWriteOptions) (int64, error) {
+	if dst == nil {
+		return 0, errors.New("winui: nil text range destination")
+	}
+	if s == nil || s.count == 0 {
+		return 0, nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	startLine = max(0, min(startLine, s.count-1))
+	endLine = max(0, min(endLine, s.count-1))
+	if startLine > endLine {
+		startLine, endLine = endLine, startLine
+		startByte, endByte = endByte, startByte
+	}
+	if startLine == endLine && startByte > endByte {
+		startByte, endByte = endByte, startByte
+	}
+	chunk := opt.ChunkBytes
+	if chunk <= 0 {
+		chunk = 32 << 10
+	}
+	buf := make([]byte, chunk)
+	var written int64
+	writeAll := func(p []byte) error {
+		for len(p) > 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			n, err := dst.Write(p)
+			if n < 0 || n > len(p) {
+				return io.ErrShortWrite
+			}
+			written += int64(n)
+			p = p[n:]
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return io.ErrShortWrite
+			}
+		}
+		return nil
+	}
+	writeString := func(text string) error {
+		for len(text) > 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			take := min(len(text), chunk)
+			copy(buf, text[:take])
+			if err := writeAll(buf[:take]); err != nil {
+				return err
+			}
+			text = text[take:]
+		}
+		return nil
+	}
+	for row := startLine; row <= endLine; row++ {
+		if err := ctx.Err(); err != nil {
+			return written, err
+		}
+		content, term, ok := s.rawRow(row)
+		if !ok {
+			continue
+		}
+		if row == startLine && row == endLine {
+			lo, hi := max(0, min(startByte, len(content))), max(0, min(endByte, len(content)))
+			if hi < lo {
+				lo, hi = hi, lo
+			}
+			if err := writeString(content[lo:hi]); err != nil {
+				return written, err
+			}
+			break
+		}
+		if row == startLine {
+			lo := max(0, min(startByte, len(content)))
+			if err := writeString(content[lo:]); err != nil {
+				return written, err
+			}
+			if err := writeString(term); err != nil {
+				return written, err
+			}
+			continue
+		}
+		if row == endLine {
+			hi := max(0, min(endByte, len(content)))
+			if err := writeString(content[:hi]); err != nil {
+				return written, err
+			}
+			break
+		}
+		if err := writeString(content); err != nil {
+			return written, err
+		}
+		if err := writeString(term); err != nil {
+			return written, err
+		}
+	}
+	return written, ctx.Err()
+}
+
 // A negative start means the entire document. The selected range is
 // inclusive and has the TextView contract (LF between selected lines).
 type largeTextRange struct {
