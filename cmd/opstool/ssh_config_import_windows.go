@@ -41,19 +41,20 @@ type sshConfigImportRow struct {
 }
 
 type sshConfigImportState struct {
-	open       bool
-	path       string
-	rows       []sshConfigImportRow
-	warnings   []string
-	skipped    []string
-	err        string
-	overwrite  bool
-	group      string
-	env        environment
-	envSet     bool
-	scroll     int
-	parsed     bool
-	parsedPath string
+	open                            bool
+	path                            string
+	rows                            []sshConfigImportRow
+	warnings                        []string
+	skipped                         []string
+	err                             string
+	overwrite                       bool
+	group                           string
+	env                             environment
+	envSet                          bool
+	scroll                          int
+	parsed                          bool
+	parsedPath                      string
+	previewImported, previewSkipped int
 }
 
 // sshConfigDefaultPath 返回 %USERPROFILE%\.ssh\config。
@@ -198,7 +199,21 @@ func (d *nativeWindow) sshConfigBuildRows(res sshcfg.ImportResult) []sshConfigIm
 // sshConfigLoadPreview 解析配置文件并生成预览状态（不修改主机清单）。
 func (d *nativeWindow) sshConfigLoadPreview(path string) bool {
 	st := &d.app.ssh.configImport
+	// Only carry explicit exclusions across refreshes of the same file.
+	type identity struct{ name, host, port, user, key string }
+	key := func(row sshConfigImportRow) identity {
+		return identity{row.name, row.hostName, row.port, row.user, row.keyPath}
+	}
+	excluded := map[identity]bool{}
 	st.path = strings.TrimSpace(path)
+	if st.parsed && st.parsedPath == st.path {
+		for _, row := range st.rows {
+			if !row.include && row.conflict != "duplicate" {
+				excluded[key(row)] = true
+			}
+		}
+	}
+	st.previewImported, st.previewSkipped = 0, 0
 	st.err = ""
 	st.parsed = false
 	st.parsedPath = ""
@@ -218,6 +233,11 @@ func (d *nativeWindow) sshConfigLoadPreview(path string) bool {
 	st.warnings = res.Warnings
 	st.skipped = res.Skipped
 	st.rows = d.sshConfigBuildRows(res)
+	for i, row := range st.rows {
+		if row.conflict == "duplicate" || excluded[key(row)] {
+			st.rows[i].include = false
+		}
+	}
 	st.parsed = true
 	st.parsedPath = st.path
 	if len(st.rows) == 0 {
@@ -309,6 +329,7 @@ func (d *nativeWindow) sshConfigPlan() sshConfigPlanResult {
 func (d *nativeWindow) sshConfigRefreshJumps() {
 	st := &d.app.ssh.configImport
 	plan := d.sshConfigPlan()
+	st.previewImported, st.previewSkipped = plan.imported, plan.skipped
 	for i := range st.rows {
 		if _, ok := plan.rowHost[i]; !ok {
 			st.rows[i].jumpHostID = ""

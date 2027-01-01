@@ -170,3 +170,19 @@ func TestP30SSHConfigImportCancelKeepsHostsAndClampsScroll(t *testing.T) {
 		t.Fatalf("cancel wrote ssh_hosts.json: %s", raw)
 	}
 }
+
+func TestP30ImportReparseKeepsExclusionsByIdentity(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	path := p30WriteConfig(t, 3)
+	st := &d.app.ssh.configImport
+	if !d.sshConfigLoadPreview(path) {
+		t.Fatal(st.err)
+	}
+	st.rows[1].include = false
+	if err := os.WriteFile(path, []byte("Host p30-01\n  HostName 10.9.0.2\n  User ops\nHost other\n  HostName 10.9.0.5\n  User ops\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !d.sshConfigLoadPreview(path) || len(st.rows) != 2 || st.rows[0].include || !st.rows[1].include {
+		t.Fatal("reparse discarded or moved the user's exclusion")
+	}
+}

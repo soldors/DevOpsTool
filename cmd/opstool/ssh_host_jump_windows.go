@@ -63,18 +63,22 @@ func (d *nativeWindow) openSSHJumpMenu(anchor *wapi.RECT) {
 		// P30：SSH 主机弹窗已迁 WinUI 视图，调用方必须传入有效屏幕锚点。
 		return
 	}
+	dialog := d.modal.sshHostUI
 	d.openTitledContextMenuAt("", items, a.Left, a.Bottom, func(kind string) {
+		if d.modal.sshHostUI != dialog {
+			return
+		}
 		if len(kind) < 5 || kind[:5] != "jump:" {
 			return
 		}
 		id := kind[5:]
-		if id != "" {
-			for _, h := range d.app.ssh.hosts {
-				if h.id == id && h.id == f.editingHostID {
-					return
-				}
-			}
+		if id != "" && (id == f.editingHostID || d.sshHostByID(id) == nil) {
+			return
 		}
+		if dialog != nil {
+			dialog.stopTest()
+		}
+		f.tested = ""
 		f.jumpHostID = id
 		d.invalidateSSHHostModal()
 	}, &a)

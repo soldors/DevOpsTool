@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/host"
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -98,7 +99,7 @@ func TestP30SSHHostTestConnectionDemoFeedbackAndLateCallbackGuard(t *testing.T) 
 	if d.modal.open || d.modal.sshHostUI != nil {
 		t.Fatal("Esc did not close the SSH host modal")
 	}
-	_ = dialog
+	generation := dialog.testGeneration
 	// 再次打开：表单已由关闭清理清空，新视图是全新实例。
 	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
 	d.openSSHHostModal()
@@ -106,6 +107,7 @@ func TestP30SSHHostTestConnectionDemoFeedbackAndLateCallbackGuard(t *testing.T) 
 	if st2 == dialog {
 		t.Fatal("reopened modal must use a fresh view state")
 	}
+	dialog.finishTest(generation, sshAuthPassword, "", false, "stale")
 	if d.app.ssh.hostForm.tested != "" {
 		t.Fatalf("stale feedback survived reopen: %q", d.app.ssh.hostForm.tested)
 	}
@@ -291,5 +293,48 @@ func TestP30ThreeModalsAlternateThirtyRounds(t *testing.T) {
 	t.Logf("TestP30 30 rounds GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
 	if afterG > beforeG || afterU > beforeU {
 		t.Fatalf("handle growth across 30 alternating rounds: GDI %d -> %d USER %d -> %d", beforeG, afterG, beforeU, afterU)
+	}
+}
+
+func TestP30SSHHostKeepaliveIndependentOfEnvironment(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	f := &d.app.ssh.hostForm
+	*f = sshHostForm{open: true, editingHostID: "demo", env: envProd, envSet: true, envProd: true}
+	st := &sshHostUIState{d: d}
+	d.modal.sshHostUI = st
+	for i, expected := range []int{0, -1, 15, 30, 60} {
+		f.keepaliveSec = 77
+		st.Activate(nil, 0, sshHostKeepaliveCmdBase+host.CommandID(i))
+		if f.keepaliveSec != expected || f.env != envProd {
+			t.Errorf("keepalive choice %d routed to wrong field", i)
+		}
+	}
+}
+
+func TestP30SSHHostRejectsLateTestAndRemovedTarget(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, _ := p30SSHHostSetup(t)
+	defer d.closeModal()
+	d.app.ssh.hosts = []sshHost{{id: "demo", name: "demo", host: "demo.invalid", port: "22", user: "test", authKind: sshAuthPassword}}
+	if !d.openSSHHostEditForm("demo") {
+		t.Fatal("open")
+	}
+	st := sshHostDrawFrame(t, d)
+	gen := st.testGeneration
+	st.edits["host"].Value = "changed.invalid"
+	st.finishTest(gen, sshAuthPassword, "", false, "stale")
+	if d.app.ssh.hostForm.tested != "" {
+		t.Error("late probe updated changed target")
+	}
+	st.edits["password"].Value = "synthetic"
+	d.app.ssh.hosts = nil
+	d.sshHostModalSave()
+	if !d.modal.open || d.app.ssh.hostForm.err == "" || len(d.authProv.(*mockAuthProvider).entries) > 0 {
+		t.Error("save was not rejected before credential write")
+	}
+	d.closeModal()
+	if st.edits["password"].Value != "" {
+		t.Error("closed editor retained secret")
 	}
 }

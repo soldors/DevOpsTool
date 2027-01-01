@@ -228,9 +228,9 @@ func (ui *sshConfigImportUIState) Draw(f *host.Frame) {
 		gfx.FontSub, c.Text, "覆盖已存在主机", gfx.AlignLeft)
 	f.Hit(f.ID(24), sshCfgOverwriteCmd, l.overwriteBox)
 	f.Cursor(l.overwriteBox, host.CursorHand)
-	plan := ui.d.sshConfigPlan()
+	// Reuse counts computed on parse/selection changes. Apply rebuilds the authoritative plan.
 	f.Text(l.summary, gfx.FontSub, c.Muted,
-		fmt.Sprintf("解析 %d 项 · 将导入 %d 台", len(st.rows), plan.imported), gfx.AlignLeft)
+		fmt.Sprintf("解析 %d 项 · 将导入 %d 台", len(st.rows), st.previewImported), gfx.AlignLeft)
 	legend := []struct {
 		Label string
 		Color gfx.Color
@@ -308,8 +308,10 @@ func (ui *sshConfigImportUIState) Draw(f *host.Frame) {
 				f.Text(dialogBox(textX, rect.Top, textW, rowH), gfx.FontSub, ink, truncateStr(value, 40), gfx.AlignLeft)
 				cx += cols[ci]
 			}
-			f.Hit(f.ID(uint64(300+i)), sshCfgRowCmdBase+host.CommandID(i), rect)
-			f.Cursor(rect, host.CursorHand)
+			if row.conflict != "duplicate" {
+				f.Hit(f.ID(uint64(300+i)), sshCfgRowCmdBase+host.CommandID(i), rect)
+				f.Cursor(rect, host.CursorHand)
+			}
 			ui.rowRects = append(ui.rowRects, rect)
 		}
 	})
@@ -329,11 +331,11 @@ func (ui *sshConfigImportUIState) Draw(f *host.Frame) {
 			}
 			note += fmt.Sprintf("警告 %d 条", len(st.warnings))
 		}
-		if plan.skipped > 0 {
+		if st.previewSkipped > 0 {
 			if note != "" {
 				note += " · "
 			}
-			note += fmt.Sprintf("跳过 %d 项", plan.skipped)
+			note += fmt.Sprintf("跳过 %d 项", st.previewSkipped)
 		}
 		if note != "" {
 			f.Text(l.errRect, gfx.FontSub, c.Muted, note, gfx.AlignLeft)
@@ -341,11 +343,11 @@ func (ui *sshConfigImportUIState) Draw(f *host.Frame) {
 	}
 	dialogButton(f, sshCfgCancelCmd, l.cancel, "取消", 0)
 	label := "导入"
-	if plan.imported > 0 {
-		label = fmt.Sprintf("导入 %d 台", plan.imported)
+	if st.previewImported > 0 {
+		label = fmt.Sprintf("导入 %d 台", st.previewImported)
 	}
 	style := widget.Primary
-	if plan.imported == 0 {
+	if st.previewImported == 0 {
 		style = widget.Disabled
 	}
 	dialogButton(f, sshCfgImportCmd, l.importBtn, label, style)
@@ -362,6 +364,14 @@ func (ui *sshConfigImportUIState) Activate(w *host.Window, _ host.WidgetID, cmd 
 	case cmd == sshCfgCancelCmd:
 		d.closeModal()
 	case cmd == sshCfgImportCmd:
+		ui.syncFromEdits()
+		if !st.parsed || st.parsedPath != st.path {
+			if d.sshConfigLoadPreview(st.path) {
+				st.err = "预览已更新，请核对后再次点击导入"
+			}
+			ui.refresh()
+			return
+		}
 		d.sshConfigConfirmImport()
 	case cmd == sshCfgBrowseCmd:
 		ui.browse()
@@ -381,6 +391,9 @@ func (ui *sshConfigImportUIState) Activate(w *host.Window, _ host.WidgetID, cmd 
 		ui.refresh()
 	case cmd >= sshCfgRowCmdBase && int(cmd-sshCfgRowCmdBase) < len(st.rows):
 		idx := int(cmd - sshCfgRowCmdBase)
+		if st.rows[idx].conflict == "duplicate" {
+			return
+		}
 		ui.syncFromEdits()
 		st.rows[idx].include = !st.rows[idx].include
 		d.sshConfigRefreshJumps()
@@ -411,7 +424,7 @@ func (ui *sshConfigImportUIState) browse() {
 		dir = sshKeyInitialDir()
 	}
 	path, ok := pickSSHConfigFile(apiNetworkOwnedHWND(d), dir)
-	if !ok || path == "" {
+	if !ok || path == "" || d.modal.configUI != ui {
 		return
 	}
 	st.path = path

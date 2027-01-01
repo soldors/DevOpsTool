@@ -40,8 +40,10 @@ type apiAuthModalState struct {
 	user   host.Edit
 	secret host.Edit
 
-	pwVisible        bool
-	confirmDeleteRef string
+	viewID                  uint64
+	requestID, collectionID string
+	pwVisible               bool
+	confirmDeleteRef        string
 
 	// 布局结果（物理像素，Draw 每帧刷新；命中与测试共用）。
 	seg, hint, body                  gfx.Rect
@@ -57,6 +59,14 @@ type apiAuthModalState struct {
 }
 
 // configureEdits 依据打开时的草稿初始化三个输入框。
+func (st *apiAuthModalState) currentTarget() bool {
+	if st == nil || st.d == nil || st.d.app == nil {
+		return false
+	}
+	a := &st.d.app.api
+	return a.viewID == st.viewID && a.activeRequestID() == st.requestID && a.activeCollectionID() == st.collectionID
+}
+
 func (st *apiAuthModalState) configureEdits() {
 	a := &st.d.app.api
 	st.ref = host.Edit{
@@ -182,6 +192,11 @@ func (st *apiAuthModalState) Draw(f *host.Frame) {
 	}
 	b, px, c := f.Bounds, f.Px, f.Theme
 	a := &st.d.app.api
+	if !st.currentTarget() {
+		f.Fill(b, c.CardSurface)
+		f.Text(b, gfx.FontBody, c.Danger, "当前请求已变更，请关闭后重新打开认证设置", gfx.AlignCenter)
+		return
+	}
 	st.syncDraftFromEdits()
 	style := effectiveAuthDraftStyle(a)
 	l := apiAuthLayoutFor(b, px, style)
@@ -363,9 +378,12 @@ func (st *apiAuthModalState) Activate(w *host.Window, _ host.WidgetID, cmd host.
 	if d == nil || d.modal.apiAuth != st {
 		return
 	}
+	if !st.currentTarget() {
+		d.cancelAuthModal()
+		return
+	}
 	switch {
 	case cmd == apiAuthSaveCmd:
-		st.syncDraftFromEdits()
 		d.commitAuthDraft()
 	case cmd == apiAuthCancelCmd:
 		d.cancelAuthModal()
@@ -447,6 +465,9 @@ func (d *nativeWindow) apiAuthPickRef(ref string) {
 
 // apiAuthDeleteRef 可选增强：只有 provider 实现 Delete 时提供右侧删除入口。
 func (d *nativeWindow) apiAuthDeleteRef(ref string) {
+	if st := d.modal.apiAuth; st != nil && !st.currentTarget() {
+		return
+	}
 	if !strings.HasPrefix(ref, "cred://api/") {
 		return
 	}
@@ -499,22 +520,26 @@ func (d *nativeWindow) openAuthModal() {
 	a.authModal = true
 	a.authErr = ""
 	a.authDraftRef = a.credRef
-	a.authOriginalStyle = a.authStyle
 	a.authDraftStyle = a.authStyle
 	a.authDraftUser = ""
 	a.authDraftKey = ""
 	a.authField = 0
 	d.refreshAuthRefs()
 	if d.hasModalOwner() && d.app != nil {
-		st := &apiAuthModalState{d: d}
+		st := &apiAuthModalState{d: d, viewID: a.viewID, requestID: a.activeRequestID(), collectionID: a.activeCollectionID()}
 		st.configureEdits()
 		st.ref.RequestFocus()
 		if !d.openWinUIModal(modalAPIAuth, "认证设置", apiAuthModalWidth, apiAuthModalHeight, st, func() {
+			st.secret.Value, st.user.Value = "", ""
+			st.secret.Password = true
+			st.pwVisible = false
 			if d.app != nil && d.app.api.authModal {
 				// cancelAuthModal 的同一语义：回滚草稿并置 authModal=false。
 				d.apiAuthResetDraft()
 			}
+			st.d, st.win = nil, nil
 		}) {
+			d.apiAuthResetDraft()
 			return
 		}
 		d.modal.apiAuth = st

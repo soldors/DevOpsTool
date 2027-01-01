@@ -270,8 +270,8 @@ func (d *nativeWindow) cancelAuthModal() {
 func (d *nativeWindow) apiAuthResetDraft() {
 	a := &d.app.api
 	a.authModal = false
-	a.authStyle = a.authOriginalStyle
-	a.authDraftStyle = a.authOriginalStyle
+	// Style changes live only in the draft. Cancellation must not overwrite a newly selected request.
+	a.authDraftStyle = a.authStyle
 	a.authDraftRef = a.credRef
 	a.authDraftUser = ""
 	a.authDraftKey = ""
@@ -284,12 +284,26 @@ func (d *nativeWindow) apiAuthResetDraft() {
 // 成功时刷新引用列表并设置 credRef；返回是否成功。
 func (d *nativeWindow) commitAuthDraft() bool {
 	if d.modal.kind == modalAPIAuth && d.modal.apiAuth != nil {
+		if !d.modal.apiAuth.currentTarget() {
+			return false
+		}
 		// 点保存/按 Enter 时可能还未触发失焦；提交前强制吸一次控件真值。
 		d.apiAuthSyncDraftFromEdits()
 	}
 	a := &d.app.api
-	fail := func(message string) bool {
+	fail := func(message string, field int) bool {
 		a.authErr = message
+		a.authField = field
+		if st := d.modal.apiAuth; st != nil {
+			switch field {
+			case 1:
+				st.secret.RequestFocus()
+			case 2:
+				st.user.RequestFocus()
+			default:
+				st.ref.RequestFocus()
+			}
+		}
 		d.invalidate()
 		d.invalidateAPIAuthModal()
 		return false
@@ -302,11 +316,10 @@ func (d *nativeWindow) commitAuthDraft() bool {
 	// 保存动作：此刻才把草稿认证方式落到请求配置（取消/切换不改动）。
 	ref, msg := normalizeAPIAuthRef(a.authDraftRef)
 	if msg != "" {
-		return fail(msg)
+		return fail(msg, 0)
 	}
-	a.authDraftRef = ref
 	if d.authProv == nil {
-		return fail("未启用凭据服务（-live）")
+		return fail("未启用凭据服务（-live）", 0)
 	}
 	kind := authKindForStyle(style)
 	if strings.TrimSpace(a.authDraftKey) == "" {
@@ -316,18 +329,18 @@ func (d *nativeWindow) commitAuthDraft() bool {
 				return true
 			}
 		}
-		return fail("请填写秘密值，或选择同类型的已有凭据")
+		return fail("请填写秘密值，或选择同类型的已有凭据", 1)
 	}
 	fields := map[string]string{"apiKey": a.authDraftKey}
 	if kind == credentials.KindUserPass {
 		user := strings.TrimSpace(a.authDraftUser)
 		if user == "" || strings.Contains(user, ":") {
-			return fail("Basic 用户名不能为空或包含冒号")
+			return fail("Basic 用户名不能为空或包含冒号", 2)
 		}
 		fields = map[string]string{"username": user, "password": a.authDraftKey}
 	}
 	if err := d.authProv.Put(core.CredentialRef(ref), kind, fields); err != nil {
-		return fail("保存失败：" + scrubAuthErr(err))
+		return fail("保存失败："+scrubAuthErr(err), 1)
 	}
 	d.applyAuthBinding(style, ref)
 	return true
@@ -336,6 +349,7 @@ func (d *nativeWindow) commitAuthDraft() bool {
 func (d *nativeWindow) applyAuthBinding(style, ref string) {
 	a := &d.app.api
 	a.authStyle, a.credRef = style, ref
+	a.authDraftRef = ref
 	a.authDraftKey = ""
 	a.authDraftUser = ""
 	a.authErr = ""

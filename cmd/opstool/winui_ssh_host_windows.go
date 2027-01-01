@@ -33,8 +33,8 @@ const (
 	sshHostForwardCmd
 	sshHostGroupPickCmd
 	sshHostEyeCmd
-	sshHostEnvCmdBase       // +0..3 生产/测试/开发/自定义（编辑态）
-	sshHostKeepaliveCmdBase // +0..4 跟随全局/关闭/15s/30s/60s
+	sshHostEnvCmdBase                               // +0..3 生产/测试/开发/自定义（编辑态）
+	sshHostKeepaliveCmdBase = sshHostEnvCmdBase + 4 // +0..4 跟随全局/关闭/15s/30s/60s
 )
 
 const (
@@ -47,7 +47,10 @@ type sshHostUIState struct {
 	d   *nativeWindow
 	win *host.Window
 
-	edits map[string]*host.Edit
+	edits          map[string]*host.Edit
+	original       sshHost
+	testGeneration uint64
+	cancelTest     context.CancelFunc
 
 	pwVisible       bool
 	groupPickerOpen bool
@@ -110,9 +113,45 @@ func (st *sshHostUIState) configureEdits() {
 // commitEdits 把输入框文本写回表单模型（旧 sshHostCommitEdits 的语义）。
 func (st *sshHostUIState) commitEdits() {
 	f := &st.d.app.ssh.hostForm
+	before := *f
 	for key, e := range st.edits {
 		sshHostSetFieldValue(f, key, e.Value)
 	}
+	if *f != before {
+		st.stopTest()
+		f.tested = ""
+	}
+}
+
+func (st *sshHostUIState) stopTest() {
+	st.testGeneration++
+	if st.cancelTest != nil {
+		st.cancelTest()
+		st.cancelTest = nil
+	}
+}
+
+func (st *sshHostUIState) targetUnchanged() bool {
+	f := &st.d.app.ssh.hostForm
+	if f.editingHostID == "" {
+		return st.original.id == ""
+	}
+	h := st.d.sshHostByID(f.editingHostID)
+	return h != nil && *h == st.original
+}
+
+func (st *sshHostUIState) finishTest(gen uint64, mode, jump string, legacy bool, msg string) {
+	if st.d == nil || st.d.modal.sshHostUI != st || st.testGeneration != gen {
+		return
+	}
+	st.commitEdits()
+	f := &st.d.app.ssh.hostForm
+	if st.testGeneration != gen || f.authMode != mode || f.jumpHostID != jump || f.legacyCrypto != legacy || !st.targetUnchanged() {
+		return
+	}
+	st.stopTest()
+	f.tested = msg
+	st.refresh()
 }
 
 func (d *nativeWindow) sshHostCommitEdits() bool {
@@ -270,7 +309,7 @@ func (st *sshHostUIState) Draw(fr *host.Frame) {
 	widget.Panel(fr, badge, px(6), c.Border, c.AccentSoft)
 	fr.Text(badge, gfx.FontSub, c.AccentText, "SSH", gfx.AlignCenter)
 	fr.Text(dialogBox(badge.Right+px(10), b.Top+px(14), max(1, b.Right-badge.Right-px(82)), px(36)),
-		gfx.FontBodyBold, c.Text, "新建 SSH 主机", gfx.AlignLeft)
+		gfx.FontBodyBold, c.Text, sshHostFormTitle(&st.d.app.ssh.hostForm), gfx.AlignLeft)
 	fr.Fill(dialogBox(b.Left+px(24), b.Top+px(sshHostHeader)-1, max(0, b.Right-b.Left-px(48)), 1), c.SoftBorder)
 
 	// 表单体（视口裁剪 + 滚动）
@@ -657,7 +696,7 @@ func (st *sshHostUIState) Wheel(_ gfx.Point, delta int) {
 
 // KeyDown 支持无焦点时的 Enter 保存；Esc 交还宿主关闭弹窗。
 func (st *sshHostUIState) KeyDown(w *host.Window, key uint32) bool {
-	if key == 13 {
+	if key == 13 && st.d != nil && st.d.modal.sshHostUI == st {
 		st.d.sshHostModalSave()
 		return true
 	}
@@ -688,8 +727,9 @@ func (st *sshHostUIState) openJumpMenu() {
 // 有视图时同步回填控件并刷新；纯逻辑测试（无弹窗）直接写表单。
 func (d *nativeWindow) sshHostBrowseKey() {
 	f := &d.app.ssh.hostForm
+	dialog := d.modal.sshHostUI
 	path, ok := pickSSHKeyFile(apiNetworkOwnedHWND(d), sshKeyInitialDir())
-	if !ok || path == "" {
+	if !ok || path == "" || dialog != d.modal.sshHostUI {
 		return
 	}
 	f.keyPath = path
@@ -710,7 +750,13 @@ func (st *sshHostUIState) test() {
 		return
 	}
 	st.commitEdits()
+	st.stopTest()
 	f := &d.app.ssh.hostForm
+	if !st.targetUnchanged() {
+		f.err = "主机已变更，请重新打开后再试"
+		st.refresh()
+		return
+	}
 	f.err = ""
 	f.tested = ""
 	if strings.TrimSpace(f.host) == "" {
@@ -729,7 +775,8 @@ func (st *sshHostUIState) test() {
 	}
 	f.tested = "正在测试…"
 	st.refresh()
-	dialog := st
+	gen := st.testGeneration
+	live := d.sshLive
 	authMode := f.authMode
 	client := d.sshLive.client
 	hostAddr := strings.TrimSpace(f.host)
@@ -738,20 +785,17 @@ func (st *sshHostUIState) test() {
 	user := strings.TrimSpace(f.user)
 	legacy := f.legacyCrypto
 	jumpHostID := strings.TrimSpace(f.jumpHostID)
-	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(live.ctx, 8*time.Second)
+	st.cancelTest = cancel
 	ctx = ssh.WithDialOptions(ctx, ssh.DialOptions{LegacyCrypto: legacy})
 	go func() {
 		defer cancel()
 		// 跳板链测试：Ping 会逐跳校验指纹/认证；不跳过任何 Trust.Verify。
 		if jumpHostID != "" {
-			opts, oerr := d.sshLive.hostDialOptions(ctx, sshHost{id: "ssh-form", LegacyCrypto: legacy, JumpHostID: jumpHostID})
+			opts, oerr := live.hostDialOptions(ctx, sshHost{id: "ssh-form", LegacyCrypto: legacy, JumpHostID: jumpHostID})
 			if oerr != nil {
 				d.postToUI(func() {
-					if d.modal.sshHostUI != dialog || d.app.ssh.hostForm.authMode != authMode {
-						return
-					}
-					d.app.ssh.hostForm.tested = "跳板机配置错误：" + sshErrText(oerr)
-					dialog.refresh()
+					st.finishTest(gen, authMode, jumpHostID, legacy, "跳板机配置错误："+sshErrText(oerr))
 				})
 				return
 			}
@@ -782,11 +826,7 @@ func (st *sshHostUIState) test() {
 			}
 		}
 		d.postToUI(func() {
-			if d.modal.sshHostUI != dialog || d.app.ssh.hostForm.authMode != authMode {
-				return
-			}
-			d.app.ssh.hostForm.tested = msg
-			dialog.refresh()
+			st.finishTest(gen, authMode, jumpHostID, legacy, msg)
 		})
 	}()
 }
@@ -806,6 +846,7 @@ func (d *nativeWindow) sshHostSwitchAuth(mode string) {
 		d.invalidate()
 		return
 	}
+	ui.stopTest()
 	ui.pwVisible = false
 	ui.groupPickerOpen = false
 	ui.applyPasswordMask()
@@ -829,11 +870,20 @@ func (d *nativeWindow) openSSHHostModal() {
 		return // 无窗口（纯逻辑测试）：仅保留表单状态
 	}
 	st := &sshHostUIState{d: d}
+	if h := d.sshHostByID(d.app.ssh.hostForm.editingHostID); h != nil {
+		st.original = *h
+	}
 	st.configureEdits()
 	if e := st.edits["name"]; e != nil {
 		e.RequestFocus()
 	}
-	if !d.openWinUIModal(modalSSHHost, "新建 SSH 主机", connModalDefaultWidth, sshHostModalHeightDip(), st, func() {
+	if !d.openWinUIModal(modalSSHHost, sshHostFormTitle(&st.d.app.ssh.hostForm), connModalDefaultWidth, sshHostModalHeightDip(), st, func() {
+		st.stopTest()
+		for _, key := range []string{"password", "keyPass"} {
+			st.edits[key].Value = ""
+			st.edits[key].Password = true
+		}
+		st.d, st.win = nil, nil
 		if d.app != nil {
 			// 与旧 closeModal 的 modalSSHHost 清理一致：关闭后清空表单。
 			d.app.ssh.hostForm = sshHostForm{}
@@ -843,4 +893,11 @@ func (d *nativeWindow) openSSHHostModal() {
 	}
 	d.modal.sshHostUI = st
 	st.win = d.modal.winuiWin
+}
+
+func sshHostFormTitle(f *sshHostForm) string {
+	if f.editingHostID != "" {
+		return "编辑 SSH 主机"
+	}
+	return "新建 SSH 主机"
 }

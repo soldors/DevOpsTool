@@ -247,3 +247,42 @@ func TestP30ApiAuthDPITripDraftFocusButtonsAndThemes(t *testing.T) {
 	trip(true)
 	d.closeModal()
 }
+
+func TestP30AuthRejectsChangedOrRemovedTarget(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := uiGateWindow(96, false)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleAPI
+	defer p17ReleaseWindowGDI(d)
+	defer d.closeModal()
+	prov := newMockAuthProvider()
+	d.authProv = prov
+	a := &d.app.api
+	for _, removed := range []bool{false, true} {
+		st := apiAuthOpenReal(t, d, "bearer", "")
+		st.ref.Value = "local-fixture"
+		st.secret.Value = "synthetic"
+		if removed {
+			a.collections = nil
+			a.viewID++
+		} else {
+			a.viewID++
+			a.authStyle = "basic"
+			a.credRef = "cred://api/other"
+		}
+		style, ref := a.authStyle, a.credRef
+		if d.commitAuthDraft() || len(prov.entries) != 0 {
+			t.Error("stale draft was committed")
+		}
+		d.closeModal()
+		if a.authStyle != style || a.credRef != ref {
+			t.Error("close changed current request binding")
+		}
+		if st.secret.Value != "" || st.user.Value != "" || a.authDraftKey != "" {
+			t.Error("closed dialog retained draft")
+		}
+	}
+}

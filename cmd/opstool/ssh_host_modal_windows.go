@@ -321,6 +321,16 @@ func (d *nativeWindow) sshHostModalSave() {
 		f.err = msg
 		d.invalidateSSHHostModal()
 	}
+	if ui := d.modal.sshHostUI; ui != nil {
+		ui.stopTest()
+		if !ui.targetUnchanged() {
+			fail("主机已变更，请重新打开后再试")
+			return
+		}
+	} else if editingID != "" && d.sshHostByID(editingID) == nil {
+		fail("主机不存在")
+		return
+	}
 	if name == "" {
 		fail("请填写主机名称")
 		return
@@ -379,6 +389,10 @@ func (d *nativeWindow) sshHostModalSave() {
 			ref := core.CredentialRef(sshCredRefForHost(name))
 			if d.authProv != nil {
 				credSnap = snapshotSSHCred(d.authProv, ref)
+				if credSnap.exists && credSnap.fields == nil {
+					fail("无法读取原凭据，未修改连接")
+					return
+				}
 				if err := d.authProv.Put(ref, credentials.KindSSHKey, fields); err != nil {
 					f.err = "保存私钥凭据失败：" + scrubAuthErr(err)
 					d.invalidateSSHHostModal()
@@ -395,6 +409,10 @@ func (d *nativeWindow) sshHostModalSave() {
 		ref := core.CredentialRef(sshCredRefForHost(name))
 		if d.authProv != nil {
 			credSnap = snapshotSSHCred(d.authProv, ref)
+			if credSnap.exists && credSnap.fields == nil {
+				fail("无法读取原凭据，未修改连接")
+				return
+			}
 			if err := d.authProv.Put(ref, credentials.KindUserPass, map[string]string{
 				"username": user,
 				"password": effective["password"], // 留空沿用：此处已是旧密码
