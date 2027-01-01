@@ -269,36 +269,60 @@ func TestAPIResponseLineDiffAndModalGDINoLeak(t *testing.T) {
 	if r := apiLineDiff(huge, "x"); !r.TooLarge || r.Message == "" {
 		t.Fatal("large response diff did not degrade to提示")
 	}
-	if !d.openAPIResponseDiff() || d.modal.kind != modalAPIDiff || d.modal.apiDiff == nil {
-		t.Fatal("modalAPIDiff did not open")
+	// 弹窗段迁至真实 owned WinUI 窗口发送消息与鼠标点击（不调用已删除的旧布局/点击函数）。
+	prevWriter := clipboardWriter
+	t.Cleanup(func() { clipboardWriter = prevWriter })
+	clip := ""
+	clipboardWriter = func(_ uintptr, text string) bool { clip = text; return true }
+	wantUnified := apiUnifiedDiffText(oldJSON, newJSON)
+
+	if !d.openAPIResponseDiff() || d.modal.kind != modalAPIDiff || d.modal.apiDiff == nil || d.modal.winuiWin == nil {
+		t.Fatal("modalAPIDiff WinUI modal did not open")
 	}
-	d.apiDiffWheel(120)
-	_, copyR, closeR := d.apiDiffModalLayout()
-	_ = copyR
-	if !d.apiDiffModalClick((closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2) || d.modal.open {
-		t.Fatal("modalAPIDiff close button did not close")
+	mh := snapshotOwnedModal(t, d)
+	st := d.modal.apiDiff
+	// 向真实 owned HWND 发送滚轮消息。
+	wpt := wapi.POINT{X: (st.diffBox.Left + st.diffBox.Right) / 2, Y: (st.diffBox.Top + st.diffBox.Bottom) / 2}
+	wapi.ClientToScreen(mh, &wpt)
+	wapi.SendMessageW(mh, 0x020A, uintptr(65536-120)<<16, packPoint16(wpt))
+	// 向真实 owned HWND 发送复制按钮鼠标按下/抬起消息。
+	clickPt := wapi.POINT{X: (st.copyR.Left + st.copyR.Right) / 2, Y: (st.copyR.Top + st.copyR.Bottom) / 2}
+	wapi.SendMessageW(mh, 0x0201, 1, packPoint16(clickPt))
+	wapi.SendMessageW(mh, 0x0202, 0, packPoint16(clickPt))
+	if clip != wantUnified || !d.modal.open {
+		t.Fatalf("modalAPIDiff copy via real messages mismatch or closed: len=%d want=%d open=%v", len(clip), len(wantUnified), d.modal.open)
 	}
-	// Three fresh open/close rounds must not leak GDI handles.
-	runtime.GC()
-	beforeGDI := gdiHandleCount()
-	for i := 0; i < 3; i++ {
+	// 向真实 owned HWND 发送关闭按钮消息。
+	closePt := wapi.POINT{X: (st.closeR.Left + st.closeR.Right) / 2, Y: (st.closeR.Top + st.closeR.Bottom) / 2}
+	wapi.SendMessageW(mh, 0x0201, 1, packPoint16(closePt))
+	wapi.SendMessageW(mh, 0x0202, 0, packPoint16(closePt))
+	if d.modal.open || d.modal.apiDiff != nil || d.modal.winuiWin != nil {
+		t.Fatal("modalAPIDiff close button via real messages did not close")
+	}
+	// Fresh open/close rounds must not leak GDI/USER handles.
+	beforeGDI, beforeUSER := gdiHandleCount(), userHandleCount()
+	for i := 0; i < 5; i++ {
 		if !d.openAPIResponseDiff() {
 			t.Fatalf("cycle %d: open failed", i)
 		}
-		if d.modal.kind != modalAPIDiff || d.modal.apiDiff == nil {
+		if d.modal.kind != modalAPIDiff || d.modal.apiDiff == nil || d.modal.winuiWin == nil {
 			t.Fatalf("cycle %d: modal kind mismatch", i)
 		}
-		d.closeModal()
-		if d.modal.open {
+		_ = snapshotOwnedModal(t, d)
+		if i%2 == 0 {
+			wapi.SendMessageW(snapshotOwnedModalHWNDForP33(d), wapi.WM_KEYDOWN, 27, 0)
+		} else {
+			d.closeModal()
+		}
+		if d.modal.open || d.modal.apiDiff != nil || d.modal.winuiWin != nil {
 			t.Fatalf("cycle %d: modal still open", i)
 		}
 	}
-	runtime.GC()
-	afterGDI := gdiHandleCount()
-	if afterGDI > beforeGDI {
-		t.Fatalf("modalAPIDiff GDI leaked: before=%d after=%d", beforeGDI, afterGDI)
+	afterGDI, afterUSER := gdiHandleCount(), userHandleCount()
+	if beforeGDI <= 0 || beforeUSER <= 0 || afterGDI > beforeGDI || afterUSER > beforeUSER {
+		t.Fatalf("modalAPIDiff handle growth: GDI %d->%d USER %d->%d", beforeGDI, afterGDI, beforeUSER, afterUSER)
 	}
-	t.Logf("modalAPIDiff 3 cycles GDI before=%d after=%d", beforeGDI, afterGDI)
+	t.Logf("modalAPIDiff WinUI 5 cycles GDI %d -> %d USER %d -> %d", beforeGDI, afterGDI, beforeUSER, afterUSER)
 }
 
 var _ = wapi.RECT{}

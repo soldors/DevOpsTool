@@ -222,7 +222,7 @@ type modalDialog struct {
 	historyDetail   *historyDetailModalState
 	workspaceImport *workspaceImportModalState
 	schemaCompare   *schemaCompareModalState
-	apiDiff         *apiDiffModalState
+	apiDiff         *winuiAPIDiffView
 	apiEnvBulk      *apiEnvBulkModalState
 
 	// modalSafeUpdate：安全编辑数据 (UPDATE) 弹窗。
@@ -313,8 +313,6 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.workspaceImportClick(x, y)
 	case modalSchemaCompare:
 		return d.schemaCompareClick(x, y)
-	case modalAPIDiff:
-		return d.apiDiffModalClick(x, y)
 	}
 	return false
 }
@@ -477,7 +475,7 @@ func (d *nativeWindow) showModalBranded(brand string, kind modalKind, title, sub
 		modalOwners.Store(backdrop, d)
 		// 表单圆角重绘还会读取遮罩，普通弹窗在提交后即可释放。
 		keepCorners := kind == modalConn ||
-			kind == modalWorkspaceImport || kind == modalSchemaCompare || kind == modalAPIDiff
+			kind == modalWorkspaceImport || kind == modalSchemaCompare
 		d.submitModalBackdrop(backdrop, cardLocal, cw, ch, origin.X, origin.Y, keepCorners)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
@@ -621,9 +619,6 @@ func (d *nativeWindow) closeModal() {
 			d.schemaCompareDestroyEdits()
 			d.modal.schemaCompare = nil
 		}
-		if d.modal.kind == modalAPIDiff {
-			d.modal.apiDiff = nil
-		}
 		if d.modal.previewFont != 0 {
 			procDeleteObject.Call(d.modal.previewFont)
 		}
@@ -756,7 +751,7 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.fillRect(dc, r, c.CardSurface)
 	radius := px(RadiusModal)
 	if m.kind == modalConn ||
-		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
+		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare {
 		d.paintFormCorners(dc, radius)
 	}
 	aaFillRoundRect(dc, p, r, radius, c.CardSurface)
@@ -806,9 +801,6 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalSchemaCompare:
 		d.paintSchemaCompareModal(dc, r)
-		return
-	case modalAPIDiff:
-		d.paintAPIDiffModal(dc, r)
 		return
 	}
 
@@ -998,7 +990,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug ||
 		m.kind == modalSafeUpdate ||
 		m.kind == modalSSHSnippet ||
-		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare || m.kind == modalAPIDiff {
+		m.kind == modalWorkspaceImport || m.kind == modalSchemaCompare {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -1136,7 +1128,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			}
 			if d.modal.kind == modalConn ||
-				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare || d.modal.kind == modalAPIDiff ||
+				d.modal.kind == modalWorkspaceImport || d.modal.kind == modalSchemaCompare ||
 				d.modal.kind == modalSSHSnippet {
 				// 连接/SSH 主机弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
 				d.modal.pressed = 4 // sentinel: body
@@ -1381,9 +1373,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				return 0
 			case modalSchemaCompare:
 				d.schemaCompareWheel(delta)
-				return 0
-			case modalAPIDiff:
-				d.apiDiffWheel(delta)
 				return 0
 			}
 		}
