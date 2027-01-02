@@ -1,4 +1,4 @@
-# 本地打包与复用验收
+﻿# 本地打包与复用验收
 
 本目录为未发布的独立 Go 模块。打包仅在本地生成源码候选及 SHA256 校验文件。脚本不创建标签、不上传远程、不更改应用版本。源码包不包含 Go SDK 和外部模块缓存。
 
@@ -25,7 +25,7 @@ git diff -- docs/REFERENCE.md
 .\scripts\check-winui-api.ps1 -Baseline ..\previous\docs\REFERENCE.md
 ~~~
 
-检查按包、接收类型和名字对照声明，忽略注释、换行和文件移动。新增项会列出，删除、签名或类型变化、结构体字段变化返回失败。新增字段也可能影响无键字面量。声明对比不推断行为、隐式接口满足或全部 Go 兼容性。仍须运行外部消费测试。hello 校验深色 PNG，其余 monitor、controls、gallery、accessibility、textviewer、workspace 通过隔离桌面自检。模板也会在独立项目中运行。
+检查按包、接收类型和名字对照声明，忽略注释、换行和文件移动。新增项会列出，删除、签名或类型变化、结构体字段变化返回失败。新增字段也可能影响无键字面量。声明对比不推断行为、隐式接口满足或全部 Go 兼容性。仍须运行外部消费测试。hello 校验深色 PNG 的实际像素（320×128、CardSurface/Accent/Success），其余 monitor、controls、gallery、accessibility、textviewer、workspace、layout 通过隔离桌面 `-smoke`。新增或遗漏示例必须在 `scripts/p31-candidate.ps1` 显式登记，否则候选检查失败。模板也会在独立项目中运行。
 
 ## 生成本地候选
 
@@ -94,3 +94,36 @@ Win7 补丁 SDK 门禁通过**不等于**真实 Win7 实测；下表须在交互
 - 在不同 DPI 的实体显示器间拖动两个窗口及所属弹窗，检查缩放、输入法候选位置、选择和关闭后焦点。
 - 使用交互会话验证系统文件选窗的取消、覆盖确认、Unicode 路径和 RDP 剪贴板延迟。不要在普通测试中访问系统剪贴板。
 - 如需对外分发，先由项目所有者确认许可、模块地址、签名与版本。当前仓库没有为独立框架指定公开分发许可。
+
+## P40 RC2 本地候选演练（v0.1.0-rc.2，未正式发布）
+
+在 P31 机制上补齐 P35–P37 后的发行验收。所有演练 `formal_release` 为布尔 `false`，不创建标签、签名、远端或上传；禁止把补丁工具链测试当作真实 Win7 实机验证。`-Mode Full` 与 `-Mode Validate` 的原参数、报告键和 rc.1 行为保持不变。
+
+~~~powershell
+$baseline = (Resolve-Path .\uitest\testdata\REFERENCE-ffb7e66c.md).Path
+$dest = Join-Path $env:TEMP ("WinUI RC2 " + [guid]::NewGuid().ToString('N'))
+.\scripts\p31-candidate.ps1 -Mode Full -Version 'v0.1.0-rc.2' -Baseline $baseline -OutDir $dest -GoExe $modern -Win7GoExe $win7
+if ($LASTEXITCODE) { throw 'RC2 candidate drill failed' }
+~~~
+
+`-Mode Full` 从可信解压包运行全部命令，记录每步真实命令、工具链、架构与耗时：
+
+- `api_baseline` 解析冻结基线 `637 -> 796 declarations, 159 changes`，仅允许 `ADDED`；报告同时记录冻结基线与当前 `docs/REFERENCE.md` 的 SHA256。
+- `archive_source`/`verify_digest`/`trusted_unpack` 与 `archive_source_matches`：从提交 `module_tree` 归档，先校验摘要再解压，逐文件以 Git blob 身份核对归档与提交源码一致，只含唯一 `winui/` 根。
+- `toolchain_modern`、`toolchain_win7`：各自在解压包上跑框架全量门禁（amd64/386），分别记录 `go_version`、`goroot`、`patched_sdk` 与 `framework_gate`；Win7 SDK 必须含 `isLegacyWin7ConsoleHandle`。
+- 模板：`template_generate`、`template_amd64`、`template_386` 为最小模板的真实离线生成、依赖闭包与 `-smoke`；`template.workbench.status` 来自生成器有效 `-Template` 参数探测，支持时自动增加 `template_workbench_generate`、`template_workbench_amd64`、`template_workbench_386`，不支持时记 `not_supported_by_baseline_generator`，不声称通过。
+- 示例：`example_matrix.<arch>.<name>` 保留兼容键；`example_matrix_by_toolchain.<sdk>.<arch>.<name>` 与 `example_runs.<sdk>.<arch>.<name>` 记录两套 SDK × 双架构 × 8 个示例的真实运行与参数；hello 的 PNG 证据包含像素与 SHA256。
+- `readiness`（`winui.readiness.v1`）严格区分本地自动检查、实机证据与公开发行；`public_release_allowed` 恒为 `false`。
+
+只读审核入口用于独立复核（不启动完整构建，不发布任何产物）：
+
+~~~powershell
+.\scripts\p31-candidate.ps1 -Mode Audit -Audit Matrix -Version 'v0.1.0-rc.2' -CandidateDir $dest -ModuleDir .
+.\scripts\p31-candidate.ps1 -Mode Audit -Audit Provenance -Version 'v0.1.0-rc.2' -CandidateDir $dest -ModuleDir . -Baseline $baseline -BaselineSHA256 'C40893D68BF7D05C57123E6D4D891E8A7A3EA2C6D671BC9C50A8579D85DD156B'
+.\scripts\p31-candidate.ps1 -Mode Audit -Audit Readiness -Version 'v0.1.0-rc.2' -CandidateDir $dest -ModuleDir . -EvidencePath <证据.json>
+.\scripts\p31-candidate.ps1 -Mode Audit -Audit Layout -Version 'v0.1.0-rc.2' -ModuleDir . -OutDir <新的空目录>
+~~~
+
+`package-winui.ps1` 同时在独立 Git 仓根目录与嵌套 `framework/winui` 两种布局下解析真实模块树、校验归档与源一致，成功后才输出 `REVISION=`/`SOURCE=`/`SHA256=`/`VERIFIED_TREE=`；`-Archive`/`-ExpectedSHA256` 保持原 `SHA256 MATCH` 校验。
+
+失败保护：子进程失败、坏归档、脏模块、非空输出目录都只写 `p31-steps.log` 与 `p31-failure.json`（仅在全新输出目录），绝不覆盖已有候选或写成功标记。**发行前检查清单、13 项实机矩阵与所有者待决事项见 [RC2_CHECKLIST.md](RC2_CHECKLIST.md)**。
