@@ -1,7 +1,7 @@
 package host
 
 // Window-scoped keyboard shortcuts and deterministic conflict detection.
-// - Combos are normalized (letter case canonicalized to uppercase VK codes).
+// - Combos use raw virtual keys. Letter input is normalized explicitly.
 // - Conflict detection is per (Scope, normalized combo): conflicts are rejected
 //   with *ShortcutConflictError and never overwrite the existing binding.
 // - At dispatch time ONLY the active scope is consulted; one key press can never
@@ -26,25 +26,28 @@ const (
 	ShortcutScopeModal   ShortcutScope = "modal"
 )
 
-// ShortcutCombo identifies a key plus modifier combination. Key is a Win32
-// virtual-key code (letters accept lowercase or uppercase and normalize equally).
+// ShortcutCombo identifies a Win32 virtual key plus modifiers. Use an
+// uppercase letter constant or ShortcutLetter for user-entered letters.
 type ShortcutCombo struct {
 	Key              uint32
 	Ctrl, Shift, Alt bool
 }
 
-// Normalized returns canonical combo values (lowercase a..z -> uppercase VK).
-func (c ShortcutCombo) Normalized() ShortcutCombo {
-	if c.Key >= 'a' && c.Key <= 'z' {
-		c.Key = c.Key - 'a' + 'A'
+// ShortcutLetter converts an ASCII letter to its virtual key, or zero for
+// invalid input. Never fold raw VK codes: 'a' is VK_NUMPAD1, 't' is VK_F5.
+func ShortcutLetter(letter rune) uint32 {
+	if letter >= 'a' && letter <= 'z' {
+		letter -= 'a' - 'A'
 	}
-	return c
+	if letter < 'A' || letter > 'Z' {
+		return 0
+	}
+	return uint32(letter)
 }
 
 // Valid reports whether Key is a usable non-modifier virtual key.
 func (c ShortcutCombo) Valid() bool {
-	c = c.Normalized()
-	if c.Key == 0 {
+	if c.Key == 0 || c.Key > 254 {
 		return false
 	}
 	// Bare modifier keys cannot themselves be shortcut chords.
@@ -57,7 +60,6 @@ func (c ShortcutCombo) Valid() bool {
 
 // String returns a readable normalized chord label such as "Ctrl+Shift+K" or "F5".
 func (c ShortcutCombo) String() string {
-	c = c.Normalized()
 	parts := make([]string, 0, 4)
 	if c.Ctrl {
 		parts = append(parts, "Ctrl")
@@ -132,7 +134,6 @@ type shortcutKey struct {
 }
 
 func shortcutKeyOf(scope ShortcutScope, c ShortcutCombo) shortcutKey {
-	c = c.Normalized()
 	if scope == "" {
 		scope = ShortcutScopeWindow
 	}
@@ -170,7 +171,6 @@ func (t *ShortcutTable) Register(b ShortcutBinding) error {
 	if b.Command == 0 {
 		return fmt.Errorf("shortcut %s command must be non-zero", b.Combo.String())
 	}
-	b.Combo = b.Combo.Normalized()
 	if !b.Combo.Valid() {
 		return fmt.Errorf("invalid shortcut combo %s", b.Combo.String())
 	}
@@ -295,13 +295,19 @@ func (w *Window) ClearShortcuts(scope ShortcutScope) {
 // DispatchShortcut resolves and activates at most one binding in the current active
 // scope. Non-active scopes are never consulted. Returns true iff a command fired.
 func (w *Window) DispatchShortcut(c ShortcutCombo) bool {
+	return w.routeShortcut(c, false)
+}
+
+func (w *Window) routeShortcut(c ShortcutCombo, repeat bool) bool {
 	if w == nil || w.hwnd == 0 || w.view == nil || w.choosingFile || w.input.sessionSuspended || w.dialog != nil {
 		return false
 	}
-	c = c.Normalized()
 	b, ok := w.input.shortcuts.Lookup(w.ActiveShortcutScope(), c)
 	if !ok || b.Command == 0 {
 		return false
+	}
+	if repeat {
+		return true
 	}
 	prev := w.input.activation
 	w.input.activation = Activation{Ctrl: b.Combo.Ctrl, Shift: b.Combo.Shift}
@@ -311,13 +317,21 @@ func (w *Window) DispatchShortcut(c ShortcutCombo) bool {
 	return true
 }
 
-// handleShortcutKey is called on non-repeat key-down before KeyDownView/KeyView for
+// handleShortcutKey consumes registered chords (including repeats) before
 // modifier or function chords. Plain unmodified character/navigation keys never enter
 // shortcut dispatch so text input and normal navigation are untouched.
-func (w *Window) handleShortcutKey(wp uintptr) bool {
-	ctrl, shift, alt := win32.Control(), win32.Shift(), win32.Alt()
+func (w *Window) handleShortcutKey(wp, lp uintptr) bool {
+	if len(w.input.shortcuts.entries) == 0 {
+		return false
+	}
+	ctrl, shift, alt := win32.Control(), win32.Shift(), lp&(1<<29) != 0 || win32.Alt()
 	if !ctrl && !alt && !isFunctionVK(uint32(wp)) {
 		return false
 	}
-	return w.DispatchShortcut(ShortcutCombo{Key: uint32(wp), Ctrl: ctrl, Shift: shift, Alt: alt})
+	for _, slot := range w.children {
+		if slot.composing {
+			return false
+		}
+	}
+	return w.routeShortcut(ShortcutCombo{Key: uint32(wp), Ctrl: ctrl, Shift: shift, Alt: alt}, lp&(1<<30) != 0)
 }

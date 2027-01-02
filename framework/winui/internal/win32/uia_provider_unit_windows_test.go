@@ -65,14 +65,9 @@ func TestUiaFragmentUnitProviderAndPatterns(t *testing.T) {
 	rel(qiF)
 
 	// 2. Root Fragment GetRuntimeId (slot 4 on 9-slot Fragment interface).
-	var saRoot uintptr
-	if hr := uiaUnitCall(ComVTableMethod(rawFrag, 4), rawFrag, uintptr(unsafe.Pointer(&saRoot))); hr != HRESuccess || saRoot == 0 {
-		t.Fatalf("root GetRuntimeId failed: hr=%x", hr)
-	}
-	valsRoot, vtR, hrR := SafeArrayI4Values(saRoot)
-	SafeArrayDestroyHandle(saRoot)
-	if hrR != HRESuccess || vtR != uiavtI4 || len(valsRoot) != 3 || valsRoot[0] != UiaAppendRuntimeID {
-		t.Fatalf("root runtime id wrong: %v vt=%d", valsRoot, vtR)
+	saRoot := uintptr(1)
+	if hr := uiaUnitCall(ComVTableMethod(rawFrag, 4), rawFrag, uintptr(unsafe.Pointer(&saRoot))); hr != HRESuccess || saRoot != 0 {
+		t.Fatalf("HWND runtime ID must be supplied by UIA: hr=%x ptr=%x", hr, saRoot)
 	}
 
 	// 3. Root Navigate (slot 3 on Fragment interface) FirstChild -> node 1 Fragment*.

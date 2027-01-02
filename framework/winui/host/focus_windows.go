@@ -189,10 +189,12 @@ func (w *Window) applyFocusTarget(t target) {
 type SessionEvent uint32
 
 const (
-	SessionEventRemoteConnect    SessionEvent = 3
-	SessionEventRemoteDisconnect SessionEvent = 4
-	SessionEventLock             SessionEvent = 7
-	SessionEventUnlock           SessionEvent = 8
+	SessionEventConsoleConnect    SessionEvent = 1
+	SessionEventConsoleDisconnect SessionEvent = 2
+	SessionEventRemoteConnect     SessionEvent = 3
+	SessionEventRemoteDisconnect  SessionEvent = 4
+	SessionEventLock              SessionEvent = 7
+	SessionEventUnlock            SessionEvent = 8
 )
 
 // HandleSessionEvent applies session lock/unlock or RDP disconnect/reconnect handling.
@@ -219,7 +221,12 @@ func (w *Window) SessionSuspended() bool {
 func (w *Window) handleSessionEventCode(code uint32) bool {
 	s := &w.input
 	switch SessionEvent(code) {
-	case SessionEventLock, SessionEventRemoteDisconnect:
+	case SessionEventLock, SessionEventRemoteDisconnect, SessionEventConsoleDisconnect:
+		if SessionEvent(code) == SessionEventLock {
+			s.sessionLocked = true
+		} else {
+			s.sessionDisconnected = true
+		}
 		if s.sessionSuspended {
 			return true
 		}
@@ -232,16 +239,26 @@ func (w *Window) handleSessionEventCode(code uint32) bool {
 			if slot == nil || !slot.composing {
 				continue
 			}
+			wasWriting := slot.writing
 			slot.writing = true
+			win32.CancelIME(slot.hwnd)
 			slot.composing = false
 			if !slot.mode.ReadOnly && win32.ControlText(slot.hwnd) != slot.last {
 				win32.SetText(slot.hwnd, slot.last)
 			}
-			slot.writing = false
+			slot.writing = wasWriting
 		}
 		w.Invalidate()
 		return true
-	case SessionEventUnlock, SessionEventRemoteConnect:
+	case SessionEventUnlock, SessionEventRemoteConnect, SessionEventConsoleConnect:
+		if SessionEvent(code) == SessionEventUnlock {
+			s.sessionLocked = false
+		} else {
+			s.sessionDisconnected = false
+		}
+		if s.sessionLocked || s.sessionDisconnected {
+			return true
+		}
 		was := s.sessionSuspended
 		s.sessionSuspended = false
 		w.Invalidate()
@@ -251,7 +268,7 @@ func (w *Window) handleSessionEventCode(code uint32) bool {
 		saved := s.sessionSavedFocus
 		s.sessionSavedFocus = target{}
 		// Only restore when this window is already active; never steal foreground.
-		if win32.Active() != w.hwnd || saved.id == 0 {
+		if w.hwnd == 0 || win32.Active() != w.hwnd || saved.id == 0 || w.dialog != nil || w.choosingFile || w.overlay.view != nil {
 			return true
 		}
 		if cs := w.children[saved.id]; cs != nil && cs.edit != nil {

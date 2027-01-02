@@ -124,7 +124,7 @@ func TestP36ProviderRelease(t *testing.T) {
 				w2.Close()
 				return fmt.Errorf("nil root providers")
 			}
-			// Cross-window RuntimeId isolation: root and child runtime IDs must differ between w1 and w2.
+			// Cross-window RuntimeId isolation: only children append IDs to distinct HWNDs.
 			rt1Root := rtidOfFrag(p1.FragmentPtr())
 			rt2Root := rtidOfFrag(p2.FragmentPtr())
 			c1, hrC1 := p36NavRaw(p1.FragmentPtr(), win32.UiaNavigateFirstChild)
@@ -144,13 +144,13 @@ func TestP36ProviderRelease(t *testing.T) {
 			c1b, _ := p36NavRaw(p1.FragmentPtr(), win32.UiaNavigateFirstChild)
 			rt1ChildB := rtidOfFrag(c1b)
 			p36Rel(c1b)
-			if len(rt1Root) == 0 || len(rt2Root) == 0 || sameI32SliceP36(rt1Root, rt2Root) {
+			if w1.hwnd == w2.hwnd || rt1Root != nil || rt2Root != nil {
 				p36Rel(c1)
 				w1.Close()
 				w2.Close()
-				return fmt.Errorf("cross-window root RuntimeId collision: %v vs %v", rt1Root, rt2Root)
+				return fmt.Errorf("unexpected HWND root RuntimeId: %v vs %v", rt1Root, rt2Root)
 			}
-			if sameI32SliceP36(rt1Child, rt2Child) || !sameI32SliceP36(rt1Child, rt1ChildB) {
+			if len(rt1Child) != 5 || len(rt2Child) != 5 || sameI32SliceP36(rt1Child, rt2Child) || !sameI32SliceP36(rt1Child, rt1ChildB) {
 				p36Rel(c1)
 				w1.Close()
 				w2.Close()

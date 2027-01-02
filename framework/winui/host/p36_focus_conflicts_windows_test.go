@@ -171,7 +171,7 @@ func (m *p36ModalView) Key(_ *Window, k KeyEvent) bool {
 func TestP36FocusAndConflicts(t *testing.T) {
 	// A. Pure shortcut table normalization & scope/conflict semantics (no HWND needed).
 	table := &ShortcutTable{}
-	err := table.Register(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: 's', Ctrl: true}, Target: p36Fb1, Command: 1001, Label: "保存草稿"})
+	err := table.Register(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: ShortcutLetter('s'), Ctrl: true}, Target: p36Fb1, Command: 1001, Label: "保存草稿"})
 	if err != nil {
 		t.Fatalf("initial shortcut register failed: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestP36FocusAndConflicts(t *testing.T) {
 	if !strings.Contains(conflictErr.Error(), "Ctrl+S") || !strings.Contains(conflictErr.Error(), "保存草稿") || !strings.Contains(conflictErr.Error(), "冲突的新保存") {
 		t.Fatalf("conflict error message lacks readable combo/labels: %s", conflictErr.Error())
 	}
-	kept, ok := table.Lookup(ShortcutScopeWindow, ShortcutCombo{Key: 's', Ctrl: true})
+	kept, ok := table.Lookup(ShortcutScopeWindow, ShortcutCombo{Key: ShortcutLetter('s'), Ctrl: true})
 	if !ok || kept.Command != 1001 {
 		t.Fatal("conflict registration overwrote existing binding")
 	}
@@ -200,11 +200,11 @@ func TestP36FocusAndConflicts(t *testing.T) {
 	if len(table.Bindings(ShortcutScopeWindow)) != 1 || len(table.Bindings(ShortcutScopeOverlay)) != 1 || len(table.Bindings(ShortcutScopeModal)) != 1 {
 		t.Fatal("scope binding counts wrong")
 	}
-	table.Unregister(ShortcutScopeOverlay, ShortcutCombo{Key: 's', Ctrl: true})
-	if _, ok := table.Lookup(ShortcutScopeOverlay, ShortcutCombo{Key: 's', Ctrl: true}); ok {
+	table.Unregister(ShortcutScopeOverlay, ShortcutCombo{Key: ShortcutLetter('s'), Ctrl: true})
+	if _, ok := table.Lookup(ShortcutScopeOverlay, ShortcutCombo{Key: ShortcutLetter('s'), Ctrl: true}); ok {
 		t.Fatal("Unregister failed")
 	}
-	if _, ok := table.Lookup(ShortcutScopeWindow, ShortcutCombo{Key: 's', Ctrl: true}); !ok {
+	if _, ok := table.Lookup(ShortcutScopeWindow, ShortcutCombo{Key: ShortcutLetter('s'), Ctrl: true}); !ok {
 		t.Fatal("Unregister in overlay scope removed window binding")
 	}
 	// Invalid combos rejected.
@@ -452,7 +452,7 @@ func TestP36FocusAndConflicts(t *testing.T) {
 		}
 
 		// 7. Real Ctrl shortcut dispatch uniqueness, repeat suppression, scope & cross-window independence.
-		if err := w.RegisterShortcut(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: 'k', Ctrl: true}, Target: p36Fb1, Command: p36FCmdShortW, Label: "窗口命令"}); err != nil {
+		if err := w.RegisterShortcut(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: ShortcutLetter('k'), Ctrl: true}, Target: p36Fb1, Command: p36FCmdShortW, Label: "窗口命令"}); err != nil {
 			return err
 		}
 		if err := w.RegisterShortcut(ShortcutBinding{Scope: ShortcutScopeOverlay, Combo: ShortcutCombo{Key: 'K', Ctrl: true}, Target: p36FOvItem1, Command: p36FCmdShortOv, Label: "浮层命令"}); err != nil {
@@ -465,7 +465,7 @@ func TestP36FocusAndConflicts(t *testing.T) {
 		}
 
 		// Same key Ctrl+K on w2 independently registered.
-		if err := w2.RegisterShortcut(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: 'k', Ctrl: true}, Target: p36Fb1, Command: p36FCmdShortW2, Label: "第二窗口命令"}); err != nil {
+		if err := w2.RegisterShortcut(ShortcutBinding{Scope: ShortcutScopeWindow, Combo: ShortcutCombo{Key: ShortcutLetter('k'), Ctrl: true}, Target: p36Fb1, Command: p36FCmdShortW2, Label: "第二窗口命令"}); err != nil {
 			return err
 		}
 
@@ -509,14 +509,14 @@ func TestP36FocusAndConflicts(t *testing.T) {
 			return errP36Test("third OpenOverlay failed")
 		}
 		p20DrawNow(w)
-		win32.Send(w.hwnd, wmKeyDown, 'k', 0) // lowercase vk input normalized to 'K'
+		win32.Send(w.hwnd, wmKeyDown, 'K', 0)
 		if v.act[p36FCmdShortOv] != 1 || v.act[p36FCmdShortW] != 1 {
 			p36SetThreadKeys(&keys)
 			return errP36Test("overlay-scope Ctrl+K dispatch wrong: ov=%d win=%d", v.act[p36FCmdShortOv], v.act[p36FCmdShortW])
 		}
 		w.CloseOverlay()
 		p20DrawNow(w)
-		// Plain 'k' without Ctrl does not dispatch Ctrl+K shortcut.
+		// Plain K without Ctrl does not dispatch Ctrl+K shortcut.
 		p36SetThreadKeys(&keys)
 		win32.Send(w.hwnd, wmKeyDown, 'K', 0)
 		if v.act[p36FCmdShortW] != 1 {
@@ -524,10 +524,18 @@ func TestP36FocusAndConflicts(t *testing.T) {
 		}
 		// Now send Ctrl+K to w2: only w2 binding fires.
 		p36SetThreadKeys(&keys, 0x11)
-		win32.Send(w2.hwnd, wmKeyDown, 'k', 0)
+		win32.Send(w2.hwnd, wmKeyDown, 'K', 0)
 		p36SetThreadKeys(&keys)
 		if v2.act[p36FCmdShortW2] != 1 || v.act[p36FCmdShortW] != 1 {
 			return errP36Test("cross-window Ctrl+K isolation failed: v2=%d v1=%d", v2.act[p36FCmdShortW2], v.act[p36FCmdShortW])
+		}
+		if err := w.RegisterShortcut(ShortcutBinding{Combo: ShortcutCombo{Key: 'M', Alt: true}, Command: 880}); err != nil {
+			return err
+		}
+		win32.Send(w.hwnd, wmSysKeyDown, 'M', 1<<29)
+		win32.Send(w.hwnd, wmSysKeyDown, 'M', 1<<29|1<<30)
+		if v.act[880] != 1 {
+			return errP36Test("Alt shortcut count=%d", v.act[880])
 		}
 		return nil
 	})
@@ -547,4 +555,22 @@ func containsWidgetID(s []WidgetID, id WidgetID) bool {
 
 func errP36Test(format string, a ...any) error {
 	return fmt.Errorf(format, a...)
+}
+
+func TestP36VirtualKeyIdentity(t *testing.T) {
+	var keys ShortcutTable
+	for key := uint32(0x60); key <= 0x87; key++ {
+		virtual := ShortcutCombo{Key: key, Ctrl: true}
+		if err := keys.Register(ShortcutBinding{Combo: virtual, Command: CommandID(key)}); err != nil {
+			t.Fatal(err)
+		}
+		for letter := uint32('A'); letter <= 'Z'; letter++ {
+			if _, ok := keys.Lookup("", ShortcutCombo{Key: letter, Ctrl: true}); ok {
+				t.Fatalf("VK %d matched letter %c", key, letter)
+			}
+		}
+	}
+	if got := (ShortcutCombo{Key: 0x74}).String(); got != "F5" {
+		t.Fatal(got)
+	}
 }

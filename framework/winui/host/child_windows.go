@@ -383,6 +383,12 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 	if s.edit == nil {
 		return win32.ChildDefault(h, msg, wp, lp)
 	}
+	if w.input.sessionSuspended {
+		switch msg {
+		case wmKeyDown, wmSysKeyDown, 0x102, 0x106, 0x10d, 0x10f, 0x286:
+			return 0
+		}
+	}
 	switch msg {
 	case 0x10d: // WM_IME_STARTCOMPOSITION
 		s.composing = true
@@ -451,7 +457,7 @@ func dispatchChild(h, msg, wp, lp, subclass, token uintptr) uintptr {
 		}
 		navigate := s.edit.Navigate && !s.mode.Multiline && (wp == 38 || wp == 40) &&
 			!win32.Shift() && !win32.Control() && !win32.Alt()
-		if !s.composing && (navigate || editDefersToKeyView(wp)) && w.dispatchKeyView(wp, lp) {
+		if !s.composing && (navigate || editDefersToKeyView(wp)) && (w.handleShortcutKey(wp, lp) || w.dispatchKeyView(wp, lp)) {
 			return 0
 		}
 	case 0x102: // WM_CHAR

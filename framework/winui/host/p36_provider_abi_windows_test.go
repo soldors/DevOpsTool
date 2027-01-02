@@ -306,11 +306,11 @@ func TestP36ProviderABI(t *testing.T) {
 			return fmt.Errorf("GetRuntimeId nil out expected E_POINTER: hr=%x", uint32(hr))
 		}
 
-		// RuntimeIds: root len 3, child len 5, first value UiaAppendRuntimeID (3).
+		// UIA supplies the ID for HWND roots, only children append one.
 		rtA := rtid(rFirstRaw)
-		rtRoot := rtid(rawFrag)
-		if len(rtA) != 5 || rtA[0] != win32.UiaAppendRuntimeID || len(rtRoot) != 3 || rtRoot[0] != win32.UiaAppendRuntimeID {
-			return fmt.Errorf("RuntimeId array shape wrong: child=%v root=%v", rtA, rtRoot)
+		rootID := uintptr(1)
+		if hr := callHR(win32.ComVTableMethod(rawFrag, 4), rawFrag, uintptr(unsafe.Pointer(&rootID))); hr != 0 || rootID != 0 || len(rtA) != 5 || rtA[0] != win32.UiaAppendRuntimeID {
+			return fmt.Errorf("unexpected runtime ID: child=%v root=%x hr=%d", rtA, rootID, hr)
 		}
 		// Root Navigate(Parent) must be S_OK + NULL.
 		pNone, hrPN := navF(rawFrag, win32.UiaNavigateParent)

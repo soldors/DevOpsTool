@@ -218,9 +218,25 @@ func TestP36IMESessionRecovery(t *testing.T) {
 		p20DrawNow(w)
 		h = w.children[p36IMEEditMain].hwnd
 		win32.SetFocus(h)
+		// An unclaimed shortcut in a focused EDIT must reach its window,
+		// but never during composition or after session suspension.
+		p36SetThreadKeys(&keys, 0x11)
+		win32.Send(h, wmKeyDown, 'J', 0)
+		win32.Send(h, wmKeyDown, 'J', 1<<30)
+		p36SetThreadKeys(&keys)
+		if v.shortCalls != 1 {
+			return errP36Test("focused edit shortcut count=%d", v.shortCalls)
+		}
+		v.shortCalls = 0
 		committedBeforeLock := v.eMain.Value
 		win32.Send(h, 0x10d, 0, 0)
 		win32.SetText(h, "锁屏预编辑草稿")
+		p36SetThreadKeys(&keys, 0x11)
+		win32.Send(h, wmKeyDown, 'J', 0)
+		p36SetThreadKeys(&keys)
+		if v.shortCalls != 0 {
+			return errP36Test("shortcut fired during composition")
+		}
 		if v.eMain.Value != committedBeforeLock {
 			return errP36Test("lock pre-setup preedit already in model")
 		}
@@ -246,6 +262,16 @@ func TestP36IMESessionRecovery(t *testing.T) {
 			return errP36Test("MoveFocus succeeded while session suspended")
 		}
 
+		win32.Send(h, wmKeyDown, 13, 0)
+		win32.Send(h, 0x102, 'Z', 0)
+		if v.submits != 1 || v.eMain.Value != committedBeforeLock {
+			return errP36Test("suspended EDIT accepted input")
+		}
+		win32.Send(w.hwnd, 0x2b1, 4, 0)
+		win32.Send(w.hwnd, 0x2b1, 3, 0)
+		if !w.SessionSuspended() {
+			return errP36Test("reconnect released a locked session")
+		}
 		// Unlock via WM_WTSSESSION_CHANGE(8): clears suspension and restores focus when window already active.
 		wasActive := win32.Active() == w.hwnd
 		win32.Send(w.hwnd, 0x2b1, 8, 0)

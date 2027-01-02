@@ -133,23 +133,24 @@ type cursorRegion struct {
 	c Cursor
 }
 type inputState struct {
-	point             gfx.Point
-	inside, tracking  bool
-	blocked           bool
-	dragging          bool
-	double            bool
-	activation        Activation
-	regions           []region
-	cursors           []cursorRegion
-	ids               map[WidgetID]struct{}
-	pressed, focus    target
-	dragCursor        Cursor
-	pressCtrl         bool
-	pressShift        bool
-	shortcuts         ShortcutTable
-	sessionSuspended  bool
-	sessionSavedFocus target
-	hc                hcWindowState
+	point                                                 gfx.Point
+	inside, tracking                                      bool
+	blocked                                               bool
+	dragging                                              bool
+	double                                                bool
+	activation                                            Activation
+	regions                                               []region
+	cursors                                               []cursorRegion
+	ids                                                   map[WidgetID]struct{}
+	pressed, focus                                        target
+	dragCursor                                            Cursor
+	pressCtrl                                             bool
+	pressShift                                            bool
+	shortcuts                                             ShortcutTable
+	sessionSuspended                                      bool
+	sessionLocked, sessionDisconnected, sessionRegistered bool
+	sessionSavedFocus                                     target
+	hc                                                    hcWindowState
 }
 
 func contains(r gfx.Rect, p gfx.Point) bool {
@@ -497,7 +498,7 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 		popup := w.overlay.view != nil
 		win32.Update(w.hwnd)
 		// Non-repeat registered shortcuts in active scope fire once and never also run KeyView.
-		if lp&(1<<30) == 0 && w.handleShortcutKey(wp) {
+		if w.handleShortcutKey(wp, lp) {
 			return true
 		}
 		if popup {
@@ -655,7 +656,7 @@ func (w *Window) systemShortcut(key, flags uintptr) bool {
 	case 0x12, 0x20, 0x73: // Alt, Space, F4
 		return false
 	}
-	return w.dispatchKeyView(key, flags)
+	return w.input.sessionSuspended || w.handleShortcutKey(key, flags) || w.dispatchKeyView(key, flags)
 }
 
 // editDefersToKeyView selects the explicit shortcuts a native EDIT leaves

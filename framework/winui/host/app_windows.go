@@ -276,6 +276,7 @@ func (a *App) open(o Options, v View, owner *Window, external uintptr, onClose f
 	if o.Placement != nil && o.Placement.Maximized {
 		show = 3 // SW_SHOWMAXIMIZED
 	}
+	w.input.sessionRegistered = win32.WatchSession(h)
 	w.syncWindowShadow()
 	win32.Show(h, show)
 	win32.Update(h)
@@ -795,6 +796,11 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 		if wp == 2 && !w.modal() {
 			w.activate(target{caption: maxButton})
 			return 0
+		}
+	case 2: // WM_DESTROY, before the HWND loses its token.
+		if w.input.sessionRegistered {
+			w.input.sessionRegistered = false
+			win32.UnwatchSession(hwnd)
 		}
 	case wmNCDestroy:
 		win32.SetToken(hwnd, 0)

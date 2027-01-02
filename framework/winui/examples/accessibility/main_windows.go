@@ -243,7 +243,7 @@ func ShortcutComboUpperS() host.ShortcutCombo {
 func detectDemoConflict(w *host.Window, v *exampleView) string {
 	v.conflict = ""
 	_ = w.RegisterShortcut(host.ShortcutBinding{
-		Scope: host.ShortcutScopeWindow, Combo: host.ShortcutCombo{Key: 's', Ctrl: true},
+		Scope: host.ShortcutScopeWindow, Combo: host.ShortcutCombo{Key: host.ShortcutLetter('s'), Ctrl: true},
 		Target: exampleWidgetFirst, Command: exampleCmdSave, Label: "保存演示",
 	})
 	err := w.RegisterShortcut(host.ShortcutBinding{

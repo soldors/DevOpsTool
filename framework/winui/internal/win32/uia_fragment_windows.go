@@ -570,7 +570,7 @@ func fragmentFromPointVTableEntry() uintptr {
 // buildAmd64FromPointTrampoline returns executable address of 41-byte stub converting
 // hardware (RCX=this, XMM1=x, XMM2=y, R9=out) into Go callback (RCX=this, RDX=&{x,y}, R8=out).
 func buildAmd64FromPointTrampoline(goCallback uintptr) uintptr {
-	if unsafe.Sizeof(uintptr(0)) != 8 || goCallback == 0 {
+	if runtime.GOARCH != "amd64" || goCallback == 0 {
 		return 0
 	}
 	code := []byte{
@@ -594,13 +594,14 @@ func buildAmd64FromPointTrampoline(goCallback uintptr) uintptr {
 }
 
 var (
-	kernel32ForExec    = windows.NewLazySystemDLL("kernel32.dll")
-	procVirtualAlloc   = kernel32ForExec.NewProc("VirtualAlloc")
-	procVirtualProtect = kernel32ForExec.NewProc("VirtualProtect")
+	kernel32ForExec       = windows.NewLazySystemDLL("kernel32.dll")
+	procVirtualAlloc      = kernel32ForExec.NewProc("VirtualAlloc")
+	procVirtualProtect    = kernel32ForExec.NewProc("VirtualProtect")
+	procFlushInstructions = kernel32ForExec.NewProc("FlushInstructionCache")
 )
 
 func execMemoryFromBytes(code []byte) uintptr {
-	if len(code) == 0 || procVirtualAlloc.Find() != nil || procVirtualProtect.Find() != nil {
+	if len(code) == 0 || procVirtualAlloc.Find() != nil || procVirtualProtect.Find() != nil || procFlushInstructions.Find() != nil {
 		return 0
 	}
 	mem, _, _ := procVirtualAlloc.Call(0, uintptr(len(code)), 0x1000, 0x04) // MEM_COMMIT, PAGE_READWRITE
@@ -610,7 +611,11 @@ func execMemoryFromBytes(code []byte) uintptr {
 	copy(unsafe.Slice(addrPtr[byte](mem), len(code)), code)
 	var oldProt uint32
 	ok, _, _ := procVirtualProtect.Call(mem, uintptr(len(code)), 0x20, uintptr(unsafe.Pointer(&oldProt))) // PAGE_EXECUTE_READ
+	if ok != 0 {
+		ok, _, _ = procFlushInstructions.Call(uintptr(windows.CurrentProcess()), mem, uintptr(len(code)))
+	}
 	if ok == 0 {
+		_ = windows.VirtualFree(mem, 0, windows.MEM_RELEASE)
 		return 0
 	}
 	return mem
@@ -748,11 +753,8 @@ func comRootFragNavigate(this *rootFragInterface, dir int32, out *uintptr) uintp
 	return hrToUint(HRESuccess)
 }
 
-func safeArrayIDs(key0, key1 int32, id uint64, child bool) (uintptr, int32) {
-	if child {
-		return safeArrayCreateI4([]int32{UiaAppendRuntimeID, key0, key1, int32(uint32(id)), int32(uint32(id >> 32))})
-	}
-	return safeArrayCreateI4([]int32{UiaAppendRuntimeID, key0, key1})
+func childRuntimeID(key0, key1 int32, id uint64) (uintptr, int32) {
+	return safeArrayCreateI4([]int32{UiaAppendRuntimeID, key0, key1, int32(uint32(id)), int32(uint32(id >> 32))})
 }
 
 func comRootFragGetRuntimeID(this *rootFragInterface, out *uintptr) uintptr {
@@ -764,11 +766,8 @@ func comRootFragGetRuntimeID(this *rootFragInterface, out *uintptr) uintptr {
 	if t == nil {
 		return hrToUint(HRElementNotAvailable)
 	}
-	sa, hr := safeArrayIDs(t.key0, t.key1, 0, false)
-	if hr < 0 {
-		return hrToUint(hr)
-	}
-	*out = sa
+	// A window-hosted fragment root gets its identity from the HWND.
+	// Only children append fragment-local values to that identity.
 	return hrToUint(HRESuccess)
 }
 
@@ -1206,7 +1205,7 @@ func comChildFragGetRuntimeID(this *childFragInterface, out *uintptr) uintptr {
 	if n == nil || t == nil {
 		return hrToUint(HRElementNotAvailable)
 	}
-	sa, hr := safeArrayIDs(t.key0, t.key1, n.id, true)
+	sa, hr := childRuntimeID(t.key0, t.key1, n.id)
 	if hr < 0 {
 		return hrToUint(hr)
 	}

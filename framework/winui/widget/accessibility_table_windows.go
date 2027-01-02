@@ -42,6 +42,13 @@ func (t *Table) AccessibilityTreeNodes(tableID, parentID host.WidgetID, name str
 	if name == "" {
 		name = "表格"
 	}
+	// A column update between Draw and publication invalidates the old
+	// geometry. Never index a shorter slice or attach an old ID to a new label.
+	for _, vc := range t.columns {
+		if vc.index < 0 || vc.index >= len(cols) || cols[vc.index].Key != vc.key || cols[vc.index].Hidden {
+			return nil
+		}
+	}
 	totalVisibleCols := 0
 	for i := range cols {
 		if !cols[i].Hidden {
@@ -77,6 +84,9 @@ func (t *Table) AccessibilityTreeNodes(tableID, parentID host.WidgetID, name str
 	}
 
 	headerBottom := t.body.Top
+	if len(t.columns) > 0 {
+		headerBottom = t.columns[0].box.Bottom
+	}
 	if headerBottom <= t.view.Top {
 		headerBottom = min(t.view.Bottom, t.view.Top+max(t.line, int32(1)))
 	}
@@ -102,13 +112,13 @@ func (t *Table) AccessibilityTreeNodes(tableID, parentID host.WidgetID, name str
 		}
 		r := gfx.Rect{Left: vc.box.Left, Top: t.view.Top, Right: vc.box.Right, Bottom: headerBottom}
 		out = append(out, host.AccessibilityTreeNode{
-			ID: host.HashID(headerID, vc.key), ParentID: headerID, Role: host.AccessibilityRoleHeaderItem,
+			ID: vc.header, ParentID: headerID, Role: host.AccessibilityRoleHeaderItem, Focusable: true,
 			Name: hname, Enabled: enabled, Rect: r,
 			PositionInSet: vc.colPos + 1, SizeOfSet: totalVisibleCols,
 		})
 	}
 
-	rowScope := host.HashID(tableID, 202)
+	rowScope := host.HashID(tableID, 2) // Same scope as Table.Draw and keyboard hit targets.
 	for _, vr := range rows {
 		rr := gfx.Rect{Left: t.body.Left, Top: vr.top, Right: t.body.Right, Bottom: vr.top + t.line}
 		rr = rectIntersection(rr, t.body)
@@ -121,7 +131,7 @@ func (t *Table) AccessibilityTreeNodes(tableID, parentID host.WidgetID, name str
 			rname = labels.RowName(vr.index, vr.key)
 		}
 		out = append(out, host.AccessibilityTreeNode{
-			ID: rowID, ParentID: tableID, Role: host.AccessibilityRoleRow,
+			ID: rowID, ParentID: tableID, Role: host.AccessibilityRoleRow, Focusable: true,
 			Name: rname, Enabled: enabled, Rect: rr,
 			PositionInSet: vr.index + 1, SizeOfSet: max(0, total),
 		})

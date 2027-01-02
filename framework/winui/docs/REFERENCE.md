@@ -596,10 +596,12 @@ func (w *Window) MoveFocus(dir FocusDirection) bool
 type SessionEvent uint32
 
 const (
-	SessionEventRemoteConnect    SessionEvent = 3
-	SessionEventRemoteDisconnect SessionEvent = 4
-	SessionEventLock             SessionEvent = 7
-	SessionEventUnlock           SessionEvent = 8
+	SessionEventConsoleConnect    SessionEvent = 1
+	SessionEventConsoleDisconnect SessionEvent = 2
+	SessionEventRemoteConnect     SessionEvent = 3
+	SessionEventRemoteDisconnect  SessionEvent = 4
+	SessionEventLock              SessionEvent = 7
+	SessionEventUnlock            SessionEvent = 8
 )
 
 func (w *Window) HandleSessionEvent(ev SessionEvent) bool
@@ -875,7 +877,7 @@ type ShortcutCombo struct {
 	Ctrl, Shift, Alt bool
 }
 
-func (c ShortcutCombo) Normalized() ShortcutCombo
+func ShortcutLetter(letter rune) uint32
 
 func (c ShortcutCombo) Valid() bool
 
