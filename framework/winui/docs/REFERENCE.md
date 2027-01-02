@@ -810,6 +810,45 @@ type Section struct {
 func SectionHeader(f *host.Frame, id host.WidgetID, s Section, r gfx.Rect) host.State
 ~~~
 
+### [arrange_windows.go](../widget/arrange_windows.go)
+
+~~~go
+type Padding struct {
+	Left, Top, Right, Bottom int32
+}
+
+type StackVAlign uint8
+
+const (
+	StackTop StackVAlign = iota
+	StackMiddle
+	StackBottom
+)
+
+type CellSpec struct {
+	Min, Max   int32
+	Grow       uint16
+	Align      gfx.Alignment
+	VAlign     StackVAlign
+	MinY, MaxY int32
+	GrowY      uint16
+}
+
+type Arranger struct {
+	// contains filtered or unexported fields
+}
+
+func (a *Arranger) Row(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, gap int32, cells []CellSpec) []gfx.Rect
+
+func (a *Arranger) Column(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, gap int32, cells []CellSpec) []gfx.Rect
+
+func (a *Arranger) Grid(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, rowGap, colGap int32, rows, cols []CellSpec) []gfx.Rect
+
+func (a *Arranger) Stack(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, cells []CellSpec) []gfx.Rect
+
+func (a *Arranger) SplitPane(f *host.Frame, s *Split, id host.WidgetID, cmd host.CommandID, b gfx.Rect, pad Padding, axis Axis) (gfx.Rect, gfx.Rect)
+~~~
+
 ### [bars_windows.go](../widget/bars_windows.go)
 
 ~~~go

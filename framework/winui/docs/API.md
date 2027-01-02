@@ -4,6 +4,7 @@
 
 ## 专题指南
 
+- [通用布局系统与 Arranger](LAYOUT.md) 介绍 `Row`、`Column`、`Grid`、`Stack`、`SplitPane`、统一 `Padding`/`Gap`/`CellSpec` 约束、复用与 DPI 换算，以及 `examples/layout`。
 - [表格筛选、布局与批量编辑](TABLE_WORKFLOW.md) 介绍 `ColumnFilterSet`、`TableView.ResetFiltered`、`TableLayout` 和 `ParseTableTSV`。批量编辑需要实现 `TableBatchSource`，由数据源原子检查版本和旧值。`TableBatchEditor.Capture` 与 `ApplyPaste` 或 `ApplyFill` 配对使用。每表单独持有 `TableHistory`，换源、关闭时清空。示例见 [controls](../examples/controls/p29_windows.go)。
 - [兼容性](COMPATIBILITY.md) 与 [离线候选验证](RELEASE.md) 介绍冻结基线、公开声明差异、模板接入和双架构验证。
 - [中文输入与只读无障碍](ACCESSIBILITY.md) 介绍 `Window.IMECandidateBounds` 的物理坐标、输入焦点和 UIA 根节点的能力范围。
@@ -39,6 +40,7 @@
 | 需求 | 调用与约束 |
 | --- | --- |
 | 混合固定和弹性尺寸 | Layout 传物理边界、逻辑间距、Track.Min 与 Grow。使用返回的矩形，重用切片前确认旧帧不再持有它。 |
+| 通用组合布局 | 调用方持有零值 `widget.Arranger`，按 DIP 写 `Padding`/`Gap`/`CellSpec{Min,Max,Grow}`，调用 `Row`、`Column`、`Grid`、`Stack`、`SplitPane` 得到物理矩形；复用 `dst[:0]` 与同一 Arranger，详见 [LAYOUT.md](LAYOUT.md)。 |
 | 拖动 | 实现 DragView，仅在匹配分隔条、列分隔线或滚动条命令时返回 true。start 表示重新抓取，捕获丢失后可能没有结束回调。Split、Table、ScrollBar 各自保持独立状态。 |
 | 列表与树 | ListRange 返回半开区间，仅含完整行。Table 按视口请求 RowKey 和 CellText，列宽和排序由调用方管理。Tree.Reset 需要根深度为零的前序数组，子层最多加一。Toggle 仅改变有子项的节点。 |
 | 滚轮 | WheelView 收到物理客户区坐标与有符号增量。每 120 单位一格，应累计不足一格的余量。打开菜单时由浮层接收导航。 |
