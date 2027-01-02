@@ -30,6 +30,11 @@ type a11yWindowState struct {
 	provider         *win32.SimpleProvider
 	countedPublished bool
 	building         bool
+	treeInputs       []win32.UiaTreeNodeInput
+	treeRootRect     win32.Rect
+	treeFocusID      WidgetID
+	treeReady        bool
+	treeApplied      bool
 }
 
 func rootInputForSnapshot(s *AccessibilitySnapshot) *win32.UIARootInput {
@@ -135,6 +140,7 @@ func (w *Window) finishAccessibilityFrame(hwnd uintptr) {
 	if st.provider != nil {
 		st.provider.StoreRoot(hwnd, rootInputForSnapshot(snap))
 	}
+	w.updateAccessibilityTreeFrame(st, enabled, nativeIDs, fullClient, clip, hasOv, ovBounds, focusCustomID, pt.X, pt.Y)
 }
 
 func (w *Window) ensureAccessibilityState() *a11yWindowState {
@@ -160,6 +166,7 @@ func (w *Window) invalidateAccessibility() {
 	if st.provider != nil {
 		st.provider.Invalidate() // lock-free; external queries now return E_ELEMENTNOTAVAILABLE
 	}
+	st.treeApplied = false
 }
 
 // destroyAccessibility invalidates the snapshot/provider first (lock-free), then
@@ -238,9 +245,17 @@ func (w *Window) ensureA11yRootProvider() *win32.SimpleProvider {
 		}
 	}
 	if st.provider == nil {
-		st.provider = win32.NewSimpleProvider(w.hwnd, rootInputForSnapshot(snap))
+		if _, isTree := w.view.(AccessibilityTreeView); isTree {
+			st.provider = win32.NewFragmentRootProvider(w.hwnd, rootInputForSnapshot(snap))
+		} else {
+			st.provider = win32.NewSimpleProvider(w.hwnd, rootInputForSnapshot(snap))
+		}
 	} else {
 		st.provider.StoreRoot(w.hwnd, rootInputForSnapshot(snap))
+	}
+	if st.treeReady && !st.treeApplied {
+		st.provider.StoreTree(st.treeRootRect, uint64(st.treeFocusID), st.treeInputs)
+		st.treeApplied = true
 	}
 	return st.provider
 }

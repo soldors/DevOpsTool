@@ -699,12 +699,22 @@ func dispatch(hwnd, msg, wp, lp uintptr) uintptr {
 	case 0x7e, 0x1a: // WM_DISPLAYCHANGE, WM_SETTINGCHANGE (SPI_SETWORKAREA).
 		// Let Windows migrate windows first. Coalesce the burst per HWND,
 		// then recheck live bounds and visibility without activating it.
+		if msg == 0x1a && w.input.hc.track {
+			w.RefreshHighContrast()
+		}
 		if (msg == 0x7e || wp == 0x2f) && !w.placementQueued && !w.modal() && win32.IsWindowVisible(hwnd) {
 			w.placementQueued = w.Post(func() {
 				w.placementQueued = false
 				w.RecheckPlacement(0, 0)
 			})
 		}
+	case 0x15, 0x31a: // WM_SYSCOLORCHANGE, WM_THEMECHANGED: refresh opt-in high contrast only.
+		if w.input.hc.track {
+			w.RefreshHighContrast()
+		}
+	case 0x2b1: // WM_WTSSESSION_CHANGE (session lock/unlock or RDP connect/disconnect codes).
+		w.handleSessionEventCode(uint32(wp))
+		return 0
 	case 3, 10: // WM_MOVE, WM_ENABLE: screen geometry and modal state can change without a paint.
 		if w.a11y != nil {
 			w.Invalidate()

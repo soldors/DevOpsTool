@@ -7,7 +7,7 @@
 - [通用布局系统与 Arranger](LAYOUT.md) 介绍 `Row`、`Column`、`Grid`、`Stack`、`SplitPane`、统一 `Padding`/`Gap`/`CellSpec` 约束、复用与 DPI 换算，以及 `examples/layout`。
 - [表格筛选、布局与批量编辑](TABLE_WORKFLOW.md) 介绍 `ColumnFilterSet`、`TableView.ResetFiltered`、`TableLayout` 和 `ParseTableTSV`。批量编辑需要实现 `TableBatchSource`，由数据源原子检查版本和旧值。`TableBatchEditor.Capture` 与 `ApplyPaste` 或 `ApplyFill` 配对使用。每表单独持有 `TableHistory`，换源、关闭时清空。示例见 [controls](../examples/controls/p29_windows.go)。
 - [兼容性](COMPATIBILITY.md) 与 [离线候选验证](RELEASE.md) 介绍冻结基线、公开声明差异、模板接入和双架构验证。
-- [中文输入与只读无障碍](ACCESSIBILITY.md) 介绍 `Window.IMECandidateBounds` 的物理坐标、输入焦点和 UIA 根节点的能力范围。
+- [中文输入与只读无障碍](ACCESSIBILITY.md) 介绍 `Window.IMECandidateBounds` 的物理坐标、输入焦点与 UIA 只读语义：旧 `AccessibilityView` 根行为保持兼容，可选 `host.AccessibilityTreeView` 提供自绘控件 Fragment 子树与 `widget.Table.AccessibilityTreeNodes` 只读 Grid/GridItem 语义（原生 Edit 不重复代理、不暴露编辑值或业务正文），以及作用域快捷键冲突检测（`ShortcutTable`/`ShortcutConflictError`）、`Window.MoveFocus` 方向导航、`Window.EnableHighContrast`/`gfx.HighContrastTheme`/`widget.HighContrastFocusFrame` 高对比度与焦点框、`Window.HandleSessionEvent` 会话锁/RDP 冻结恢复。
 - [局部重绘与文字测量](REPAINT.md) 介绍 `host.HoverDamageView`。仅当视图能覆盖新旧指针影响的全部像素时才返回局部矩形。无法确定时返回 `false` 请求整窗重绘。
 - [有界日志与大文本](LARGE_TEXT.md) 介绍 `TextView`、`BoundedLogSource`、分批搜索和选区导出。按需调用 `SetCharacterSelectionEnabled(true)` 和 `SetWrap(true)`。字符范围 `CharacterRange` 的行号和 UTF-8 字节偏移从 0 开始，终点不含在内。`JumpToLine` 与 `CurrentMatchPosition` 的行列从 1 开始，列按 Unicode 码点计算。实现 `TextRangeWriter` 可在导出时保留原始换行符。
 - [视觉回归](VISUAL_TESTING.md) 介绍测试包 `uitest` 的场景检查、对照样例和失败证据。测试只使用合成数据。

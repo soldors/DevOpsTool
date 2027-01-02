@@ -110,11 +110,16 @@ type providerState struct {
 }
 
 // SimpleProvider is a minimal read-only IRawElementProviderSimple for one HWND root.
-// It never exposes patterns, focus setters, tree navigation or executable modes.
+// Without StoreTree it never exposes executable patterns, setters or child fragments.
 type SimpleProvider struct {
 	simple    simpleInterface
+	rootFrag  rootFragInterface
+	rootFR    rootFRInterface
 	refs      atomic.Int32
 	state     atomic.Pointer[providerState]
+	tree      atomic.Pointer[uiaTreeState]
+	treeKey0  int32
+	treeKey1  int32
 	pin       *runtime.Pinner
 	unpinOnce sync.Once
 }
@@ -218,6 +223,7 @@ func (p *SimpleProvider) StoreRoot(hwnd uintptr, in *UIARootInput) {
 func (p *SimpleProvider) Invalidate() {
 	if p != nil {
 		p.state.Store(nil)
+		p.tree.Store(nil)
 	}
 }
 

@@ -133,19 +133,23 @@ type cursorRegion struct {
 	c Cursor
 }
 type inputState struct {
-	point            gfx.Point
-	inside, tracking bool
-	blocked          bool
-	dragging         bool
-	double           bool
-	activation       Activation
-	regions          []region
-	cursors          []cursorRegion
-	ids              map[WidgetID]struct{}
-	pressed, focus   target
-	dragCursor       Cursor
-	pressCtrl        bool
-	pressShift       bool
+	point             gfx.Point
+	inside, tracking  bool
+	blocked           bool
+	dragging          bool
+	double            bool
+	activation        Activation
+	regions           []region
+	cursors           []cursorRegion
+	ids               map[WidgetID]struct{}
+	pressed, focus    target
+	dragCursor        Cursor
+	pressCtrl         bool
+	pressShift        bool
+	shortcuts         ShortcutTable
+	sessionSuspended  bool
+	sessionSavedFocus target
+	hc                hcWindowState
 }
 
 func contains(r gfx.Rect, p gfx.Point) bool {
@@ -486,8 +490,16 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 	case wmSysKeyDown:
 		return w.systemShortcut(wp, lp)
 	case wmKeyDown:
+		if w.input.sessionSuspended {
+			// Locked/disconnected session: swallow keyboard commands on window.
+			return true
+		}
 		popup := w.overlay.view != nil
 		win32.Update(w.hwnd)
+		// Non-repeat registered shortcuts in active scope fire once and never also run KeyView.
+		if lp&(1<<30) == 0 && w.handleShortcutKey(wp) {
+			return true
+		}
 		if popup {
 			if w.overlay.view != nil {
 				w.overlayKey(wp, lp)
@@ -531,7 +543,20 @@ func (w *Window) handleInput(msg, wp, lp uintptr) bool {
 				w.requestUserClose()
 			}
 		default:
-			return w.dispatchKeyView(wp, lp)
+			if w.dispatchKeyView(wp, lp) {
+				return true
+			}
+			switch wp {
+			case 37:
+				return w.MoveFocus(FocusLeft)
+			case 38:
+				return w.MoveFocus(FocusUp)
+			case 39:
+				return w.MoveFocus(FocusRight)
+			case 40:
+				return w.MoveFocus(FocusDown)
+			}
+			return false
 		}
 	}
 	w.Invalidate()
