@@ -88,12 +88,24 @@ function Invoke-Git {
         [switch]$AllowFailure
     )
     $psi = [Diagnostics.ProcessStartInfo]::new()
+    # Inherited Git routing (e.g. a hook's GIT_DIR) must never redirect
+    # operations on the new repository back into the caller's checkout.
+    foreach ($key in 'GIT_DIR','GIT_COMMON_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY',
+            'GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_NAMESPACE','GIT_SHALLOW_FILE','GIT_GRAFT_FILE',
+            'GIT_QUARANTINE_PATH','GIT_CONFIG_PARAMETERS','GIT_CONFIG_COUNT','GIT_TEMPLATE_DIR') {
+        [void]$psi.Environment.Remove($key)
+    }
+    $psi.Environment['GIT_NO_REPLACE_OBJECTS'] = '1'
+    $psi.Environment['GIT_NO_LAZY_FETCH'] = '1'
+    $psi.Environment['GIT_OPTIONAL_LOCKS'] = '0'
     $psi.FileName = $gitExe
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = $utf8NoBom
     $psi.StandardErrorEncoding = $utf8NoBom
+    [void]$psi.ArgumentList.Add('-c')
+    [void]$psi.ArgumentList.Add('core.hooksPath=NUL')
     [void]$psi.ArgumentList.Add('-C')
     [void]$psi.ArgumentList.Add($Repo)
     foreach ($arg in $Arguments) { [void]$psi.ArgumentList.Add([string]$arg) }
@@ -232,7 +244,7 @@ function Get-HistoryPlan {
         $parts = @($line -split ' ')
         $h = $parts[0]
         $commits.Add($h)
-        $parents[$h] = @($parts[1..($parts.Count - 1)] | Where-Object { $_ })
+        $parents[$h] = @($parts | Select-Object -Skip 1)
     }
     if ($commits.Count -eq 0) { throw 'source revision has no ancestry' }
     $specs = [Collections.Generic.List[string]]::new()
@@ -309,7 +321,7 @@ function Get-HistoryPlan {
                 mapped_to_source = $mappedTo
                 parent_count    = $parents[$h].Count
             })
-            if ($mappedTo) { $skippedBy[$h] = $reason } else { $skippedBy[$h] = $reason }
+            $skippedBy[$h] = $reason
             $boundary[$h] = @($pruned)
         }
     }
@@ -499,6 +511,9 @@ function Invoke-ExportMain {
     $top = Invoke-Git -Repo $sourceGuess -Arguments @('rev-parse', '--show-toplevel')
     $source = Resolve-RealPath -Path $top.Output.Trim()
     $script:SourceRoot = $source
+    if ((Invoke-Git -Repo $source -Arguments @('rev-parse', '--is-shallow-repository')).Output.Trim() -ne 'false') {
+        throw 'A full source repository is required to export history.'
+    }
     $script:SourceStateBefore = Get-SourceState -Repo $source
 
     if ($Revision -notmatch '^[0-9a-fA-F]{40}$') {
@@ -589,6 +604,8 @@ function Invoke-ExportMain {
     $emptyTemplate = Join-Path $work 'empty-template'
     [void][IO.Directory]::CreateDirectory($emptyTemplate)
     $init = Invoke-Git -Repo $repoPath -Arguments @('init', '--quiet', "--template=$emptyTemplate")
+    $gitDir = (Invoke-Git -Repo $repoPath -Arguments @('rev-parse','--absolute-git-dir')).Output.Trim()
+    if ((Resolve-RealPath $gitDir) -ine (Join-Path $repoPath '.git')) { throw 'Unexpected repository location after init' }
     [void](Invoke-Git -Repo $repoPath -Arguments @('symbolic-ref', 'HEAD', 'refs/heads/main'))
     $indexPackOutput = (Invoke-Git -Repo $repoPath -Arguments @('index-pack', '--stdin') -StdinFile $packStreamFile).Output.Trim()
     if ($indexPackOutput -notmatch '(?:^|\s)([0-9a-f]{40})\s*$') {
@@ -636,7 +653,7 @@ function Invoke-ExportMain {
     }
     $mainNew = $newBySource[$plan.MainSourceNode]
     [void](Invoke-Git -Repo $repoPath -Arguments @('update-ref', 'refs/heads/main', $mainNew))
-    [void](Invoke-Git -Repo $repoPath -Arguments @('-c', 'core.autocrlf=false', '-c', 'core.eol=lf', '-c', 'core.safecrlf=false', 'reset', '--hard', 'main'))
+    [void](Invoke-Git -Repo $repoPath -Arguments @('-c', 'core.autocrlf=false', '-c', 'core.eol=lf', '-c', 'core.safecrlf=false', 'read-tree', '--reset', '-u', 'main'))
 
     $repoHead = (Invoke-Git -Repo $repoPath -Arguments @('rev-parse', '--verify', 'HEAD')).Output.Trim()
     if ($repoHead -cne $mainNew) { throw 'repository HEAD does not match rebuilt main' }

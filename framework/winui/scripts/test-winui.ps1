@@ -199,7 +199,10 @@ try {
             'TestP36ProviderABI','TestP36ClientTree','TestP36VirtualTable','TestP36FocusAndConflicts',
             'TestP36HighContrast','TestP36IMESessionRecovery','TestP36ProviderRelease',
             'TestP36VirtualKeyIdentity','TestP36TableFocusIdentity','TestUiaFragmentUnitProviderAndPatterns',
-            'TestP36ClientInitFailureClosesWorker'
+            'TestP36ClientInitFailureClosesWorker',
+            'TestP39Documentation','TestP39TemplateDefault','TestP39TemplateWorkbench',
+            'TestP39TemplateSafety','TestP39TemplateOffline','TestP40CandidateMatrix',
+            'TestP40CandidateProvenance','TestP40CandidateFailures','TestP40Readiness','TestP40StandaloneRoot'
         )
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }

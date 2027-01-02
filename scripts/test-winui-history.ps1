@@ -364,7 +364,16 @@ function Invoke-QuickTests {
     $r1 = Invoke-Exporter -ScriptPath (Join-Path $syn 'scripts\export-winui-history.ps1') -Rev $fx.Final -Target $out1 -Cwd $cwd
     Assert-True ($r1.Code -eq 0) "first quick export failed (exit $($r1.Code)): $($r1.Err)"
     Assert-True ($r1.Out -match '(?m)^P38_EXPORT_OK ') 'first export did not print P38_EXPORT_OK'
-    $r2 = Invoke-Exporter -ScriptPath (Join-Path $syn 'scripts\export-winui-history.ps1') -Rev $fx.Final -Target $out2 -Cwd $cwd
+    # A caller such as a Git hook may supply repository-local environment.
+    $priorGitDir, $priorIndex = $env:GIT_DIR, $env:GIT_INDEX_FILE
+    try {
+        $env:GIT_DIR = Join-Path $quickRoot 'not a repository'
+        $env:GIT_INDEX_FILE = Join-Path $quickRoot 'caller.index'
+        $r2 = Invoke-Exporter -ScriptPath (Join-Path $syn 'scripts\export-winui-history.ps1') -Rev $fx.Final -Target $out2 -Cwd $cwd
+        Assert-True (!(Test-Path -LiteralPath $env:GIT_INDEX_FILE)) 'export wrote to the caller index'
+    } finally {
+        $env:GIT_DIR, $env:GIT_INDEX_FILE = $priorGitDir, $priorIndex
+    }
     Assert-True ($r2.Code -eq 0) "second quick export failed (exit $($r2.Code)): $($r2.Err)"
 
     $h1 = Get-ExportedHistory -Out $out1

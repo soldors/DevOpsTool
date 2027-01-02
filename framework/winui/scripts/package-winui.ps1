@@ -46,14 +46,13 @@ function Resolve-WinUISource([string]$Directory) {
 }
 function New-WinUISourceArchive([object]$Source, [string]$Zip) {
     if (Test-Path -LiteralPath $Zip) { throw 'Refuse to replace an existing source archive.' }
-    & git -C $Source['repo'] archive --format=zip --prefix=winui/ "--output=$Zip" $Source['tree']
+    & git -C $Source['repo'] -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix=winui/ "--output=$Zip" $Source['tree']
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath $Zip -PathType Leaf)) { throw 'git archive failed.' }
 }
 function Get-WinUISourceManifest([object]$Source) {
     $ErrorActionPreference = 'Continue'
     $raw = (& git -C $Source['repo'] ls-tree -r $Source['scope'] 2>&1 | Out-String).Split("`n")
     if ($LASTEXITCODE -ne 0 -or !$raw.Count) { throw 'git ls-tree failed.' }
-    $box = New-Object System.Collections.ArrayList
     $manifest = @{}
     foreach ($part in @($raw)) {
         $entry = [string]$part
@@ -65,10 +64,10 @@ function Get-WinUISourceManifest([object]$Source) {
         $path = $entry.Substring($tab + 1).Replace('\','/').TrimEnd("`r").TrimStart('/')
         # The tree-ish is the Git module tree, whose result is already module-relative.
         $path = 'winui/' + $path
+        if ($manifest.ContainsKey($path)) { throw "Duplicate or case-colliding Git path: $path" }
         $manifest[$path] = $meta[2]
     }
-    [void]$box.Add($manifest)
-    return $box
+    return $manifest
 }
 function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Digest, [string]$Unpacked) {
     if (!(Test-Path -LiteralPath $Unpacked -PathType Container)) { throw 'Trusted unpack is missing.' }
@@ -85,11 +84,7 @@ function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Diges
         $archive[$rel] = $item
         $files++
     }
-    $sourceHashes = Get-CandidateMember $Source 'manifest'
-    if ($sourceHashes -is [System.Collections.IList]) {
-        if ($sourceHashes.Count -ne 1) { throw 'Invalid source manifest container.' }
-        $sourceHashes = $sourceHashes[0]
-    }
+    $sourceHashes = $Source['manifest']
     if (!($sourceHashes -is [System.Collections.IDictionary]) -or !$sourceHashes.Count) { throw 'Missing pinned source manifest.' }
     $want = @($sourceHashes.Keys | ForEach-Object { [string]$_ } | Sort-Object)
     $got = @($archive.Keys | Sort-Object)
@@ -97,76 +92,25 @@ function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Diges
         throw 'Archive file set differs from the committed WinUI module tree.'
     }
     foreach ($path in $want) {
-        if ($archive[$path].Length -gt 0 -and $path -notmatch '\.(png|ico|zip|exe|dll)$') {
-            # Git's object ID covers the raw archive bytes.
-            $archiveFile = [string]$archive[$path].FullName
-            $archiveHash = [string](& git -C ([string]$Source['repo']) hash-object -t blob $archiveFile)
-            if ($LASTEXITCODE -ne 0 -or $archiveHash.Length -ne 40) { throw "Cannot inspect trusted archive file: $path" }
-            if ($archiveHash -cne ([string]$sourceHashes[$path]).Trim()) { throw "Archive differs from committed source: $path" }
-            $live = Join-Path ([string]$Source['module']) ($path.Replace('/','\'))
-            if (Test-Path -LiteralPath $live -PathType Leaf) {
-                $normalized = [string](& git -C ([string]$Source['repo']) hash-object ("--path=" + [string]$Source['prefix'] + $path) $live)
-                if ($LASTEXITCODE -ne 0) { throw "Cannot inspect working source: $path" }
-                if ($normalized.Trim() -cne ([string]$sourceHashes[$path]).Trim()) { throw "Working source is dirty: $path" }
-            }        }
+        # Compare raw bytes, including empty files and binary resources.
+        if ((Get-GitBlobID $archive[$path].FullName) -cne $sourceHashes[$path]) {
+            throw "Archive differs from committed source: $path"
+        }
     }
     return [ordered]@{ archive_source_matches=$true; archive_entries=$files; archive_sha256=$actual; module_tree=$Source['tree']; source_commit=$Source['commit'] }
 }
 
 function Get-GitBlobID([string]$Path) {
-    $bytes = [IO.File]::ReadAllBytes($Path)
-    $header = [Text.Encoding]::ASCII.GetBytes(('blob ' + $bytes.Length.ToString([Globalization.CultureInfo]::InvariantCulture) + [char]0))
-    $sha = [Security.Cryptography.SHA1]::Create()
+    $stream = [IO.File]::OpenRead($Path)
     try {
-        [void]$sha.TransformBlock($header,0,$header.Length,$header,0)
-        [void]$sha.TransformFinalBlock($bytes,0,$bytes.Length)
-        return ([BitConverter]::ToString($sha.Hash)).Replace('-','').ToLowerInvariant()
-    } finally { $sha.Dispose() }
+        $header = [Text.Encoding]::ASCII.GetBytes(('blob ' + $stream.Length.ToString([Globalization.CultureInfo]::InvariantCulture) + [char]0))
+        $sha = [Security.Cryptography.SHA1]::Create()
+        try {
+            [void]$sha.TransformBlock($header,0,$header.Length,$header,0)
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()
+        } finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
 }
-function Get-CandidateMember([object]$Data, [string]$Name) {
-    if ($null -eq $Data) { return $null }
-    if ($Data -is [System.Collections.IDictionary]) {
-        foreach ($key in @($Data.Keys)) { if ([string]$key -ceq $Name) { return $Data[$key] } }
-        return $null
-    }
-    $prop = $Data.PSObject.Properties[$Name]
-    if ($null -ne $prop) { return $prop.Value }
-    return $null
-}
-function Test-CandidateMember([object]$Data, [string]$Name) {
-    if ($Data -is [System.Collections.IDictionary]) {
-        foreach ($key in @($Data.Keys)) { if ([string]$key -ceq $Name) { return $true } }
-        return $false
-    }
-    return ($null -ne $Data) -and ($null -ne $Data.PSObject.Properties[$Name])
-}
-function Get-CandidateKeys([object]$Data) {
-    if ($null -eq $Data) { return @() }
-    if ($Data -is [System.Collections.IDictionary]) { return @($Data.Keys | ForEach-Object { [string]$_ }) }
-    if ($Data -is [string] -or $Data -is [ValueType]) { return @() }
-    return @($Data.PSObject.Properties | ForEach-Object { $_.Name })
-}
-function Assert-CandidateKeys([object]$Data, [string[]]$Allowed, [string]$Context) {
-    foreach ($key in @(Get-CandidateKeys $Data)) {
-        if ($Allowed -cnotcontains $key) { throw "$Context has unexpected member '$key'." }
-    }
-}
-function Test-CandidateValue([object]$Actual, [string]$Expected) {
-    return ($Actual -is [string]) -and ($Actual -ceq $Expected)
-}
-function Test-CandidateBool([object]$Actual) {
-    return ($Actual -is [bool])
-}
-function Read-CandidateJSON([string]$Path, [string]$Label) {
-    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Label missing: $Path" }
-    $info = Get-Item -LiteralPath $Path
-    if ($info.Length -gt 8MB) { throw "$Label is too large." }
-    try { $data = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop }
-    catch { throw "$Label is not valid JSON: $($_.Exception.Message)" }
-    if ($null -eq $data -or $data -is [string] -or $data -is [Array] -or $data -is [ValueType]) { throw "$Label must be a JSON object." }
-    return $data
-}
-
 function Assert-WinUIHash([string]$Path, [string]$Expected) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ine $Expected) { throw 'WinUI SHA256 mismatch.' }
 }

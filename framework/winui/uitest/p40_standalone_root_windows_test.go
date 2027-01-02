@@ -59,7 +59,7 @@ func TestP40StandaloneRoot(t *testing.T) {
 			if !standalone && audit["module_prefix"] != "framework/winui" {
 				t.Fatalf("wrong nested module prefix: %v", audit["module_prefix"])
 			}
-			checkArchiveContents(t, audit["archive"].(string), standalone)
+			checkArchiveContents(t, audit["archive"].(string))
 
 			// 2. package-winui.ps1 Build in a second fresh output directory.
 			buildOut := filepath.Join(t.TempDir(), "package-out")
@@ -85,7 +85,7 @@ func TestP40StandaloneRoot(t *testing.T) {
 			if archivePath == "" || archiveSHA != p31SHA(t, archivePath) {
 				t.Fatalf("package-winui build did not publish a matching archive: %q %q", archivePath, archiveSHA)
 			}
-			checkArchiveContents(t, archivePath, standalone)
+			checkArchiveContents(t, archivePath)
 
 			// 3. package-winui.ps1 Verify parameter set accepts the exact digest and
 			// rejects a different digest without rewriting the existing archive.
@@ -104,7 +104,7 @@ func TestP40StandaloneRoot(t *testing.T) {
 	}
 }
 
-func checkArchiveContents(t *testing.T, zipPath string, standalone bool) {
+func checkArchiveContents(t *testing.T, zipPath string) {
 	t.Helper()
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
@@ -137,16 +137,4 @@ func checkArchiveContents(t *testing.T, zipPath string, standalone bool) {
 	if len(found) != len(want) {
 		t.Fatalf("archive has unexpected entries: %v", keysOf(found))
 	}
-	if !standalone {
-		// Root-only files from the parent repository must never be archived.
-		_ = filepath.Join(filepath.Dir(zipPath), "outside.txt")
-	}
-}
-
-func keysOf(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }

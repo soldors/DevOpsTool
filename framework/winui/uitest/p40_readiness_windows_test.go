@@ -91,6 +91,16 @@ func TestP40Readiness(t *testing.T) {
 		}
 	}
 
+	t.Run("integrated generator requires both Workbench architectures", func(t *testing.T) {
+		base := p40CandidateReport(t, p40RC2)
+		tpl := p40Map(base["template"], "template")
+		wb := p40Map(tpl["workbench"], "workbench")
+		delete(p40Map(wb["runs"], "runs"), "386")
+		assertTriple(t, run(t, base, nil, ""), false, false, false)
+		tpl["workbench"] = map[string]any{"status": "not_supported_by_baseline_generator", "supported": false}
+		assertTriple(t, run(t, base, nil, ""), false, false, false)
+	})
+
 	t.Run("no evidence", func(t *testing.T) {
 		base := p40CandidateReport(t, p40RC2)
 		got := run(t, base, nil, "")

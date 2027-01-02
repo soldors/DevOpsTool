@@ -2,6 +2,9 @@
 
 ## 未发布
 
+- 增加 Workbench 工作台模板、组件索引和独立项目开发指南，保留默认 Minimal 模板。
+- 本地 RC2 候选演练支持独立仓库与嵌套模块，按 Git 原始内容核对源码包，分别记录两套 SDK、双架构、八个示例和模板验收结果。实机验证和公开发行审批单独记录。
+
 - 新增零值可用的 `widget.Arranger` 通用布局系统：`Row`、`Column`、`Grid`、`Stack`、`SplitPane`，统一 DIP `Padding`/`Gap` 与 `CellSpec{Min,Max,Grow}`（含 Stack 竖向 `MinY/MaxY/GrowY` 与对齐）；按 `f.Px` 一次换算，支持权重分配、上限再分配、间隔与尺寸收缩、嵌套与动态 DPI，稳态行列纯几何零分配；复用现有 `Layout`/`Track`/`Split`/表格列，新增 `examples/layout` 与外部消费测试。详见 [LAYOUT.md](docs/LAYOUT.md)。
 - 表格支持多列组合筛选、版本化布局、矩形 TSV 粘贴和批量填充。新增可选原子提交接口及有界撤销与重做历史。controls 示例的文件导出遵循筛选后的行顺序。
 - 新增本地源码候选验证脚本，覆盖冻结 API 对照、摘要校验、离线模板、示例与两套工具链。独立模块内附冻结的测试基线。

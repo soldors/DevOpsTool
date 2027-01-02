@@ -329,66 +329,68 @@ func TestP40CandidateProvenance(t *testing.T) {
 		}
 		_ = p40Failure(t, p40JSON(t, rp), "different source repository")
 	})
-	t.Run("altered archive with a re-digested report is rejected", func(t *testing.T) {
-		repo, module, candidateDir, reportPath, zipPath := p40ProvenanceFixture(t, true, baseline)
-		altered := filepath.Join(t.TempDir(), "altered.zip")
-		zr, err := zip.OpenReader(zipPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f, err := os.Create(altered)
-		if err != nil {
+	for kind, replacement := range map[string]string{"changed": "# substituted content\n", "truncated": ""} {
+		t.Run("altered archive with a re-digested report is rejected/"+kind, func(t *testing.T) {
+			repo, module, candidateDir, reportPath, zipPath := p40ProvenanceFixture(t, true, baseline)
+			altered := filepath.Join(t.TempDir(), "altered.zip")
+			zr, err := zip.OpenReader(zipPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Create(altered)
+			if err != nil {
+				zr.Close()
+				t.Fatal(err)
+			}
+			zw := zip.NewWriter(f)
+			for _, member := range zr.File {
+				body, err := member.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				content, err := io.ReadAll(body)
+				body.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if member.Name == "winui/docs/REFERENCE.md" {
+					content = []byte(replacement)
+				}
+				writer, err := zw.Create(member.Name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = writer.Write(content); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := zw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
 			zr.Close()
-			t.Fatal(err)
-		}
-		zw := zip.NewWriter(f)
-		for _, member := range zr.File {
-			body, err := member.Open()
-			if err != nil {
+			digest := p31SHA(t, altered)
+			if err := os.WriteFile(zipPath, mustRead(t, altered), 0600); err != nil {
 				t.Fatal(err)
 			}
-			content, err := io.ReadAll(body)
-			body.Close()
-			if err != nil {
+			report := p40ReadMap(t, reportPath)
+			report["source_sha256"] = digest
+			p40Reify(t, report, reportPath)
+			if err := os.WriteFile(zipPath+".sha256", []byte(digest+"  "+filepath.Base(zipPath)+"\r\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if member.Name == "winui/docs/REFERENCE.md" {
-				content = []byte("# substituted content\n")
+			rp := filepath.Join(t.TempDir(), "resigned-bad-archive.json")
+			result, code = p40Run(t, script, p40AuditArgs(script, "Provenance", module, candidateDir, p40RC2, rp,
+				"-Baseline", baseline, "-BaselineSHA256", frozenSHA)...)
+			if code == 0 {
+				t.Fatal("re-digested tampered archive accepted")
 			}
-			writer, err := zw.Create(member.Name)
-			if err != nil {
-				t.Fatal(err)
+			if message := p40Failure(t, p40JSON(t, rp), "re-digested tampered archive"); !strings.Contains(message, "Archive differs from committed source") {
+				t.Fatalf("wrong failure when archive content was swapped: %s; %s", message, result)
 			}
-			if _, err = writer.Write(content); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := zw.Close(); err != nil {
-			t.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			t.Fatal(err)
-		}
-		zr.Close()
-		digest := p31SHA(t, altered)
-		if err := os.WriteFile(zipPath, mustRead(t, altered), 0600); err != nil {
-			t.Fatal(err)
-		}
-		report := p40ReadMap(t, reportPath)
-		report["source_sha256"] = digest
-		p40Reify(t, report, reportPath)
-		if err := os.WriteFile(zipPath+".sha256", []byte(digest+"  "+filepath.Base(zipPath)+"\r\n"), 0600); err != nil {
-			t.Fatal(err)
-		}
-		rp := filepath.Join(t.TempDir(), "resigned-bad-archive.json")
-		result, code = p40Run(t, script, p40AuditArgs(script, "Provenance", module, candidateDir, p40RC2, rp,
-			"-Baseline", baseline, "-BaselineSHA256", frozenSHA)...)
-		if code == 0 {
-			t.Fatal("re-digested tampered archive accepted")
-		}
-		if message := p40Failure(t, p40JSON(t, rp), "re-digested tampered archive"); !strings.Contains(message, "Archive differs from committed source") {
-			t.Fatalf("wrong failure when archive content was swapped: %s; %s", message, result)
-		}
-		_ = repo
-	})
+			_ = repo
+		})
+	}
 }

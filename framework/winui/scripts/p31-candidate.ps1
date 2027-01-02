@@ -58,14 +58,13 @@ function Resolve-WinUISource([string]$Directory) {
 function New-WinUISourceArchive([object]$Source, [string]$Zip) {
     if (Test-Path -LiteralPath $Zip) { throw 'Refuse to replace an existing source archive.' }
     $ErrorActionPreference = 'Continue'
-    & git -C $Source.repo archive --format=zip --prefix=winui/ "--output=$Zip" $Source.tree
+    & git -C $Source.repo -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix=winui/ "--output=$Zip" $Source.tree
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath $Zip -PathType Leaf)) { throw 'git archive failed.' }
 }
 function Get-WinUISourceManifest([object]$Source) {
     $ErrorActionPreference = 'Continue'
     $raw = (& git -C $Source['repo'] ls-tree -r $Source['scope'] 2>&1 | Out-String).Split("`n")
     if ($LASTEXITCODE -ne 0 -or !$raw.Count) { throw 'git ls-tree failed.' }
-    $box = New-Object System.Collections.ArrayList
     $manifest = @{}
     foreach ($part in @($raw)) {
         $entry = [string]$part
@@ -77,10 +76,10 @@ function Get-WinUISourceManifest([object]$Source) {
         $path = $entry.Substring($tab + 1).Replace('\','/').TrimEnd("`r").TrimStart('/')
         # The tree-ish is the Git module tree, whose result is already module-relative.
         $path = 'winui/' + $path
+        if ($manifest.ContainsKey($path)) { throw "Duplicate or case-colliding Git path: $path" }
         $manifest[$path] = $meta[2]
     }
-    [void]$box.Add($manifest)
-    return $box
+    return $manifest
 }
 function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Digest, [string]$Unpacked) {
     if (!(Test-Path -LiteralPath $Unpacked -PathType Container)) { throw 'Trusted unpack is missing.' }
@@ -97,11 +96,7 @@ function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Diges
         $archive[$rel] = $item
         $files++
     }
-    $sourceHashes = Get-CandidateMember $Source 'manifest'
-    if ($sourceHashes -is [System.Collections.IList]) {
-        if ($sourceHashes.Count -ne 1) { throw 'Invalid source manifest container.' }
-        $sourceHashes = $sourceHashes[0]
-    }
+    $sourceHashes = $Source['manifest']
     if (!($sourceHashes -is [System.Collections.IDictionary]) -or !$sourceHashes.Count) { throw 'Missing pinned source manifest.' }
     $want = @($sourceHashes.Keys | ForEach-Object { [string]$_ } | Sort-Object)
     $got = @($archive.Keys | Sort-Object)
@@ -109,31 +104,24 @@ function Assert-WinUISourceArchive([object]$Source, [string]$Zip, [object]$Diges
         throw 'Archive file set differs from the committed WinUI module tree.'
     }
     foreach ($path in $want) {
-        if ($archive[$path].Length -gt 0 -and $path -notmatch '\.(png|ico|zip|exe|dll)$') {
-            # Git's object ID covers the raw archive bytes.
-            $archiveFile = [string]$archive[$path].FullName
-            $archiveHash = [string](& git -C ([string]$Source['repo']) hash-object -t blob $archiveFile)
-            if ($LASTEXITCODE -ne 0 -or $archiveHash.Length -ne 40) { throw "Cannot inspect trusted archive file: $path" }
-            if ($archiveHash -cne ([string]$sourceHashes[$path]).Trim()) { throw "Archive differs from committed source: $path" }
-            $live = Join-Path ([string]$Source['module']) ($path.Replace('/','\'))
-            if (Test-Path -LiteralPath $live -PathType Leaf) {
-                $normalized = [string](& git -C ([string]$Source['repo']) hash-object ("--path=" + [string]$Source['prefix'] + $path) $live)
-                if ($LASTEXITCODE -ne 0) { throw "Cannot inspect working source: $path" }
-                if ($normalized.Trim() -cne ([string]$sourceHashes[$path]).Trim()) { throw "Working source is dirty: $path" }
-            }        }
+        # Compare raw bytes, including empty files and binary resources.
+        if ((Get-GitBlobID $archive[$path].FullName) -cne $sourceHashes[$path]) {
+            throw "Archive differs from committed source: $path"
+        }
     }
     return [ordered]@{ archive_source_matches=$true; archive_entries=$files; archive_sha256=$actual; module_tree=$Source['tree']; source_commit=$Source['commit'] }
 }
 
 function Get-GitBlobID([string]$Path) {
-    $bytes = [IO.File]::ReadAllBytes($Path)
-    $header = [Text.Encoding]::ASCII.GetBytes(('blob ' + $bytes.Length.ToString([Globalization.CultureInfo]::InvariantCulture) + [char]0))
-    $sha = [Security.Cryptography.SHA1]::Create()
+    $stream = [IO.File]::OpenRead($Path)
     try {
-        [void]$sha.TransformBlock($header,0,$header.Length,$header,0)
-        [void]$sha.TransformFinalBlock($bytes,0,$bytes.Length)
-        return ([BitConverter]::ToString($sha.Hash)).Replace('-','').ToLowerInvariant()
-    } finally { $sha.Dispose() }
+        $header = [Text.Encoding]::ASCII.GetBytes(('blob ' + $stream.Length.ToString([Globalization.CultureInfo]::InvariantCulture) + [char]0))
+        $sha = [Security.Cryptography.SHA1]::Create()
+        try {
+            [void]$sha.TransformBlock($header,0,$header.Length,$header,0)
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()
+        } finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
 }
 function Get-CandidateMember([object]$Data, [string]$Name) {
     if ($null -eq $Data) { return $null }
@@ -157,17 +145,6 @@ function Get-CandidateKeys([object]$Data) {
     if ($Data -is [System.Collections.IDictionary]) { return @($Data.Keys | ForEach-Object { [string]$_ }) }
     if ($Data -is [string] -or $Data -is [ValueType]) { return @() }
     return @($Data.PSObject.Properties | ForEach-Object { $_.Name })
-}
-function Assert-CandidateKeys([object]$Data, [string[]]$Allowed, [string]$Context) {
-    foreach ($key in @(Get-CandidateKeys $Data)) {
-        if ($Allowed -cnotcontains $key) { throw "$Context has unexpected member '$key'." }
-    }
-}
-function Test-CandidateValue([object]$Actual, [string]$Expected) {
-    return ($Actual -is [string]) -and ($Actual -ceq $Expected)
-}
-function Test-CandidateBool([object]$Actual) {
-    return ($Actual -is [bool])
 }
 function Read-CandidateJSON([string]$Path, [string]$Label) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Label missing: $Path" }
@@ -432,51 +409,29 @@ function Test-P40Png([string]$Path) {
     try { $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','') } finally { $sha.Dispose() }
     return [ordered]@{ png_ok=$true; png_pixels_verified=$true; png_size=$bytes.Length; png_sha256=$digest; png=$decoded }
 }
-function Get-P40WorkbenchCapability([string]$Module, [string]$HostExe) {
+function Get-P40WorkbenchCapability([string]$Module) {
     $gen = Join-Path $Module 'scripts\new-winui-project.ps1'
-    $capability = [ordered]@{ status='not_supported_by_baseline_generator'; template='Workbench'; supported=$false; generator=$gen }
-    if (!(Test-Path -LiteralPath $gen -PathType Leaf)) { return $capability }
-    if ([string]::IsNullOrWhiteSpace($HostExe)) {
-        $HostExe = (Get-Command -Name 'powershell.exe' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $result = [ordered]@{ status='not_supported_by_baseline_generator'; template='Workbench'; supported=$false; generator='scripts/new-winui-project.ps1' }
+    # Inspect literal ValidateSet arguments without running the generator.
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($gen, [ref]$null, [ref]$errors)
+    if (!$ast -or $errors.Count) { throw "Cannot parse generator: $errors" }
+    $params = @($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -ieq 'Template' })
+    if (!$params.Count) {
+        if (Test-Path -LiteralPath (Join-Path $Module 'templates\workbench')) { throw 'Workbench exists but the generator lacks -Template.' }
+        return $result
     }
-    # Inspect effective ValidateSet metadata, without running the generator.
-    $probe = @'
-$ErrorActionPreference='Stop'
-$gen=$args[0]
-try { $ast=[System.Management.Automation.Language.Parser]::ParseFile($gen,[ref]$null,[ref]$null) }
-catch { 'metadata-probe-invalid: '+$_.Exception.Message; exit 0 }
-if (!$ast -or !$ast.ParamBlock -or !($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -ieq 'Template' })) { 'metadata: template absent'; exit 0 }
-$param=@($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -ieq 'Template' })
-$sets=@($param.Attributes | Where-Object { $_.TypeName.Name -match 'ValidateSet' })
-if ($sets.Count -ne 1 -or $sets[0].PositionalArguments.Count -eq 0) { 'metadata: template without set'; exit 0 }
-foreach($entry in $sets[0].PositionalArguments) {
-    if ($entry.VariablePath.UserPath -cnotmatch '^[A-Za-z][A-Za-z0-9]*$') { 'metadata: dynamic template set'; exit 0 }
-    'declared: '+$entry.VariablePath.UserPath
-}
-
-'@
-    $probeFile = Join-Path ([IO.Path]::GetTempPath()) ('p40-generator-probe-' + [guid]::NewGuid().ToString('N') + '.ps1')
-    try {
-        # An extra NUL-like binding guards the probe itself against accidental
-        # partial writes when the host temporarily loses disk capacity.
-        $expected = 'FD8CE8A21D53'
-        $bytes = [Text.Encoding]::UTF8.GetBytes($probe)
-        $actual = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)).Replace('-','')
-        if ($actual.Substring(0,12) -cne $expected) { throw 'Generator probe integrity mismatch.' }
-        [IO.File]::WriteAllText($probeFile, $probe, [Text.UTF8Encoding]::new($false))
-        $out = @(& $HostExe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $probeFile $gen 2>&1)
-        if ($LASTEXITCODE -or (($out -join "`n") -match '(?im)^\s*Exception|parse|ParserError|SyntaxError')) { throw "Cannot inspect generator metadata: $out" }
-        $values = @($out | ForEach-Object { $line=[string]$_; if ($line -match '^declared: (.+)$') { $Matches[1] } })
-        if ($values.Count -gt 0) { $capability['declared_templates'] = $values }
-        if ($values -ccontains 'Workbench' -and $values -ccontains 'Minimal') { $capability.supported=$true; $capability.status='available' }
-        elseif ($values.Count -gt 0 -and ($values -ccontains 'Minimal' -or $values -ccontains 'Workbench')) { throw 'Workbench is not a validated complete template option.' }
-        elseif (($out -join "`n") -match '^metadata: template without set') { throw 'Template parameter lacks a static validated option set.' }
-        elseif (($out -join "`n") -match '^metadata-probe-invalid') { throw 'Cannot inspect generator template metadata.' }
-        elseif (Select-String -Quiet -LiteralPath $gen -SimpleMatch 'Workbench') { throw 'Generator mentions Workbench without an explicit validated option.' }
-    } finally {
-        if (Test-Path -LiteralPath $probeFile) { Remove-Item -LiteralPath $probeFile -Force -ErrorAction SilentlyContinue }
-    }
-    return $capability
+    $sets = @($params.Attributes | Where-Object { $_.TypeName.Name -ieq 'ValidateSet' })
+    if ($sets.Count -ne 1) { throw 'Template requires a static ValidateSet.' }
+    $values = @(foreach ($entry in $sets[0].PositionalArguments) {
+        if ($entry -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) { throw 'Expected literal template names.' }
+        $entry.Value
+    })
+    if ($values -cnotcontains 'Minimal' -or $values -cnotcontains 'Workbench') { throw 'Missing expected template option.' }
+    $result['declared_templates'] = $values
+    $result.supported = $true
+    $result.status = 'available'
+    return $result
 }
 $script:ReadinessSchema='winui.readiness.v1'
 $script:ReadinessEvidenceIDs=@('win7-sp1-real-machine','modern-windows-real-machine','windows-32bit-real-machine','windows-64bit-real-machine','dpi-cross-monitor','light-dark-theme','high-contrast','screen-reader','chinese-ime','rdp-session','file-dialogs','clipboard','long-run-handles')
@@ -484,7 +439,7 @@ $script:ReadinessOwnerIDs=@('license','third_party_notices','version_policy','re
 function Test-P40Hex([object]$Value,[int]$Length) { return ($Value -is [string]) -and ($Value -cmatch ('^[0-9a-fA-F]{'+$Length+'}$')) }
 function Test-P40SemverRC([object]$Value) { return ($Value -is [string]) -and ($Value -cmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$') }
 function Get-P40String([object]$Data,[string]$Name) { $v=Get-CandidateMember $Data $Name; if ($v -is [string] -and ![string]::IsNullOrWhiteSpace($v)) { return $v }; return $null }
-function Get-P40ReadinessDecision([object]$Report,[object]$Evidence,[string]$RequestedVersion,[string]$HostExe) {
+function Get-P40ReadinessDecision([object]$Report,[object]$Evidence,[string]$RequestedVersion,[bool]$ExpectWorkbench) {
     $blockers=[System.Collections.Generic.List[string]]::new()
     $local=(Test-P40SemverRC $RequestedVersion) -and ((Get-P40String $Report 'version') -ceq $RequestedVersion) -and ((Get-P40String $Report 'status') -ceq 'pass') -and ((Get-P40String $Report 'kind') -ceq 'local-release-candidate-drill')
     $formal=Get-CandidateMember $Report 'formal_release'
@@ -495,7 +450,7 @@ function Get-P40ReadinessDecision([object]$Report,[object]$Evidence,[string]$Req
     $regOk=(Get-CandidateMember $Report 'examples_registry')
     $arch=@(Get-CandidateMember $Report 'architectures'); $archOk=($arch.Count -eq 2) -and ((@($arch | Where-Object { $_ -is [string] }) -join ',') -ceq 'amd64,386')
     $examples=@((Get-P40ExampleRegistry).Keys); $matrix=Get-CandidateMember $Report 'example_matrix'; $by=Get-CandidateMember $Report 'example_matrix_by_toolchain'; $runs=Get-CandidateMember $Report 'example_runs'
-    $matOk=($examples|Sort-Object) -join ',' | ForEach-Object { $true }; $runOk=$true
+    $matOk=$true; $runOk=$true
     foreach($sdk in 'modern','win7') {
         if ((Get-CandidateKeys (Get-CandidateMember $by $sdk) | Sort-Object) -join ',' -cne '386,amd64') { $runOk=$false }
         foreach($a in 'amd64','386') {
@@ -514,7 +469,20 @@ function Get-P40ReadinessDecision([object]$Report,[object]$Evidence,[string]$Req
     $apiOk=$stats -and ((Get-CandidateMember $stats 'removed') -eq 0) -and ((Get-CandidateMember $stats 'changed') -eq 0) -and ((Get-CandidateMember $stats 'struct_changes') -eq 0) -and ((Get-CandidateMember $stats 'added') -eq (Get-CandidateMember $stats 'changes'))
     $tpl=Get-CandidateMember $Report 'template'; $min=Get-CandidateMember $tpl 'matrix'; $wb=Get-CandidateMember $tpl 'workbench'
     $minOk=((Get-CandidateMember $min 'amd64') -ceq 'PASS') -and ((Get-CandidateMember $min '386') -ceq 'PASS')
-    $wbOk=$wb -and ((Get-CandidateMember $wb 'status') -ceq 'not_supported_by_baseline_generator' -or ((Get-CandidateMember $wb 'status') -ceq 'available' -and (Get-CandidateMember $wb 'passed') -eq $true -and ((Get-CandidateMember (Get-CandidateMember $wb 'matrix') 'amd64') -ceq 'PASS') -and ((Get-CandidateMember (Get-CandidateMember $wb 'matrix') '386') -ceq 'PASS')))
+    $supported=Get-CandidateMember $wb 'supported'
+    $wbOk=($supported -is [bool]) -and ($supported -eq $ExpectWorkbench)
+    if ($ExpectWorkbench) {
+        $passed=Get-CandidateMember $wb 'passed'
+        $wbOk=$wbOk -and ((Get-P40String $wb 'status') -ceq 'available') -and ($passed -is [bool]) -and $passed
+        foreach ($a in 'amd64','386') {
+            $run=Get-CandidateMember (Get-CandidateMember $wb 'runs') $a
+            $closed=Get-CandidateMember $run 'dependencies_closed'
+            $wbOk=$wbOk -and ((Get-CandidateMember (Get-CandidateMember $wb 'matrix') $a) -ceq 'PASS') -and
+                ((Get-P40String $run 'architecture') -ceq $a) -and ((Get-P40String $run 'smoke') -ceq 'PASS') -and ($closed -is [bool]) -and $closed
+        }
+    } else {
+        $wbOk=$wbOk -and ((Get-P40String $wb 'status') -ceq 'not_supported_by_baseline_generator')
+    }
     foreach ($entry in @(
         @{name='formal_release'; ok=$formalValid},@{name='source_commit'; ok=(Test-P40Hex (Get-CandidateMember $Report 'source_commit') 40)},
         @{name='module_tree'; ok=(Test-P40Hex (Get-CandidateMember $Report 'module_tree') 40)},@{name='source_sha256'; ok=(Test-P40Hex (Get-CandidateMember $Report 'source_sha256') 64)},
@@ -646,7 +614,9 @@ function Assert-P40CandidateMatrix([object]$Report,[string]$Module) {
                 if ((Get-CandidateMember $run 'smoke_arg') -cne $arg -or (Get-CandidateMember $run 'kind') -cne $kind) { throw "Example $id smoke argument or kind missing or invalid." }
                 $sr=Get-CandidateMember $rr $name
                 if ((Get-CandidateMember $sr 'smoke_arg') -cne $arg -or (Get-CandidateMember $sr 'kind') -cne $kind) { throw "Example $id registry smoke argument or kind mismatch." }
-                $sn=Get-P40String $run 'step'; if (!$sn) { throw "Example $id has no step." }
+                $sn=Get-P40String $run 'step'
+                $expectedStep=if ($sdk -ceq 'modern') { "example_${name}_${arch}" } else { "example_win7_${name}_${arch}" }
+                if ($sn -cne $expectedStep) { throw "Example $id has the wrong step." }
                 [void](Assert-P40Step $Report $sn $sdk $arch)
                 if ($name -ceq 'hello') {
                     if (!((Get-CandidateMember $run 'png_ok') -is [bool]) -or !(Get-CandidateMember $run 'png_ok') -or !((Get-CandidateMember $run 'png_pixels_verified') -is [bool]) -or !(Get-CandidateMember $run 'png_pixels_verified')) { throw "Example $id PNG decode/pixel evidence missing." }
@@ -714,7 +684,7 @@ function Assert-P40Provenance([object]$Report,[string]$CandidateDir,[string]$Mod
     if ((Get-CandidateMember $Report 'archive_source_matches') -ne $true -or (Get-CandidateMember $Report 'archive_entries') -ne $check.archive_entries) { throw 'Report archive source-match evidence differs from verified archive.' }
     return [ordered]@{ schema='winui.candidate-provenance.v1'; status='valid'; source_commit=$src.commit; module_tree=$src.tree; module_layout=$src.module_layout; module_dir=$src.module; repo_root=$src.repo; api_baseline=$baseline.baseline; api_baseline_sha256=$baseline.baseline_sha256; api_current=$baseline.current; api_current_sha256=$baseline.current_sha256; archive=$zip; archive_name=$name; source_sha256=$sha; archive_entries=$check.archive_entries; archive_source_matches=$true; formal_release=$false }
 }
-function Invoke-P40Audit([string]$Kind,[string]$Module,[string]$HostExe) {
+function Invoke-P40Audit([string]$Kind,[string]$Module) {
     if (!$Kind) { throw 'Audit mode requires -Audit Matrix, Provenance, Readiness or Layout.' }
     if (!(Test-P31Version $Version)) { throw "Invalid candidate version '$Version'." }
     $out=[ordered]@{ task='P40'; kind='local-candidate-audit'; formal_release=$false; version=$Version; mode='Audit'; audit=$Kind; generated_at_utc=[DateTime]::UtcNow.ToString('o'); status='running'; module_dir=$Module }
@@ -743,7 +713,7 @@ function Invoke-P40Audit([string]$Kind,[string]$Module,[string]$HostExe) {
     } elseif ($Kind -ceq 'Readiness') {
         if ($Baseline -or $BaselineSHA256) { $base=Assert-P40Baseline $rep $Module $Baseline $BaselineSHA256; Add-P31Check 'api_reference_digests' $true "baseline=$($base.baseline_sha256) current=$($base.current_sha256)" }
         if ($EvidencePath) { $file=(Resolve-Path -LiteralPath $EvidencePath -ErrorAction Stop).Path; $ev=Read-CandidateJSON $file 'Real-machine evidence'; $out.evidence_path=$file }
-        $decision=Get-P40ReadinessDecision $rep $ev $Version $HostExe
+        $decision=Get-P40ReadinessDecision $rep $ev $Version (Get-P40WorkbenchCapability $Module).supported
         foreach($key in @('schema','candidate_version','local_candidate_automatic_checks_passed','formal_release_claim_valid','real_machine_evidence_collected','real_machine_evidence','owner_decisions_complete','owner_approvals_observed','public_release_allowed','blockers')) { $out[$key]=$decision[$key] }
         $formal=Get-CandidateMember $rep 'formal_release'
         Add-P31Check 'formal_release_claim' ($formal -is [bool] -and -not $formal -and $decision.formal_release_claim_valid -and -not $decision.public_release_allowed) 'Candidate must not be a formal release.'
@@ -798,10 +768,10 @@ if ($ReportPath) {
     }
 }
 if ($Mode -ceq 'Audit') {
-    $HostExe = (Get-Command -Name 'powershell.exe' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (!$Baseline) { $Baseline = Join-Path $mod 'uitest\testdata\REFERENCE-ffb7e66c.md' }
     $outPrefix = "@{ task='P40'; kind='local-candidate-audit'; formal_release=`$false; version=`$Version; mode='Audit'; audit=`$Audit; generated_at_utc=[DateTime]::UtcNow.ToString('o'); status='running' }"
     try {
-        Invoke-P40Audit $Audit $mod $HostExe
+        Invoke-P40Audit $Audit $mod
     } catch {
         $failed = [ordered]@{ task='P40'; kind='local-candidate-audit'; formal_release=$false; version=$Version; mode='Audit'; audit=$Audit; generated_at_utc=[DateTime]::UtcNow.ToString('o'); status='failed'; failure=$_.Exception.Message; checks=$script:Checks.ToArray() }
         if ($Audit -in @('Matrix','Provenance','Readiness') -and $CandidateDir -and (Test-Path -LiteralPath (Join-Path $CandidateDir 'p31-candidate.json'))) {
@@ -981,7 +951,12 @@ try {
         Add-P31Check 'win7_sdk_patched' $patched 'Requires XTLS/go-win7 isLegacyWin7ConsoleHandle in the selected Win7 SDK.'
     }
     $report.win7_sdk_patched = $patched
+    $modernSource = Join-Path $report.go_goroot 'src\syscall\exec_windows.go'
+    if ($report.go_goroot -ieq $report.win7_goroot -or (Select-String -Quiet -LiteralPath $modernSource -SimpleMatch 'isLegacyWin7ConsoleHandle')) {
+        throw 'Select a distinct, unpatched modern SDK in addition to the Win7 SDK.'
+    }
 
+    $cap = Get-P40WorkbenchCapability $trustedMod
     Invoke-P31NamedStep 'toolchain_modern' 'modern' 'amd64,386' { & (Join-Path $trustedMod 'scripts\test-winui.ps1') -GoExe $go }
     Invoke-P31NamedStep 'toolchain_win7' 'win7' 'amd64,386' { & (Join-Path $trustedMod 'scripts\test-winui.ps1') -Win7 -GoExe $win7 }
     $report.toolchains = [ordered]@{
@@ -1033,8 +1008,6 @@ try {
         }
         $templateMatrix[$arch]='PASS'
     }
-    $cap = Get-P40WorkbenchCapability $trustedMod
-    $cap['generator'] = 'scripts/new-winui-project.ps1'
     $templateOut = [ordered]@{ project=$templateMin; replace=$wantReplace; matrix=$templateMatrix; workbench=$cap }
     if ($cap.supported -eq $true) {
         $wbDir = Join-Path $projectParent '我的 工作台 模板'
@@ -1058,8 +1031,9 @@ try {
                 try {
                     & $go build -mod=readonly -o $exe .
                     if ($LASTEXITCODE) { throw 'Workbench template build failed.' }
-                    & $exe -smoke
-                    if ($LASTEXITCODE) { throw 'Workbench template smoke failed.' }
+                    $smoke = @(& $exe -smoke)
+                    if ($LASTEXITCODE -or $smoke -cnotcontains 'WORKBENCH_SMOKE_PASS') { throw 'Workbench template smoke failed.' }
+                    $smoke
                     $deps = @(& $go list -mod=readonly -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' .)
                     if ($LASTEXITCODE -or !$deps.Count) { throw 'Workbench template deps failed.' }
                     $foreign = @($deps | Where-Object { $_ -and ([string]$_).Trim() -cnotmatch '^(example\.org/p31/workbench-consumer|github\.com/soldors/winui/|golang\.org/x/sys/windows$)' })
@@ -1117,10 +1091,14 @@ try {
     $report.example_matrix=$exampleMatrix
     $report.example_matrix_by_toolchain=$byToolchain
     $report.example_runs=$runs
-    Add-P31Check 'example_matrix' $true 'examples=8 kind+smoke verified per SDK and architecture; modern=32 of 32, win7=32 of 32'
+    Add-P31Check 'example_matrix' $true 'examples=8 kind+smoke verified per SDK and architecture; modern=16 of 16, win7=16 of 16'
 
+    $finalSource = Resolve-WinUISource $mod
+    if ($finalSource.commit -cne $src.commit -or $finalSource.tree -cne $src.tree) { throw 'Source changed during the candidate run.' }
     $report.status = 'pass'
-    $expectedVerdict = Get-P40ReadinessDecision $report $null $Version $HostExe
+    $report.steps=$script:Steps.ToArray()
+    [void](Assert-P40CandidateMatrix $report $trustedMod)
+    $expectedVerdict = Get-P40ReadinessDecision $report $null $Version $cap.supported
     $report.readiness = $expectedVerdict
     if (!$expectedVerdict.local_candidate_automatic_checks_passed -or $expectedVerdict.real_machine_evidence_collected -or $expectedVerdict.public_release_allowed) {
         throw 'Candidate readiness decision is inconsistent; local evidence does not authorize a release.'
@@ -1129,11 +1107,8 @@ try {
 
     $shaPath="$zip.sha256"
     [IO.File]::WriteAllText($shaPath,"$sha  $zipName" + [Environment]::NewLine,[Text.Encoding]::ASCII)
-    $report.steps=$script:Steps.ToArray()
     $report.checks=$script:Checks.ToArray()
-    $report.status='pass'
     [IO.File]::WriteAllLines($logPath,($script:Steps | ForEach-Object { "{0}`t{1}`texit={2}`tms={3}`t{4}" -f $_.name,$_.ok,$_.exit_code,$_.elapsed_ms,($_.detail -replace '\s+',' ') }))
-    Write-P31Report (Join-Path $dest 'p31-candidate.json') $report
     # Only a passing full run publishes the final archive and digest sidecar.
     [IO.File]::Copy($zip,(Join-Path $dest $zipName),$false)
     if ((Get-P31SHA256 (Join-Path $dest $zipName)) -cne $sha) { throw 'Final archive copy digest mismatch.' }
@@ -1161,6 +1136,8 @@ try {
     )
     [IO.File]::WriteAllLines((Join-Path $dest 'p31-manifest.txt'),$manifestLines,(New-Object Text.UTF8Encoding $false))
     Write-P31Report $ReportPath $report
+    # Commit the success marker only after the archive, sidecar and manifest are complete.
+    Write-P31Report (Join-Path $dest 'p31-candidate.json') $report
     $report | ConvertTo-Json -Depth 16
 } catch {
     $report.status='failed'; $report.failure=$_.Exception.Message; $report.failed_step=$script:FailedStep

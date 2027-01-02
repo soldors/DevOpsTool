@@ -17,7 +17,7 @@
 - 归档 `source_zip`、`source_sha256`、`archive_entries`、`archive_source_matches = true`：逐文件 Git blob 身份与提交树一致，且仅含 `winui/` 根模块。
 - 两套 SDK（`modern` 与 `win7`）各自独立的 `toolchains.<sdk>.framework_gate = PASS`、真实 `go_version`/`goroot`、双架构 `amd64,386`；`win7.patched_sdk` 为 XTLS/go-win7 补丁标记，**不等于真实 Win7 SP1 实机测试**。
 - `example_matrix.<arch>.<name> = PASS` 兼容键；`example_matrix_by_toolchain.<sdk>.<arch>.<name>` 与 `example_runs.<sdk>.<arch>.<name>` 分列两套 SDK × 双架构 × 8 个示例的实际进程状态、烟测参数、耗时步骤与 hello PNG 像素证据。
-- 模板 `template.matrix`（Minimal 双架构）与 `template.workbench`：生成器支持 `-Template Workbench` 时自动加入生成/构建/依赖闭包/烟测；本基线生成器不提供该参数时记为 `not_supported_by_baseline_generator`，不冒充通过，也不复制未合并实现。
+- 模板 `template.matrix`（Minimal 双架构）与 `template.workbench`：当前生成器提供 `-Template Workbench`。两个模板均须在已验证的解压目录离线生成、构建、检查依赖并运行双架构烟测。工作台还须输出 `WORKBENCH_SMOKE_PASS`，缺失任一架构的证据会阻止本地验收通过。
 - `readiness`（`winui.readiness.v1`）三态裁决与失败保护：进程失败、坏归档、脏模块、非空输出目录均不发布成功标记或覆盖已有候选。
 
 自动化只覆盖隔离桌面（`host.RunChecks`）、合成数据与离线缓存；不访问真实剪贴板、真实前台、真实 IME 候选窗、真实文件选窗、真实显示器或交互会话。
@@ -93,5 +93,5 @@
 ## 4. 外部验证入口与缺失证据
 
 - P37 独立外部消费项目不在框架包内，不能塞入 ZIP。集成人须用最终 ZIP 在独立仓库复验依赖闭包、离线构建与 `-smoke`。
-- `templates/workbench` 与本基线无关：若最终集成后的生成器支持 `-Template Workbench`，候选 Full 会自动探测并执行生成/构建/依赖/烟测；否则报告 `not_supported_by_baseline_generator`。
+- 只有旧版生成器确实没有 `-Template` 且没有工作台模板目录时，才可记录 `not_supported_by_baseline_generator`。当前版本不接受该状态。
 - 当前缺失：全部 13 项实机证据、全部 6 项所有者发行决策。

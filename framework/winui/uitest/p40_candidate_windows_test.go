@@ -144,7 +144,14 @@ func p40CandidateReport(t *testing.T, version string) map[string]any {
 		"archive_source_matches": true, "archive_entries": 64,
 		"api_diff":            map[string]any{"baseline_declarations": 637, "current_declarations": 796, "added": 159, "changes": 159, "removed": 0, "changed": 0, "struct_changes": 0},
 		"api_baseline_sha256": strings.Repeat("3", 64), "api_current_sha256": strings.Repeat("4", 64),
-		"template": map[string]any{"matrix": map[string]any{"amd64": "PASS", "386": "PASS"}, "workbench": map[string]any{"status": "not_supported_by_baseline_generator", "supported": false}},
+		"template": map[string]any{"matrix": map[string]any{"amd64": "PASS", "386": "PASS"}, "workbench": map[string]any{
+			"status": "available", "supported": true, "passed": true,
+			"matrix": map[string]any{"amd64": "PASS", "386": "PASS"},
+			"runs": map[string]any{
+				"amd64": map[string]any{"architecture": "amd64", "smoke": "PASS", "dependencies_closed": true},
+				"386":   map[string]any{"architecture": "386", "smoke": "PASS", "dependencies_closed": true},
+			},
+		}},
 	}
 }
 
@@ -230,6 +237,9 @@ func TestP40CandidateMatrix(t *testing.T) {
 		}},
 		{"missing run", "missing", func(r map[string]any) {
 			p40Map(r["example_runs"], "runs")["modern.amd64.layout"] = nil
+		}},
+		{"reused step from another example", "wrong step", func(r map[string]any) {
+			p40Map(p40Map(r["example_runs"], "runs")["modern.amd64.layout"], "layout")["step"] = "example_gallery_amd64"
 		}},
 		{"fake PNG dimensions", "PNG", func(r map[string]any) {
 			p40Map(p40Map(r["example_runs"], "runs")["win7.386.hello"], "run")["png"].(map[string]any)["width"] = 1
