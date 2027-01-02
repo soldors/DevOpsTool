@@ -344,7 +344,17 @@ function Test-P31Archive([string]$Zip, [string]$Expected, [string]$WorkDir) {
             if ($item.PSIsContainer) { continue }
             $ext = [IO.Path]::GetExtension($rel).ToLowerInvariant()
             if ($textExt -contains $ext -and $item.Length -gt 0) {
-                if ([IO.File]::ReadAllText($item.FullName) -match $script:AbsoluteDevPath) {
+                $content = [IO.File]::ReadAllText($item.FullName)
+                $suspect = $false
+                foreach ($line in ($content -split "`n")) {
+                    if ($line -notmatch $script:AbsoluteDevPath) { continue }
+                    # Documentation command examples may cite a sample build
+                    # directory with a timestamp placeholder; real paths do not.
+                    if ($ext -eq '.md' -and $line -match 'YYYYMMDD|HHmmss|<[^>]+>') { continue }
+                    $suspect = $true
+                    break
+                }
+                if ($suspect) {
                     $problems.Add("absolute development path in $rel")
                 }
             }
