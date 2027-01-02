@@ -94,11 +94,29 @@ func (s *Source) export(ctx context.Context, opts ExportOptions, hooks *exportHo
 	} else if same {
 		return stats, ErrSameSource
 	}
-	if info, err := os.Stat(target); err == nil {
+	original, statErr := os.Stat(target)
+	if info, err := original, statErr; err == nil {
 		if info.IsDir() {
 			return stats, fmt.Errorf("logdata: export target is a directory")
 		}
 		if !opts.Overwrite {
+			return stats, ErrTargetExists
+		}
+		if !info.Mode().IsRegular() {
+			return stats, fmt.Errorf("logdata: export target is not a regular file")
+		}
+		// On Windows os.Stat may defer opening the path until SameFile.
+		// Capture the file ID now, before the export can race a replacement.
+		f, err := os.Open(target)
+		if err != nil {
+			return stats, err
+		}
+		original, err = f.Stat()
+		_ = f.Close()
+		if err != nil {
+			return stats, err
+		}
+		if !original.Mode().IsRegular() || info.Size() != original.Size() || !info.ModTime().Equal(original.ModTime()) {
 			return stats, ErrTargetExists
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -158,13 +176,16 @@ func (s *Source) export(ctx context.Context, opts ExportOptions, hooks *exportHo
 		last = time.Now()
 		opts.Progress(ExportProgress{ScannedLines: stats.ScannedLines, Matches: stats.Matches, Bytes: cw.n, Done: done})
 	}
-	err = s.Walk(ctx, 1, func(wl WalkLine) error {
+	err = s.walkRecords(ctx, 1, func(wl scanRecord) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		stats.ScannedLines = wl.Number
-		level := ParseLevel(wl.Content)
-		if !m.Match(wl.Content, level) {
+		match, err := s.matchRecord(ctx, m, wl)
+		if err != nil {
+			return err
+		}
+		if !match {
 			if wl.Number%progressLines == 0 {
 				report(false, false)
 			}
@@ -173,7 +194,15 @@ func (s *Source) export(ctx context.Context, opts ExportOptions, hooks *exportHo
 		stats.Matches++
 		switch opts.Format {
 		case FormatRaw:
-			if _, err := cw.Write(wl.Content); err != nil {
+			if wl.long() {
+				n, err := io.Copy(cw, s.recordReader(ctx, wl))
+				if err != nil {
+					return err
+				}
+				if n != wl.size {
+					return io.ErrUnexpectedEOF
+				}
+			} else if _, err := cw.Write(wl.Content); err != nil {
 				return err
 			}
 			switch wl.TermLen {
@@ -187,6 +216,17 @@ func (s *Source) export(ctx context.Context, opts ExportOptions, hooks *exportHo
 				}
 			}
 		case FormatCSV:
+			level := ParseLevel(wl.Content)
+			if wl.long() {
+				csvw.Flush()
+				if err := csvw.Error(); err != nil {
+					return err
+				}
+				if err := s.writeLongCSV(ctx, cw, wl, level); err != nil {
+					return err
+				}
+				break
+			}
 			text := strings.ToValidUTF8(string(lineText(wl.Content)), "\uFFFD")
 			text = defuseCSVFormula(text)
 			if err := csvw.Write([]string{
@@ -243,10 +283,41 @@ func (s *Source) export(ctx context.Context, opts ExportOptions, hooks *exportHo
 			return stats, err
 		}
 	}
-	if err := os.Rename(tmpName, target); err != nil {
+	// Sync/close can take seconds. Recheck the input and the exact file
+	// approved for overwrite, then honor cancellation up to publication.
+	if err := s.ensureReady(); err != nil {
 		return stats, err
 	}
-	committed = true
+	if same, err := sameSourcePath(s.Path(), target); err != nil {
+		return stats, err
+	} else if same {
+		return stats, ErrSameSource
+	}
+	if original != nil {
+		current, err := os.Stat(target)
+		if err != nil || !os.SameFile(original, current) || original.Size() != current.Size() || !original.ModTime().Equal(current.ModTime()) {
+			return stats, ErrTargetExists
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return stats, err
+	}
+	if original == nil {
+		// Atomic create-if-absent. A regular rename would clobber a file
+		// created by another writer during the scan. The defer removes
+		// the temporary name while the completed file keeps its new link.
+		if err := os.Link(tmpName, target); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return stats, ErrTargetExists
+			}
+			return stats, err
+		}
+	} else {
+		if err := os.Rename(tmpName, target); err != nil {
+			return stats, err
+		}
+		committed = true
+	}
 	if opts.Progress != nil {
 		opts.Progress(ExportProgress{ScannedLines: stats.ScannedLines, Matches: stats.Matches, Bytes: stats.Bytes, Done: true})
 	}

@@ -294,13 +294,17 @@ func (s *Source) ScanFilter(ctx context.Context, q Query, pageSize int, progress
 	}
 	const progressEvery = 4096
 	var last time.Time
-	err := s.Walk(ctx, 1, func(wl WalkLine) error {
+	err := s.walkRecords(ctx, 1, func(wl scanRecord) error {
 		if wl.Number&255 == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 		}
-		if m.Match(wl.Content, ParseLevel(wl.Content)) {
+		ok, err := s.matchRecord(ctx, m, wl)
+		if err != nil {
+			return err
+		}
+		if ok {
 			fi.Matches++
 			if (fi.Matches-1)%int64(pageSize) == 0 {
 				fi.Pages = append(fi.Pages, wl.Number)
@@ -337,12 +341,19 @@ func (s *Source) CollectMatchPage(ctx context.Context, q Query, startLine int64,
 		pageSize = s.PageSize()
 	}
 	m := NewMatcher(q)
-	limit := s.PreviewLimit()
 	out := make([]Line, 0, pageSize)
 	stop := errors.New("logdata: match page complete")
-	err := s.Walk(ctx, startLine, func(wl WalkLine) error {
-		if m.Match(wl.Content, ParseLevel(wl.Content)) {
-			out = append(out, makeLine(wl.Number, wl.Offset, wl.Content, wl.TermLen, limit))
+	err := s.walkRecords(ctx, startLine, func(wl scanRecord) error {
+		ok, err := s.matchRecord(ctx, m, wl)
+		if err != nil {
+			return err
+		}
+		if ok {
+			line, err := s.preview(ctx, wl)
+			if err != nil {
+				return err
+			}
+			out = append(out, line)
 			if len(out) == pageSize {
 				return stop
 			}

@@ -13,11 +13,16 @@ import (
 )
 
 func runInteractive() error {
-	return host.Run(func(h *host.App) error {
-		a := newApp(defaultSettingsPath())
+	a := newApp(defaultSettingsPath())
+	err := host.Run(func(h *host.App) error {
 		_, err := openMainWindow(h, a)
 		return err
 	})
+	// The message pump has exited. Do not terminate the process while an
+	// export is still closing its file and removing its temporary name.
+	a.shutdown()
+	a.workers.Wait()
+	return err
 }
 
 func main() {

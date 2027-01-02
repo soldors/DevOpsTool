@@ -2,6 +2,7 @@ package logdata
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -187,6 +188,26 @@ func BenchmarkP37Export(b *testing.B) {
 			b.ReportMetric(float64(outBytes), "out-bytes/op")
 			b.ReportMetric(float64(matches), "matches/op")
 			b.ReportMetric(float64(src.CacheStats().Peak), "cache-peak-bytes")
+		})
+	}
+}
+
+func BenchmarkP37LongRecordIndex(b *testing.B) {
+	for _, mib := range []int{1, 16} {
+		b.Run(fmt.Sprintf("%dMiB", mib), func(b *testing.B) {
+			backend := &bytesBackend{data: bytes.Repeat([]byte{'x'}, mib<<20)}
+			b.SetBytes(int64(len(backend.data)))
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				src := NewSource(backend, Options{})
+				if err := src.BuildIndex(context.Background(), nil); err != nil {
+					b.Fatal(err)
+				}
+				if err := src.Close(); err != nil {
+					b.Fatal(err)
+				}
+			}
 		})
 	}
 }

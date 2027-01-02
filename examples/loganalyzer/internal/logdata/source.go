@@ -3,6 +3,7 @@
 package logdata
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -62,10 +63,11 @@ type LiveStatProvider interface {
 
 // FileBackend reads a real file read-only.
 type FileBackend struct {
-	f    *os.File
-	size int64
-	mod  time.Time
-	path string
+	opened os.FileInfo
+	f      *os.File
+	size   int64
+	mod    time.Time
+	path   string
 }
 
 // OpenFileBackend opens path read-only and records its initial size and mtime.
@@ -83,7 +85,7 @@ func OpenFileBackend(path string) (*FileBackend, error) {
 		_ = f.Close()
 		return nil, fmt.Errorf("logdata: not a regular file")
 	}
-	return &FileBackend{f: f, size: info.Size(), mod: info.ModTime(), path: path}, nil
+	return &FileBackend{f: f, opened: info, size: info.Size(), mod: info.ModTime(), path: path}, nil
 }
 
 func (b *FileBackend) ReadAt(p []byte, off int64) (int, error) { return b.f.ReadAt(p, off) }
@@ -397,7 +399,23 @@ func (s *Source) IndexStats() IndexStats {
 	return IndexStats{Lines: s.index.lines, Points: len(s.index.points), Done: s.index.done}
 }
 
+// Check file identity at operation boundaries, including cache hits. During
+// scanning only check size and modification time, to avoid opening the
+// path for file ID lookups on every 64 KiB block.
 func (s *Source) ensureReady() error {
+	if err := s.checkSource(); err != nil {
+		return err
+	}
+	if b, ok := s.b.(*FileBackend); ok {
+		current, err := os.Stat(b.path)
+		if err != nil || !os.SameFile(b.opened, current) {
+			return ErrFileChanged
+		}
+	}
+	return nil
+}
+
+func (s *Source) checkSource() error {
 	s.mu.Lock()
 	closed := s.closed
 	s.mu.Unlock()
@@ -442,64 +460,85 @@ func (s *Source) readAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
-// readLines streams lines from startOffset without retaining more than the
-// current line plus one bounded read buffer. fn's content slice is valid only
-// until fn returns. TermLen is 2 for CRLF, 1 for LF, and 0 for the final line
-// without a terminator.
-func (s *Source) readLines(ctx context.Context, startOffset int64, fn func(offset int64, content []byte, termLen int) error) error {
-	if err := s.ensureReady(); err != nil {
-		return err
-	}
+// scanRecord borrows a prefix until the callback returns. Size excludes
+// the terminator and can exceed the address space on 386.
+type scanRecord struct {
+	WalkLine
+	size int64
+}
+
+// Locate newlines without retaining a whole file when one is missing.
+// A CR on the previous block is remembered even beyond the preview.
+func (s *Source) readLines(ctx context.Context, startOffset int64, fn func(scanRecord) error) error {
 	buf := make([]byte, ScanChunkBytes)
+	limit := max(ScanChunkBytes, s.previewLimit)
+	if limit <= int(^uint(0)>>1)-utf8.UTFMax {
+		limit += utf8.UTFMax
+	}
 	pending := make([]byte, 0, 512)
-	lineOffset := startOffset
-	readOff := startOffset
-	for {
+	start := startOffset
+	end := startOffset
+	var last byte
+	emit := func(term int) error {
+		size := end - start - int64(term)
+		rec := scanRecord{WalkLine: WalkLine{Offset: start, Content: pending[:min(int64(len(pending)), size)], TermLen: term}, size: size}
+		if err := fn(rec); err != nil {
+			return err
+		}
+		start = end
+		pending = pending[:0]
+		return nil
+	}
+	for end < s.size {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.ensureReady(); err != nil {
+		if err := s.checkSource(); err != nil {
 			return err
 		}
-		n, err := s.readAt(buf, readOff)
+		n, err := s.readAt(buf, end)
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
 		}
-		chunk := buf[:n]
+		if n == 0 || int64(n) > s.size-end {
+			return ErrFileChanged
+		}
 		s.bytesRead.Add(int64(n))
-		base := readOff
-		for i := 0; i < len(chunk); i++ {
-			if chunk[i] != '\n' {
-				pending = append(pending, chunk[i])
-				continue
+		chunk := buf[:n]
+		for len(chunk) > 0 {
+			i := bytes.IndexByte(chunk, '\n')
+			if i < 0 {
+				i = len(chunk)
 			}
-			term := 1
-			content := pending
-			if len(content) > 0 && content[len(content)-1] == '\r' {
-				content = content[:len(content)-1]
-				term = 2
+			if i > 0 {
+				pending = append(pending, chunk[:min(i, limit-len(pending))]...)
+				last = chunk[i-1]
+				end += int64(i)
 			}
-			if ferr := fn(lineOffset, content, term); ferr != nil {
-				return ferr
-			}
-			lineOffset = base + int64(i) + 1
-			pending = pending[:0]
-		}
-		readOff += int64(n)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if n == 0 {
-			if int64(n) == 0 && readOff >= s.size {
+			if i == len(chunk) {
 				break
 			}
-			return io.ErrNoProgress
+			term := 1
+			if end > start && last == '\r' {
+				term = 2
+			}
+			end++
+			if err := emit(term); err != nil {
+				return err
+			}
+			chunk = chunk[i+1:]
+		}
+		if errors.Is(err, io.EOF) && end < s.size {
+			return io.ErrUnexpectedEOF
 		}
 	}
-	if len(pending) > 0 {
-		if err := fn(lineOffset, pending, 0); err != nil {
+	if end > start {
+		if err := emit(0); err != nil {
 			return err
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return s.ensureReady()
 }
@@ -553,11 +592,11 @@ func (s *Source) BuildIndex(ctx context.Context, progress func(lines int64)) err
 	stride := s.indexStride
 	points := []checkpoint{{Line: 1, Offset: 0}}
 	var lines int64
-	err := s.readLines(ctx, 0, func(off int64, content []byte, term int) error {
+	err := s.readLines(ctx, 0, func(record scanRecord) error {
 		lines++
 		if (lines-1)%stride == 0 {
 			if len(points) == 0 || points[len(points)-1].Line != lines {
-				points = append(points, checkpoint{Line: lines, Offset: off})
+				points = append(points, checkpoint{Line: lines, Offset: record.Offset})
 			}
 			if progress != nil {
 				progress(lines)
@@ -697,6 +736,9 @@ func (s *Source) PageContext(ctx context.Context, page int) (*Page, error) {
 	if s == nil {
 		return nil, ErrClosed
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if page < 1 {
 		return nil, ErrInvalidPage
 	}
@@ -714,6 +756,9 @@ func (s *Source) PageContext(ctx context.Context, page int) (*Page, error) {
 		return p, nil
 	}
 	s.mu.Unlock()
+	if int64(page-1) > (1<<63-2)/int64(pageSize) {
+		return nil, ErrInvalidPage
+	}
 	startLine := int64(page-1)*int64(pageSize) + 1
 	var cp checkpoint
 	if startLine == 1 {
@@ -729,14 +774,19 @@ func (s *Source) PageContext(ctx context.Context, page int) (*Page, error) {
 	lines := make([]Line, 0, pageSize)
 	var lastEnd int64
 	stopped := errors.New("logdata: page complete")
-	err := s.readLines(ctx, cp.Offset, func(off int64, content []byte, term int) error {
+	err := s.readLines(ctx, cp.Offset, func(record scanRecord) error {
 		if skip > 0 {
 			skip--
 			return nil
 		}
 		n := startLine + int64(len(lines))
-		lines = append(lines, makeLine(n, off, content, term, s.previewLimit))
-		lastEnd = off + int64(len(content)) + int64(term)
+		record.Number = n
+		l, err := s.preview(ctx, record)
+		if err != nil {
+			return err
+		}
+		lines = append(lines, l)
+		lastEnd = record.Offset + record.size + int64(record.TermLen)
 		if len(lines) == pageSize {
 			return stopped
 		}
@@ -745,15 +795,17 @@ func (s *Source) PageContext(ctx context.Context, page int) (*Page, error) {
 	if err != nil && !errors.Is(err, stopped) {
 		return nil, err
 	}
-	if !errors.Is(err, stopped) {
-		if cerr := s.ensureReady(); cerr != nil {
-			return nil, cerr
-		}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.ensureReady(); err != nil {
+		return nil, err
 	}
 	more := len(lines) == pageSize && lastEnd < s.size
 	p := &Page{Page: page, StartLine: startLine, Lines: lines, More: more}
 	s.mu.Lock()
-	if !s.closed {
+	// A concurrent settings change may have invalidated this grid.
+	if !s.closed && s.pageSize == pageSize {
 		s.cachePutLocked(page, p)
 	}
 	s.mu.Unlock()
@@ -777,8 +829,24 @@ type WalkLine struct {
 // Walk streams lines starting at startLine (1-based) in source order. It uses
 // the sparse index when available and otherwise skips from offset zero, so it
 // remains correct before indexing completes. Full line content is supplied
-// without preview truncation.
+// without preview truncation. This full-slice helper is for small records
+// only. The viewer, index, search and exports all use bounded scans.
 func (s *Source) Walk(ctx context.Context, startLine int64, fn func(WalkLine) error) error {
+	return s.walkRecords(ctx, startLine, func(r scanRecord) error {
+		if r.long() {
+			if r.size > 16<<20 {
+				return errors.New("logdata: record exceeds 16 MiB full-slice Walk limit")
+			}
+			r.Content = make([]byte, int(r.size))
+			if _, err := io.ReadFull(s.recordReader(ctx, r), r.Content); err != nil {
+				return err
+			}
+		}
+		return fn(r.WalkLine)
+	})
+}
+
+func (s *Source) walkRecords(ctx context.Context, startLine int64, fn func(scanRecord) error) error {
 	if s == nil {
 		return ErrClosed
 	}
@@ -800,13 +868,13 @@ func (s *Source) Walk(ctx context.Context, startLine int64, fn func(WalkLine) er
 			skip = startLine - 1
 		}
 	}
-	return s.readLines(ctx, startOffset, func(off int64, content []byte, term int) error {
+	return s.readLines(ctx, startOffset, func(wl scanRecord) error {
 		if skip > 0 {
 			skip--
 			lineNo++
 			return nil
 		}
-		wl := WalkLine{Number: lineNo, Offset: off, Content: content, TermLen: term}
+		wl.Number = lineNo
 		lineNo++
 		return fn(wl)
 	})

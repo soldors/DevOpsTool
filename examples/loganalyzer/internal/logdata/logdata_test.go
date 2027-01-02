@@ -465,3 +465,39 @@ func TestP37SearchAndFilter(t *testing.T) {
 		t.Fatalf("unfiltered page order = %v", seen)
 	}
 }
+
+type resizeBackend struct {
+	bytesBackend
+	onRead func()
+}
+
+func (b *resizeBackend) ReadAt(buf []byte, off int64) (int, error) {
+	if b.onRead != nil {
+		f := b.onRead
+		b.onRead = nil
+		f()
+	}
+	return b.bytesBackend.ReadAt(buf, off)
+}
+func TestP37InFlightPageSize(t *testing.T) {
+	b := &resizeBackend{bytesBackend: bytesBackend{data: []byte("a\nb\nc\n")}}
+	s := NewSource(b, Options{PageSize: 1})
+	defer s.Close()
+	b.onRead = func() {
+		if err := s.SetPageSize(2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Page(1); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Page(1)
+	if err != nil || len(p.Lines) != 2 {
+		t.Fatalf("page from previous grid: %+v err=%v", p, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.PageContext(ctx, 1); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled cache hit: %v", err)
+	}
+}

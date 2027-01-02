@@ -922,7 +922,7 @@ func (a *app) startExport(w *host.Window, target string, format logdata.ExportFo
 				})
 			},
 		})
-		_ = stats
+
 		a.postFinal(func() {
 			if a.closed || a.fileGen != fg || a.exportGen != eg {
 				return
@@ -940,7 +940,7 @@ func (a *app) startExport(w *host.Window, target string, format logdata.ExportFo
 					a.exportMsg = "导出失败：目标不能是源文件或其别名，请选择其他位置"
 					a.exportDanger = true
 				case errors.Is(err, logdata.ErrTargetExists):
-					a.exportMsg = "导出失败：目标已存在且未允许覆盖"
+					a.exportMsg = "导出失败：目标已存在或已被更改，请重新选择"
 					a.exportDanger = true
 				case errors.Is(err, logdata.ErrFileChanged):
 					a.exportMsg = "导出失败：源文件已发生变化，旧目标保持不变"
@@ -1103,8 +1103,10 @@ func (a *app) startExportDialog(w *host.Window, format logdata.ExportFormat) {
 		return
 	}
 	if ok && path != "" {
-		// The native save dialog already asked for overwrite confirmation.
-		a.startExport(w, path, format, true)
+		// The dialog only asks for confirmation for a file already present.
+		// Do not grant overwrite permission to a delayed worker on a new path.
+		_, err := os.Stat(path)
+		a.startExport(w, path, format, err == nil)
 	}
 }
 

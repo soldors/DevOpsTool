@@ -457,3 +457,106 @@ func TestP37ExportAtomic(t *testing.T) {
 		assertNoTemp(t, changeDir)
 	})
 }
+
+func TestP37CommitBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want error
+	}{
+		{"cancel", context.Canceled}, {"late destination", ErrTargetExists}, {"late source", ErrFileChanged}, {"replaced target", ErrTargetExists}, {"same metadata", ErrTargetExists},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			s := openTestSource(t, []byte("INFO payload\n"), Options{})
+			target := filepath.Join(dir, "out.log")
+			write := func(path, text string) {
+				t.Helper()
+				if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exists := tc.name != "late destination"
+			if exists {
+				write(target, "old")
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			wantText := "old"
+			_, err := s.export(ctx, ExportOptions{Path: target, Overwrite: exists}, &exportHooks{beforeRename: func(tmp, path string) error {
+				switch tc.name {
+				case "cancel":
+					cancel()
+				case "late source":
+					write(s.Path(), "changed")
+				case "same metadata":
+					orig, err := os.Stat(target)
+					if err != nil {
+						return err
+					}
+					wantText = "new"
+					replacement := filepath.Join(dir, "replacement.log")
+					write(replacement, wantText)
+					if err := os.Chtimes(replacement, orig.ModTime(), orig.ModTime()); err != nil {
+						return err
+					}
+					return os.Rename(replacement, target)
+				default:
+					wantText = "another writer"
+					write(target, wantText)
+				}
+				return nil
+			}})
+			got, readErr := os.ReadFile(target)
+			if !errors.Is(err, tc.want) || readErr != nil || string(got) != wantText {
+				t.Fatalf("error=%v destination=%q read=%v", err, got, readErr)
+			}
+			assertNoTemp(t, dir)
+		})
+	}
+}
+
+func TestP37LongRecordBoundaries(t *testing.T) {
+	ctx := context.Background()
+	// Place CR and LF in separate chunks and the case-folded search term
+	// far beyond the preview. Formula protection must scan past a full chunk.
+	head, tail := strings.Repeat(" ", ScanChunkBytes+1)+"=ERROR,\"中文\"", "ärger"
+	line := head + strings.Repeat("x", (34*ScanChunkBytes)-1-len(head)-len(tail)) + tail
+	data := []byte(line + "\r\nINFO end")
+	s := openTestSource(t, data, Options{PageSize: 2})
+	if err := s.BuildIndex(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	var seen int
+	if err := s.walkRecords(ctx, 1, func(r scanRecord) error {
+		seen++
+		if seen == 1 && (len(r.Content) > ScanChunkBytes+4 || r.size != int64(len(line)) || r.TermLen != 2) {
+			t.Fatalf("prefix=%d length=%d terminator=%d", len(r.Content), r.size, r.TermLen)
+		}
+		return nil
+	}); err != nil || seen != 2 {
+		t.Fatalf("walk rows=%d err=%v", seen, err)
+	}
+	p, err := s.Page(1)
+	if err != nil || len(p.Lines) != 2 || !p.Lines[0].Truncated || !p.Lines[0].ValidUTF8 || p.Lines[0].ContentLen != int64(len(line)) || p.Lines[1].Offset != int64(len(line)+2) {
+		t.Fatalf("page reconstruction: %v", err)
+	}
+	fi, err := s.ScanFilter(ctx, Query{Text: "ÄRGER"}, 2, nil)
+	if err != nil || fi.Matches != 1 {
+		t.Fatalf("tail match: %+v %v", fi, err)
+	}
+	dir := t.TempDir()
+	raw, csvPath := filepath.Join(dir, "out.log"), filepath.Join(dir, "out.csv")
+	for _, opts := range []ExportOptions{{Path: raw, Format: FormatRaw}, {Path: csvPath, Format: FormatCSV}} {
+		if _, err := s.Export(ctx, opts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b, err := os.ReadFile(raw); err != nil || !bytes.Equal(b, data) {
+		t.Fatalf("raw round trip: %d bytes err=%v", len(b), err)
+	}
+	rows := readCSVFile(t, csvPath)
+	if len(rows) != 3 || len(rows[1]) != 3 || rows[1][2] != "'"+line || rows[2][2] != "INFO end" {
+		t.Fatal("CSV truncated or formula prefix missing")
+	}
+	assertNoTemp(t, dir)
+}
