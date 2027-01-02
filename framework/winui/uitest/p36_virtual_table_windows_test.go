@@ -267,7 +267,6 @@ func TestP36VirtualTable(t *testing.T) {
 	baseLive := win32.LiveSimpleProviderCount()
 	baseProxies := win32.LiveUIAProxyCount()
 	client := startP36UIAClient(t)
-	defer client.close()
 
 	title := p36UniqueTitle("P36VirtualTable")
 	var hwnd uintptr

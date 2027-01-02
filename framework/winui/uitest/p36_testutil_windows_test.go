@@ -6,6 +6,7 @@ package uitest
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -138,60 +139,87 @@ func p36SetCtrlKeyboard(down bool) {
 // p36UIAClientSession is a persistent locked-OS-thread COM MTA UIA client worker.
 // All commands execute sequentially on that single COM thread.
 type p36UIAClientSession struct {
-	auto    uintptr
 	cmds    chan func(auto uintptr)
 	closed  chan struct{}
-	readyCh chan int32
+	readyCh chan error
 }
 
 func startP36UIAClient(t *testing.T) *p36UIAClientSession {
 	t.Helper()
+	s := runP36UIAClient(win32.CoCreateUIAAutomation)
+	t.Cleanup(func() {
+		close(s.cmds)
+		select {
+		case <-s.closed:
+		case <-time.After(10 * time.Second):
+			t.Error("P36 UIA client shutdown blocked > 10s")
+		}
+	})
+	select {
+	case err := <-s.readyCh:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("P36 UIA client initialization blocked > 10s")
+	}
+	return s
+}
+
+// Always close the completion channel after COM teardown, including when
+// CoCreateInstance fails. A stuck native call must fail the test instead of
+// hanging all remaining checks until the package timeout.
+func runP36UIAClient(create func() (uintptr, int32)) *p36UIAClientSession {
 	s := &p36UIAClientSession{
 		cmds:    make(chan func(auto uintptr), 16),
 		closed:  make(chan struct{}),
-		readyCh: make(chan int32, 1),
+		readyCh: make(chan error, 1),
 	}
 	go func() {
+		defer close(s.closed)
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		hrCo, uninit := win32.CoInitCOMThread(false)
 		if hrCo < 0 {
-			s.readyCh <- hrCo
-			close(s.closed)
+			s.readyCh <- fmt.Errorf("CoInitializeEx failed hr=0x%x", uint32(hrCo))
 			return
 		}
-		defer func() {
-			if uninit {
-				win32.CoUninitCOMThread()
-			}
-		}()
-		auto, hrA := win32.CoCreateUIAAutomation()
+		if uninit {
+			defer win32.CoUninitCOMThread()
+		}
+		auto, hrA := create()
 		if hrA < 0 || auto == 0 {
-			s.readyCh <- hrA
+			s.readyCh <- fmt.Errorf("CoCreateInstance returned no UIA client hr=0x%x", uint32(hrA))
 			return
 		}
-		s.auto = auto
-		s.readyCh <- 0
+		defer win32.ComReleaseIUnknown(auto)
+		s.readyCh <- nil
 		for fn := range s.cmds {
 			if fn != nil {
 				fn(auto)
 			}
 		}
-		s.auto = 0
-		win32.ComReleaseIUnknown(auto)
-		close(s.closed)
 	}()
-	hr := <-s.readyCh
-	if hr < 0 {
-		<-s.closed
-		t.Fatalf("P36 UIA client initialization failed hr=0x%x", uint32(hr))
-	}
 	return s
 }
 
-func (s *p36UIAClientSession) close() {
-	close(s.cmds)
-	<-s.closed
+func TestP36ClientInitFailureClosesWorker(t *testing.T) {
+	for _, hr := range []int32{win32.HRENotImpl, 0} {
+		s := runP36UIAClient(func() (uintptr, int32) { return 0, hr })
+		select {
+		case <-s.closed:
+		case <-time.After(10 * time.Second):
+			t.Fatal("UIA worker did not exit on creation failure")
+		}
+		select {
+		case err := <-s.readyCh:
+			if err == nil || !strings.Contains(err.Error(), "CoCreateInstance") {
+				t.Fatalf("expected creation failure, got %v", err)
+			}
+		default:
+			t.Fatal("UIA worker exited without reporting initialization status")
+		}
+	}
 }
 
 // p36ClientQuery runs work on the COM client thread and delivers result on the UI

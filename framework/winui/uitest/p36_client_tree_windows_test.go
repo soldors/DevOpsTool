@@ -158,7 +158,6 @@ func TestP36ClientTree(t *testing.T) {
 	baseLive := win32.LiveSimpleProviderCount()
 	baseProxies := win32.LiveUIAProxyCount()
 	client := startP36UIAClient(t)
-	defer client.close()
 
 	uiThreadID := windows.GetCurrentThreadId()
 	v := newP36TreeFixtureView(rootName)
