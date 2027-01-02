@@ -1119,6 +1119,7 @@ try {
     $report.example_runs=$runs
     Add-P31Check 'example_matrix' $true 'examples=8 kind+smoke verified per SDK and architecture; modern=32 of 32, win7=32 of 32'
 
+    $report.status = 'pass'
     $expectedVerdict = Get-P40ReadinessDecision $report $null $Version $HostExe
     $report.readiness = $expectedVerdict
     if (!$expectedVerdict.local_candidate_automatic_checks_passed -or $expectedVerdict.real_machine_evidence_collected -or $expectedVerdict.public_release_allowed) {
@@ -1164,7 +1165,7 @@ try {
 } catch {
     $report.status='failed'; $report.failure=$_.Exception.Message; $report.failed_step=$script:FailedStep
     $report.steps=$script:Steps.ToArray(); $report.checks=$script:Checks.ToArray()
-    if ($report.example_matrix) { $report.example_matrix=null }
+    if ($report.example_matrix) { $report.example_matrix = $null }
     if (Test-Path -LiteralPath $dest -PathType Container) {
         Write-P31CandidateText $logPath (@("FAILED: $($_.Exception.Message)") + ($script:Steps | ForEach-Object { "{0}`t{1}`texit={2}`tms={3}" -f $_.name,$_.ok,$_.exit_code,$_.elapsed_ms }))
         if (!(Test-Path -LiteralPath (Join-Path $dest 'p31-candidate.json'))) {
