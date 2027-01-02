@@ -103,3 +103,6 @@
 - 增加图标坐标转换、8 个线形图标和有容量上限的图标缓存。
 - 统一亮暗主题、3 组强调色及面板色阶。已有 DefaultTheme 接口继续使用靛紫主色。
 - hello 示例增加中文标题与图标。双窗口门禁覆盖字体、图标、DC 选入恢复及资源释放。
+- 无障碍新增可选扩展 `host.AccessibilityTreeView`（`AccessibilityTree`）与表格 `widget.Table.AccessibilityTreeNodes`（`TableAccessibilityLabels`）：在显式启用窗口的 UIA 根上提供只读 Fragment/FragmentRoot 子树、父子/兄弟导航、稳定 RuntimeId、裁剪后屏幕物理边界、按点与焦点查询及只读 `Grid`/`GridItem` 语义（支持百万行逻辑行数而只物化可见区，不调用 `CellText`，不暴露业务正文/编辑值，原生 Edit 由系统直接暴露不重复代理）；未实现扩展或 `Enabled=false` 时保持旧根行为与零树构建。不支持的模式与 `SetFocus` 明确返回不支持，外部引用失效后安全返回元素不可用。旧 `AccessibilityView`、`AccessibilityContent`、`Window` 等导出结构体与字面量保持不变。
+- 键盘与焦点新增 `Window.MoveFocus` 线性与四向空间导航（跳过禁用、移除、停放与离屏目标，`KeyView`/`KeyDownView` 未消费方向键时后备触发且不绕回）、`ShortcutTable`/`ShortcutCombo`/`ShortcutBinding`/`ShortcutConflictError` 作用域快捷键规范化冲突拒绝与单命令分派（一次非重复按键只触发一条命令，跨作用域与跨窗口独立）；Esc 保持 IME 组合→浮层/视图→模态优先级。
+- 新增可选高对比度 `Window.EnableHighContrast`/`DisableHighContrast`/`SetHighContrastQueryFunc`/`RefreshHighContrast`/`HighContrastStatus`、`gfx.HighContrastTheme`/`HighContrastPalette`/`ContrastRatio`、`widget.HighContrastFocusFrame` 非颜色几何焦点/选中/错误提示，以及会话锁与 RDP 断连 `Window.HandleSessionEvent`/`SessionSuspended` 预编辑冻结与还焦（仅窗口已活动时恢复，不抢前台）。默认高对比度跟踪关闭，默认浅/深主题不变；只读系统查询不修改系统设置。更新 `examples/accessibility`（保留 P20 平面快照并展示子树、表格、原生 Edit、冲突反馈和高对比度切换）与无障碍支持矩阵/手工复核文档。

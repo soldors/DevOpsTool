@@ -16,6 +16,12 @@ func (r *Raster) TextAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink 
 func (r *Raster) TextWrappedAlphaClipped(dst *Surface, font Font, rect, clip Rect, ink Color, text string) bool
 ~~~
 
+### [contrast_windows.go](../gfx/contrast_windows.go)
+
+~~~go
+func ContrastRatio(a, b Color) float64
+~~~
+
 ### [font_windows.go](../gfx/font_windows.go)
 
 ~~~go
@@ -100,6 +106,26 @@ const (
 func (g Glyph) Strokes(bounds Rect, draw func(from, to Point, width float32))
 
 func (r *Raster) Glyph(dc uintptr, bounds Rect, glyph Glyph, ink Color)
+~~~
+
+### [high_contrast_windows.go](../gfx/high_contrast_windows.go)
+
+~~~go
+type HighContrastPalette struct {
+	Canvas        Color
+	Text          Color
+	Panel         Color
+	Highlight     Color
+	HighlightText Color
+	ButtonText    Color
+	GrayText      Color
+	Accent        Color
+	Danger        Color
+}
+
+func HighContrastTheme(base Theme, p HighContrastPalette) Theme
+
+func HighContrastPaletteFromSystemRGB(window, text, highlight, highlightText, btnFace, btnText, gray uint32) HighContrastPalette
 ~~~
 
 ### [icon_windows.go](../gfx/icon_windows.go)
@@ -328,6 +354,51 @@ type AccessibilitySnapshot struct {
 func (w *Window) AccessibilitySnapshot() (AccessibilitySnapshot, bool)
 ~~~
 
+### [accessibility_tree_windows.go](../host/accessibility_tree_windows.go)
+
+~~~go
+const (
+	AccessibilityRoleTable      AccessibilityRole = "table"
+	AccessibilityRoleRow        AccessibilityRole = "row"
+	AccessibilityRoleCell       AccessibilityRole = "cell"
+	AccessibilityRoleHeader     AccessibilityRole = "header"
+	AccessibilityRoleHeaderItem AccessibilityRole = "header-item"
+)
+
+type AccessibilityGridMeta struct {
+	RowCount, ColumnCount int
+}
+
+type AccessibilityGridItemMeta struct {
+	Row, Column         int
+	RowSpan, ColumnSpan int
+	GridID              WidgetID
+}
+
+type AccessibilityTreeNode struct {
+	ID            WidgetID
+	ParentID      WidgetID
+	Role          AccessibilityRole
+	Name          string
+	Enabled       bool
+	Focusable     bool
+	Rect          gfx.Rect
+	PositionInSet int
+	SizeOfSet     int
+	Grid          *AccessibilityGridMeta
+	GridItem      *AccessibilityGridItemMeta
+}
+
+type AccessibilityTreeContent struct {
+	Enabled bool
+	Nodes   []AccessibilityTreeNode
+}
+
+type AccessibilityTreeView interface {
+	AccessibilityTree() AccessibilityTreeContent
+}
+~~~
+
 ### [app_windows.go](../host/app_windows.go)
 
 ~~~go
@@ -506,6 +577,36 @@ func (f *Frame) Notice(b gfx.Rect)
 func (f *Frame) WakeAt(at time.Time)
 ~~~
 
+### [focus_windows.go](../host/focus_windows.go)
+
+~~~go
+type FocusDirection uint8
+
+const (
+	FocusNext FocusDirection = iota + 1
+	FocusPrevious
+	FocusLeft
+	FocusRight
+	FocusUp
+	FocusDown
+)
+
+func (w *Window) MoveFocus(dir FocusDirection) bool
+
+type SessionEvent uint32
+
+const (
+	SessionEventRemoteConnect    SessionEvent = 3
+	SessionEventRemoteDisconnect SessionEvent = 4
+	SessionEventLock             SessionEvent = 7
+	SessionEventUnlock           SessionEvent = 8
+)
+
+func (w *Window) HandleSessionEvent(ev SessionEvent) bool
+
+func (w *Window) SessionSuspended() bool
+~~~
+
 ### [frame_windows.go](../host/frame_windows.go)
 
 ~~~go
@@ -555,6 +656,28 @@ func (f *Frame) PushID(key uint64)
 func (f *Frame) PopID()
 
 func (f *Frame) Hit(id WidgetID, cmd CommandID, r gfx.Rect) State
+~~~
+
+### [high_contrast_windows.go](../host/high_contrast_windows.go)
+
+~~~go
+type HighContrastQueryFunc func() (palette gfx.HighContrastPalette, enabled bool, ok bool)
+
+type HighContrastStatus struct {
+	Tracking    bool
+	Enabled     bool
+	QueryFailed bool
+}
+
+func (w *Window) EnableHighContrast(fallback gfx.Theme)
+
+func (w *Window) DisableHighContrast()
+
+func (w *Window) SetHighContrastQueryFunc(fn HighContrastQueryFunc)
+
+func (w *Window) HighContrastStatus() HighContrastStatus
+
+func (w *Window) RefreshHighContrast() HighContrastStatus
 ~~~
 
 ### [ime_geometry_windows.go](../host/ime_geometry_windows.go)
@@ -736,6 +859,69 @@ func (w *Window) CaptureWindowState(key string) (WindowState, bool)
 func (w *Window) RecheckPlacement(minWidthPx, minHeightPx int32) bool
 ~~~
 
+### [shortcut_windows.go](../host/shortcut_windows.go)
+
+~~~go
+type ShortcutScope string
+
+const (
+	ShortcutScopeWindow  ShortcutScope = "window"
+	ShortcutScopeOverlay ShortcutScope = "overlay"
+	ShortcutScopeModal   ShortcutScope = "modal"
+)
+
+type ShortcutCombo struct {
+	Key              uint32
+	Ctrl, Shift, Alt bool
+}
+
+func (c ShortcutCombo) Normalized() ShortcutCombo
+
+func (c ShortcutCombo) Valid() bool
+
+func (c ShortcutCombo) String() string
+
+type ShortcutBinding struct {
+	Scope   ShortcutScope
+	Combo   ShortcutCombo
+	Label   string
+	Target  WidgetID
+	Command CommandID
+}
+
+type ShortcutConflictError struct {
+	Scope                   ShortcutScope
+	Combo                   ShortcutCombo
+	ExistingLabel, NewLabel string
+}
+
+func (e *ShortcutConflictError) Error() string
+
+type ShortcutTable struct {
+	// contains filtered or unexported fields
+}
+
+func (t *ShortcutTable) Register(b ShortcutBinding) error
+
+func (t *ShortcutTable) Unregister(scope ShortcutScope, c ShortcutCombo)
+
+func (t *ShortcutTable) ClearScope(scope ShortcutScope)
+
+func (t *ShortcutTable) Lookup(scope ShortcutScope, c ShortcutCombo) (ShortcutBinding, bool)
+
+func (t *ShortcutTable) Bindings(scope ShortcutScope) []ShortcutBinding
+
+func (w *Window) ActiveShortcutScope() ShortcutScope
+
+func (w *Window) RegisterShortcut(b ShortcutBinding) error
+
+func (w *Window) UnregisterShortcut(scope ShortcutScope, c ShortcutCombo)
+
+func (w *Window) ClearShortcuts(scope ShortcutScope)
+
+func (w *Window) DispatchShortcut(c ShortcutCombo) bool
+~~~
+
 ### [snapshot_windows.go](../host/snapshot_windows.go)
 
 ~~~go
@@ -796,6 +982,24 @@ func (w *Window) SetIconICO(data []byte) error
 ~~~
 
 ## widget
+
+### [accessibility_table_windows.go](../widget/accessibility_table_windows.go)
+
+~~~go
+type TableAccessibilityLabels struct {
+	RowName    func(viewRow int, rowKey uint64) string
+	CellName   func(viewRow int, colPos int, rowKey, colKey uint64) string
+	HeaderName func(col Column) string
+}
+
+func (t *Table) AccessibilityTreeNodes(tableID, parentID host.WidgetID, name string, enabled bool, cols []Column, total int, labels TableAccessibilityLabels) []host.AccessibilityTreeNode
+~~~
+
+### [accessibility_visual_windows.go](../widget/accessibility_visual_windows.go)
+
+~~~go
+func HighContrastFocusFrame(f *host.Frame, r gfx.Rect, focused, selected, hasError bool)
+~~~
 
 ### [accordion_windows.go](../widget/accordion_windows.go)
 
