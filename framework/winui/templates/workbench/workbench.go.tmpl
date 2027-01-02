@@ -1,0 +1,504 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/soldors/winui/gfx"
+	"github.com/soldors/winui/host"
+	"github.com/soldors/winui/widget"
+)
+
+const (
+	cmdFocusSearch host.CommandID = iota + 1
+	cmdSearch
+	cmdClear
+	cmdReset
+	cmdTheme
+	cmdSelectRow
+	cmdSplit
+)
+
+const (
+	idSearch       host.WidgetID = 0x3901
+	idSearchButton host.WidgetID = 0x3902
+	idClearButton  host.WidgetID = 0x3903
+	idThemeButton  host.WidgetID = 0x3904
+	idTable        host.WidgetID = 0x3905
+	idDetail       host.WidgetID = 0x3906
+)
+
+var (
+	rootSpecs   = []widget.CellSpec{{Min: 36}, {Grow: 1}, {Min: 28}}
+	toolSpecs   = []widget.CellSpec{{Min: 150, Grow: 1}, {Min: 62}, {Min: 62}, {Min: 66}}
+	detailSpecs = []widget.CellSpec{{Min: 24}, {Min: 22}, {Min: 22}, {Min: 22}, {Grow: 1}}
+	wideColumns = []widget.Column{
+		{Key: 1, Label: "编号", Width: 72, Align: gfx.AlignRight, Muted: true},
+		{Key: 2, Label: "标题", Width: 0},
+		{Key: 3, Label: "负责人", Width: 86},
+		{Key: 4, Label: "状态", Width: 78},
+	}
+	compactColumns = []widget.Column{
+		{Key: 1, Label: "编号", Width: 64, Align: gfx.AlignRight, Muted: true},
+		{Key: 2, Label: "标题", Width: 0},
+		{Key: 4, Label: "状态", Width: 76},
+	}
+)
+
+// workbenchView owns all window state. It uses widget.Arranger for dynamic
+// layout, widget.Table for synthetic rows and host shortcuts for keyboard access.
+type workbenchView struct {
+	arr      widget.Arranger
+	split    widget.Split
+	table    widget.Table
+	feedback widget.Feedback
+	query    host.Edit
+	win      *host.Window
+
+	items      []workItem
+	visible    []workItem
+	selectedID uint64
+	status     string
+	dark       bool
+	closed     bool
+	wheel      int
+
+	focusedEdit   host.WidgetID
+	searchFieldID host.WidgetID
+
+	rootRows, toolBoxes, detailBoxes []gfx.Rect
+	toolBox, mainBox, statusBox      gfx.Rect
+	leftBox, rightBox                gfx.Rect
+	tableR, detailR, searchR         gfx.Rect
+}
+
+func newWorkbenchView() *workbenchView {
+	v := &workbenchView{
+		split:  widget.Split{Fraction: 0.58, MinFirst: 190, MinSecond: 160},
+		status: "就绪：Ctrl+F 搜索，↑↓ 选择，Ctrl+T 主题，Ctrl+R 重置",
+		items:  syntheticWorkItems(),
+	}
+	v.query = host.Edit{
+		Placeholder: "搜索标题、负责人、状态（Enter 应用）",
+		Submit:      cmdSearch,
+		Navigate:    true,
+	}
+	v.visible = filterWorkItems(v.items, "")
+	if len(v.visible) > 0 {
+		v.selectedID = uint64(v.visible[0].ID)
+	}
+	return v
+}
+
+func shortcutBindings() []host.ShortcutBinding {
+	return []host.ShortcutBinding{
+		{Scope: host.ShortcutScopeWindow, Combo: host.ShortcutCombo{Key: host.ShortcutLetter('f'), Ctrl: true}, Target: idSearch, Command: cmdFocusSearch, Label: "聚焦搜索"},
+		{Scope: host.ShortcutScopeWindow, Combo: host.ShortcutCombo{Key: host.ShortcutLetter('t'), Ctrl: true}, Target: idThemeButton, Command: cmdTheme, Label: "切换主题"},
+		{Scope: host.ShortcutScopeWindow, Combo: host.ShortcutCombo{Key: host.ShortcutLetter('r'), Ctrl: true}, Target: idClearButton, Command: cmdReset, Label: "重置筛选"},
+	}
+}
+
+func (v *workbenchView) Draw(f *host.Frame) {
+	c, px := f.Theme, f.Px
+	f.Fill(f.Bounds, c.PageCanvas)
+	v.rootRows = v.arr.Column(f, f.Bounds, v.rootRows[:0], widget.Padding{Left: 12, Top: 10, Right: 12, Bottom: 10}, 8, rootSpecs)
+	if len(v.rootRows) < 3 {
+		return
+	}
+	v.toolBox, v.mainBox, v.statusBox = v.rootRows[0], v.rootRows[1], v.rootRows[2]
+
+	v.toolBoxes = v.arr.Row(f, v.toolBox, v.toolBoxes[:0], widget.Padding{}, 8, toolSpecs)
+	if len(v.toolBoxes) >= 4 {
+		v.searchR = v.toolBoxes[0]
+		v.searchFieldID = idSearch
+		_, _ = widget.TextField(f, idSearch, &v.query, v.searchR)
+		v.focusedEdit = f.FocusedEditID()
+		v.feedback.Tooltip(f, idSearch, v.searchR, "筛选工单（Ctrl+F 聚焦，Enter 应用）")
+		widget.Button(f, idSearchButton, cmdSearch, v.toolBoxes[1], "搜索", widget.Primary)
+		widget.Button(f, idClearButton, cmdClear, v.toolBoxes[2], "清空", widget.Style(0))
+		themeLabel := "深色"
+		if v.dark {
+			themeLabel = "浅色"
+		}
+		widget.Button(f, idThemeButton, cmdTheme, v.toolBoxes[3], themeLabel, widget.Style(0))
+		v.feedback.Tooltip(f, idSearchButton, v.toolBoxes[1], "按当前输入筛选")
+		v.feedback.Tooltip(f, idClearButton, v.toolBoxes[2], "清空搜索框并恢复全部工单")
+		v.feedback.Tooltip(f, idThemeButton, v.toolBoxes[3], "切换浅色/深色主题（Ctrl+T）")
+	}
+
+	v.leftBox, v.rightBox = v.arr.SplitPane(f, &v.split, host.HashID(idTable, 9), cmdSplit, v.mainBox, widget.Padding{}, widget.Horizontal)
+	if v.leftBox.Right > v.leftBox.Left && v.leftBox.Bottom > v.leftBox.Top {
+		widget.Panel(f, v.leftBox, px(6), c.Border, c.CardSurface)
+		v.tableR = insetRect(v.leftBox, px(6))
+		cols := wideColumns
+		if v.tableR.Right-v.tableR.Left < px(310) {
+			cols = compactColumns
+		}
+		v.table.PaintCell = v.paintCell
+		v.table.Selected = v.selectedID
+		v.table.Draw(f, idTable, cmdSelectRow, v.tableR, cols, len(v.visible), workRows{view: v})
+		v.feedback.Tooltip(f, idTable, v.tableR, "单击或 ↑↓ 选择工单；Enter 激活聚焦行")
+	}
+
+	if v.rightBox.Right > v.rightBox.Left && v.rightBox.Bottom > v.rightBox.Top {
+		widget.Panel(f, v.rightBox, px(6), c.Border, c.CardSurface)
+		v.detailR = insetRect(v.rightBox, px(10))
+		v.detailBoxes = v.arr.Column(f, v.detailR, v.detailBoxes[:0], widget.Padding{}, 6, detailSpecs)
+		if len(v.detailBoxes) >= 5 {
+			f.Text(v.detailBoxes[0], gfx.FontPanelTitle, c.Text, "工单详情", gfx.AlignLeft)
+			if it, ok := v.selectedItem(); ok {
+				f.Text(v.detailBoxes[1], gfx.FontSub, c.Muted, fmt.Sprintf("编号 #%04d · 状态：%s", it.ID, it.Status), gfx.AlignLeft)
+				f.Text(v.detailBoxes[2], gfx.FontSub, c.Muted, fmt.Sprintf("负责人：%s · 优先级：%s", it.Owner, it.Priority), gfx.AlignLeft)
+				f.Text(v.detailBoxes[3], gfx.FontBodyBold, c.Text, it.Title, gfx.AlignLeft)
+				f.WithClip(v.detailBoxes[4], func() {
+					f.TextWrapped(v.detailBoxes[4], gfx.FontBody, c.Text, it.Summary)
+				})
+			} else {
+				empty := gfx.Rect{Left: v.detailBoxes[1].Left, Top: v.detailBoxes[1].Top, Right: v.detailBoxes[4].Right, Bottom: v.detailBoxes[4].Bottom}
+				widget.EmptyState(f, idDetail, 0, empty, "没有匹配工单", "调整搜索词，或按 Ctrl+R 重置筛选。", "")
+			}
+		}
+	}
+
+	widget.StatusBar(f, v.statusBox, []widget.StatusItem{
+		{Text: fmt.Sprintf("显示 %d / %d 条", len(v.visible), len(v.items)), Tone: widget.ToneAccent, Dot: true},
+		{Text: v.status},
+		{Text: "Ctrl+F 搜索 · ↑↓ 选择 · Ctrl+T 主题", Right: true},
+	})
+	v.feedback.Draw(f)
+}
+
+func (v *workbenchView) paintCell(f *host.Frame, cell widget.TableCell) bool {
+	if cell.Column != 4 {
+		return false
+	}
+	for i := range v.visible {
+		if uint64(v.visible[i].ID) == cell.Row {
+			color := f.Theme.AccentText
+			switch v.visible[i].Status {
+			case "待处理":
+				color = f.Theme.Warning
+			case "已完成":
+				color = f.Theme.Success
+			}
+			r := cell.Rect
+			r.Left += f.Px(6)
+			r.Right -= f.Px(4)
+			f.Text(r, gfx.FontBody, color, v.visible[i].Status, gfx.AlignLeft)
+			return true
+		}
+	}
+	return false
+}
+
+func (v *workbenchView) selectedItem() (workItem, bool) {
+	for _, it := range v.visible {
+		if uint64(it.ID) == v.selectedID {
+			return it, true
+		}
+	}
+	return workItem{}, false
+}
+
+func (v *workbenchView) selectIndex(index int) bool {
+	if len(v.visible) == 0 {
+		v.selectedID = 0
+		return false
+	}
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(v.visible) {
+		index = len(v.visible) - 1
+	}
+	v.selectedID = uint64(v.visible[index].ID)
+	visible := v.table.Visible
+	if visible <= 0 {
+		visible = 10
+	}
+	if index < v.table.Offset {
+		v.table.Offset = index
+	} else if index >= v.table.Offset+visible {
+		v.table.Offset = index - visible + 1
+	}
+	if v.table.Offset < 0 {
+		v.table.Offset = 0
+	}
+	v.status = fmt.Sprintf("已选择 #%04d %s", v.visible[index].ID, v.visible[index].Title)
+	return true
+}
+
+func (v *workbenchView) moveSelection(delta int) bool {
+	if len(v.visible) == 0 {
+		return false
+	}
+	index := -1
+	for i, it := range v.visible {
+		if uint64(it.ID) == v.selectedID {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		index = 0
+	} else {
+		index += delta
+	}
+	return v.selectIndex(index)
+}
+
+func (v *workbenchView) selectID(key uint64) bool {
+	for i, it := range v.visible {
+		if uint64(it.ID) == key {
+			return v.selectIndex(i)
+		}
+	}
+	return false
+}
+
+func (v *workbenchView) applyFilter(w *host.Window, announce bool) {
+	v.visible = filterWorkItems(v.items, v.query.Value)
+	v.table.Offset = 0
+	found := false
+	for _, it := range v.visible {
+		if uint64(it.ID) == v.selectedID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		v.selectedID = 0
+		if len(v.visible) > 0 {
+			v.selectedID = uint64(v.visible[0].ID)
+		}
+	}
+	v.status = fmt.Sprintf("当前显示 %d / %d 条工单", len(v.visible), len(v.items))
+	if announce && w != nil {
+		v.feedback.Toast(w, v.status, false)
+	}
+}
+
+func (v *workbenchView) Activate(w *host.Window, id host.WidgetID, cmd host.CommandID) {
+	switch cmd {
+	case cmdFocusSearch:
+		v.query.RequestFocus()
+		v.status = "搜索框已聚焦，输入后按 Enter 应用"
+	case cmdSearch:
+		v.applyFilter(w, true)
+	case cmdClear:
+		v.query.Value = ""
+		v.applyFilter(w, false)
+		v.status = "已清空搜索框并恢复全部工单"
+		if w != nil {
+			v.feedback.Toast(w, v.status, false)
+		}
+	case cmdReset:
+		v.query.Value = ""
+		v.applyFilter(w, false)
+		v.table.Offset = 0
+		if len(v.visible) > 0 {
+			v.selectIndex(0)
+		}
+		v.status = "已重置筛选与选择"
+		if w != nil {
+			v.feedback.Toast(w, v.status, false)
+		}
+	case cmdTheme:
+		v.dark = !v.dark
+		if w != nil {
+			w.SetTheme(gfx.DefaultTheme(v.dark))
+		}
+		if v.dark {
+			v.status = "已切换为深色主题"
+		} else {
+			v.status = "已切换为浅色主题"
+		}
+		if w != nil {
+			v.feedback.Toast(w, v.status, false)
+		}
+	case cmdSelectRow:
+		if key := v.table.Row(id); key != 0 {
+			v.selectID(key)
+		}
+	default:
+		return
+	}
+	if w != nil {
+		w.Invalidate()
+	}
+}
+
+func (v *workbenchView) Key(_ *host.Window, ev host.KeyEvent) bool {
+	if ev.Alt || ev.Ctrl || len(v.visible) == 0 {
+		return false
+	}
+	switch ev.Key {
+	case 0x26:
+		return v.moveSelection(-1)
+	case 0x28:
+		return v.moveSelection(1)
+	case 0x24:
+		return v.selectIndex(0)
+	case 0x23:
+		return v.selectIndex(len(v.visible) - 1)
+	case 0x21:
+		step := v.table.Visible
+		if step < 1 {
+			step = 1
+		}
+		return v.moveSelection(-step)
+	case 0x22:
+		step := v.table.Visible
+		if step < 1 {
+			step = 1
+		}
+		return v.moveSelection(step)
+	}
+	return false
+}
+
+func (v *workbenchView) Drag(_ host.WidgetID, cmd host.CommandID, pt gfx.Point, start bool) bool {
+	if cmd != cmdSplit {
+		return false
+	}
+	return v.split.Drag(pt, start)
+}
+
+func (v *workbenchView) Wheel(pt gfx.Point, delta int) {
+	if v.win == nil || delta == 0 || pt.X < v.tableR.Left || pt.X >= v.tableR.Right || pt.Y < v.tableR.Top || pt.Y >= v.tableR.Bottom {
+		return
+	}
+	v.wheel += delta
+	steps := v.wheel / 120
+	v.wheel %= 120
+	if steps == 0 {
+		return
+	}
+	maxOffset := len(v.visible) - v.table.Visible
+	if maxOffset < 0 {
+		maxOffset = 0
+	}
+	next := v.table.Offset + steps*3
+	if next < 0 {
+		next = 0
+	}
+	if next > maxOffset {
+		next = maxOffset
+	}
+	if next != v.table.Offset {
+		v.table.Offset = next
+		v.win.Invalidate()
+	}
+}
+
+// CanClose lets the host close the window cleanly. The template owns no
+// goroutines, files or native resources; clear transient state here if added.
+func (v *workbenchView) CanClose(*host.Window) bool {
+	v.closed = true
+	return true
+}
+
+func run(smoke bool) error {
+	v := newWorkbenchView()
+	return host.Run(func(a *host.App) error {
+		w, err := a.Open(host.Options{
+			Title: "WinUI 工单工作台", Width: 960, Height: 600, MinWidth: 420, MinHeight: 320,
+			Theme: gfx.DefaultTheme(false),
+		}, v)
+		if err != nil {
+			return err
+		}
+		v.win = w
+		for _, binding := range shortcutBindings() {
+			if err := w.RegisterShortcut(binding); err != nil {
+				w.Close()
+				return err
+			}
+		}
+		if smoke {
+			defer w.Close()
+			return smokeCheck(w, v)
+		}
+		return nil
+	})
+}
+
+func smokeCheck(w *host.Window, v *workbenchView) error {
+	if w.Snapshot() == nil {
+		return errors.New("initial frame missing")
+	}
+	if len(v.visible) != len(v.items) || len(v.visible) == 0 {
+		return errors.New("initial list is incomplete")
+	}
+	v.query.Value = "付款"
+	v.Activate(w, 0, cmdSearch)
+	if len(v.visible) != 2 {
+		return fmt.Errorf("filter expected 2 rows, got %d", len(v.visible))
+	}
+	if _, ok := v.selectedItem(); !ok {
+		return errors.New("detail item missing after filtering")
+	}
+	first := v.selectedID
+	if !v.Key(w, host.KeyEvent{Key: 0x28}) {
+		return errors.New("down arrow was not handled")
+	}
+	if v.selectedID == first {
+		return errors.New("keyboard selection did not move")
+	}
+	if w.Snapshot() == nil {
+		return errors.New("filtered frame missing")
+	}
+	if !w.DispatchShortcut(host.ShortcutCombo{Key: host.ShortcutLetter('t'), Ctrl: true}) || !v.dark {
+		return errors.New("Ctrl+T theme shortcut failed")
+	}
+	if w.Snapshot() == nil {
+		return errors.New("dark theme frame missing")
+	}
+	if !w.DispatchShortcut(host.ShortcutCombo{Key: host.ShortcutLetter('f'), Ctrl: true}) {
+		return errors.New("Ctrl+F shortcut failed")
+	}
+	w.Invalidate()
+	if w.Snapshot() == nil {
+		return errors.New("focus frame missing")
+	}
+	// RequestFocus is applied when the native edit is mounted; one more frame
+	// observes the resolved native focus identity.
+	w.Invalidate()
+	if w.Snapshot() == nil {
+		return errors.New("focus observation frame missing")
+	}
+	if v.searchFieldID == 0 || v.focusedEdit != v.searchFieldID {
+		return errors.New("Ctrl+F did not focus the search edit")
+	}
+	if !w.MoveFocus(host.FocusNext) {
+		return errors.New("MoveFocus did not advance focus")
+	}
+	if !w.DispatchShortcut(host.ShortcutCombo{Key: host.ShortcutLetter('r'), Ctrl: true}) {
+		return errors.New("Ctrl+R shortcut failed")
+	}
+	w.Invalidate()
+	if w.Snapshot() == nil {
+		return errors.New("reset frame missing")
+	}
+	if v.query.Value != "" || len(v.visible) != len(v.items) {
+		return errors.New("reset did not restore the full list")
+	}
+	if !v.CanClose(w) || !v.closed {
+		return errors.New("close guard failed")
+	}
+	return nil
+}
+
+func insetRect(r gfx.Rect, n int32) gfx.Rect {
+	r.Left += n
+	r.Top += n
+	r.Right -= n
+	r.Bottom -= n
+	if r.Right < r.Left {
+		r.Right = r.Left
+	}
+	if r.Bottom < r.Top {
+		r.Bottom = r.Top
+	}
+	return r
+}

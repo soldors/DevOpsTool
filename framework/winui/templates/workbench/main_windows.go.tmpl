@@ -1,0 +1,31 @@
+// Command workbench is a generated WinUI workbench template using only public
+// gfx, host and widget APIs. It works on local synthetic data only.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/soldors/winui/host"
+)
+
+func main() {
+	smoke := flag.Bool("smoke", false, "run assertions on a private desktop and exit")
+	flag.Parse()
+	if *smoke {
+		os.Exit(host.RunChecks(30*time.Second, func() int {
+			if err := run(true); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			fmt.Println("WORKBENCH_SMOKE_PASS")
+			return 0
+		}))
+	}
+	if err := run(false); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
