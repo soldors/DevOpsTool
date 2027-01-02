@@ -31,7 +31,7 @@
 - 返回的 `dst` 归调用方所有，可跨帧持有；它不借用 `Arranger` 的内部暂存，后续 `Arranger` 调用不会覆盖旧结果。传入 `dst[:0]` 可复用容量。
 - `Arranger` 的暂存切片随最大布局增长，应每视图一个、不要并发共享；稳态 `Row`/`Column` 纯几何路径在预热后为 `0 allocs/op`。
 - 输入 `cells`、`rows`、`cols`、`pad`、`b` 不会被修改。空父矩形时为每项输出零矩形，复用 `dst` 不会残留上帧坐标。
-- `Stack` 仅计算几何；绘制与点击优先级由现有 `Frame` 决定（后登记的 `Hit` 胜出）。
+- `Stack` 每层独享完整内框，独立计算尺寸。`SplitPane` 遇到超过有符号 32 位拖动范围的跨度时返回空矩形并取消拖动。`Stack` 仅计算几何；绘制与点击优先级由现有 `Frame` 决定（后登记的 `Hit` 胜出）。
 - `SplitPane` 复用 `Split` 的持久 `Fraction`、`MinFirst/MinSecond` 与拖动协议：在 `DragView.Drag` 中匹配 `cmd` 时转发 `s.Drag(pt, start)`。为每个分隔条分配稳定且唯一的 `WidgetID`，不要重复登记命中；`Split` 不提供键盘激活行为。
 
 ## 最小示例

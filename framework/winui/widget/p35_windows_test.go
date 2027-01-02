@@ -723,3 +723,29 @@ func BenchmarkP35GridLarge(b *testing.B) {
 	}
 	_ = dst
 }
+
+func TestP35IndependentLayersAndWideSpans(t *testing.T) {
+	f := p35Frame(96, false)
+	var a Arranger
+	b := gfx.Rect{Left: -10, Top: -20, Right: 90, Bottom: 60}
+	cells := []CellSpec{{Grow: 1}, {Grow: 1}, {Min: 120, MinY: 90}}
+	for i, r := range a.Stack(f, b, nil, Padding{}, cells) {
+		if r != b {
+			t.Errorf("layer %d shrank because other layers were present: %v", i, r)
+		}
+	}
+	wide := gfx.Rect{Left: math.MinInt32, Top: math.MinInt32, Right: math.MaxInt32, Bottom: math.MaxInt32}
+	track := cells[:1]
+	for _, r := range []gfx.Rect{a.Row(f, wide, nil, Padding{}, 0, track)[0], a.Column(f, wide, nil, Padding{}, 0, track)[0], a.Grid(f, wide, nil, Padding{}, 0, 0, track, track)[0], a.Stack(f, wide, nil, Padding{}, track)[0]} {
+		if r != wide {
+			t.Errorf("span wrapped before layout: %v", r)
+		}
+	}
+	b.Right = b.Left + 5
+	shrunk := a.Row(f, b, nil, Padding{}, 0, []CellSpec{{Min: 10}, {Min: 10}, {Min: 10}})
+	for _, r := range shrunk {
+		if r.Right-r.Left > 2 {
+			t.Errorf("shrink remainder biased: %v", shrunk)
+		}
+	}
+}

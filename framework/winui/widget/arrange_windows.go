@@ -24,7 +24,7 @@ const (
 // Min is the requested size; Grow=0 pins the cell to Min. Max=0 means no
 // upper bound, and a positive Max smaller than Min is treated as Min.
 // MinY/MaxY/GrowY are the vertical constraints used only by Stack; when
-// MinY is 0, Min is used as the vertical minimum as well. Align and VAlign
+// all three are zero, the horizontal constraints also apply vertically. Align and VAlign
 // only affect Stack; the zero value is top-left.
 type CellSpec struct {
 	Min, Max   int32
@@ -52,8 +52,7 @@ const maxArrangeCells = 1 << 20
 // be shared across goroutines. Returned dst slices belong to the caller and
 // remain valid after subsequent Arranger calls.
 type Arranger struct {
-	w, h []int32
-	v    []CellSpec
+	w, h []int64
 }
 
 func arrangePx(f *host.Frame, n int32) int64 {
@@ -95,7 +94,7 @@ func arrangeCap(f *host.Frame, c CellSpec, minPx int64) int64 {
 // the remainder; saturated cells pass their excess to unsaturated cells, and
 // rounding leftovers go to weighted unsaturated cells in stable index order.
 // If every weighted cell saturates, the tail stays empty.
-func arrangeSizes(scratch []int32, f *host.Frame, room, gap int32, cells []CellSpec) ([]int32, int64) {
+func arrangeSizes(scratch []int64, f *host.Frame, room int64, gap int32, cells []CellSpec) ([]int64, int64) {
 	scratch = scratch[:0]
 	n := len(cells)
 	if n == 0 || n > maxArrangeCells {
@@ -110,7 +109,7 @@ func arrangeSizes(scratch []int32, f *host.Frame, room, gap int32, cells []CellS
 	var minSum int64
 	for _, c := range cells {
 		m := arrangePx(f, c.Min)
-		scratch = append(scratch, int32(m))
+		scratch = append(scratch, m)
 		minSum += m
 	}
 	gapPx := arrangePx(f, gap)
@@ -120,85 +119,63 @@ func arrangeSizes(scratch []int32, f *host.Frame, room, gap int32, cells []CellS
 	gapTotal := gapPx * int64(n-1)
 	avail := max(int64(0), int64(room)-gapTotal)
 	if avail < minSum {
-		if minSum > 0 {
-			var used int64
-			for i := range cells {
-				m := int64(scratch[i])
-				part := avail * m / minSum
-				scratch[i] = int32(part)
-				used += part
-			}
-			left := avail - used
-			for i := 0; i < n && left > 0; i++ {
-				m := int64(scratch[i])
-				limit := arrangePx(f, cells[i].Min)
-				if limit > m {
-					add := min(left, limit-m)
-					scratch[i] = int32(m + add)
-					left -= add
-				}
+		// Distribute rounding error one pixel per track, even when the
+		// first minimum is much larger than the remaining budget.
+		left := avail
+		for i, m := range scratch {
+			scratch[i] = avail * m / minSum
+			left -= scratch[i]
+		}
+		for i := 0; left > 0 && i < n; i++ {
+			if scratch[i] < arrangePx(f, cells[i].Min) {
+				scratch[i]++
+				left--
 			}
 		}
 		return scratch, gapPx
 	}
 	extra := avail - minSum
-	for pass := 0; pass < 32 && extra > 0; pass++ {
+	// Freeze capped tracks before rounding the shares of the remaining
+	// tracks. Each non-final pass saturates at least one track.
+	for extra > 0 {
 		var weight int64
 		for i, c := range cells {
-			if c.Grow == 0 {
-				continue
+			if c.Grow > 0 && (c.Max <= 0 || scratch[i] < arrangePx(f, c.Max)) {
+				weight += int64(c.Grow)
 			}
-			cap := arrangeCap(f, c, arrangePx(f, c.Min))
-			if cap >= 0 && cap <= int64(scratch[i]) {
-				continue
-			}
-			weight += int64(c.Grow)
 		}
 		if weight == 0 {
 			break
 		}
-		var used int64
+		budget := extra
 		for i, c := range cells {
-			if c.Grow == 0 {
+			if c.Grow == 0 || c.Max <= 0 {
 				continue
 			}
-			cur := int64(scratch[i])
-			cap := arrangeCap(f, c, arrangePx(f, c.Min))
-			if cap >= 0 && cur >= cap {
-				continue
+			roomLeft := arrangePx(f, c.Max) - scratch[i]
+			if roomLeft > 0 && roomLeft <= budget*int64(c.Grow)/weight {
+				scratch[i] += roomLeft
+				extra -= roomLeft
 			}
-			add := extra * int64(c.Grow) / weight
-			if cap >= 0 {
-				add = min(add, cap-cur)
-			}
-			scratch[i] = int32(cur + add)
-			used += add
 		}
-		extra -= used
+		if extra != budget {
+			continue
+		}
+		for i, c := range cells {
+			if c.Grow == 0 || c.Max > 0 && scratch[i] >= arrangePx(f, c.Max) {
+				continue
+			}
+			part := budget * int64(c.Grow) / weight
+			scratch[i] += part
+			extra -= part
+		}
 		for i := 0; i < n && extra > 0; i++ {
 			c := cells[i]
-			if c.Grow == 0 {
-				continue
+			if c.Grow > 0 && (c.Max <= 0 || scratch[i] < arrangePx(f, c.Max)) {
+				scratch[i]++
+				extra--
 			}
-			cap := arrangeCap(f, c, arrangePx(f, c.Min))
-			if cap >= 0 && int64(scratch[i]) >= cap {
-				continue
-			}
-			scratch[i]++
-			extra--
 		}
-	}
-	for i := 0; i < n && extra > 0; i++ {
-		c := cells[i]
-		if c.Grow == 0 {
-			continue
-		}
-		cap := arrangeCap(f, c, arrangePx(f, c.Min))
-		if cap >= 0 && int64(scratch[i]) >= cap {
-			continue
-		}
-		scratch[i]++
-		extra--
 	}
 	return scratch, gapPx
 }
@@ -218,7 +195,7 @@ func (a *Arranger) axis(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, 
 	}
 	start, end := span(inner, axis)
 	var gapUsed int64
-	a.w, gapUsed = arrangeSizes(a.w[:0], f, end-start, gap, cells)
+	a.w, gapUsed = arrangeSizes(a.w[:0], f, int64(end)-int64(start), gap, cells)
 	x := int64(start)
 	for _, size := range a.w {
 		hi := x + int64(size)
@@ -257,8 +234,8 @@ func (a *Arranger) Grid(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding, 
 		return dst
 	}
 	var rowGapUsed, colGapUsed int64
-	a.w, rowGapUsed = arrangeSizes(a.w[:0], f, inner.Bottom-inner.Top, rowGap, rows)
-	a.h, colGapUsed = arrangeSizes(a.h[:0], f, inner.Right-inner.Left, colGap, cols)
+	a.w, rowGapUsed = arrangeSizes(a.w[:0], f, int64(inner.Bottom)-int64(inner.Top), rowGap, rows)
+	a.h, colGapUsed = arrangeSizes(a.h[:0], f, int64(inner.Right)-int64(inner.Left), colGap, cols)
 	y := int64(inner.Top)
 	for _, rh := range a.w {
 		y2 := y + int64(rh)
@@ -297,6 +274,17 @@ func arrangeAlignV(room, size int64, align StackVAlign) int64 {
 	}
 }
 
+func stackExtent(f *host.Frame, room int64, spec CellSpec) int64 {
+	m := arrangePx(f, spec.Min)
+	if spec.Grow == 0 {
+		return min(room, m)
+	}
+	if limit := arrangeCap(f, spec, m); limit >= 0 {
+		return min(room, limit)
+	}
+	return room
+}
+
 // Stack places every cell inside the same padded inner box. Width follows
 // Min/Max/Grow and height follows MinY/MaxY/GrowY (falling back to Min/Max/
 // Grow when the vertical fields are zero); Align and VAlign position each
@@ -315,17 +303,10 @@ func (a *Arranger) Stack(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding,
 		}
 		return dst
 	}
-	a.v = a.v[:0]
+	iw, ih := int64(inner.Right)-int64(inner.Left), int64(inner.Bottom)-int64(inner.Top)
 	for _, c := range cells {
-		a.v = append(a.v, stackHeightSpec(c))
-	}
-	var ignored int64
-	a.w, ignored = arrangeSizes(a.w[:0], f, inner.Right-inner.Left, 0, cells)
-	a.h, ignored = arrangeSizes(a.h[:0], f, inner.Bottom-inner.Top, 0, a.v)
-	_ = ignored
-	iw, ih := int64(inner.Right-inner.Left), int64(inner.Bottom-inner.Top)
-	for i, c := range cells {
-		w, h := int64(a.w[i]), int64(a.h[i])
+		w := stackExtent(f, iw, c)
+		h := stackExtent(f, ih, stackHeightSpec(c))
 		x := int64(inner.Left) + arrangeAlignH(iw, w, c.Align)
 		y := int64(inner.Top) + arrangeAlignV(ih, h, c.VAlign)
 		dst = append(dst, gfx.Rect{Left: int32(x), Top: int32(y), Right: int32(x + w), Bottom: int32(y + h)})
@@ -339,7 +320,13 @@ func (a *Arranger) Stack(f *host.Frame, b gfx.Rect, dst []gfx.Rect, pad Padding,
 // keyboard activation. id and cmd must be stable across frames and unique.
 func (a *Arranger) SplitPane(f *host.Frame, s *Split, id host.WidgetID, cmd host.CommandID, b gfx.Rect, pad Padding, axis Axis) (gfx.Rect, gfx.Rect) {
 	inner, ok := arrangeInner(b, pad, f)
-	if !ok || s == nil || f == nil {
+	if s == nil {
+		return gfx.Rect{}, gfx.Rect{}
+	}
+	// Split stores its drag length in signed physical pixels.
+	lo, hi := span(inner, axis)
+	if !ok || int64(hi)-int64(lo) > 1<<31-1 {
+		s.length = 0
 		return gfx.Rect{}, gfx.Rect{}
 	}
 	return s.Draw(f, id, cmd, inner, axis)
