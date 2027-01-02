@@ -4,6 +4,28 @@
 
 模块路径为 `github.com/soldors/winui`，目前随源码分发，使用本地 `replace`，尚未发布远端版本。复制本目录即可使用。需要 Go 1.26.0 或更高版本、Windows amd64 或 386，唯一外部模块为 `golang.org/x/sys`。首次构建需获取该依赖或使用已有模块缓存。
 
+## 从这里开始（本地未发布版本）
+
+本模块**尚未公开发行**，没有可用的公网模块下载地址或版本标签；不要在脚本中写 `go get` 公网地址。新项目把本目录作为本地源码模块，通过相对路径 `replace` 使用本机已缓存的 Go 依赖（离线时 `GOPROXY=off`、`GOWORK=off`、`GOTOOLCHAIN=local`、`CGO_ENABLED=0`）。需要 PowerShell 与 Go 1.26.0+；Win7 目标另用 XTLS/go-win7 补丁 SDK。
+
+| 目标 | 先读 | 交付入口 |
+| --- | --- | --- |
+| 第一次创建并运行项目 | [快速入门](docs/QUICKSTART.md)（带空格/中文路径、启动、双架构构建、`-smoke`、错误处理） | `.\scripts\new-winui-project.ps1` |
+| 按业务场景选控件/API | [组件场景手册](docs/COMPONENTS.md)（窗口、主题字体 DPI、P35 布局、表单/IME、P36 键盘无障碍高对比度、菜单弹窗、表格、文本日志、树卡片、图表图片、文件选窗、后台任务） | 对应 `examples/` 与 `uitest/` 源码 |
+| 选择项目模板 | [项目模板](docs/TEMPLATES.md)（Minimal 与 Workbench 文件/字段/导航/验证） | `-Template Minimal` 或 `-Template Workbench` |
+| 让 AI Agent 独立开发 | [AI Agent 开发指南](docs/AGENT_GUIDE.md)（架构约束、可复制任务提示词、维护/消费分工、排查） | 生成后的独立项目 |
+| 维护框架或查看公开声明 | [AGENTS.md](AGENTS.md)、[API 指南](docs/API.md)、[公开声明](docs/REFERENCE.md) | `.\scripts\test-winui.ps1` |
+
+两条可直接复制的创建命令（详见[模板文档](docs/TEMPLATES.md)，参数支持空格与中文路径）：
+
+```powershell
+$env:CGO_ENABLED='0'; $env:GOWORK='off'; $env:GOPROXY='off'; $env:GOTOOLCHAIN='local'
+.\scripts\new-winui-project.ps1 -ProjectDir '..\我的 工具' -Module example.org/tools/minimal -WinUI .
+.\scripts\new-winui-project.ps1 -ProjectDir '..\我的 工作台' -Module example.org/tools/workbench -WinUI . -Template Workbench
+```
+
+生成项目与框架的自动化测试/自检都在隔离私有桌面执行（`host.RunChecks`），不会在普通桌面弹窗、抢焦点或访问真实剪贴板/业务数据；直接启动生成的 exe 才是交互使用。完整框架验证使用 `.\scripts\test-winui.ps1`，Win7 目标用 `.\scripts\test-winui.ps1 -Win7 -GoExe <补丁 go.exe>`；Win7 补丁工具链门禁不等同真实 Win7 实机测试。许可、远端地址、版本与签名仍待项目所有者确认。
+
 ## 运行示例
 
 接入请参阅 [API 指南](docs/API.md)、[公开声明](docs/REFERENCE.md) 和 [P31 兼容性说明](docs/COMPATIBILITY.md)。[本地打包说明](docs/RELEASE.md) 包括 `v0.1.0-rc.1` 本地候选演练入口、离线验证、独立仓库准备清单、实机验收矩阵与回退步骤；该候选仅用于本地演练，尚未正式发布。

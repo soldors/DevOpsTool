@@ -1,0 +1,86 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// workItem is a small synthetic record. Replace this file with your domain
+// model and data source; keep filtering and stable IDs deterministic.
+type workItem struct {
+	ID       int
+	Title    string
+	Owner    string
+	Status   string
+	Priority string
+	Summary  string
+}
+
+// workRows implements widget.TableRows for the current filtered view. RowKey
+// is the stable non-zero work item ID and never a row position.
+type workRows struct {
+	view *workbenchView
+}
+
+func (r workRows) RowKey(index int) uint64 {
+	if r.view == nil || index < 0 || index >= len(r.view.visible) {
+		return 0
+	}
+	return uint64(r.view.visible[index].ID)
+}
+
+func (r workRows) CellText(index int, column uint64) string {
+	if r.view == nil || index < 0 || index >= len(r.view.visible) {
+		return ""
+	}
+	it := r.view.visible[index]
+	switch column {
+	case 1:
+		return fmt.Sprintf("%04d", it.ID)
+	case 2:
+		return it.Title
+	case 3:
+		return it.Owner
+	case 4:
+		return it.Status
+	}
+	return ""
+}
+
+func syntheticWorkItems() []workItem {
+	return []workItem{
+		{ID: 101, Title: "付款审批超时告警", Owner: "财务组", Status: "待处理", Priority: "高", Summary: "付款审批在 10:30 超过 SLA，需要人工复核审批链与收款账户。"},
+		{ID: 102, Title: "付款接口重试失败", Owner: "平台组", Status: "处理中", Priority: "高", Summary: "付款网关返回 502，自动重试三次仍失败；检查上游限流与熔断状态。"},
+		{ID: 103, Title: "订单同步延迟", Owner: "平台组", Status: "待处理", Priority: "中", Summary: "订单队列积压约 800 条，确认消费组实例数量与重试间隔。"},
+		{ID: 104, Title: "发票归档任务", Owner: "财务组", Status: "已完成", Priority: "低", Summary: "本月电子发票已完成归档和校验，保留归档摘要供审计抽查。"},
+		{ID: 105, Title: "退款对账差异", Owner: "财务组", Status: "待处理", Priority: "高", Summary: "退款批次存在两笔金额差异，核对支付流水与退款单编号。"},
+		{ID: 106, Title: "夜间报表生成", Owner: "数据组", Status: "处理中", Priority: "中", Summary: "报表任务正在补跑，检查上游分区就绪情况和资源队列。"},
+		{ID: 107, Title: "客户资料去重", Owner: "数据组", Status: "已完成", Priority: "低", Summary: "重复客户记录合并完成，保留主档并记录合并来源。"},
+		{ID: 108, Title: "登录审计巡检", Owner: "安全组", Status: "待处理", Priority: "中", Summary: "抽查异常登录告警与多因素认证失败次数，按日汇总复核。"},
+		{ID: 109, Title: "证书到期提醒", Owner: "平台组", Status: "处理中", Priority: "高", Summary: "两张网关证书将在 14 天内到期，确认续期窗口与灰度计划。"},
+		{ID: 110, Title: "备份任务复核", Owner: "基础架构组", Status: "已完成", Priority: "低", Summary: "本周备份恢复演练通过，保留演练记录与校验结果。"},
+		{ID: 111, Title: "队列积压告警", Owner: "平台组", Status: "待处理", Priority: "高", Summary: "消息队列消费延迟上升，检查消费者健康度与死信队列。"},
+		{ID: 112, Title: "消息模板校对", Owner: "产品组", Status: "处理中", Priority: "中", Summary: "校对通知模板中的中文文案、变量占位和退订说明。"},
+		{ID: 113, Title: "权限申请复核", Owner: "安全组", Status: "待处理", Priority: "中", Summary: "复核临时权限申请的到期时间和最小授权范围。"},
+		{ID: 114, Title: "月末关账检查", Owner: "财务组", Status: "已完成", Priority: "高", Summary: "关账检查清单已逐项确认，保留最终复核记录。"},
+		{ID: 115, Title: "工单回访任务", Owner: "服务组", Status: "待处理", Priority: "低", Summary: "对已关闭工单抽样回访，记录满意度与后续改进项。"},
+		{ID: 116, Title: "版本发布检查", Owner: "平台组", Status: "已完成", Priority: "中", Summary: "发布前检查依赖、构建和回滚步骤，确认值班联系人。"},
+	}
+}
+
+func filterWorkItems(items []workItem, query string) []workItem {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		out := make([]workItem, len(items))
+		copy(out, items)
+		return out
+	}
+	out := make([]workItem, 0, len(items))
+	for _, it := range items {
+		haystack := strings.ToLower(it.Title + " " + it.Owner + " " + it.Status + " " + it.Priority + " " + it.Summary)
+		if strings.Contains(haystack, q) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
