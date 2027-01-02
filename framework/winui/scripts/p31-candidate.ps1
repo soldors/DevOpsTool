@@ -1,4 +1,4 @@
-# P31 local release-candidate drill for the standalone WinUI module.
+﻿# P31 local release-candidate drill for the standalone WinUI module.
 # Never tags, pushes, signs, uploads or publishes. Artifacts stay outside Git.
 [CmdletBinding()]
 param(
@@ -523,8 +523,8 @@ function Get-P40ReadinessDecision([object]$Report,[object]$Evidence,[string]$Req
         @{name='examples_registry'; ok=($regOk -and ((@(Get-CandidateKeys $regOk)|Sort-Object)-join ',') -ceq (($examples|Sort-Object)-join ','))},
         @{name='example_matrix'; ok=$matOk},@{name='example_runs'; ok=$runOk},@{name='minimal_template'; ok=$minOk},@{name='workbench_template'; ok=$wbOk},
         @{name='compatible_api_changes'; ok=$apiOk},@{name='module_layout'; ok=((Get-CandidateMember $Report 'module_layout') -in @('nested-module','standalone-root'))},
-        @{name='archive_source_matches'; ok=((Get-CandidateMember $Report 'archive_source_matches') -is [bool]) -and (Get-CandidateMember $Report 'archive_source_matches')}
-        @{name='example_matrix_keys'; ok=(((Get-CandidateMember $matrix 'amd64').PSObject.Properties.Name | Sort-Object) -join ',') -ceq (($examples|Sort-Object)-join ',' ) -and (((Get-CandidateMember $matrix '386').PSObject.Properties.Name | Sort-Object) -join ',') -ceq (($examples|Sort-Object)-join ',' )}
+        @{name='archive_source_matches'; ok=((Get-CandidateMember $Report 'archive_source_matches') -is [bool]) -and (Get-CandidateMember $Report 'archive_source_matches')},
+        @{name='example_matrix_keys'; ok=(((@(Get-CandidateKeys (Get-CandidateMember $matrix 'amd64')) | Sort-Object) -join ',') -ceq (($examples | Sort-Object) -join ',')) -and (((@(Get-CandidateKeys (Get-CandidateMember $matrix '386')) | Sort-Object) -join ',') -ceq (($examples | Sort-Object) -join ','))}
     )) { if (-not $entry.ok) { $local=$false; $blockers.Add("local_candidate_checks: $($entry.name)") } }
     $evState='missing'; $missing=[System.Collections.Generic.List[string]]::new(); $invalid=[System.Collections.Generic.List[string]]::new(); $valid=[System.Collections.Generic.List[string]]::new(); $owners=[ordered]@{}
     foreach ($id in $script:ReadinessOwnerIDs) { $owners[$id]=$false }
