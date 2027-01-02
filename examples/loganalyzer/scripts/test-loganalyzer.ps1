@@ -22,8 +22,17 @@ try {
     foreach ($arch in 'amd64', '386') {
         $env:GOARCH = $arch
         Write-Host "== $arch tests =="
-        & $go test -mod=readonly -count=1 -timeout=180s ./...
-        if ($LASTEXITCODE -ne 0) { throw "$arch tests failed" }
+        & $go vet -mod=readonly ./...
+        if ($LASTEXITCODE -ne 0) { throw "$arch vet failed" }
+        $tests = & $go test -mod=readonly -v -count=1 -timeout=180s ./...
+        $status = $LASTEXITCODE
+        $tests | Write-Output
+        if ($status -ne 0) { throw "$arch tests failed" }
+        foreach ($name in 'TestP37PublicImports','TestP37PageBoundaries','TestP37SearchAndFilter',
+            'TestP37CancelAndReplace','TestP37ExportAtomic','TestP37Settings','TestP37IsolatedUI',
+            'TestP37CommitBoundary','TestP37InFlightPageSize','TestP37LongRecordBoundaries') {
+            if (!($tests -match "^--- PASS: $name ")) { throw "Missing LogAnalyzer check ($arch) $name" }
+        }
         if ($Bench) {
             Write-Host "== $arch benchmarks =="
             & $go test -mod=readonly -count=1 -run '^$' -bench '^BenchmarkP37' -benchmem -benchtime=300ms -timeout=240s ./...
@@ -31,14 +40,17 @@ try {
         }
         $outDir = Join-Path ([IO.Path]::GetTempPath()) ('p37-loganalyzer-' + [guid]::NewGuid().ToString('N'))
         [void][IO.Directory]::CreateDirectory($outDir)
+        $exe = Join-Path $outDir "LogAnalyzer-$arch.exe"
         try {
-            $exe = Join-Path $outDir "LogAnalyzer-$arch.exe"
             & $go build -mod=readonly -o $exe .
             if ($LASTEXITCODE -ne 0) { throw "$arch build failed" }
-            & $exe -smoke
-            if ($LASTEXITCODE -ne 0) { throw "$arch smoke failed" }
+            $smoke = & $exe -smoke
+            $status = $LASTEXITCODE
+            $smoke | Write-Output
+            if ($status -ne 0 -or !($smoke -match '^P37_SMOKE_PASS$')) { throw "$arch smoke failed" }
         } finally {
-            Remove-Item -LiteralPath $outDir -Recurse -Force -ErrorAction SilentlyContinue
+            [IO.File]::Delete($exe)
+            [IO.Directory]::Delete($outDir)
         }
     }
 } finally {

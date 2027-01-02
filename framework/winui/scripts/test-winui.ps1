@@ -34,7 +34,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "WinUI vet failed ($arch)" }
         & $GoExe build -mod=readonly ./...
         if ($LASTEXITCODE -ne 0) { throw "WinUI build failed ($arch)" }
-        $tests = & $GoExe test -mod=readonly -v -count=1 ./...
+        # Real UIA clients in host and uitest share Windows session resources.
+        # Serialize test binaries while keeping their timeouts and checks intact.
+        $tests = & $GoExe test -p 1 -mod=readonly -v -count=1 ./...
         $status = $LASTEXITCODE
         $tests | Write-Output
         if ($status -ne 0) { throw "WinUI tests failed ($arch)" }
@@ -191,7 +193,12 @@ try {
             'TestP34MixedResources',
             'TestP34ReportValidationGo',
             'TestP34ReportValidation',
-            'TestP34ScriptLiveGuards'
+            'TestP34ScriptLiveGuards',
+            'TestP35LayoutRules','TestP35GridStack','TestP35SplitPane','TestP35LayoutDPIAndHandles',
+            'TestP35LayoutReuse','TestP35ExternalLayout','TestP35IndependentLayersAndWideSpans',
+            'TestP36ProviderABI','TestP36ClientTree','TestP36VirtualTable','TestP36FocusAndConflicts',
+            'TestP36HighContrast','TestP36IMESessionRecovery','TestP36ProviderRelease',
+            'TestP36VirtualKeyIdentity','TestP36TableFocusIdentity','TestUiaFragmentUnitProviderAndPatterns'
         )
         # This one regression test itself starts an additional nested job.
         if ([Environment]::OSVersion.Version -ge [version]'6.2') { $required += 'TestCheckProcessTree' }

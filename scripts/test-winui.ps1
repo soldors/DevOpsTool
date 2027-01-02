@@ -31,3 +31,6 @@ finally {
     foreach ($name in $old.Keys) { [Environment]::SetEnvironmentVariable($name, $old[$name]) }
     Pop-Location
 }
+
+# The standalone consumer has its own go.mod and is outside both ./... patterns.
+& (Join-Path $root 'examples\loganalyzer\scripts\test-loganalyzer.ps1') -GoExe $GoExe
